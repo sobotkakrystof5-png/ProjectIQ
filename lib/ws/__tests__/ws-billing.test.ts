@@ -16,6 +16,9 @@ import {
   GRACE_DAYS,
   READ_ONLY_MESSAGE,
   syncCheckoutSession,
+  TRIAL_DAYS,
+  trialDaysFor,
+  trialDaysForAccount,
   type SubscriptionRow,
 } from '../billing'
 import { handleStripeEvent } from '../stripe-webhook'
@@ -355,6 +358,86 @@ describe('createCheckoutSession', () => {
     expect(params.subscription_data).not.toHaveProperty('trial_period_days')
     expect(params.customer).toBe('cus_new_c')
     expect(createCustomer).not.toHaveBeenCalled()
+  })
+})
+
+describe('zdroj účtu a délka zkušební doby (SP02, migrace 147)', () => {
+  beforeAll(() => {
+    process.env.STRIPE_PRICE_MONTHLY = 'price_test_249'
+    process.env.NEXT_PUBLIC_APP_URL = 'https://zakaziq.test/'
+  })
+  afterAll(() => {
+    delete process.env.STRIPE_PRICE_MONTHLY
+    delete process.env.NEXT_PUBLIC_APP_URL
+  })
+
+  it('délka podle zdroje na jednom místě; neznámý zdroj = běžných 14 dní', () => {
+    expect(TRIAL_DAYS).toBe(14)
+    expect(trialDaysFor('self')).toBe(14)
+    expect(trialDaysFor('web_client')).toBe(30)
+    expect(trialDaysFor('pilot')).toBe(30)
+    expect(trialDaysFor(null)).toBe(14)
+    expect(trialDaysFor('vip')).toBe(14)
+  })
+
+  it('registrace z průvodce je vždy self, pozvaný klient webu a pilot dostanou 30 dní v Checkoutu', async () => {
+    const cases = [
+      { origin: undefined, days: 14, user: 'user_origin_self' },
+      { origin: 'web_client' as const, days: 30, user: 'user_origin_web' },
+      { origin: 'pilot' as const, days: 30, user: 'user_origin_pilot' },
+    ]
+    for (const c of cases) {
+      const { accountId } = await createAccountWithBusiness({
+        name: `Zdroj ${c.user}`,
+        industry: 'uklid',
+        owner: { userId: c.user, name: null, email: `${c.user}@example.cz` },
+        ...(c.origin ? { origin: c.origin } : {}),
+      })
+      const [row] = await wsDb({ accountId })<{ origin: string }>`SELECT origin FROM ws.accounts WHERE id = ${accountId}`
+      expect(row.origin).toBe(c.origin ?? 'self')
+      expect(await trialDaysForAccount(accountId)).toBe(c.days)
+
+      createSession.mockClear()
+      createCustomer.mockImplementationOnce(async () => ({ id: `cus_${c.user}` }))
+      await createCheckoutSession({ userId: c.user, accountId, role: 'owner' }, { cancelPath: '/w/novy' })
+      const params = createSession.mock.calls[0][0] as unknown as Stripe.Checkout.SessionCreateParams
+      expect(params.subscription_data).toMatchObject({ trial_period_days: c.days })
+    }
+  })
+
+  it('pilot, který už předplatné měl, zkušební dobu znovu nedostane', async () => {
+    const user = 'user_origin_pilot_again'
+    const { accountId } = await createAccountWithBusiness({
+      name: 'Pilot podruhé',
+      industry: 'uklid',
+      owner: { userId: user, name: null, email: `${user}@example.cz` },
+      origin: 'pilot',
+    })
+    createCustomer.mockImplementationOnce(async () => ({ id: `cus_${user}` }))
+    putSub('sub_pilot_old', accountId, 'canceled')
+    await handleStripeEvent(subEvent('customer.subscription.deleted', 'sub_pilot_old'))
+    createSession.mockClear()
+    await createCheckoutSession({ userId: user, accountId, role: 'owner' }, { cancelPath: '/w/ucet' })
+    const params = createSession.mock.calls[0][0] as unknown as Stripe.Checkout.SessionCreateParams
+    expect(params.subscription_data).not.toHaveProperty('trial_period_days')
+  })
+
+  it('aplikace (ws_app) zdroj existujícího účtu změnit nesmí, ani na pilota', async () => {
+    await expect(wsDb({ accountId: A })`UPDATE ws.accounts SET origin = 'pilot' WHERE id = ${A}`).rejects.toThrow(/jen admin/)
+    await expect(
+      wsDb({ accountId: A })`INSERT INTO ws.accounts (id, name, origin) VALUES (gen_random_uuid(), 'X', 'vip')`,
+    ).rejects.toThrow()
+    const [row] = await wsDb({ accountId: A })<{ origin: string }>`SELECT origin FROM ws.accounts WHERE id = ${A}`
+    expect(row.origin).toBe('self')
+  })
+
+  it('bez migrace 147 (sloupec chybí) vrací běžných 14 dní, nepadá', async () => {
+    await db.exec(`ALTER TABLE ws.accounts RENAME COLUMN origin TO origin_tmp`)
+    try {
+      expect(await trialDaysForAccount(A)).toBe(14)
+    } finally {
+      await db.exec(`ALTER TABLE ws.accounts RENAME COLUMN origin_tmp TO origin`)
+    }
   })
 })
 

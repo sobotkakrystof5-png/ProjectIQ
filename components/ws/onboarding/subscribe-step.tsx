@@ -8,16 +8,20 @@ import { WizardHeader } from './wizard-header'
 const legalLinkClass = 'text-navy-700 underline underline-offset-2 hover:text-navy-900'
 
 /**
- * Průvodce Nový byznys, krok 2 ze 2: předplatné (S08, R-038). 14 dní zdarma,
- * karta se zadává hned ve Stripe Checkoutu, první platba po zkušební době.
+ * Průvodce Nový byznys, krok 2 ze 2: předplatné (S08, R-038). Zkušební doba
+ * podle zdroje účtu (14 dní, klient webu a pilot 30, R-134), karta se zadává
+ * hned ve Stripe Checkoutu, první platba po zkušební době.
  * Pracovník (ne vlastník) předplatné založit nemůže — dostane radu.
  */
 export function SubscribeStep({
   businessName,
+  trialDays,
   firstPaymentOn,
   isOwner,
 }: {
   businessName: string | null
+  /** 0 = zkušební doba už byla, první platba hned. */
+  trialDays: number
   firstPaymentOn: Date
   isOwner: boolean
 }) {
@@ -29,14 +33,27 @@ export function SubscribeStep({
         <section aria-labelledby="predplatne-nadpis" className="flex min-w-0 flex-[3_1_520px] flex-col gap-6">
           <div className="flex flex-col gap-2">
             <SectionLabel>{businessName ? `Krok 2 ze 2 · ${businessName}` : 'Krok 2 ze 2'}</SectionLabel>
-            <AccentHeading id="predplatne-nadpis" accent="14 dní zdarma.">
-              Vyzkoušejte to
-            </AccentHeading>
-            <p className="max-w-[540px] text-[15px] leading-relaxed text-quiet">
-              Kartu zadáte teď, ale první platba proběhne až{' '}
-              <span className="font-num text-ink">{formatBillingDate(firstPaymentOn)}</span>. Když předplatné do té
-              doby zrušíte, nezaplatíte nic.
-            </p>
+            {trialDays > 0 ? (
+              <>
+                <AccentHeading id="predplatne-nadpis" accent={`${trialDays} dní zdarma.`}>
+                  Vyzkoušejte to
+                </AccentHeading>
+                <p className="max-w-[540px] text-[15px] leading-relaxed text-quiet">
+                  Kartu zadáte teď, ale první platba proběhne až{' '}
+                  <span className="font-num text-ink">{formatBillingDate(firstPaymentOn)}</span>. Když předplatné do té
+                  doby zrušíte, nezaplatíte nic.
+                </p>
+              </>
+            ) : (
+              <>
+                <AccentHeading id="predplatne-nadpis" accent="249 Kč měsíčně.">
+                  Obnovit předplatné
+                </AccentHeading>
+                <p className="max-w-[540px] text-[15px] leading-relaxed text-quiet">
+                  Zkušební dobu už jste měli, první platba proběhne hned po zadání karty. Zrušit ho můžete kdykoli.
+                </p>
+              </>
+            )}
           </div>
 
           <div>

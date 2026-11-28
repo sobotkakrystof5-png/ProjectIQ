@@ -6,15 +6,44 @@ import { appUrl, getStripe, monthlyPriceId } from './stripe'
 
 // Předplatné Workspace (S08, AGENTS.md B5, R-038).
 //
-// 14 dní zdarma s kartou: zkušební doba běží ve Stripe (trial v Checkoutu),
-// ne v ws.accounts.trial_ends_at. Účet, který Checkoutem nikdy neprošel, má
+// Zdarma s kartou: zkušební doba běží ve Stripe (trial v Checkoutu), ne
+// v ws.accounts.trial_ends_at. Délka podle zdroje účtu (ws.accounts.origin,
+// migrace 147): registrace 14 dní, klient webu a pilot 30 dní (R-134, R-163). Účet, který Checkoutem nikdy neprošel, má
 // přístup „none“ a průvodce /w/novy ho pošle do kroku 2.
 //
 // Zdroj pravdy je Stripe. ws.subscriptions je jeho kopie, kterou drží webhook
 // (lib/ws/stripe-webhook.ts) a návrat z Checkoutu (/w/predplatne). Synchronizace
 // si předplatné vždy znovu načte ze Stripe, takže nezáleží na pořadí událostí.
 
+/** Zkušební doba běžné registrace z landing page. */
 export const TRIAL_DAYS = 14
+
+/** Odkud účet přišel (ws.accounts.origin). Zapisuje jen server při založení. */
+export type AccountOrigin = 'self' | 'web_client' | 'pilot'
+export const ACCOUNT_ORIGINS: readonly AccountOrigin[] = ['self', 'web_client', 'pilot']
+
+/** Jediné místo, kde se z původu účtu počítá délka zkušební doby (dny). */
+const TRIAL_DAYS_BY_ORIGIN: Record<AccountOrigin, number> = { self: TRIAL_DAYS, web_client: 30, pilot: 30 }
+
+export function trialDaysFor(origin: string | null | undefined): number {
+  return (ACCOUNT_ORIGINS as readonly string[]).includes(origin ?? '')
+    ? TRIAL_DAYS_BY_ORIGIN[origin as AccountOrigin]
+    : TRIAL_DAYS
+}
+
+/** Délka zkušební doby účtu podle jeho zdroje. Bez migrace 147 vždy 14 dní. */
+export async function trialDaysForAccount(accountId: string): Promise<number> {
+  try {
+    const [row] = await wsDb({ accountId })<{ origin: string | null }>`
+      SELECT origin FROM ws.accounts WHERE id = ${accountId}
+    `
+    return trialDaysFor(row?.origin)
+  } catch (e) {
+    // 42703 = sloupec origin ještě neexistuje (kód nasazený před migrací 147).
+    if ((e as { code?: string } | null)?.code === '42703') return TRIAL_DAYS
+    throw e
+  }
+}
 /** Lhůta po neúspěšné platbě, než se účet přepne jen na čtení. */
 export const GRACE_DAYS = 7
 
@@ -240,8 +269,9 @@ async function ensureCustomer(ctx: WsContext): Promise<string> {
 
 /**
  * Relace Stripe Checkout pro předplatné 249 Kč měsíčně. Kdo předplatné ještě
- * nikdy neměl, dostane 14 dní zdarma — karta se zadá hned, první platba
- * proběhne po zkušební době (R-038). Platební metody řídí dashboard Stripe
+ * nikdy neměl, dostane zkušební dobu podle zdroje účtu (trialDaysFor) — karta
+ * se zadá hned, první platba proběhne po zkušební době (R-038). Kdo předplatné
+ * už měl, zkušební dobu nedostane, ani když je pilot. Platební metody řídí dashboard Stripe
  * (karta, Apple Pay, Google Pay), proto žádné payment_method_types.
  */
 export async function createCheckoutSession(
@@ -255,6 +285,7 @@ export async function createCheckoutSession(
   if (canWrite(state)) return { alreadyActive: true }
 
   const customer = await ensureCustomer(ctx)
+  const trialDays = state.hadSubscription ? 0 : await trialDaysForAccount(ctx.accountId)
   const base = appUrl()
   const session = await getStripe().checkout.sessions.create({
     mode: 'subscription',
@@ -264,10 +295,10 @@ export async function createCheckoutSession(
     line_items: [{ price: monthlyPriceId(), quantity: 1 }],
     subscription_data: {
       metadata: { account_id: ctx.accountId },
-      ...(state.hadSubscription
+      ...(trialDays <= 0
         ? {}
         : {
-            trial_period_days: TRIAL_DAYS,
+            trial_period_days: Math.min(trialDays, 730),
             trial_settings: { end_behavior: { missing_payment_method: 'cancel' as const } },
           }),
     },

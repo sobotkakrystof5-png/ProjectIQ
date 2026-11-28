@@ -1,7 +1,7 @@
 import 'server-only'
 import type { TableParams } from '@/lib/admin-table'
 import { q } from '../db'
-import { billingStateFrom, type BillingAccess, type SubscriptionRow } from '../billing'
+import { ACCOUNT_ORIGINS, billingStateFrom, trialDaysFor, type AccountOrigin, type BillingAccess, type SubscriptionRow } from '../billing'
 import { getIndustryTemplate } from '../templates'
 import { adminDb } from './db'
 import { adminActor, type AdminIdentity } from './auth'
@@ -169,12 +169,19 @@ export type ClientDetail = ClientRow & {
   /** Poslední nevyužitá pozvánka vlastníka (R-154), nebo null. */
   invite: ClientInvite | null
   ico: string | null
+  /** Zdroj účtu (migrace 147); bez migrace `self`. */
+  origin: AccountOrigin
+  /** Délka zkušební doby podle zdroje (dny). */
+  trialDays: number
   newsEmails: boolean
   cancelAtPeriodEnd: boolean
   businessesList: ClientBusiness[]
   membersList: ClientMember[]
   audit: ClientAudit[]
 }
+
+const originOf = (v: unknown): AccountOrigin =>
+  (ACCOUNT_ORIGINS as readonly unknown[]).includes(v) ? (v as AccountOrigin) : 'self'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -183,7 +190,7 @@ export async function getClientDetail(accountId: string): Promise<ClientDetail |
   if (!UUID_RE.test(accountId)) return null
   const [base, extra, businesses, members, audit, invites] = await adminDb.batch([
     { text: `${LIST_SQL} WHERE a.id = $1`, params: [accountId] },
-    q`SELECT a.ico, a.news_emails FROM ws.accounts a WHERE a.id = ${accountId}`,
+    q`SELECT a.ico, a.news_emails, to_jsonb(a)->>'origin' AS origin FROM ws.accounts a WHERE a.id = ${accountId}`,
     q`SELECT b.id, b.name, b.slug, b.industry, b.archived_at IS NOT NULL AS archived,
         (SELECT max(w.last_used_at) FROM ws.web_integrations w WHERE w.account_id = b.account_id AND w.business_id = b.id AND w.active AND w.revoked_at IS NULL) AS web_used_at,
         EXISTS (SELECT 1 FROM ws.web_integrations w WHERE w.account_id = b.account_id AND w.business_id = b.id AND w.active AND w.revoked_at IS NULL) AS web_ready,
@@ -204,6 +211,8 @@ export async function getClientDetail(accountId: string): Promise<ClientDetail |
       ? { email: String(invites[0].email), expiresAt: new Date(String(invites[0].expires_at)), expired: Boolean(invites[0].expired) }
       : null,
     ico: (extra[0].ico as string | null) ?? null,
+    origin: originOf(extra[0].origin),
+    trialDays: trialDaysFor(originOf(extra[0].origin)),
     newsEmails: Boolean(extra[0].news_emails),
     cancelAtPeriodEnd: billing.cancelAtPeriodEnd,
     businessesList: businesses.map((b) => ({

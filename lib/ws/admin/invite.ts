@@ -8,6 +8,7 @@ import type { IndustryKey } from '../templates'
 import { type AdminIdentity } from './auth'
 import { auditAdmin } from './clients'
 import { renderWsInviteEmail } from './invite-email'
+import type { AccountOrigin } from '@/lib/ws/billing'
 
 // „Pozvat klienta“ z /dashboard/klienti (S17, R-052; od R-154 bez Clerku).
 // Admin klientovi založí účet a byznys ze šablony oboru (stejná transakce jako
@@ -31,7 +32,7 @@ function appOrigin(): string {
 /** Odkaz z e-mailu: /w/pozvanka/<kód>. */
 export const inviteUrl = (code: string): string => `${appOrigin()}${WS_INVITE_PATH}/${code}`
 
-export type InviteInput = { email: string; businessName: string; industry: IndustryKey }
+export type InviteInput = { email: string; businessName: string; industry: IndustryKey; origin: AccountOrigin }
 
 export type InviteResult =
   | { status: 'invited'; accountId: string }
@@ -39,14 +40,19 @@ export type InviteResult =
   | { status: 'invite_failed'; accountId: string }
 
 export async function inviteClient(admin: AdminIdentity, input: InviteInput): Promise<InviteResult> {
-  const { accountId } = await createAccountWithBusiness({ name: input.businessName, industry: input.industry, owner: null })
+  const { accountId } = await createAccountWithBusiness({
+    name: input.businessName,
+    industry: input.industry,
+    owner: null,
+    origin: input.origin,
+  })
 
   await auditAdmin(admin, {
     accountId,
     action: 'admin.account_created',
     entity: 'account',
     entityId: accountId,
-    details: { industry: input.industry },
+    details: { industry: input.industry, origin: input.origin },
   })
 
   const sent = await sendInvite(admin, accountId, input.email)

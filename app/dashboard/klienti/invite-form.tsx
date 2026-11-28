@@ -27,6 +27,7 @@ export function InviteClientForm({ industries }: { industries: { key: string; la
         email: String(form.get('email') ?? ''),
         businessName: String(form.get('businessName') ?? ''),
         industry: String(form.get('industry') ?? ''),
+        origin: String(form.get('origin') ?? 'web_client'),
       })
       if (!res.ok) {
         setError(res.error)
@@ -61,9 +62,9 @@ export function InviteClientForm({ industries }: { industries: { key: string; la
         </button>
       </div>
       <p className="text-[12px] text-quiet">
-        Založí účet a byznys podle šablony oboru a pošle klientovi z krystof@vizeon.cz pozvánku. Klient si nastaví přístup, zadá kartu (14 dní zdarma) a může začít.
+        Založí účet a byznys podle šablony oboru a pošle klientovi z krystof@vizeon.cz pozvánku. Klient si nastaví přístup, zadá kartu a podle typu účtu má 14 nebo 30 dní zdarma.
       </p>
-      <div className="grid sm:grid-cols-3 gap-3">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <label className="space-y-1">
           <span className="text-[12px] font-medium text-quiet">E-mail klienta</span>
           <input name="email" type="email" required maxLength={254} autoComplete="off" className={INPUT} />
@@ -80,6 +81,14 @@ export function InviteClientForm({ industries }: { industries: { key: string; la
                 {i.label}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="space-y-1">
+          <span className="text-[12px] font-medium text-quiet">Typ účtu</span>
+          <select name="origin" required defaultValue="web_client" className={INPUT}>
+            <option value="web_client">Klient webu (30 dní zdarma)</option>
+            <option value="pilot">Pilot (30 dní zdarma)</option>
+            <option value="self">Běžný účet (14 dní zdarma)</option>
           </select>
         </label>
       </div>

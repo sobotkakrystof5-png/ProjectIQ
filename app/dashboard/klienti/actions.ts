@@ -20,6 +20,8 @@ const inviteSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
   businessName: z.string().trim().min(2).max(80),
   industry: z.string().max(40).refine((v): v is IndustryKey => isIndustryKey(v)),
+  // Zdroj účtu volí jen admin (R-134, R-163). Workspace ho nikdy nedostane z prohlížeče.
+  origin: z.enum(['self', 'web_client', 'pilot']).default('web_client'),
 })
 
 export async function inviteClientAction(raw: unknown): Promise<Result<{ accountId: string; inviteSent: boolean }>> {

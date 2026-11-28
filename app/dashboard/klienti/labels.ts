@@ -1,4 +1,4 @@
-import type { BillingAccess } from '@/lib/ws/billing'
+import type { AccountOrigin, BillingAccess } from '@/lib/ws/billing'
 
 // Popisky stavů pro /dashboard/klienti. Barvu stavu nese BILLING_ACCESS_TONE
 // v lib/admin-status.ts (AD05) — obrazovka si vlastní paletu nedělá.
@@ -9,6 +9,13 @@ export const ACCESS_LABEL: Record<BillingAccess, string> = {
   active: 'Platí',
   grace: 'Nezaplaceno (lhůta)',
   read_only: 'Jen čtení',
+}
+
+/** Zdroj účtu (R-134, R-163). Délku zkušební doby počítá trialDaysFor. */
+export const ORIGIN_LABEL: Record<AccountOrigin, string> = {
+  self: 'Běžný účet',
+  web_client: 'Klient webu',
+  pilot: 'Pilot',
 }
 
 export const AUDIT_LABEL: Record<string, string> = {

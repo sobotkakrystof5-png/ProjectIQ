@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'crypto'
 import { isUniqueViolation, pgConstraint, q, wsDb, wsSystem } from './db'
 import { RESERVED_BUSINESS_SLUGS } from './paths'
 import { getIndustryTemplate, templateSeedQueries, type IndustryKey } from './templates'
+import type { AccountOrigin } from './billing'
 
 // Založení účtu s prvním byznysem (průvodce /w/novy, S07; od R-154 bez Clerku —
 // účet a členství jsou jen tady v Neonu).
@@ -51,6 +52,11 @@ export type NewAccountInput = {
    * (S17) — člen se zapíše, až pozvánku přijme (`ws.redeem_account_invite`).
    */
   owner: { userId: string; name: string | null; email: string | null } | null
+  /**
+   * Zdroj účtu (migrace 147). Předává jen pozvání z adminu; registrace
+   * z landing page ho nechává na výchozím `self`. Nikdy z formuláře Workspace.
+   */
+  origin?: AccountOrigin
 }
 
 export type NewAccountResult = { accountId: string; created: boolean }
@@ -73,7 +79,9 @@ export async function createAccountWithBusiness(input: NewAccountInput): Promise
     const slug = slugCandidate(base, attempt)
     try {
       await wsDb({ accountId }).batch([
-        q`INSERT INTO ws.accounts (id, name) VALUES (${accountId}, ${input.name})`,
+        input.origin && input.origin !== 'self'
+          ? q`INSERT INTO ws.accounts (id, name, origin) VALUES (${accountId}, ${input.name}, ${input.origin})`
+          : q`INSERT INTO ws.accounts (id, name) VALUES (${accountId}, ${input.name})`,
         ...(input.owner
           ? [
               q`

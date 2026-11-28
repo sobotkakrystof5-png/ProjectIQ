@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { BILLING_ACCESS_TONE, toneVariant } from '@/lib/admin-status'
-import { ACCESS_LABEL, AUDIT_LABEL, ago, formatDate, formatDateTime } from '../labels'
+import { ACCESS_LABEL, AUDIT_LABEL, ORIGIN_LABEL, ago, formatDate, formatDateTime } from '../labels'
 import { ResendInviteForm, WebKeysPanel } from './panels'
 import { ContactActions } from '@/components/admin/contact-actions'
 
@@ -46,6 +46,7 @@ export function ClientDetailView({ client }: { client: ClientDetail }) {
           <>
             Účet od {formatDate(client.createdAt)}
             {client.ico ? ` · IČO ${client.ico}` : ''}
+            {` · ${ORIGIN_LABEL[client.origin]} (${client.trialDays} dní zdarma)`}
           </>
         }
         action={

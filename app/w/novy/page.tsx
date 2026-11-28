@@ -5,7 +5,7 @@ import { WsSignUpClosed } from '@/components/ws/auth/auth-forms'
 import { industrySummaries } from '@/components/ws/onboarding/industry-summaries'
 import { NewBusinessWizard } from '@/components/ws/onboarding/new-business-wizard'
 import { SubscribeStep } from '@/components/ws/onboarding/subscribe-step'
-import { getBillingState, TRIAL_DAYS } from '@/lib/ws/billing'
+import { getBillingState, trialDaysForAccount } from '@/lib/ws/billing'
 import { accountForUser, getWsIdentity, hasRole, requireWorkspace } from '@/lib/ws/context'
 import { wsDb } from '@/lib/ws/db'
 import { getAccountClosing } from '@/lib/ws/gdpr'
@@ -29,6 +29,7 @@ export default async function NovyPage() {
     const billing = await getBillingState(ctx.accountId)
     if (billing.access !== 'none') redirect(WS_HOME_PATH)
 
+    const trialDays = billing.hadSubscription ? 0 : await trialDaysForAccount(ctx.accountId)
     const [business] = await wsDb(ctx)<{ name: string }>`
       SELECT name FROM ws.businesses
       WHERE account_id = ${ctx.accountId} AND archived_at IS NULL
@@ -37,7 +38,8 @@ export default async function NovyPage() {
     return (
       <SubscribeStep
         businessName={business?.name ?? null}
-        firstPaymentOn={new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)}
+        trialDays={trialDays}
+        firstPaymentOn={new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000)}
         isOwner={hasRole(ctx, 'owner')}
       />
     )
