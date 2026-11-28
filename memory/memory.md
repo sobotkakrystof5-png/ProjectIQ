@@ -2632,6 +2632,8 @@ e-mail z tokenu (`portal.member_lookup(text, text)`). Bezpečnost DECISIONS #063
   VIZEON, nevzdávat (spustil ho Kryštof ručně). Hláška `gave_up` na kartě říká, proč úloha skončila. Soubory:
   `lib/admin/offers/auto-research.ts`, `components/admin/offers/research-card.tsx`, skill (+ `.agents/`), testy
   `admin-navrhovac-n4.test.ts` (+3). Bez migrace.
+- **chore** **Na produkci** 2026-11-28: `f7756a6`, nasazení `dpl_97rC…` Ready. Veřejně `/`, `/login` 200,
+  `/dashboard/kontakty` 307, `/api/public/rozbory` bez klíče 401. Ruční rozbor vizeon.cz po opravě zatím neběžel.
 
 ### 2026-11-28 (pozvánka do prostoru při potvrzení poptávky, R-161)
 - **feat** Potvrzení poptávky z webu založí klientovi prostor a pošle pozvánku vázanou na e-mail z poptávky (jeden
