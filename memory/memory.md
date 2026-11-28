@@ -2109,8 +2109,7 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
 
 ## 3. Otevřené problémy
 
-- [ ] **KP19 Proces (R-162) — migrace 150 a nasazení:** kód na větvi `klient/treti-vlna`, migrace 150 neaplikovaná
-  nikde. Zbývá souhlas Kryštofa s migrací 150 na produkci a push, pak projít naživo: zpráva → „Chci tohle udělat"
+- [ ] **KP19 Proces (R-162) — projít naživo:** na produkci od 2026-11-28 i s migrací 150. Projít: zpráva → „Chci tohle udělat"
   → zvonek → Přijmout → Poslat ke kontrole → v prostoru Sedí; „Ještě upravit"; PDF „Co jsme si domluvili" · od 2026-11-28
 - [ ] **Klientský prostor 3. vlna (R-162) — KP18 projít naživo:** na produkci od 2026-11-28 (`c5adad1`, migrace 149
   přes Neon MCP, v evidenci). Zbývá: Profil › Kontakt pro klienty vyplnit a projít `/klient` na telefonu (Zavolat,
@@ -2663,7 +2662,9 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
   `lib/portal/overview.ts`, `scripts/portal-gdpr.mjs`, `lib/client-retention.ts`.
 - **db** Migrace 150 `portal_proces` (`portal.work_items`, `portal.work_item_events`, funkce klienta a admina,
   `portal_export_member_work_items`, `purge_work_items_retention`; politika a práva pro `admin_app`, když role
-  existuje), grant v `scripts/portal-grants.sql` (aplikována: ne, nikde). Odchylka od plánu: bez projekce z `public`.
+  existuje), grant v `scripts/portal-grants.sql`. **Aplikována na produkci** 2026-11-28 (Neon MCP v jedné transakci
+  na souhlas Kryštofa, s granty `portal_app`, v `public.schema_migrations` s otiskem; ověřeno 4 politiky, `portal_app`
+  čte a volá jen své funkce, `admin_app` zapisuje); testovací Neon ne. Odchylka od plánu: bez projekce z `public`.
 - **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/kp19-proces.test.ts` (20, PGlite: migrace dvakrát,
   stavy, práva, oddělení klientů, PDF s escapováním, export, retence), celá sada 2422 prošlo, `npm run build`.
   Vzhled seznamu (klient i admin) na dočasné stránce s vymyšlenými daty na 390 / 768 / 1280 / 1440 px (bez
