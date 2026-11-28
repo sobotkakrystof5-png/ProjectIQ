@@ -63,12 +63,14 @@ const newPassword = () => {
 
 async function main() {
   loadEnvLocal()
-  if (!process.env.DATABASE_URL) {
-    console.error('Chybí DATABASE_URL (.env.local nebo prostředí).')
+  // Vlastník tabulek: DATABASE_URL_OWNER, jinak DATABASE_URL (od SP05 je v produkci DATABASE_URL role admin_app).
+  const ownerUrl = process.env.DATABASE_URL_OWNER || process.env.DATABASE_URL
+  if (!ownerUrl) {
+    console.error('Chybí DATABASE_URL_OWNER i DATABASE_URL (.env.local nebo prostředí).')
     process.exit(1)
   }
   const rotate = process.argv.includes('--rotate')
-  const admin = neon(process.env.DATABASE_URL)
+  const admin = neon(ownerUrl)
 
   const [state] = await admin`
     SELECT
@@ -103,7 +105,7 @@ async function main() {
   console.log('✓ práva z scripts/ws-grants.sql nastavena')
 
   if (password) {
-    const url = new URL(process.env.DATABASE_URL)
+    const url = new URL(ownerUrl)
     url.username = 'ws_app'
     url.password = password
     writeEnvValue('DATABASE_URL_WS', url.toString())

@@ -228,13 +228,13 @@ describe('sql-guard', () => {
     const found = SCRIPT_FILES.flatMap(({ file, source }) =>
       source.split('\n').flatMap((line, i) => {
         if (!/\.query\(\s*`[^`]*\$\{/.test(line)) return []
-        if (/(ws|portal)-create-role\.js$/.test(file) && /PASSWORD '\$\{password\}'/.test(line)) return []
+        if (/(ws|portal|admin)-create-role\.js$/.test(file) && /PASSWORD '\$\{password\}'/.test(line)) return []
         return [`${file}:${i + 1}  ${line.trim()}`]
       }),
     )
     expect(found, found.join('\n')).toEqual([])
     // Heslo do DDL hlídá tvar přímo ve skriptu.
-    for (const name of ['ws-create-role.js', 'portal-create-role.js']) {
+    for (const name of ['ws-create-role.js', 'portal-create-role.js', 'admin-create-role.js']) {
       const source = SCRIPT_FILES.find((s) => s.file === `scripts/${name}`)?.source ?? ''
       expect(source, name).toMatch(/\[A-Za-z0-9_-\]\{43\}/)
     }

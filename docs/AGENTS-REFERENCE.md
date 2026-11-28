@@ -116,7 +116,7 @@ npm run build    # produkční build — musí projít před commitem větší z
 npm run build:check   # build při běžícím `next dev` (Next 16: dev má `.next/dev`, build ho nepřepíše)
 npm test         # vitest run
 npm run lint     # není nastavený (Next 16 `next lint` odstranil), kontrolu dělá tsc
-node scripts/apply-migration.js 063_project_notes_meeting_log.sql   # aplikace migrace na DATABASE_URL z .env.local
+node scripts/apply-migration.js 063_project_notes_meeting_log.sql   # aplikace migrace na DATABASE_URL_OWNER (jinak DATABASE_URL) z .env.local; s admin_app odmítne běžet
                                  # eviduje se v public.schema_migrations (soubor, čas, hash); už aplikovanou přeskočí
                                  # --dry jen vypíše, --znovu pustí i evidovanou, vždy vypíše host DB
 node scripts/apply-migration.js scripts/admin-base-schema.sql   # čistá DB: projects, client_messages, progress_updates (migrace 001+ je nezakládají)
@@ -135,7 +135,7 @@ Kompletní a komentovaný seznam je v **`.env.example`** — to je zdroj pravdy,
 
 | Skupina | Proměnné |
 |---------|----------|
-| DB + auth | `DATABASE_URL`, `NEXTAUTH_URL` (už jen záložní adresa pro odkazy), `NEXT_PUBLIC_APP_URL`, `ADMIN_EMAIL`, `ADMIN_USER_ID` (nepovinné, připne admina na id účtu, R-107), `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_AUTH_HOOK_SECRET` (R-105, R-107), `SUPABASE_SERVICE_ROLE_KEY` (jen server, přílohy chatu v bucketu `chat-prilohy`, KP15) |
+| DB + auth | `DATABASE_URL` (od SP05 role `admin_app` bez DDL a BYPASSRLS, DECISIONS #064; zakládá `scripts/admin-create-role.js`), `DATABASE_URL_OWNER` (vlastník tabulek jen pro migrace a tvorbu rolí, nikdy ve Vercelu), `NEXTAUTH_URL` (už jen záložní adresa pro odkazy), `NEXT_PUBLIC_APP_URL`, `ADMIN_EMAIL`, `ADMIN_USER_ID` (nepovinné, připne admina na id účtu, R-107), `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_AUTH_HOOK_SECRET` (R-105, R-107), `SUPABASE_SERVICE_ROLE_KEY` (jen server, přílohy chatu v bucketu `chat-prilohy`, KP15) |
 | Workspace DB | `DATABASE_URL_WS` (role `ws_app`, jen schéma `ws`, pod RLS — čte `lib/ws/db.ts`; zakládá `scripts/ws-create-role.js`) |
 | Workspace přihlášení | Stejné jako admin a klientský prostor: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_AUTH_HOOK_SECRET` (hook registrace), `SUPABASE_SERVICE_ROLE_KEY` (jen server: úklid přístupů po zrušení účtu), `PORTAL_INVITE_PEPPER` (HMAC pozvánek a povolení k registraci). Proměnné `CLERK_*` se od R-154 nepoužívají |
 | Workspace klíče webů | `WS_KEY_PEPPER` (min. 32 znaků, jen server) — pepř pro HMAC tajných klíčů napojení, hash klíčů rate limitu a (odvozeným klíčem) podpis odkazů v e-mailech. Bez něj tajné klíče nejde vytvořit ani ověřit (API 503) a e-maily s odkazy nevzniknou. Změna zneplatní klíče i odeslané odkazy |
@@ -155,7 +155,8 @@ Kompletní a komentovaný seznam je v **`.env.example`** — to je zdroj pravdy,
 Nejdůležitější s popisem:
 
 ```env
-DATABASE_URL=             # Neon connection string (pooled)
+DATABASE_URL=             # Neon connection string (pooled); od SP05 role admin_app (DECISIONS #064)
+DATABASE_URL_OWNER=       # jen lokálně: vlastník tabulek pro migrace a tvorbu rolí, nikdy ve Vercelu
 NEXTAUTH_SECRET=          # nepoužívá se od R-105 (přihlášení drží Supabase Auth); z Vercelu jde odebrat
 NEXTAUTH_URL=             # http://localhost:3000 (dev) / https://... (prod)
 ADMIN_EMAIL=              # e-mail pro přihlášení i pro notifikace o nových rezervacích
@@ -225,6 +226,7 @@ Next.js 16 App Router (Turbopack) · React 19 · TypeScript strict · Tailwind C
 | Co | Kde |
 |---|---|
 | Schéma `ws` — 42 tabulek | migrace `064_ws_zaklad` … `091_ws_skupinove_lekce` (přehled níže; na produkčním Neonu jsou aplikované 064–083 a 085–091; migrace 084 stále čeká. Migrace 080 a 087–091 byly aplikovány 2026-10-19 v tomto pořadí: 080 → 087 → 088 → 089 → 090 → 091) |
+| Role `admin_app` a její práva (admin, crony) | `scripts/admin-create-role.js` (`--env`, `--rotate`), `scripts/admin-grants.sql`: DML `public`/`portal`, v `ws` jen čtení + `product_news` + `INSERT audit_log`, politika `admin_app_vsechny_ucty` na každé tabulce s RLS. **Po migraci s novou tabulkou skript pustit znovu.** Postup na produkci `.claude/security/STATE.md` → Role databáze |
 | Role `ws_app` a její práva | `scripts/ws-create-role.js` (zakládá přes SQL, nikdy v Neon konzoli — `neon_superuser` má BYPASSRLS), `scripts/ws-grants.sql`, postup `docs/workspace/SETUP.md` |
 | Přístup do DB | `lib/ws/db.ts`: `wsDb(ctx)` (tag + `.batch()`), každé volání = transakce `set_config('app.account_id')` + dotazy přes Neon HTTP; `wsSystem` jen pro `SECURITY DEFINER` funkce a systémové tabulky; `q` pro sestavení dotazu do dávky; `isOverlapError` (23P01), `isUniqueViolation` (23505). Neon HTTP volá `fetch` s `cache: 'no-store'` — jinak by odpovědi DB skončily v data cache Nextu |
 | Kontext | `lib/ws/context.ts`: `requireWorkspace()` (účet a role z `ws.members` přes `ws.member_account`, R-154), `requireBusiness(ctx, slug)` (cizí = 404), `requireRole`/`hasRole`; přihlášení přes Supabase `getClaims()`, testy si identitu podstrčí `setWsAuthProvider` |
@@ -297,7 +299,7 @@ Pravidla schématu:
 | Co | Kde |
 |---|---|
 | Stránky (vzhled adminu, Supabase Auth) | `/dashboard/klienti` (přehled účtů: obor, byznysy, stav předplatného, poslední aktivita, poptávky 30 dní, napojený web), `/dashboard/klienti/[id]` (detail účtu, klíče a prompt, pozvánka znovu, omezená historie auditu), `/dashboard/novinky` (editor s náhledem v aplikaci a e-mailu, seznam). Vykreslení v `clients-view.tsx`, `[id]/detail-view.tsx`, akce `actions.ts` |
-| Přístup do DB | `lib/ws/admin/db.ts`: `adminDb` přes `DATABASE_URL` (vlastník tabulek, mimo RLS), `server-only`, v testech `setAdminDriverForTests`. Jen z `lib/ws/admin/*` |
+| Přístup do DB | `lib/ws/admin/db.ts`: `adminDb` přes `DATABASE_URL` (role `admin_app`: v `ws` jen čtení přes všechny účty politikou `admin_app_vsechny_ucty`, zápis jen `product_news` a `audit_log`; do SP05 na produkci vlastník tabulek), `server-only`, v testech `setAdminDriverForTests`. Jen z `lib/ws/admin/*` |
 | Kdo smí | `lib/ws/admin/auth.ts`: `getAdmin()` = admin session ze Supabase Auth (`getAdminSession` z `lib/auth.ts`, R-105); každá server action ho volá první (testy `setAdminAuthForTests`). Audit `actor = 'admin'` |
 | Přehled a detail | `lib/ws/admin/clients.ts`: `listClients`, `getClientDetail`, `getClientBusiness`, `auditAdmin`. Poslední aktivita = nejnovější změna poptávek, termínů, zakázek, zákazníků a faktur; jejich osobní/finanční obsah ani poznámky a podrobnosti auditu admin nečte. Zůstávají souhrny účtu, byznysů, předplatného a členů týmu. |
 | Pozvat klienta | `lib/ws/admin/invite.ts`: `createAccountWithBusiness({ owner: null })` → `ws.account_invites` (kód `zw_…` jen v e-mailu z krystof@vizeon.cz, v DB HMAC) → `/w/pozvanka/<kód>`. Vlastník se zapíše `ws.redeem_account_invite` (shodný e-mail). Klient pak projde Checkoutem (R-038). Detail klienta ukazuje stav poslední pozvánky (R-154) |
@@ -690,7 +692,7 @@ Nejsou to stylové preference — porušení = skutečná zranitelnost v aplikac
 
 **Cizí text do HTML jen přes `lib/security/html.ts`** (`escapeHtml`, `safeHttpUrl`, `linkifyHtml`, `jsonForScript`) — nikdy vlastní kopie `escapeHtml`, `href` z databáze nebo cizího zdroje bez `safeHttpUrl`; hlídá to `lib/security/__tests__/xss-guard.test.ts` (#050). **Ochrana proti zahlcení má vrstvy** (Vercel WAF → brána v `proxy.ts` → předbrána limiterů → limity vstupů; Chromium jen přes semafor v `renderPdf`; tělo nahrávek a formulářů přes `readFormDataLimited`) — popis a návrh pravidel WAF v `STATE.md` → „Ochrana proti XSS a DDoS". **SQL jen parametrizovaně** (#062): hodnota jde do databáze jako parametr (tagovaná šablona nebo `$n` + `params`), do textu dotazu jen kód — konstanty, sloupce z whitelistu (`parseTableParams`, `pickAllowed`), `$n`; vzor pro `LIKE` jen přes `likeContains()` z `lib/security/sql.ts`. Nové `${…}` ve spouštěném dotazu hlídá `lib/security/__tests__/sql-guard.test.ts` (projde konstanta, jinak řádek v `REVIEWED` s důvodem). **Cizí text pro jazykový model jen přes `lib/ai/untrusted.ts`** (#062): hodnotu před vložením do rámce vyčistit `stripMarkers`/`cleanForPrompt` (neviditelné znaky pryč, každá značka `<x>` → `‹x›`), nový rámec přes `frame()`, systémový prompt jen ze serveru; když text může napsat někdo cizí a výstup se provádí, vyhodnoť `injectionSignals` a nic nespouštěj samo. Zadání pro Claude Code z textu klienta skládá jen `buildClaudeCodePrompt` (pevná pravidla, varování, bez skrytých znaků). Hlídá `lib/security/__tests__/prompt-guard.test.ts`. **Nikdy nevykresluj nedůvěryhodný vstup jako HTML.** Žádné `innerHTML` ani `dangerouslySetInnerHTML` na čemkoli od uživatele, z URL nebo z API (poptávky, poznámky, jména zákazníků, vlastní kolonky). Když HTML být musí, nejdřív DOMPurify.
 
-**Nikdy nečti ani nezapisuj data jiného účtu.** Každý dotaz do `ws` přes `requireWorkspace()` a `account_id = ctx.accountId` (B3); `account_id` nikdy z formuláře ani URL. RLS je druhá pojistka, nikdy se nevypíná a nikdy `USING (true)`.
+**Nikdy nečti ani nezapisuj data jiného účtu.** Každý dotaz do `ws` přes `requireWorkspace()` a `account_id = ctx.accountId` (B3); `account_id` nikdy z formuláře ani URL. RLS je druhá pojistka, nikdy se nevypíná a nikdy `USING (true)` — jediná výjimka je politika jen `TO admin_app` (DECISIONS #064).
 
 **Nikdy nepřidávej skript třetí strany bez zeptání.** Běží s plnými právy na stránce a vidí formulář, do kterého zákazník píše. Když zůstane, potřebuje záznam v `CSP-LOG.md` (a SRI hash, pokud se načítá staticky).
 

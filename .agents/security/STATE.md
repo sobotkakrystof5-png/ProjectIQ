@@ -172,28 +172,64 @@ Co se opravilo 2026-11-20 (nález = konkrétní díra, ne teoretická): `lib/ema
 
 **IP klienta** (`lib/security/client-ip.ts`): `x-vercel-forwarded-for` → `x-forwarded-for` → `x-real-ip`, hodnota se ověří jako IP (`unknown`, když není); na Vercelu hlavičky nastavuje platforma a klientovy zahazuje. Brána a předbrány bez IP nikoho nezamykají (jinak by první robot zamkl všechny).
 
-**Návrh pravidel pro Vercel WAF** (nic z toho není zapnuté; MCP integrace dostává pro firewall 404, takže je nastaví Kryštof z dashboardu nebo CLI — `vercel pricing firewall` ukáže, co Hobby dovoluje; počet pravidel a rate limit pravidel na Hobby **neověřeno**). Pravidla vytvářet nejdřív v režimu `log` (`--rate-limit-action log`), po týdnu bez falešných zásahů přepnout na `deny`/`challenge`:
+**Pravidla pro Vercel WAF na Hobby** (připravená 2026-11-28 v SP05, **nic není zapnuté**; pouští Kryštof, krok K9). Ověřené limity Hobby (docs Vercelu, 2026-11-28): **3 vlastní pravidla na projekt, z toho 1 s limitem**, limit jen `fixed_window`, okno 10 s–10 min, klíč IP nebo JA4, 1 milion započítaných požadavků v ceně, akce `log`/`deny`/`challenge`/`bypass`/`redirect` jsou na všech tarifech, IP blokace 10, **IP bypass 0** a **trvalé akce (`--duration`) jen Pro/Enterprise**. `vercel firewall overview` na Hobby padá (402 kvůli IP bypass), stav ukáže `vercel firewall rules list` a `vercel firewall diff`. Celý web strop mít nemůže (jediné pravidlo s limitem jde na API a přihlášení), zbytek drží systémová ochrana Vercelu a brána aplikace (vrstva 2).
+
+Pořadí je důležité: pravidla se vyhodnocují v pořadí přidání a `bypass` přeskočí ostatní vlastní pravidla. Všechno nejdřív `log`, po týdnu bez falešných zásahů (SPD) přepnout pravidlo 2 na `--rate-limit-action deny` a 3 na `--action deny` (`vercel firewall rules edit … `).
 
 ```bash
-# 1) veřejné API — strop na IP (aplikace má vlastní 10/min na endpoint)
-vercel firewall rules add "Veřejné API – strop" \
-  --condition '{"type":"path","op":"pre","value":"/api/public"}' \
-  --action rate_limit --rate-limit-window 60 --rate-limit-requests 120 --rate-limit-keys ip --rate-limit-action deny --yes
-# 2) přihlášení a registrace
-vercel firewall rules add "Přihlášení – strop" \
+# 1) Volání serverů (Stripe, Resend, cron z pg_cron, hook Supabase) — nikdy nezastavit.
+vercel firewall rules add "Servery – bez omezení" \
+  --condition '{"type":"path","op":"pre","value":"/api/stripe/webhook"}' --or \
+  --condition '{"type":"path","op":"pre","value":"/api/resend/"}' --or \
+  --condition '{"type":"path","op":"pre","value":"/api/cron/"}' --or \
+  --condition '{"type":"path","op":"pre","value":"/api/auth/supabase-hook"}' \
+  --action bypass --description "Webhooky a crony z jiných serverů, bez limitu" --yes
+# 2) Jediné pravidlo s limitem: API pro jiné servery, Workspace, klientský prostor a přihlášení.
+#    300 za 60 s na IP (brána aplikace pustí 120 API za 10 s; Growth OS, Voice a n8n volají z pár IP).
+vercel firewall rules add "API a přihlášení – strop" \
+  --condition '{"type":"path","op":"pre","value":"/api/public"}' --or \
+  --condition '{"type":"path","op":"pre","value":"/api/ws"}' --or \
+  --condition '{"type":"path","op":"pre","value":"/api/klient"}' --or \
   --condition '{"type":"path","op":"pre","value":"/login"}' --or \
   --condition '{"type":"path","op":"pre","value":"/w/prihlaseni"}' --or \
   --condition '{"type":"path","op":"pre","value":"/w/registrace"}' --or \
   --condition '{"type":"path","op":"pre","value":"/klient/prihlaseni"}' \
-  --action rate_limit --rate-limit-window 60 --rate-limit-requests 60 --rate-limit-keys ip --rate-limit-action deny --yes
-# 3) celý web — velkorysý strop (započítává i soubory z /_next/static, proto vysoko)
-vercel firewall rules add "Celý web – strop" \
-  --condition '{"type":"path","op":"pre","value":"/"}' \
-  --action rate_limit --rate-limit-window 60 --rate-limit-requests 1200 --rate-limit-keys ip --rate-limit-action challenge --yes
-vercel firewall publish
+  --action rate_limit --rate-limit-window 60 --rate-limit-requests 300 --rate-limit-keys ip \
+  --rate-limit-algo fixed_window --rate-limit-action log --description "Strop na IP, zatím jen záznam" --yes
+# 3) Skenery zranitelností (aplikace nemá PHP ani WordPress) — zatím jen záznam.
+vercel firewall rules add "Skenery" \
+  --condition '{"type":"path","op":"pre","value":"/wp-"}' --or \
+  --condition '{"type":"path","op":"suf","value":".php"}' --or \
+  --condition '{"type":"path","op":"pre","value":"/.env"}' --or \
+  --condition '{"type":"path","op":"pre","value":"/.git"}' \
+  --action log --description "WordPress, PHP, .env, .git" --yes
+vercel firewall diff      # zkontrolovat koncept
+vercel firewall publish   # zapnout
 ```
 
+Po zapnutí ověřit (agent v SPD nebo SP05): Stripe → webhook → Send test webhook vrací 200, podepsaná zkušební událost na `/api/resend/webhook` 200, spouštěč připomínek v Supabase dál 200 každou minutu, `POST /api/public/vizeon-leads` bez klíče dál **401** (ne 403 od firewallu), přihlášení do adminu projde. Návrat: `vercel firewall rules disable "<název>"` + `publish`, nebo `vercel firewall discard` před zveřejněním.
+
 **Při probíhajícím útoku** (`vercel firewall overview` ukáže provoz a zásahy): (1) zapnout `vercel firewall attack-mode enable --duration 1h` — **pozor, výzva zastaví i volání bez prohlížeče** (webhooky Stripe/Clerk/Resend, poptávky z webů klientů a z vizeon.cz, Growth OS, cron); jestli je Vercel propustí, jsem **neověřil**, takže po zapnutí hned zkontrolovat doručení webhooků a případně přidat `bypass` pravidlo pro `/api/stripe/webhook`, `/api/clerk/webhook`, `/api/resend/webhook`, `/api/resend/vizeon`, `/api/cron`; (2) jednotlivou IP zablokovat `vercel firewall ip-blocks block <ip>`; (3) když brána aplikace škodí legitimním lidem, vypnout `FRONT_GATE=off` ve Vercelu (účinné po dalším nasazení); (4) nepouštět `web-security-audit` v cyklu (po patnácti dotazech Vercel vrací challenge); (5) po útoku zapsat do `AUDIT-LOG.md`.
+
+## Role databáze (2026-11-28, SP05, DECISIONS #064)
+
+| Role | Kdo ji používá | Proměnná | Smí | Nesmí |
+|---|---|---|---|---|
+| `neondb_owner` (vlastník) | jen migrace a tvorba rolí, lokálně nebo Neon MCP | `DATABASE_URL_OWNER` (nikdy ve Vercelu, jakmile aplikace přejde na `admin_app`) | vše, BYPASSRLS | — |
+| `admin_app` | admin konzole, crony, hook registrace | `DATABASE_URL` | DML `public` a `portal`, v `ws` jen čtení + `product_news` + `INSERT audit_log`, sekvence, `EXECUTE` funkcí; přes všechny účty díky politice `admin_app_vsechny_ucty` (jen pro tuhle roli) | DDL, `TRUNCATE`, vypnout RLS, BYPASSRLS, měnit data klientů `ws` |
+| `ws_app` | Workspace | `DATABASE_URL_WS` | `ws` pod RLS účtu | `public` |
+| `portal_app` | klientský prostor | `DATABASE_URL_PORTAL` | `portal` pod RLS klienta | `public` |
+
+**Stav:** `admin_app` existuje na **testovacím Neonu** (2026-11-28, skript prošel dvakrát, kontrola: bez BYPASSRLS, nic nevlastní, bez CREATE, vidí 2/2 účty a 5/5 klientů). Admin lokálně proti testu s `admin_app`: 38 adres (28 obrazovek a 10 detailů zakázky, faktury, kontaktu a klienta), PDF faktury, vystavení a storno faktury, 7 cronů, zápisy do `public`/`portal`/`product_news` — žádné `42501` (padá jen to, kde testovací Neon nemá migrace 141, 142 a 145). **Na produkci zatím ne.**
+
+**Postup na produkci (se souhlasem Kryštofa):**
+1. Lokálně do `.env.production.local` (mimo git): `DATABASE_URL_OWNER=` připojení `neondb_owner` produkčního projektu Projectiq (konzole Neonu → Connect, pooled).
+2. `node scripts/admin-create-role.js --env .env.production.local` — založí roli, pustí práva, zapíše `DATABASE_URL_ADMIN` do toho souboru a ověří roli (hodnota se nevypisuje).
+3. Zapsat ID aktuálního nasazení (návrat). Ve Vercelu Production přepsat `DATABASE_URL` hodnotou `DATABASE_URL_ADMIN` (Kryštof, `vercel env rm DATABASE_URL production` + `vercel env add DATABASE_URL production`, nebo dashboard). Preview zůstává na testovacím Neonu (tam stejným postupem s `--env` na testovací připojení, až bude chtít).
+4. Nové nasazení (Redeploy) a regresní kontrola: `/login`, `/dashboard`, `/dashboard/finance`, `/dashboard/klienti`, `/p/<token>`, ruční spuštění cronu `send-reminders` a `client-retention`, runtime logy bez `permission denied` / `42501`.
+5. Od té chvíle migrace na produkci jen s `DATABASE_URL_OWNER` (běhoun s `admin_app` odmítne běžet) nebo Neon MCP a **po každé migraci s novou tabulkou** znovu `node scripts/admin-create-role.js --env .env.production.local` (doplní politiku a práva; bez toho je tabulka pro admin prázdná nebo hlásí `42501`).
+
+**Návrat:** ve Vercelu vrátit `DATABASE_URL` na připojení `neondb_owner` a nasadit (nebo Instant Rollback na zapsané nasazení). Roli lze nechat; úplné odstranění `DROP OWNED BY admin_app; DROP ROLE admin_app;` (vlastníkem).
 
 ## Ochrana proti SQL injection a prompt injection (2026-11-28, DECISIONS #062)
 
@@ -229,11 +265,11 @@ Model nemá nástroje: asistent vrací plán a ten prochází whitelistem execut
 
 | Položka | Proč | Kdo | Kdy |
 |---|---|---|---|
-| **Samostatná role pro admin bez DDL a BYPASSRLS** | admin čte i píše rolí vlastníka tabulek; kdyby se do adminu dostala SQL injection, mohla by mazat tabulky i obejít RLS klientů. Návrh: role `admin_app` s `SELECT/INSERT/UPDATE/DELETE` na `public`, `EXECUTE` na funkce, bez DDL; vlastník jen pro migrace (DECISIONS #062 (b)) | Kryštof (rozhodnutí) + Claude | před prvním placeným klientem |
+| **Role `admin_app` na produkci** (D-S6, DECISIONS #064) | skript, práva a test jsou hotové a ověřené na testovacím Neonu 2026-11-28; na produkci chybí založení role a výměna `DATABASE_URL` ve Vercelu (postup v sekci Role databáze). Do té doby admin běží vlastníkem s BYPASSRLS | Kryštof (souhlas, Vercel) + Claude | před pilotem |
 | ~~Vstup do Workspace je veřejně dosažitelný na dev Clerku~~ **v kódu vyřešeno 2026-11-27 (R-154, DECISIONS #059): registrace zavřená, Clerk pryč; platí až po nasazení** | **potvrzeno zvenku 2026-11-14:** `/w/registrace` vrací 200 a načítá `ultimate-chimp-4657.clerk.accounts.dev`; landing na ni vede tlačítkem (`components/marketing/content.ts` → `signUp`). Cizí člověk si založí účet, který přepnutí na produkční Clerk nepřežije, a projde „platbou" v sandboxu. Buď vstup schovat, dokud nebude Clerk i Stripe v produkčním režimu, nebo to vědomě nechat | Kryštof (rozhodnutí) | hned |
 | **SPF na apexu a `rua` v DMARC** | nejvážnější otevřená věc z auditu 2026-11-14: apex nemá SPF a DMARC je `p=none` bez reportů, přitom Workspace odesílá z adresy na apexu a doména má MX. Podvrhnout e-mail jménem `@zakaziq.cz` jde a nikdo se o tom nedozví. Hodnoty a cíle v sekci DNS | Kryštof (WEDOS) | hned |
 | **CAA a DNSSEC na apexu** | ověřeno autoritativně 2026-11-14: ani jedno. Bez CAA smí certifikát pro doménu vydat kdokoli | Kryštof (WEDOS) | před spuštěním |
-| **Vercel WAF pravidla** (strop na IP pro `/api/public`, přihlášení a celý web; Attack Challenge pohotovostně) | jediná vrstva, která zastaví záplavu dřív, než se spustí funkce; aplikace to nenahradí (sekce Ochrana proti XSS a DDoS). Návrh příkazů je tam. Vercel MCP pro firewall vrací 404 — buď znovu přihlásit integraci, nebo pustit příkazy z CLI. Začít v režimu `log` | Kryštof | před spuštěním |
+| **Vercel WAF pravidla** (3 pravidla pro Hobby: bypass pro webhooky a crony, strop na IP pro API a přihlášení, skenery; Attack Challenge pohotovostně) | jediná vrstva, která zastaví záplavu dřív, než se spustí funkce; aplikace to nenahradí. Přesné příkazy pro Hobby připravené 2026-11-28 (sekce Ochrana proti XSS a DDoS), zatím nic nezapnuté. Začít v režimu `log`, po týdnu `deny` | Kryštof (K9) | před pilotem |
 | Hlášení porušení CSP | politika je od S19 **vynucená** pro všechny cesty, ale bez `report-to`/`report-uri`. Porušení v produkci tedy nikdo nevidí — projeví se rozbitou obrazovkou u uživatele, ne záznamem. Potřebuje routu s limitem a řádek v CSP-LOG; přirozeně to patří k monitoringu chyb níž | Kryštof (rozhodnutí) + Claude | před spuštěním |
 | `DATABASE_URL_WS` do Vercelu (Production + Preview) | migrace `ws` i role `ws_app` jsou na Neonu od 2026-10-09 (ověřeno: bez BYPASSRLS, do `public` nevidí); bez proměnné ve Vercelu Workspace v produkci nemá DB. Roli jen přes `scripts/ws-create-role.js`, nikdy v konzoli | Kryštof | před nasazením `/w` |
 | ~~Clerk produkční instance~~ — nepotřeba, Workspace na Supabase (R-154). Po nasazení smazat aplikaci v Clerku, `CLERK_*` z Vercelu a 5 CNAME Clerku u WEDOS | — | Kryštof | po nasazení R-154 |
@@ -255,7 +291,6 @@ Model nemá nástroje: asistent vrací plán a ten prochází whitelistem execut
 | Prázdná kopie schématu adminu v Supabase | projekt `zakaziq` nese 56 tabulek staršího schématu s 0 řádky (ověřeno počítáním). Svádí k domněnce, že se někde čte odsud; pokus o odstranění byl 2026-11-15 zamítnut | Kryštof (rozhodnutí) | kdykoli |
 | `NEXT_PUBLIC_APP_URL` v Production = `https://www.zakaziq.cz` při nasazení Workspace | odkazy v e-mailech (pozvánka, kód, nové heslo) se skládají odtud | Kryštof | při nasazení `/w` |
 | Monitoring chyb (Sentry nebo Vercel Observability) | o chybě po spuštění se jinak nikdo nedozví; Sentry potřebuje záznam v CSP-LOG (`connect-src`); výpadek 2026-11-04 (AUDIT-LOG) se zjistil jen ze screenshotu | Kryštof (rozhodnutí) | před spuštěním |
-| Samostatná DB role pro běh adminu (bez DDL), `neondb_owner` jen na migrace | dnes admin běží rolí vlastníka s BYPASSRLS | Kryštof + Claude | po spuštění |
 | ~~Živý audit produkce~~ ✅ | 2026-11-14 proběhl celý `web-security-audit` i `web-security-review`: 30 prošlo / 3 varování / 0 chyb, nálezy a opravy v AUDIT-LOG. **Audit nepouštět v cyklu** — po patnácti dotazech na citlivé cesty začne Vercel vracet challenge 403 a druhý běh vypadá falešně mnohem hůř | Claude | hotovo |
 | Chrome/Safari průchod vynucené CSP | Preview build READY; Chrome načetl landing page, ale konzole hlásí chybu konfigurace NextAuth; přihlášení Workspace i Safari čekají na ruční ověření | po doplnění Preview env |
 | Migrace 092–096 na produkci a role `portal_app` (`scripts/portal-create-role.js`), `DATABASE_URL_PORTAL`, `PORTAL_INVITE_PEPPER`, `AGENT_KEY_PEPPER` do Vercelu | bez nich nejde vytvořit klíč projektu ani pozvánku a `/klient` nemá DB; roli jen skriptem, nikdy v konzoli (konzolové role obcházejí RLS) | Kryštof | před nasazením klientského prostoru |
@@ -270,7 +305,7 @@ Model nemá nástroje: asistent vrací plán a ten prochází whitelistem execut
 - Výjimky `/r/*`, `/embed/*`, `/api/public/v1/*` z `X-Frame-Options`/CORP — jinak nepůjde vložit objednávka ani widget na weby klientů.
 - `object-src`/`frame-src 'self'` jen na `/dashboard/faktury/*` — nerozšiřovat na celý admin.
 - Pořadí v `proxy.ts`: brána → `/klient` a `/w` (obnova session Supabase) → admin auth → CSP. Admin přihlášení se nesmí změnit.
-- Workspace nikdy přes `DATABASE_URL` (admin role obchází RLS) — jen `DATABASE_URL_WS` / `lib/ws/db.ts`. RLS na `ws` se nevypíná a politika nikdy `USING (true)`.
+- Workspace nikdy přes `DATABASE_URL` (admin role obchází RLS) — jen `DATABASE_URL_WS` / `lib/ws/db.ts`. RLS na `ws` se nevypíná a politika nikdy `USING (true)` — jediná výjimka je `admin_app_vsechny_ucty` jen `TO admin_app` (DECISIONS #064).
 - Kontrola klíče **před** čtením těla ve veřejných API — jinak neověřený požadavek načte tělo do paměti funkce.
 - `publicToken()` před každým dotazem na `public_token`/`survey_token` — bez něj je nesmyslný token 500, ne 404.
 - `lib/security/html.ts` je jediné místo pro escapování HTML a ověření odkazů. Nová kopie `escapeHtml`, `dangerouslySetInnerHTML`, `innerHTML` ani `srcDoc` bez `sandbox=""` neprojde testem `xss-guard.test.ts` — výjimka je nové rozhodnutí v DECISIONS, ne úprava seznamu v testu (#050).
