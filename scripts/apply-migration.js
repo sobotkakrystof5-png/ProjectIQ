@@ -7,9 +7,12 @@
 // Přepínače:
 //   --dry     příkazy se jen vypíšou, nic se neprovede (ani evidence)
 //   --znovu   aplikuje i migraci, která už je v evidenci
-//   --env <soubor>  vezme DATABASE_URL odjinud než z .env.local; produkční
-//                   připojení se stahuje z Vercelu:
-//                   vercel env pull .env.production.local --environment=production
+//   --env <soubor>  vezme připojení odjinud než z .env.local
+//
+// Připojení: DATABASE_URL_OWNER (vlastník tabulek), a když chybí, DATABASE_URL.
+// Od SP05 je DATABASE_URL v produkci role admin_app bez DDL (DECISIONS #064),
+// takže migrace na produkci jdou přes DATABASE_URL_OWNER (připojení neondb_owner
+// z konzole Neonu, jen lokálně, nikdy ve Vercelu) nebo přes Neon MCP.
 //
 // Evidence: tabulka public.schema_migrations (soubor, čas, hash, počet
 // příkazů). Běhoun ji sám založí a už aplikovanou migraci se stejným
@@ -95,8 +98,9 @@ const EVIDENCE = `CREATE TABLE IF NOT EXISTS public.schema_migrations (
 async function main() {
   const envArg = process.argv.indexOf('--env')
   loadEnvLocal(envArg === -1 ? null : process.argv[envArg + 1])
-  if (!process.env.DATABASE_URL) {
-    console.error('Chybí DATABASE_URL (.env.local nebo prostředí).')
+  const url = process.env.DATABASE_URL_OWNER || process.env.DATABASE_URL
+  if (!url) {
+    console.error('Chybí DATABASE_URL_OWNER i DATABASE_URL (.env.local nebo prostředí).')
     process.exit(1)
   }
 
@@ -110,10 +114,15 @@ async function main() {
     process.exit(1)
   }
 
-  const sql = neon(process.env.DATABASE_URL)
+  const sql = neon(url)
   // Host se vypisuje vždy — ať je na první pohled vidět, do které databáze se píše.
   let host = '(neznámý host)'
-  try { host = new URL(process.env.DATABASE_URL).host } catch {}
+  let user = ''
+  try { const u = new URL(url); host = u.host; user = u.username } catch {}
+  if (user === 'admin_app') {
+    console.error('DATABASE_URL je role admin_app, ta migrace pouštět nesmí. Nastavte DATABASE_URL_OWNER (vlastník tabulek).')
+    process.exit(1)
+  }
   console.log(`Databáze: ${host}${dry ? '  (--dry, nic se nezapíše)' : ''}\n`)
 
   let applied = 0
