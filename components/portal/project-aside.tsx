@@ -10,6 +10,7 @@ import { consultationWhen } from '@/lib/consultations/rules'
 import type { WebLeadStats } from '@/lib/client-web/stats'
 import { WebLeadsChart } from '@/components/client-web/web-leads-chart'
 import { cn, formatDate } from '@/lib/utils'
+import { safeHttpUrl } from '@/lib/security/html'
 
 /**
  * Panel „O zakázce" vedle chatu (KP15, KP16, R-123): etapy jako osa
@@ -46,6 +47,8 @@ export function ProjectAside({
   const tasks = openTasks(phases)
   const toPay = invoices.filter((i) => i.state === 'open' || i.state === 'overdue')
   const next = consultations[0] ?? null
+  // Odkaz z databáze jen http(s), stejně jako v detailu zakázky (R-138).
+  const liveUrl = safeHttpUrl(project.projectUrl)
 
   return (
     <div className="space-y-6 p-5 text-sm">
@@ -188,8 +191,8 @@ export function ProjectAside({
         <Link href={`/klient/projekt/${project.id}`} className="inline-flex min-h-11 items-center font-medium text-ink hover:underline">
           Detail zakázky
         </Link>
-        {project.projectUrl && (
-          <a href={project.projectUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-ink hover:underline">
+        {liveUrl && (
+          <a href={liveUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-ink hover:underline">
             <ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />
             Otevřít živou verzi
           </a>

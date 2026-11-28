@@ -7,9 +7,9 @@ import { consultationWhen } from '@/lib/consultations/rules'
 import { cn, formatDate } from '@/lib/utils'
 
 /**
- * Přehled klienta (KP16, R-123). Nahoře jedna věc: co od klienta teď
- * potřebujeme, nebo klidná věta, že nic. Pod tím karta každé zakázky —
- * etapa s termínem, peníze, konzultace a poslední zpráva o práci.
+ * Přehled klienta (KP16, R-123; od KP18 část nového Přehledu): karta
+ * „Na tahu jste vy" s tím, co od klienta teď potřebujeme, a karta zakázky,
+ * která od KP18 zůstala pro hotové zakázky.
  */
 
 const ITEM_FORMS = ['věc', 'věci', 'věcí'] as const
@@ -91,19 +91,13 @@ function WaitingRow({ item }: { item: WaitingItem }) {
 }
 
 export function WaitingCard({ items }: { items: WaitingItem[] }) {
-  if (items.length === 0) {
-    return (
-      <section aria-labelledby="ceka-na-vas" className="rounded-box border border-navy-100 bg-surface p-5">
-        <h2 id="ceka-na-vas" className="text-lg font-semibold text-ink">Teď od vás nic nepotřebujeme.</h2>
-        <p className="mt-1 text-sm text-quiet">Až budeme něco potřebovat, uvidíte to tady a přijde vám e-mail.</p>
-      </section>
-    )
-  }
+  // Bez úkolů karta není: co se děje, říká stavový řádek nahoře (KP18).
+  if (items.length === 0) return null
   const shown = items.slice(0, SHOWN)
   const rest = items.length - shown.length
   return (
     <section aria-labelledby="ceka-na-vas" className="rounded-box border border-signal-line bg-signal-bg p-5">
-      <h2 id="ceka-na-vas" className="text-lg font-semibold text-ink">Čeká na vás {countLabel(items.length, ITEM_FORMS)}</h2>
+      <h2 id="ceka-na-vas" className="text-lg font-semibold text-ink">Na tahu jste vy</h2>
       <ul className="mt-4 divide-y divide-signal-line">
         {shown.map((item) => (
           <WaitingRow key={`${item.kind}-${'taskId' in item ? item.taskId : 'messageId' in item ? item.messageId : 'invoice' in item ? item.invoice.id : item.projectId}`} item={item} />

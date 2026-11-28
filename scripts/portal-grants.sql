@@ -64,3 +64,7 @@ GRANT EXECUTE ON FUNCTION portal.web_lead_months(uuid) TO portal_app;
 -- Člen jen s e-mailem z pozvánky (migrace 146, R-161). Stará varianta
 -- member_lookup(text) výš zůstává pro kód nasazený před migrací.
 GRANT EXECUTE ON FUNCTION portal.member_lookup(text, text) TO portal_app;
+
+-- Kontakt na Kryštofa (migrace 149, KP18). Jeden řádek, jen čtení a jen
+-- s nastaveným klientem (RLS); zapisuje ho trigger z admin_settings.
+GRANT SELECT ON portal.studio TO portal_app;

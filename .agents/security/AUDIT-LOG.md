@@ -27,6 +27,13 @@ Zůstává: co zůstává a proč
 - **Nasazení:** `ws/spusteni` → `main` `b9d3c75`, `dpl_Ff2Y…` (návrat `dpl_6C8Rz…`). Veřejně `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni`, `/podminky` 200, admin 307, cron bez klíče 401, CSP s `report-uri` a `report-to` + `Reporting-Endpoints`, `/api/public/csp-report` na neplatné tělo 400; 40 min bez běhových chyb.
 - **Role `admin_app` na produkci** založená skriptem (připojení vlastníka přes `neonctl` rovnou do ignorovaného souboru, nikde nevypsané); aplikace na ni zatím nepřepnutá.
 
+## 2026-11-28 — review: klientský prostor KP18, kontakt pro klienty a nový Přehled (R-162)
+Spouštěč: před commitem (`web-security-review`)
+Rozsah: migrace 150 (`admin_settings.client_contact`, `portal.studio`, trigger `portal.sync_studio`), akce `saveClientContactAction`, formulář v Profilu, čtení v `/klient` (`lib/portal/studio.ts`), nový Přehled a Kalendář (`lib/portal/dashboard.ts`, `components/portal/dashboard.tsx`), `?zakazka=` na Přehledu, odkaz na živou verzi v panelu O zakázce.
+Výsledek: 0 chyb. Vstup jen přes Zod na serveru (`clientContactInputSchema`: jméno ≤ 80, telefon přes `normalizePhone`, e-mail bez znaků, které by `mailto:` vyložil jako parametr, hodiny `HH:MM`, den 1–7 jednou, konec po začátku) a `requireAuth`. Odkazy `tel:`, `wa.me` a `mailto:` jen z `lib/contacts/href.ts`. `portal.studio` čte `portal_app` jen s nastaveným klientem, zapsat nesmí (test). Trigger `SECURITY DEFINER` s pevným `search_path`, `REVOKE ALL FROM PUBLIC`. `?zakazka=` jen UUID a jen zakázka toho klienta. CSP beze změny, žádná nová env ani závislost.
+Opraveno: panel O zakázce vkládal `projects.project_url` do `href` bez `safeHttpUrl` (detail zakázky ho už měl) — teď jen http(s).
+Zůstává: kontakt pro klienty vidí každý přihlášený člen kteréhokoli klienta (záměr, DECISIONS #065).
+
 ## 2026-11-28 — review: navrhovač nabídek, nová nabídka a ukázka webu (R-160)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: větev `admin/nabidky-tok` — `POST /api/public/nabidky/ukazka`, `lib/admin/offers/demo.ts` (žádost do Growth OS, zápis výsledku, údržba), `lib/admin/offers/new-firm.ts` a `startOfferForFirmAction`, šablona `ukazka` v `app/lead-mail-actions.ts`, `components/admin/offers/send-panel.tsx`, migrace 145

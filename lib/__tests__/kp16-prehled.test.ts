@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { preparePortalStudio } from '@/lib/__tests__/helpers/portal-studio'
 import { preparePortalMoneyTables } from '@/lib/__tests__/helpers/portal-money-tables'
 import { prepareConsultationTables } from '@/lib/__tests__/helpers/consultation-tables'
 import { setAdminDbForTests } from '@/lib/admin/db'
@@ -131,6 +132,7 @@ beforeAll(async () => {
     await db.exec(read('migrations', '146_portal_prihlaseni_emailem.sql'))
   }
   await db.exec('CREATE ROLE portal_app NOLOGIN')
+  await preparePortalStudio(db)
   for (const stmt of read('scripts', 'portal-grants.sql')
     .split('\n').filter((l) => !l.trim().startsWith('--')).join('\n').split(';').map((s) => s.trim()).filter(Boolean)) {
     await db.exec(stmt)

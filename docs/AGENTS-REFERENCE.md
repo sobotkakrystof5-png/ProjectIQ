@@ -355,6 +355,22 @@ Přehled. Hodnocení hotové zakázky = dotazník R-119 (`components/portal/surv
 nejvýš 1× za 24 h na zakázku (`portal_phase_email_claim`). `/p/[token]` má odkaz do prostoru, když
 zakázka patří klientovi s aspoň jedním členem. Bezpečnost DECISIONS #045.
 
+**Nový Přehled a kontakt (KP18, migrace 149, R-162).** Přehled `/klient` od KP18: nahoře stavový řádek
+(`statusLine` v `lib/portal/dashboard.ts`: co čeká na klienta, náš zpožděný termín, vše hotovo, jinak co
+běží a další termín) s odpočtem do předání a rychlými akcemi Mám dotaz, Nahrát podklady (zatím chat),
+Domluvit konzultaci; pod tím `OverviewBody` (`components/portal/dashboard.tsx`): Na tahu jste vy, Postup
+(osa etap), Co je nového, karta kontaktu, Termíny, Peníze, dole hotové zakázky. Na telefonu sloupce
+`contents` a pořadí karet `order-*`. Termíny (`buildDeadlines`) jsou počítané z dat přehledu (etapy,
+úkoly klienta s termínem etapy, předání `projects.deadline`, splatnost faktur, konzultace), žádný pohled
+v DB. `?zakazka=` zúží Přehled na jednu zakázku (přepínač jen při víc rozpracovaných). Menu: Přehled,
+Zprávy, Kalendář (adresa `/klient/konzultace`, nahoře Termíny), Faktury. Kontakt pro klienty: Profil
+› Kontakt pro klienty (`components/admin/client-contact-card.tsx`, `app/client-contact-actions.ts`,
+`lib/admin/client-contact.ts`) do `admin_settings.client_contact`, trigger `portal.sync_studio` do
+`portal.studio`; prostor čte `loadStudio` (`lib/portal/studio.ts`, cache požadavku) pro kartu, levý
+sloupec a telefon v hlavičce na mobilu. Tvar, dostupnost v pražském čase a popis hodin:
+`lib/client-contact/schema.ts`. Bezpečnost DECISIONS #065. Testy, které pouštějí celé
+`portal-grants.sql`, volají `preparePortalStudio` (`lib/__tests__/helpers/portal-studio.ts`).
+
 **Poptávky z webu klienta (KP17, migrace 126, R-129, R-130).** Server webu, který Kryštof klientovi
 postavil, po odeslání formuláře volá `POST /api/public/web-udalost` (`app/api/public/web-udalost/route.ts`)
 s `Authorization: Bearer zk_web_…` a tělem `{ "druh": "poptavka" | "objednavka", "test"?: true }`.

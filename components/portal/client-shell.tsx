@@ -1,30 +1,34 @@
 import Link from 'next/link'
-import { CalendarClock, LayoutGrid, MessagesSquare, Receipt } from 'lucide-react'
+import { CalendarDays, LayoutGrid, MessagesSquare, Phone, Receipt } from 'lucide-react'
 import { signOutClient } from '@/app/klient/actions'
 import { touchThread } from '@/app/klient/zpravy/actions'
 import { Logo } from '@/components/ws/brand'
 import { ChatLive } from '@/components/chat/chat-live'
 import { ThreadList } from '@/components/chat/thread-list'
 import { listClientThreads, totalUnread } from '@/lib/portal/chat'
-import type { PortalContext } from '@/lib/portal/context'
+import { getPortalContext, type PortalContext } from '@/lib/portal/context'
+import { loadStudio } from '@/lib/portal/studio'
+import { initials } from '@/lib/client-contact/schema'
+import { telHref } from '@/lib/contacts/href'
 import type { ChatThreadSummary } from '@/lib/chat/types'
 import { cn } from '@/lib/utils'
 
 /**
  * Klientský prostor rozvržený jako Slack, jen jednodušší (KP15, R-123).
  * Vlevo firma klienta, Přehled, zakázky jako kanály (nepřečtené tučně
- * s počtem), Faktury a Konzultace. Uprostřed obsah stránky. Na telefonu
- * jako WhatsApp: dole lišta Zprávy · Přehled · Faktury · Konzultace a chat
- * přes celou obrazovku.
+ * s počtem), Kalendář a Faktury, dole kontakt na Kryštofa (KP18). Uprostřed
+ * obsah stránky. Na telefonu jako WhatsApp: dole lišta Přehled · Zprávy ·
+ * Kalendář · Faktury, nahoře telefon na jedno klepnutí a chat přes celou
+ * obrazovku. Sekce `konzultace` je od KP18 v menu „Kalendář" (adresa zůstala).
  */
 
 export type ClientSection = 'zpravy' | 'prehled' | 'faktury' | 'konzultace'
 
 const NAV: { section: ClientSection; href: string; label: string; icon: typeof LayoutGrid }[] = [
-  { section: 'zpravy', href: '/klient/zpravy', label: 'Zprávy', icon: MessagesSquare },
   { section: 'prehled', href: '/klient', label: 'Přehled', icon: LayoutGrid },
+  { section: 'zpravy', href: '/klient/zpravy', label: 'Zprávy', icon: MessagesSquare },
+  { section: 'konzultace', href: '/klient/konzultace', label: 'Kalendář', icon: CalendarDays },
   { section: 'faktury', href: '/klient/faktury', label: 'Faktury', icon: Receipt },
-  { section: 'konzultace', href: '/klient/konzultace', label: 'Konzultace', icon: CalendarClock },
 ]
 
 export async function ClientShell({
@@ -44,8 +48,12 @@ export async function ClientShell({
   threads?: ChatThreadSummary[]
   children: React.ReactNode
 }) {
-  const threads = given ?? (await listClientThreads(ctx.clientId).catch(() => []))
+  const [threads, studio] = await Promise.all([
+    given ?? listClientThreads(ctx.clientId).catch(() => []),
+    loadStudio(ctx.clientId).catch(() => null),
+  ])
   const unread = totalUnread(threads)
+  const tel = telHref(studio?.phone)
 
   return (
     <div className="flex h-dvh overflow-hidden bg-ground">
@@ -83,6 +91,22 @@ export async function ClientShell({
         <div className="min-h-0 flex-1 overflow-y-auto">
           <ThreadList threads={threads} activeId={activeProjectId} hrefBase="/klient/zpravy" viewer="client" empty="Zatím tu žádná zakázka není." />
         </div>
+        {studio && (
+          <div className="flex items-center gap-2 border-t border-navy-100 px-4 py-3">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-700 text-xs font-semibold text-white" aria-hidden="true">
+              {initials(studio.name)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-quiet">Váš kontakt</p>
+              <p className="truncate text-sm font-semibold text-ink">{studio.name ?? 'Napište mi'}</p>
+            </div>
+            {tel && (
+              <a href={tel} aria-label={`Zavolat${studio.name ? `: ${studio.name}` : ''}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-chip text-navy-700 hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <Phone size={18} strokeWidth={1.5} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        )}
         <div className="border-t border-navy-100 px-2 pt-2">
           <Link href="/klient/soukromi" className="flex min-h-11 w-full items-center rounded-chip px-3 text-sm text-quiet hover:bg-navy-50 hover:text-ink">
             Vaše údaje
@@ -126,19 +150,33 @@ export async function ClientShell({
   )
 }
 
-/** Hlavička obsahu na telefonu (logo a odhlášení), na počítači jen nadpis. */
-export function ClientPageHeader({ title, clientName }: { title: string; clientName: string }) {
+/**
+ * Hlavička obsahu: na telefonu jméno firmy, telefon na Kryštofa na jedno
+ * klepnutí (KP18) a odhlášení, na počítači jen nadpis. Kontext i kontakt jsou
+ * v cache požadavku, další dotaz do databáze to nestojí.
+ */
+export async function ClientPageHeader({ title, clientName }: { title: string; clientName: string }) {
+  const ctx = await getPortalContext()
+  const studio = ctx ? await loadStudio(ctx.clientId).catch(() => null) : null
+  const tel = telHref(studio?.phone)
   return (
     <header className="flex items-center justify-between gap-3 border-b border-navy-100 bg-surface px-4 py-3 md:px-6">
       <div className="min-w-0">
         <p className="truncate text-xs text-quiet md:hidden">{clientName}</p>
         <h1 className="truncate text-lg font-semibold text-ink md:text-xl">{title}</h1>
       </div>
-      <form action={signOutClient} className="md:hidden">
-        <button type="submit" className="inline-flex min-h-11 items-center rounded-chip px-3 text-sm text-quiet hover:bg-navy-50">
-          Odhlásit
-        </button>
-      </form>
+      <div className="flex shrink-0 items-center gap-1 md:hidden">
+        {tel && (
+          <a href={tel} aria-label="Zavolat" className="inline-flex h-11 w-11 items-center justify-center rounded-chip text-navy-700 hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Phone size={20} strokeWidth={1.5} aria-hidden="true" />
+          </a>
+        )}
+        <form action={signOutClient}>
+          <button type="submit" className="inline-flex min-h-11 items-center rounded-chip px-3 text-sm text-quiet hover:bg-navy-50">
+            Odhlásit
+          </button>
+        </form>
+      </div>
     </header>
   )
 }

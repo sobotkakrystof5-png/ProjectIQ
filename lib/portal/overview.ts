@@ -10,6 +10,7 @@ import { consultationFromRow, type PortalConsultation } from './consultations'
 import { CLIENT_SURVEYS_SQL, surveyFromRow, type ClientSurvey } from './survey'
 import { WEB_LEADS_SQL, webLeadsByProject } from './web-leads'
 import type { WebLeadStats } from '@/lib/client-web/stats'
+import type { ActivityLite } from './dashboard'
 
 /**
  * Přehled klienta (KP16, R-121, R-123): všechny zakázky klienta jedním
@@ -48,6 +49,8 @@ export interface ClientOverview {
   waiting: WaitingItem[]
   freeSlots: FreeSlot[]
   consultationsEnabled: boolean
+  /** Poslední zprávy o práci přes všechny zakázky (KP18, Co je nového). */
+  activity: ActivityLite[]
 }
 
 // Chybějící tabulka, funkce nebo právo = ta část ještě není nasazená.
@@ -98,7 +101,7 @@ export async function loadClientOverview(
 ): Promise<ClientOverview> {
   const now = new Date()
   const until = new Date(now.getTime() + CONSULTATION_LIST_DAYS * 86_400_000)
-  const [projectRows, phaseRows, taskRows, moneyRows, invoiceRows, consultationRows, slotRows, approvalRows, surveyRows, webLeadRows] =
+  const [projectRows, phaseRows, taskRows, moneyRows, invoiceRows, consultationRows, slotRows, approvalRows, surveyRows, webLeadRows, activityRows] =
     await tolerantBatch(clientId, [
       { text: `${PROJECT_SELECT_SQL} WHERE p.client_id = $1 ORDER BY p.updated_at DESC`, params: [clientId] },
       pq`SELECT id, project_id, name, description, due_date, status, done_at FROM portal.phases
@@ -120,6 +123,8 @@ export async function loadClientOverview(
          ORDER BY created_at`,
       CLIENT_SURVEYS_SQL(memberId),
       WEB_LEADS_SQL(memberId),
+      pq`SELECT id::text, project_id, title, published_at FROM portal.activity
+         WHERE client_id = ${clientId} ORDER BY published_at DESC LIMIT 12`,
     ])
 
   const todayIso = getPragueTodayISO()
@@ -154,6 +159,12 @@ export async function loadClientOverview(
       endsAt: new Date(r.ends_at as string).toISOString(),
     })),
     consultationsEnabled: consultationRows !== null && slotRows !== null,
+    activity: (activityRows ?? []).map((r) => ({
+      id: String(r.id),
+      projectId: String(r.project_id),
+      title: String(r.title),
+      publishedAt: new Date(r.published_at as string).toISOString(),
+    })),
   }
 }
 

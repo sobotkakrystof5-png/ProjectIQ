@@ -2085,9 +2085,35 @@ odkaz na `/p` bez přihlášení a pozvánka šla zvlášť tlačítkem. E-mail 
 **Důsledek:** jádro pozvání je `lib/portal/client-space-invite.ts` (tlačítko i potvrzení), nová cesta, která zve do
 prostoru, jde přes něj. `/p/<token>` zůstává (D-K2), jen ho potvrzení už neposílá. Nové čtení člena musí brát
 e-mail z tokenu (`portal.member_lookup(text, text)`). Bezpečnost DECISIONS #063.
+### R-162 · Klientský prostor 3. vlna: společný kalendář, kontakt, obrázky projektu, Proces se záznamem práce (2026-11-28)
+**Rozhodnutí:** (1) Klient vidí v kalendáři své konzultace, termíny (etapy, předání, úkoly, splatnost faktur)
+a události, u kterých Kryštof v adminu zaškrtne „Vidí klient" a vybere zakázku; ostatní Kryštofovy události
+nevidí. Rezervace konzultace kliknutím do volného okna (D-K21). (2) Proces: položka vzniká, když klient
+u zprávy zaškrtne „Chci tohle udělat" nebo ji Kryštof přidá a klient potvrdí; stavy a časová osa; čas práce
+stopkami i ručně, hlášení z Claude Code k položce samo (D-K22). (3) Klient vidí jen co a kdy se udělalo,
+hodiny jen Kryštof (D-K23). (4) Obrázky: automatický snímek živé verze (počítač, telefon) i nahraná galerie
+(D-K24). (5) Kontakt pro klienty (telefon, Zavolat, Napsat, WhatsApp) z vlastního nastavení, ne z profilu
+dodavatele faktur. (6) Přehled přeskládaný: stavový řádek místo „Teď od vás nic nepotřebujeme", živá verze,
+Na tahu jste vy, Termíny, Proces, Peníze, Co je nového.
+**Proč:** Kryštof 2026-11-28 („vypadá to opravdu hrozně… kalendář jen mě a klienta… telefon, okamžité
+zavolání… fotky projektu a live verze… sekce Proces… eviduje se, kdy a jak jsem na tom pracoval"),
+volby D-K21–D-K24 vybral z doporučených.
+**Důsledek:** plán `docs/klientsky-prostor/TRETI-VLNA-PLAN.md`, fáze a sezení KP18–KP25 v
+`TRETI-VLNA-FAZE.md`, migrace od 149 (spuštění skončilo na 148). Týž den Kryštof rozhodl D-K26 (všechny návrhy N1–N10, N1 = shrnutí
+klientovi po každé schůzce, ne v pátek), D-K27 (snímek se po hlášení obnoví sám, vypnutelné) a D-K28
+(Zavolat vždy, mimo dostupnost s větou). Hodiny práce,
+interní popis události a cesty k souborům do `portal` nikdy. D-K19 platí: Proces ukazuje, co a kdy se
+udělalo, ne „Kryštof právě pracuje". Otevřené jen D-K25 (plán oddíl 6).
+
 ---
 
 ## 3. Otevřené problémy
+
+- [ ] **Klientský prostor 3. vlna (R-162) — KP18 nasadit a projít, potvrdit D-K25:** KP18 (kontakt pro klienty
+  a nový Přehled) je v kódu na větvi `klient/treti-vlna` (worktree `.claude/worktrees/treti-vlna`), migrace
+  150 neaplikovaná nikde, nenasazeno. Před sloučením: migrace 147–149 ze spuštění musí být na `main` (test
+  číslování), pak 150 na produkci, Profil › Kontakt pro klienty vyplnit a projít `/klient` na telefonu
+  (Zavolat, věta mimo dostupnost, Termíny, Kalendář). D-K25 potvrdit nejpozději v KP19 · od 2026-11-28
 
 - [ ] **Pozvánka při potvrzení poptávky (R-161) — migrace a průchod:** ~~(1) migrace 146~~ a ~~(2) nasazení~~ (2026-11-28), zbývá (3) zkušební poptávka z vizeon.cz s vlastním e-mailem → Potvrdit → toast
   „Klientovi jde e-mail s pozvánkou" → e-mail „Vaše poptávka je potvrzená" → Vytvořit přístup (e-mail pevný) →
@@ -2623,6 +2649,30 @@ e-mail z tokenu (`portal.member_lookup(text, text)`). Bezpečnost DECISIONS #063
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-11-28 (klientský prostor KP18 — kontakt a nový Přehled, R-162)
+- **docs** Plán třetí vlny `docs/klientsky-prostor/TRETI-VLNA-PLAN.md` a rozfázování `TRETI-VLNA-FAZE.md`
+  (F1–F6, sezení KP18–KP25); Kryštof týž den rozhodl D-K26 (všechny návrhy N1–N10, N1 = shrnutí po každé
+  schůzce), D-K27 a D-K28.
+- **feat** Profil › Kontakt pro klienty (jméno, telefon, e-mail, WhatsApp, dny a hodiny k zastižení):
+  `components/admin/client-contact-card.tsx`, `app/client-contact-actions.ts`, `lib/admin/client-contact.ts`,
+  `lib/client-contact/schema.ts`.
+- **feat** Nový Přehled `/klient`: stavový řádek s odpočtem a rychlými akcemi, Na tahu jste vy, Postup jako
+  osa etap, Co je nového, karta kontaktu (Zavolat, Napsat zprávu, WhatsApp, E-mail, věta mimo dostupnost),
+  Termíny, Peníze, přepínač zakázek `?zakazka=`; menu Přehled · Zprávy · Kalendář · Faktury, kontakt v levém
+  sloupci a telefon v hlavičce na mobilu; stránka Kalendář (dřív Konzultace) s Termíny nahoře. Soubory:
+  `app/klient/page.tsx`, `app/klient/konzultace/page.tsx`, `components/portal/{dashboard,client-shell,overview}.tsx`,
+  `lib/portal/{dashboard,studio,overview}.ts`.
+- **fix** Panel O zakázce: odkaz na živou verzi přes `safeHttpUrl` (`components/portal/project-aside.tsx`).
+- **db** Migrace 149 `portal_kontakt` (`admin_settings.client_contact`, `portal.studio`, trigger
+  `portal.sync_studio`), grant v `scripts/portal-grants.sql` (aplikována: ne, nikde). Vznikla jako 150, při
+  přeskládání na `main` přečíslovaná na 149 (spuštění skončilo na 148), DECISIONS #064 → #065. Odchylky od plánu F1: Termíny se počítají v aplikaci z dat přehledu, ne
+  pohledem `portal.deadlines`; fotka v kartě kontaktu až s úložištěm v F5, zatím iniciály.
+- **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/kp18-kontakt-prehled.test.ts` (22, PGlite:
+  migrace dvakrát, kopie triggerem, `portal_app` čte jen s klientem a nezapíše), celá sada 2368 prošlo,
+  po přeskládání bez mezery v číslování, `npm run build`. Vzhled na dočasné stránce
+  s vymyšlenými daty na 390 / 768 / 1280 / 1440 px (bez přetečení, plochy ≥ 44 px, konzole bez chyb),
+  stránka smazaná. Za přihlášením a s databází naostro neověřeno.
 
 ### 2026-11-28 (navrhovač N4 — zkušební poptávka z vlastní domény, R-158)
 - **fix** První automatický rozbor po zkušební poptávce z vizeon.cz skončil `gave_up`: úloha usoudila, že rozbor

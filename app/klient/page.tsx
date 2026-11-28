@@ -1,65 +1,81 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { z } from 'zod'
 import { requireClient } from '@/lib/portal/context'
 import { listClientThreads } from '@/lib/portal/chat'
 import { loadClientOverview } from '@/lib/portal/overview'
+import { loadStudio } from '@/lib/portal/studio'
+import { buildDeadlines, handoverCountdown, isDoneStatus, newsFeed, statusLine } from '@/lib/portal/dashboard'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { ClientPageHeader, ClientShell } from '@/components/portal/client-shell'
-import { OverviewProjectCard, WaitingCard } from '@/components/portal/overview'
+import { OverviewBody, StudioCard } from '@/components/portal/dashboard'
 
 export const metadata: Metadata = { title: 'Přehled' }
 
-// Přehled klienta (KP16, R-121, R-123): nahoře co od klienta teď potřebujeme,
-// pod tím karta každé zakázky. Rozpracované zakázky první, hotové pod nimi.
-export default async function KlientPage() {
+/**
+ * Přehled klienta (KP18, R-162; dřív KP16). Nahoře jedna věta, jak zakázka
+ * stojí, s rychlými akcemi. Pod tím na počítači dva sloupce (vlevo Na tahu
+ * jste vy, Postup, Co je nového; vpravo kontakt, Termíny, Peníze), na telefonu
+ * jeden sloupec v pořadí podle důležitosti. Hotové zakázky jsou dole.
+ * `?zakazka=` zúží Přehled na jednu zakázku (jen když jich je víc).
+ */
+export default async function KlientPage({ searchParams }: { searchParams: Promise<{ zakazka?: string }> }) {
   const ctx = await requireClient()
   const threads = await listClientThreads(ctx.clientId).catch(() => [])
-  const overview = await loadClientOverview(ctx.clientId, ctx.memberId, threads)
+  const [overview, studio] = await Promise.all([
+    loadClientOverview(ctx.clientId, ctx.memberId, threads),
+    loadStudio(ctx.clientId),
+  ])
   const today = getPragueTodayISO()
-  const isDone = (s: string) => s === 'done' || s === 'paid'
-  const active = overview.projects.filter((p) => !isDone(p.project.status))
-  const finished = overview.projects.filter((p) => isDone(p.project.status))
+
+  const allActive = overview.projects.filter((p) => !isDoneStatus(p.project.status))
+  const wanted = z.string().uuid().safeParse((await searchParams).zakazka)
+  const focus = wanted.success && overview.projects.some((p) => p.project.id === wanted.data) ? wanted.data : null
+  const projects = focus ? overview.projects.filter((p) => p.project.id === focus) : overview.projects
+  const active = projects.filter((p) => !isDoneStatus(p.project.status))
+  const finished = projects.filter((p) => isDoneStatus(p.project.status))
+  const waiting = focus ? overview.waiting.filter((w) => w.projectId === focus) : overview.waiting
+
+  const deadlines = buildDeadlines(projects, today)
+  const status = statusLine(projects, deadlines, waiting, today)
+  const countdown = handoverCountdown(projects, today)
+  const news = newsFeed(projects, overview.activity)
+  const single = active.length === 1 ? active[0].project.id : projects.length === 1 ? projects[0].project.id : null
+  const chatHref = single ? `/klient/zpravy/${single}` : '/klient/zpravy'
+  const consultHref = overview.consultationsEnabled && projects.length > 0 ? `/klient/konzultace${single ? `?zakazka=${single}` : ''}` : null
 
   return (
     <ClientShell ctx={ctx} section="prehled" threads={threads}>
       <ClientPageHeader title="Přehled" clientName={ctx.clientName} />
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 sm:px-6">
-        <div className="mx-auto max-w-3xl">
+        <div className="mx-auto max-w-6xl">
           {overview.projects.length === 0 ? (
-            <section className="mt-6 rounded-box border border-navy-100 bg-surface p-6">
-              <h2 className="text-lg font-semibold text-ink">Zatím tu žádná zakázka není.</h2>
-              <p className="mt-1 text-sm text-quiet">
-                Jakmile na vaší zakázce začneme pracovat, uvidíte ji tady. Hned potom mi můžete psát ve Zprávách.
-              </p>
-            </section>
+            <div className="mt-6 grid gap-4 lg:grid-cols-3 lg:items-start">
+              <section className="rounded-box border border-navy-100 bg-surface p-6 lg:col-span-2">
+                <h2 className="text-lg font-semibold text-ink">Zatím tu žádná zakázka není.</h2>
+                <p className="mt-1 text-sm text-quiet">
+                  Jakmile na vaší zakázce začneme pracovat, uvidíte ji tady. Hned potom mi můžete psát ve Zprávách.
+                </p>
+              </section>
+              <StudioCard contact={studio} chatHref="/klient/zpravy" />
+            </div>
           ) : (
-            <>
-              <div className="mt-6">
-                <WaitingCard items={overview.waiting} />
-              </div>
-              {active.length > 0 && (
-                <section className="mt-8" aria-labelledby="rozpracovane">
-                  <h2 id="rozpracovane" className="mb-3 text-sm font-semibold uppercase tracking-wider text-quiet">
-                    {active.length === 1 ? 'Vaše zakázka' : 'Vaše zakázky'}
-                  </h2>
-                  <ul className="space-y-3">
-                    {active.map((p) => (
-                      <OverviewProjectCard key={p.project.id} p={p} today={today} />
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {finished.length > 0 && (
-                <section className="mt-8" aria-labelledby="hotove">
-                  <h2 id="hotove" className="mb-3 text-sm font-semibold uppercase tracking-wider text-quiet">Hotové</h2>
-                  <ul className="space-y-3">
-                    {finished.map((p) => (
-                      <OverviewProjectCard key={p.project.id} p={p} today={today} />
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </>
+            <OverviewBody
+              switchProjects={allActive.length > 1 ? allActive.map((p) => ({ id: p.project.id, name: p.project.name })) : null}
+              focus={focus}
+              status={status}
+              countdown={countdown}
+              chatHref={chatHref}
+              consultHref={consultHref}
+              waiting={waiting}
+              active={active}
+              finished={finished}
+              projects={projects}
+              news={news}
+              studio={studio}
+              deadlines={deadlines}
+              today={today}
+            />
           )}
           {/* Na telefonu levý sloupec chybí — odkaz na údaje je tady. */}
           <p className="mt-8 text-center md:hidden">

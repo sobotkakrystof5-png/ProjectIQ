@@ -558,3 +558,12 @@ Důvod: D-S6 (Kryštof 2026-11-28, „před pilotem"), otevřená položka z DEC
 Zvažované alternativy: **BYPASSRLS pro `admin_app`** (platí na všechno a navždy, i na budoucí tabulky; politika je výslovná a jen tam, kde grant dovolí). **Číst `ws` dál vlastníkem přes zvláštní proměnnou** (vrátila by se přesně ta díra pro nejcitlivější data). **Granty jen na tabulky, které admin dnes čte, a sloupce** (RD11 omezuje obsah v kódu; seznam by se při každé obrazovce rozcházel a admin by padal na `42501`, rozhodnutí odloženo).
 Přijaté riziko: (a) Admin dál čte všechna data všech klientů a smí měnit `public` a `portal` — role brání DDL a přepisu `ws`, ne úniku. (b) Nová tabulka s RLS v `ws`/`portal` je pro admin prázdná, dokud se skript nepustí znovu (projeví se prázdným výpisem, ne únikem). (c) `EXECUTE` na všechny funkce: `SECURITY DEFINER` funkce běží jako vlastník a umí, co umí (dnes nic DDL). (d) Ověřeno na testovacím Neonu 2026-11-28; na produkci se roli zakládá a `DATABASE_URL` mění až se souhlasem (postup STATE.md → Role databáze).
 Revize: 2027-02-28.
+
+## 065 — Klientský prostor: kontakt na Kryštofa pro všechny klienty (KP18, R-162)
+Datum: 2026-11-28
+Rozhodnutí: Kryštof si v Profilu nastaví kontakt pro klienty (jméno, telefon, e-mail, WhatsApp, kdy je k zastižení) do `admin_settings.client_contact`. Trigger `portal.sync_studio` (migrace 150) ho kopíruje do jednořádkové `portal.studio`, kterou `portal_app` jen čte a jen s nastaveným klientem (RLS `portal.current_client() IS NOT NULL`). Telefon a e-mail dodavatele z faktury se do prostoru dál neposílají (#042 platí); kontakt pro klienty je samostatné nastavení, které Kryštof vyplní vědomě.
+Důvod: Kryštof 2026-11-28: „chci zde dát můj telefon, okamžité zavolání, napsat zprávu". Klient má Kryštofa zastihnout jedním klepnutím; brát telefon z profilu dodavatele by ho zveřejnilo i tam, kde ho Kryštof na faktuře mít chce, ale klientům ne.
+Zvažované alternativy: **telefon z profilu dodavatele** (porušilo by #042 a míchalo dva účely); **kontakt v každé `portal.clients`** (stejný údaj v každém řádku, propis při změně do všech).
+Přijaté riziko: (a) Telefon a e-mail vidí každý přihlášený člen kteréhokoli klienta, i po skončení spolupráce, dokud má přístup. (b) Kdo kontakt v Profilu smaže, z prostoru zmizí hned (trigger), stará čísla si ale klient mohl uložit.
+Revize: 2027-05-28.
+
