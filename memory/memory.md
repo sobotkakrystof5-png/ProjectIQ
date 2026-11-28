@@ -2111,8 +2111,8 @@ udělalo, ne „Kryštof právě pracuje". Otevřené jen D-K25 (plán oddíl 6)
 
 - [ ] **Klientský prostor 3. vlna (R-162) — KP18 nasadit a projít, potvrdit D-K25:** KP18 (kontakt pro klienty
   a nový Přehled) je v kódu na větvi `klient/treti-vlna` (worktree `.claude/worktrees/treti-vlna`), migrace
-  150 neaplikovaná nikde, nenasazeno. Před sloučením: migrace 147–149 ze spuštění musí být na `main` (test
-  číslování), pak 150 na produkci, Profil › Kontakt pro klienty vyplnit a projít `/klient` na telefonu
+  149 neaplikovaná nikde, nenasazeno, větev přeskládaná na `main` po spuštění (`b9d3c75`). Zbývá: 149 na produkci
+  (souhlas Kryštofa), sloučit do `main`, Profil › Kontakt pro klienty vyplnit a projít `/klient` na telefonu
   (Zavolat, věta mimo dostupnost, Termíny, Kalendář). D-K25 potvrdit nejpozději v KP19 · od 2026-11-28
 
 - [ ] **Pozvánka při potvrzení poptávky (R-161) — migrace a průchod:** ~~(1) migrace 146~~ a ~~(2) nasazení~~ (2026-11-28), zbývá (3) zkušební poptávka z vizeon.cz s vlastním e-mailem → Potvrdit → toast
