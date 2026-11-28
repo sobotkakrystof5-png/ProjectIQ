@@ -2109,8 +2109,7 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
 
 ## 3. Otevřené problémy
 
-- [ ] **KP20 záznam práce (R-162) — migrace 151, nasazení a průchod:** v kódu na `klient/treti-vlna` 2026-11-28, migrace
-  151 neaplikovaná nikde. Po nasazení projít: položka přijatá → Začít (položka na „Pracuji na tom") → Hotovo s větou
+- [ ] **KP20 záznam práce (R-162) — projít naživo:** na produkci od 2026-11-28 (`0dcc713`) i s migrací 151. Projít: položka přijatá → Začít (položka na „Pracuji na tom") → Hotovo s větou
   → klient u položky vidí větu a den bez délky; druhé stopky nejdou; ruční zápis; Smazat + Zpět; `/dashboard/proces`
   na 390 a 1280 px; karta na Dnes; hlášení se `--polozka` (skript do projektů klientů zkopírovat znovu) a po schválení
   záznam u položky. Zvonek po 4 h ověří jen čas · od 2026-11-28
@@ -2668,10 +2667,13 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
   `/api/agent/v1/projects/[id]/reports` (`workItemId`, `startedAt`, `endedAt`, `400 UNKNOWN_ITEM`), po schválení
   vznikne záznam práce. Skill `zakaziq-hlaseni`, `docs/klientsky-prostor/NAPOJENI-CLAUDE-CODE.md`.
 - **db** Migrace 151 `cas_prace` (`public.work_time_entries`, projekce `portal.work_notes`, triggery, sloupce
-  `project_activity.work_*`), grant v `scripts/portal-grants.sql`. Aplikována: ne.
+  `project_activity.work_*`), grant v `scripts/portal-grants.sql`. Aplikována: produkce 2026-11-28 (Neon MCP v jedné transakci, 28 příkazů, zapsaná v `public.schema_migrations` s otiskem souboru; ověřeno 14 + 7 sloupců, 3 triggery, RLS na `portal.work_notes`, `portal_app` čte jen `work_notes`, `admin_app` zapisuje); testovací Neon ne.
 - **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/kp20-cas-prace.test.ts` (16, PGlite, `portal_app` délky
   nepřečte, dvoje stopky `23505`), 3 nové testy vstupu hlášení, celá sada 2441 prošlo / 0 selhalo, `npm run build`.
   Vzhled na dočasné stránce s vymyšlenými daty na 1280 a 390 px (bez přetečení, konzole bez chyb), smazaná.
+- **chore** **Na produkci** 2026-11-28: migrace 151, pak push `68c39b5..0dcc713`, nasazení `dpl_FWqE…` Ready (`fra1`). Veřejně: `/`, `/login`,
+  `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard`, `/dashboard/proces`, `/dashboard/finance` 307, `/p/<nesmysl>` 404, cron
+  a `POST …/reports` bez klíče 401; bez běhových chyb. Za přihlášením nikdo nic neviděl.
   Bezpečnost DECISIONS #067, AUDIT-LOG. Za přihlášením neověřeno.
 
 ### 2026-11-28 (klientský prostor KP19 — Proces a dohody, R-162, D-K25)

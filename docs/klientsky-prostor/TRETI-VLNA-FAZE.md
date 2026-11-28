@@ -261,7 +261,7 @@ výřezem; dokumenty respektují „skrýt před klientem".
 |---|---|---|---|---|---|
 | F1 | **KP18** | Menu, kontakt pro klienty, karta Kryštof, stavový řádek, Na tahu jste vy, Postup, Peníze, Co je nového, Termíny, rychlé akce, odpočet | L | 149 | **na produkci 2026-11-28** (`c5adad1`, migrace 149); za přihlášením neověřeno |
 | F2 | **KP19** | Proces: položky, stavy, časová osa, potvrzení, Sedí / Ještě upravit, Dohody a PDF | L | 150 | **na produkci 2026-11-28** (migrace 150); za přihlášením neověřeno |
-| F2 | **KP20** | Záznam práce: stopky, ruční zápis, hlášení s položkou, výkaz a hodinová sazba, Práce › Proces, karta na Dnes | M | 151 | **v kódu 2026-11-28** (větev `klient/treti-vlna`), migrace 151 neaplikovaná; za přihlášením neověřeno |
+| F2 | **KP20** | Záznam práce: stopky, ruční zápis, hlášení s položkou, výkaz a hodinová sazba, Práce › Proces, karta na Dnes | M | 151 | **na produkci 2026-11-28** (`0dcc713`, migrace 151); za přihlášením neověřeno |
 | F3 | **KP21** | Shrnutí po schůzce: návrh od AI, úprava, e-mail a zpráva v chatu, dohody do Procesu | M | 1 | nezačato |
 | F4 | **KP22** | Kalendář: zakázka a „Vidí klient" v adminu, mřížka v prostoru, rezervace kliknutím, `.ics`, odběr | L | 1 | nezačato |
 | F5 | **KP23** | Úložiště souborů, snímky živé verze se SSRF ochranou, obnova po hlášení, galerie, Před / Po | L | 1 | nezačato |
