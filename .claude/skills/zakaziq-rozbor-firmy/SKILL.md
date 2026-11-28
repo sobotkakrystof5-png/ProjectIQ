@@ -142,6 +142,9 @@ curl -sS -X POST "https://www.zakaziq.cz/api/public/rozbory/<id>" \
   nedomýšlej a nesestavuj výsledek z oboru naslepo. Kryštofovi přijde upozornění a nabídku připraví ručně. Rozbor
   se často spouští sám (po souhlasu firmy s ukázkou nebo po poptávce z webu); u poptávky z webu je `firma` doména
   webu a `kontaktni_osoba` člověk, který psal.
+- **Jinak se nevzdávej.** Firma, která vypadá jako zkouška nebo jako samo studio VIZEON (vizeon.cz, alteno.cz,
+  prvotka.cz, zakaziq.cz), není důvod rozbor ukončit: tyhle domény se samy nerozebírají, takže rozbor spustil Kryštof
+  ručně, třeba aby si vyzkoušel celou cestu k nabídce. Udělej ho celý jako u každé jiné firmy.
 
 ## 6. Další rozbor a konec
 

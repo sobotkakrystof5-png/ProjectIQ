@@ -2624,6 +2624,15 @@ e-mail z tokenu (`portal.member_lookup(text, text)`). Bezpečnost DECISIONS #063
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 
+### 2026-11-28 (navrhovač N4 — zkušební poptávka z vlastní domény, R-158)
+- **fix** První automatický rozbor po zkušební poptávce z vizeon.cz skončil `gave_up`: úloha usoudila, že rozbor
+  vlastního studia nedává smysl. Automatika teď poptávky a kontakty s vlastní doménou (`OWN_DOMAINS`: vizeon.cz,
+  alteno.cz, prvotka.cz, zakaziq.cz i se subdoménou) nerozebírá a kontakt nezakládá, v upozornění o poptávce je věta
+  „poptávka je z vaší vlastní domény". Skill `zakaziq-rozbor-firmy`: rozbor, který vypadá jako zkouška nebo jako
+  VIZEON, nevzdávat (spustil ho Kryštof ručně). Hláška `gave_up` na kartě říká, proč úloha skončila. Soubory:
+  `lib/admin/offers/auto-research.ts`, `components/admin/offers/research-card.tsx`, skill (+ `.agents/`), testy
+  `admin-navrhovac-n4.test.ts` (+3). Bez migrace.
+
 ### 2026-11-28 (pozvánka do prostoru při potvrzení poptávky, R-161)
 - **feat** Potvrzení poptávky z webu založí klientovi prostor a pošle pozvánku vázanou na e-mail z poptávky (jeden
   e-mail „Vaše poptávka je potvrzená", tlačítko Vytvořit přístup); známý e-mail se nepřipojí, toast řekne co dál.

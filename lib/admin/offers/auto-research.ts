@@ -3,6 +3,7 @@ import { adminDb } from '@/lib/admin/db'
 import { ensureContact } from '@/lib/admin/contacts'
 import { createNotification } from '@/lib/notifications'
 import { safeHttpUrl } from '@/lib/security/html'
+import { LEAD_ORIGINS } from '@/lib/lead-origins'
 import {
   intakeConfigured,
   loadBriefForContact,
@@ -23,7 +24,8 @@ import { fireRoutine, type FireRoutine } from './routine'
  *
  * „Když nebude možné nic najít, vykašli se na to a dej mi oznámení" (Kryštof
  * 2026-11-28): poptávka bez webu firmy a bez firemního e-mailu se nezkouší
- * a dozví se to Kryštof v upozornění o poptávce. Rozbor, který úloha vzdá
+ * a dozví se to Kryštof v upozornění o poptávce. Poptávka z vlastních domén
+ * (`OWN_DOMAINS`, zkouška formuláře) se nerozebírá vůbec. Rozbor, který úloha vzdá
  * (`nepodarilo_se`) nebo nedoběhne, dá upozornění v `research.ts`.
  *
  * Automatika má vlastní strop (`AUTO_DAILY_LIMIT`), aby na ruční rozbory
@@ -47,6 +49,7 @@ export type AutoOutcome =
   | 'daily_limit'
   | 'not_connected'
   | 'not_found'
+  | 'own_site'
 
 /**
  * Je podle čeho hledat? Web nebo IČO stačí vždy. Firma od asistenta má
@@ -67,6 +70,23 @@ export function webLabel(web: string | null): string | null {
   } catch {
     return null
   }
+}
+
+/**
+ * Vlastní weby Kryštofa (zdroje poptávek a ZakazIQ). Poptávka z nich je
+ * zkouška formuláře, ne firma: automatika ji nerozebírá ani nezakládá
+ * kontakt. Ruční rozbor na kartě kontaktu jde i tak.
+ */
+export const OWN_DOMAINS: readonly string[] = [
+  ...Object.values(LEAD_ORIGINS).flatMap((o) => (o.domain ? [o.domain] : [])),
+  'zakaziq.cz',
+]
+
+/** Je web jeden z vlastních (i se subdoménou, „www.vizeon.cz", „navrhy.vizeon.cz")? */
+export function isOwnSite(web: string | null | undefined): boolean {
+  const host = webLabel(web ?? null)?.toLowerCase()
+  if (!host) return false
+  return OWN_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`))
 }
 
 /** Rozbor u tohohle kontaktu (i sloučeného) za posledních `AUTO_REPEAT_DAYS` dní? */
@@ -112,6 +132,7 @@ export async function autoStartResearch(
 
   const brief = await loadBriefForContact(input.contactId, input.web, input.companyHint)
   if (brief === null) return 'not_found'
+  if (isOwnSite(brief.web)) return 'own_site'
   if (!hasSomethingToSearch(brief, input.trigger)) {
     await notifySkipped(
       input.contactId,
@@ -166,6 +187,7 @@ export async function researchAfterWebLead(
     if (!intakeConfigured()) return 'not_connected'
     const web = webLeadSite(lead.companyUrl, lead.email)
     if (web === null) return 'nothing_to_search'
+    if (isOwnSite(web)) return 'own_site'
 
     // Údaje z formuláře nikdo neověřil: najdou nebo založí kontakt, ale existujícímu nic nedoplní.
     const contactId = await ensureContact({ name: lead.name, email: lead.email, phone: lead.phone, source: 'web', fillMissing: false })
@@ -182,6 +204,9 @@ export async function researchAfterWebLead(
 /** Věta do upozornění o poptávce, když se rozbor nespustil, protože není podle čeho hledat. */
 export const WEB_LEAD_NOTHING_TO_SEARCH = 'Rozbor firmy se nespustil, poptávka nemá web firmy ani firemní e-mail.'
 
+/** Věta do upozornění o poptávce z vlastní domény (zkouška formuláře). */
+export const WEB_LEAD_OWN_SITE = 'Rozbor firmy se nespustil, poptávka je z vaší vlastní domény.'
+
 /** Web firmy z poptávky: z formuláře, jinak z e-mailu na vlastní doméně. */
 export function webLeadSite(companyUrl: string | null | undefined, email: string | null): string | null {
   return safeHttpUrl(companyUrl ?? null) ?? webFromEmail(email)
@@ -190,5 +215,7 @@ export function webLeadSite(companyUrl: string | null | undefined, email: string
 /** Co připsat do upozornění o poptávce. Bez propojené úlohy nic (rozbor by se nespustil ani s webem). */
 export function webLeadResearchNote(companyUrl: string | null | undefined, email: string | null): string | null {
   if (!intakeConfigured()) return null
-  return webLeadSite(companyUrl, email) === null ? WEB_LEAD_NOTHING_TO_SEARCH : null
+  const web = webLeadSite(companyUrl, email)
+  if (web === null) return WEB_LEAD_NOTHING_TO_SEARCH
+  return isOwnSite(web) ? WEB_LEAD_OWN_SITE : null
 }

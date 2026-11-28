@@ -32,8 +32,10 @@ import {
   autoResearchAfterConsent,
   autoStartResearch,
   hasSomethingToSearch,
+  isOwnSite,
   researchAfterWebLead,
   WEB_LEAD_NOTHING_TO_SEARCH,
+  WEB_LEAD_OWN_SITE,
   webLabel,
   webLeadResearchNote,
   webLeadSite,
@@ -215,6 +217,23 @@ describe('automatický rozbor a schůzky proti Postgresu (migrace 136–139)', (
     expect(await researchRows()).toHaveLength(0)
   })
 
+  it('zkušební poptávka z vlastní domény: žádný kontakt, žádný rozbor, žádný zvonek', async () => {
+    const project = (await db.query<{ id: string }>(`INSERT INTO projects (client_name) VALUES ('Kryštof') RETURNING id::text`)).rows[0].id
+    const out = await researchAfterWebLead({ projectId: project, name: 'Kryštof', email: 'info@vizeon.cz', phone: null }, fire)
+    expect(out).toBe('own_site')
+    expect((await db.query(`SELECT 1 FROM contacts`)).rows).toHaveLength(0)
+    expect(await researchRows()).toHaveLength(0)
+    expect(notifications).toHaveLength(0)
+  })
+
+  it('kontakt s vlastním webem se sám nerozebírá, ručně ano', async () => {
+    const id = await contact({ name: 'Kryštof' })
+    await firmFor(id, 'https://www.vizeon.cz')
+    expect(await autoStartResearch({ contactId: id, trigger: 'outreach' }, fire)).toBe('own_site')
+    expect(await researchRows()).toHaveLength(0)
+    expect(notifications).toHaveLength(0)
+  })
+
   it('poptávka z firemního e-mailu: web se odvodí z domény', async () => {
     const project = (await db.query<{ id: string }>(`INSERT INTO projects (client_name) VALUES ('Karel') RETURNING id::text`)).rows[0].id
     expect(await researchAfterWebLead({ projectId: project, name: 'Karel', email: 'karel@truhlarstvi-k.cz', phone: null }, fire)).toBe('started')
@@ -351,10 +370,20 @@ describe('čím se automatika řídí', () => {
     expect(webLabel(null)).toBeNull()
   })
 
+  it('vlastní domény poznají i subdoménu, cizí podobné ne', () => {
+    for (const w of ['https://vizeon.cz/', 'https://www.vizeon.cz', 'https://navrhy.vizeon.cz/x', 'https://alteno.cz', 'https://prvotka.cz', 'https://www.zakaziq.cz']) {
+      expect(isOwnSite(w)).toBe(true)
+    }
+    for (const w of ['https://notvizeon.cz', 'https://vizeon.cz.evil.com', 'https://studny.cz', null]) {
+      expect(isOwnSite(w)).toBe(false)
+    }
+  })
+
   it('věta do upozornění o poptávce jen bez webu a jen s propojenou úlohou', () => {
     vi.stubEnv('OFFER_RESEARCH_API_KEY', KEY)
     expect(webLeadResearchNote(null, 'jan@seznam.cz')).toBe(WEB_LEAD_NOTHING_TO_SEARCH)
     expect(webLeadResearchNote('https://studny.cz', 'jan@seznam.cz')).toBeNull()
+    expect(webLeadResearchNote(null, 'info@vizeon.cz')).toBe(WEB_LEAD_OWN_SITE)
     vi.stubEnv('OFFER_RESEARCH_API_KEY', '')
     expect(webLeadResearchNote(null, 'jan@seznam.cz')).toBeNull()
     vi.unstubAllEnvs()
