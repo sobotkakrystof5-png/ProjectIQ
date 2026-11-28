@@ -423,6 +423,10 @@ Výklad agenta (Kryštof může změnit):
   z formuláře, jinak podle e-mailu na vlastní doméně. Bez obojího se nic nezakládá a rozbor se nespustí; řekne to
   věta v upozornění o poptávce (jeden zvonek, ne dva). S webem se najde nebo založí kontakt a poptávka se na něj
   napojí; úloha jako firmu dostane doménu webu, ne jméno člověka.
+- **Vlastní domény** (vizeon.cz, alteno.cz, prvotka.cz, zakaziq.cz i se subdoménou): poptávka z nich je zkouška
+  formuláře. Automatika ji nerozebírá ani nezakládá kontakt, v upozornění o poptávce je jen věta. Ruční rozbor na kartě
+  kontaktu jde i tak a úloha ho udělá celý (první zkušební poptávka 2026-11-28 skončila `gave_up`, úloha rozbor
+  vlastního studia odmítla).
 - **Strop** 10 automatických rozborů za 24 h uvnitř celkových 15, ať na tlačítko zbude místo. Kontakt dostane
   automatický rozbor nejvýš jednou za rok (i přes sloučení kontaktů).
 - **Upozornění**: rozbor se nespustil (chybí web i IČO, strop), rozbor se nepovedl (úloha o firmě nic spolehlivého

@@ -36,7 +36,7 @@ const START_ERROR: Record<Exclude<StartOutcome, { ok: true }>['error'], string> 
 const RUN_ERROR: Record<string, string> = {
   timeout: 'Rozbor se do hodiny nedokončil. Spusťte ho znovu.',
   not_started: 'Rozbor si nikdo nevyzvedl. Zkontrolujte, že úloha v Claude Code je zapnutá, a spusťte ho znovu.',
-  gave_up: 'Úloha rozbor nedokončila. Spusťte ho znovu.',
+  gave_up: 'Úloha rozbor vzdala, o firmě nenašla nic spolehlivého. Zkontrolujte web firmy a spusťte rozbor znovu.',
 }
 
 const dateTime = (iso: string) =>
