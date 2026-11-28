@@ -2,7 +2,7 @@ import 'server-only'
 
 // Kdo smí do /dashboard/klienti a /dashboard/novinky: jen admin se session
 // Supabase, jejíž e-mail se rovná `ADMIN_EMAIL` (R-001, jeden admin; přihlášení
-// vede Supabase od R-105). Přihlášení Workspace (Clerk) tu nic neznamená.
+// vede Supabase od R-105). Člen Workspace (Supabase, ws.members) tu nic neznamená.
 // Každá server action adminu nad ws začíná `const admin = await getAdmin()`.
 
 import { getAdminSession, setAdminSessionForTests, type AdminSession } from '@/lib/auth'
