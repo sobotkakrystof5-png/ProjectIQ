@@ -205,8 +205,8 @@ Seřazeno podle poměru užitek / práce. Nic z toho není v KP18–KP21, dokud 
 ## 6. Otevřené otázky pro Kryštofa
 
 Kryštof 2026-11-28 rozhodl D-K26 (všechny návrhy N1–N10; N1 jako shrnutí po každé schůzce, ne páteční
-souhrn), D-K27 (ano, vypnutelné) a D-K28 (ano, s větou). Otevřená zůstává jen **D-K25** („evidovat, co jsme
-si domluvili" = potvrzené položky Procesu + PDF), s doporučením jako pracovním předpokladem do KP19.
+souhrn), D-K27 (ano, vypnutelné) a D-K28 (ano, s větou). Týž den potvrdil i **D-K25**: „evidovat, co jsme
+si domluvili" = položky Procesu potvrzené oběma stranami + PDF „Co jsme si domluvili". Otevřené otázky nezbyly.
 
 ## 7. Sezení a stav
 

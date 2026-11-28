@@ -2103,17 +2103,15 @@ volby D-K21–D-K24 vybral z doporučených.
 klientovi po každé schůzce, ne v pátek), D-K27 (snímek se po hlášení obnoví sám, vypnutelné) a D-K28
 (Zavolat vždy, mimo dostupnost s větou). Hodiny práce,
 interní popis události a cesty k souborům do `portal` nikdy. D-K19 platí: Proces ukazuje, co a kdy se
-udělalo, ne „Kryštof právě pracuje". Otevřené jen D-K25 (plán oddíl 6).
+udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka Procesu potvrzená oběma stranami + PDF.
 
 ---
 
 ## 3. Otevřené problémy
 
-- [ ] **Klientský prostor 3. vlna (R-162) — KP18 nasadit a projít, potvrdit D-K25:** KP18 (kontakt pro klienty
-  a nový Přehled) je v kódu na větvi `klient/treti-vlna` (worktree `.claude/worktrees/treti-vlna`), migrace
-  149 neaplikovaná nikde, nenasazeno, větev přeskládaná na `main` po spuštění (`b9d3c75`). Zbývá: 149 na produkci
-  (souhlas Kryštofa), sloučit do `main`, Profil › Kontakt pro klienty vyplnit a projít `/klient` na telefonu
-  (Zavolat, věta mimo dostupnost, Termíny, Kalendář). D-K25 potvrdit nejpozději v KP19 · od 2026-11-28
+- [ ] **Klientský prostor 3. vlna (R-162) — KP18 projít naživo:** na produkci od 2026-11-28 (`c5adad1`, migrace 149
+  přes Neon MCP, v evidenci). Zbývá: Profil › Kontakt pro klienty vyplnit a projít `/klient` na telefonu (Zavolat,
+  věta mimo dostupnost, Termíny, Kalendář, `?zakazka=`). Dál KP19 (Proces) · od 2026-11-28
 
 - [ ] **Pozvánka při potvrzení poptávky (R-161) — migrace a průchod:** ~~(1) migrace 146~~ a ~~(2) nasazení~~ (2026-11-28), zbývá (3) zkušební poptávka z vizeon.cz s vlastním e-mailem → Potvrdit → toast
   „Klientovi jde e-mail s pozvánkou" → e-mail „Vaše poptávka je potvrzená" → Vytvořit přístup (e-mail pevný) →
@@ -2666,13 +2664,20 @@ udělalo, ne „Kryštof právě pracuje". Otevřené jen D-K25 (plán oddíl 6)
 - **fix** Panel O zakázce: odkaz na živou verzi přes `safeHttpUrl` (`components/portal/project-aside.tsx`).
 - **db** Migrace 149 `portal_kontakt` (`admin_settings.client_contact`, `portal.studio`, trigger
   `portal.sync_studio`), grant v `scripts/portal-grants.sql` (aplikována: ne, nikde). Vznikla jako 150, při
-  přeskládání na `main` přečíslovaná na 149 (spuštění skončilo na 148), DECISIONS #064 → #065. Odchylky od plánu F1: Termíny se počítají v aplikaci z dat přehledu, ne
+  přeskládání na `main` přečíslovaná na 149 (spuštění skončilo na 148), DECISIONS #064 → #065. **Aplikována
+  na produkci** 2026-11-28 (Neon MCP v jedné transakci na souhlas Kryštofa, s grantem `portal_app`, zapsaná
+  v `public.schema_migrations` s otiskem; ověřeno RLS, 1 politika, `portal_app` čte a nezapíše, trigger
+  `SECURITY DEFINER`, 0 řádků — kontakt zatím nevyplněný); testovací Neon ne. Odchylky od plánu F1: Termíny se počítají v aplikaci z dat přehledu, ne
   pohledem `portal.deadlines`; fotka v kartě kontaktu až s úložištěm v F5, zatím iniciály.
 - **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/kp18-kontakt-prehled.test.ts` (22, PGlite:
   migrace dvakrát, kopie triggerem, `portal_app` čte jen s klientem a nezapíše), celá sada 2368 prošlo,
   po přeskládání bez mezery v číslování, `npm run build`. Vzhled na dočasné stránce
   s vymyšlenými daty na 390 / 768 / 1280 / 1440 px (bez přetečení, plochy ≥ 44 px, konzole bez chyb),
   stránka smazaná. Za přihlášením a s databází naostro neověřeno.
+- **chore** **Na produkci** 2026-11-28: migrace 149 přes Neon MCP, pak fast-forward `main` `20d3147` → `c5adad1`,
+  nasazení `dpl_272b…` Ready. Veřejně `/`, `/login`, `/klient/prihlaseni`, `/w/prihlaseni` 200, `/klient` a
+  `/dashboard/profil` 307, 30 min bez běhových chyb. Kontakt v Profilu zatím nevyplněný.
+- **decision** D-K25 potvrzené: dohoda = položka Procesu potvrzená oběma stranami + PDF „Co jsme si domluvili".
 
 ### 2026-11-28 (navrhovač N4 — zkušební poptávka z vlastní domény, R-158)
 - **fix** První automatický rozbor po zkušební poptávce z vizeon.cz skončil `gave_up`: úloha usoudila, že rozbor

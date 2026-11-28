@@ -12,7 +12,7 @@
 | D-K26 | **Všechny návrhy N1–N10 berou.** N1 se mění: **shrnutí po každé schůzce**, ne páteční souhrn | Kryštof 2026-11-28 |
 | D-K27 | Snímek živé verze se po schváleném hlášení z Claude Code obnoví sám, u zakázky jde vypnout | Kryštof 2026-11-28 |
 | D-K28 | Zavolat je vidět vždy, mimo dostupnost s větou „Teď nejspíš nezvednu, napište zprávu" | Kryštof 2026-11-28 |
-| D-K25 | „Co jsme si domluvili" = položky Procesu potvrzené oběma stranami + PDF. **Pracovní předpoklad, Kryštof ho nepotvrdil**; ověřit nejpozději na začátku KP19 | doporučení |
+| D-K25 | „Co jsme si domluvili" = položky Procesu potvrzené oběma stranami + PDF. Kryštof potvrdil 2026-11-28 | rozhodnuto |
 
 ## 2. Pořadí a závislosti
 
@@ -253,7 +253,7 @@ výřezem; dokumenty respektují „skrýt před klientem".
 
 | Fáze | Sezení | Obsah | Vel. | Migrace | Stav |
 |---|---|---|---|---|---|
-| F1 | **KP18** | Menu, kontakt pro klienty, karta Kryštof, stavový řádek, Na tahu jste vy, Postup, Peníze, Co je nového, Termíny, rychlé akce, odpočet | L | 149 | v kódu 2026-11-28 (větev `klient/treti-vlna`), nenasazeno |
+| F1 | **KP18** | Menu, kontakt pro klienty, karta Kryštof, stavový řádek, Na tahu jste vy, Postup, Peníze, Co je nového, Termíny, rychlé akce, odpočet | L | 149 | **na produkci 2026-11-28** (`c5adad1`, migrace 149); za přihlášením neověřeno |
 | F2 | **KP19** | Proces: položky, stavy, časová osa, potvrzení, Sedí / Ještě upravit, Dohody a PDF | L | 1 | nezačato |
 | F2 | **KP20** | Záznam práce: stopky, ruční zápis, hlášení s položkou, výkaz a hodinová sazba, Práce › Proces, karta na Dnes | M | 1 | nezačato |
 | F3 | **KP21** | Shrnutí po schůzce: návrh od AI, úprava, e-mail a zpráva v chatu, dohody do Procesu | M | 1 | nezačato |
