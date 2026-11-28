@@ -105,6 +105,10 @@ export function ClientSignInForm({ next }: { next: string }) {
       <Link href={PORTAL_FORGOT_PATH} className={`${LINK} mt-2`}>
         Zapomněli jste heslo?
       </Link>
+      <p className="mt-3 border-t border-navy-100 pt-4 text-sm text-quiet">
+        Ještě nemáte přístup? Vytvoříte si ho z odkazu v e-mailu, který vám přišel po potvrzení poptávky.
+        Přihlašujete se pak stejným e-mailem.
+      </p>
     </div>
   )
 }
@@ -131,7 +135,15 @@ export function InviteSignUpForm({ code, email, signInHref }: { code: string; em
       {error && <Chyba text={error} />}
       <div className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-ink">E-mail</span>
-        <p className="min-h-11 rounded-chip border border-navy-100 bg-navy-50 px-3 py-2.5 text-sm text-ink">{email}</p>
+        <p
+          aria-describedby="invite-email-hint"
+          className="min-h-11 break-all rounded-chip border border-navy-100 bg-navy-50 px-3 py-2.5 text-sm text-ink"
+        >
+          {email}
+        </p>
+        <p id="invite-email-hint" className="text-xs text-quiet">
+          Pozvánka platí jen pro tenhle e-mail. Stejným e-mailem se pak budete přihlašovat.
+        </p>
       </div>
       <Pole id="name" label="Vaše jméno" type="text" autoComplete="name" value={name} onChange={setName} required={false} />
       <Pole

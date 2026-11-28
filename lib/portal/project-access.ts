@@ -66,6 +66,8 @@ export async function loadProjectPortalAccess(projectId: string): Promise<Projec
 
 export type PortalInviteDelivery = {
   mode: 'invite' | 'new_project'
+  /** Jen u `invite`: `confirmed` = e-mail potvrzuje poptávku a zve do prostoru (R-161). */
+  variant?: 'invite' | 'confirmed'
   projectId: string
   clientId: string
   /** Jen u `invite`. */
@@ -103,9 +105,10 @@ export async function deliverPortalInvite(
     const mail =
       job.mode === 'invite'
         ? renderPortalInviteEmail({
-            kind: 'invite',
+            kind: job.variant === 'confirmed' ? 'confirmed' : 'invite',
             projectTitle: job.projectTitle,
             url: job.url,
+            email: job.email,
             expiresAt: job.expiresAt ?? new Date(),
           })
         : renderPortalInviteEmail({ kind: 'new_project', projectTitle: job.projectTitle, url: job.url })

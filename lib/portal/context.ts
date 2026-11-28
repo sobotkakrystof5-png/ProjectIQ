@@ -8,9 +8,9 @@ import { PORTAL_NO_ACCESS_PATH, PORTAL_SIGN_IN_PATH } from './paths'
 
 // Kdo je přihlášený klient (KP05, od R-107 přes Supabase Auth). Supabase řekne,
 // kdo je člověk; které firmě patří, řekne tabulka portal.members (funkce
-// member_lookup). Bez členství není přístup, i když je session platná — to platí
-// i pro admina, který je ve stejném projektu Supabase. clientId se nikdy nebere
-// z URL ani z formuláře.
+// member_lookup, od R-161 i podle e-mailu z pozvánky). Bez členství není
+// přístup, i když je session platná — to platí i pro admina, který je ve
+// stejném projektu Supabase. clientId se nikdy nebere z URL ani z formuláře.
 
 export interface PortalContext {
   userId: string
@@ -36,13 +36,30 @@ export const getPortalIdentity = cache(async (): Promise<PortalIdentity | null> 
   return { userId, email: typeof claims?.email === 'string' ? claims.email : null }
 })
 
+type MemberRow = { client_id: string; member_id: string; role: string; client_name: string }
+
+/**
+ * Člen podle účtu **a** e-mailu z tokenu (R-161, migrace 146): do prostoru se
+ * přihlásí jen adresa, na kterou přišla pozvánka. Bez e-mailu v tokenu nic.
+ * Databáze bez migrace 146 nemá dvouparametrovou funkci (`42883`), pak platí
+ * dosavadní hledání jen podle účtu, ať nasazení kódu před migrací nic nerozbije.
+ */
+async function lookupMember(userId: string, email: string | null): Promise<MemberRow | undefined> {
+  if (!email) return undefined
+  try {
+    const rows = await portalSystem<MemberRow>`SELECT * FROM portal.member_lookup(${userId}, ${email})`
+    return rows[0]
+  } catch (err) {
+    if ((err as { code?: string }).code !== '42883') throw err
+    const rows = await portalSystem<MemberRow>`SELECT * FROM portal.member_lookup(${userId})`
+    return rows[0]
+  }
+}
+
 export const getPortalContext = cache(async (): Promise<PortalContext | null> => {
   const identity = await getPortalIdentity()
   if (!identity) return null
-  const rows = await portalSystem<{ client_id: string; member_id: string; role: string; client_name: string }>`
-    SELECT * FROM portal.member_lookup(${identity.userId})
-  `
-  const row = rows[0]
+  const row = await lookupMember(identity.userId, identity.email)
   if (!row) return null
   return {
     userId: identity.userId,

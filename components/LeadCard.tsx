@@ -2,11 +2,12 @@
 
 import { useOptimistic, useTransition } from 'react'
 import { Mail, Phone, Calendar, Briefcase, MessageSquare, CheckCircle, Trash2, Loader2 } from 'lucide-react'
-import { confirmWebLead, deleteWebLead } from '@/app/actions'
+import { confirmWebLead, deleteWebLead, type WebLeadConfirmResult } from '@/app/actions'
 import { toast } from '@/components/ui/toast'
 import { LEAD_ORIGINS, toLeadOrigin } from '@/lib/lead-origins'
 import { ContactActions } from '@/components/admin/contact-actions'
 import { formatPhone, mailtoHref, telHref } from '@/lib/contacts/href'
+import { withPeriod } from '@/lib/ws/sentence'
 
 export interface WebLead {
   id: string
@@ -50,6 +51,33 @@ function formatCreated(dateStr: string): string {
  */
 type Pending = 'idle' | 'confirming' | 'deleting'
 
+/** Co se po potvrzení stalo s klientským prostorem (R-161). */
+function announcePortal(res: WebLeadConfirmResult) {
+  switch (res.portal) {
+    case 'invited':
+      toast.success('Poptávka potvrzená. Klientovi jde e-mail s pozvánkou do prostoru.')
+      break
+    case 'linked':
+      toast.success('Poptávka potvrzená. Zakázka přibyla do prostoru klienta.')
+      break
+    case 'known':
+      toast.info('Poptávka potvrzená', {
+        description: `${withPeriod(res.clientName ? `Tenhle e-mail už má prostor firmy ${res.clientName}` : 'Tenhle e-mail už má klientský prostor')} Zakázku tam připojíte v detailu zakázky tlačítkem Pozvat do prostoru.`,
+        duration: 10_000,
+      })
+      break
+    case 'no_email':
+      toast.info('Poptávka potvrzená', { description: 'Poptávka nemá e-mail, pozvánku do prostoru nejde poslat.' })
+      break
+    case 'unavailable':
+      toast.error('Poptávka potvrzená, pozvánku do prostoru se ale nepodařilo připravit', {
+        description: 'Pošlete ji z detailu zakázky tlačítkem Pozvat do prostoru.',
+        duration: 10_000,
+      })
+      break
+  }
+}
+
 export function LeadCard({ lead }: { lead: WebLead }) {
   const [pending, setPending] = useOptimistic<Pending, Pending>('idle', (_, next) => next)
   const [, startTransition] = useTransition()
@@ -62,7 +90,7 @@ export function LeadCard({ lead }: { lead: WebLead }) {
     startTransition(async () => {
       setPending('confirming')
       try {
-        await confirmWebLead(lead.id)
+        announcePortal(await confirmWebLead(lead.id))
       } catch {
         // `err.message` se tu schválně neukazuje: u síťové chyby je to
         // anglické „Failed to fetch" a u serverové ji produkční build Nextu

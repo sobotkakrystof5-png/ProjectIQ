@@ -69,6 +69,7 @@ beforeAll(async () => {
     await db.exec(read('migrations', '124_chat_s_klientem.sql'))
     await db.exec(read('migrations', '125_prehled_klienta.sql'))
     await db.exec(read('migrations', '126_poptavky_z_webu.sql'))
+    await db.exec(read('migrations', '146_portal_prihlaseni_emailem.sql'))
   }
   await db.exec('CREATE ROLE portal_app NOLOGIN')
   for (const stmt of read('scripts', 'portal-grants.sql')

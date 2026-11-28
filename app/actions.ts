@@ -22,6 +22,8 @@ import { EXTRA_DEPOSIT_CATEGORY, projectPaymentsFor, remainingToPay } from '@/li
 import { getPragueTodayISO, isIsoDate } from '@/lib/prague-time'
 import { phaseDraftsSchema, type PhaseDraft } from '@/lib/admin/phase-model'
 import { initProjectPhases, projectHasPhases } from '@/lib/admin/phases'
+import { inviteEmailSchema, inviteProjectToClientSpace } from '@/lib/portal/client-space-invite'
+import { isAdminEmail } from '@/lib/supabase/config'
 
 /** Seznam zakázek — jedna sekce adminu po sloučení byznysů (AD02, R-088). */
 const PROJECTS_PATH = '/dashboard/zakazky'
@@ -521,8 +523,27 @@ export async function deleteClientMessage(
 // Po sloučení inboxů (AD02) je podmínka jediná: `lead_pending` v databázi.
 // Čas potvrzení i staré příznaky dopíše trigger z migrace 102.
 
-/** Potvrdí poptávku z kteréhokoli webu a přesune ji do zakázek. */
-export async function confirmWebLead(projectId: string) {
+/**
+ * Co potvrzení poptávky udělalo s klientským prostorem (R-161):
+ * `invited` = klient dostal e-mail s pozvánkou vázanou na e-mail z poptávky,
+ * `linked` = zakázka přibyla do prostoru, kde klient už je,
+ * `known` = e-mail už patří do prostoru jiné zakázky, připojit ho smí jen admin v detailu,
+ * `no_email` = poptávka nemá použitelný e-mail, `unavailable` = pozvánku nešlo připravit.
+ */
+export type WebLeadConfirmResult = {
+  portal: 'invited' | 'linked' | 'known' | 'no_email' | 'unavailable'
+  clientName?: string
+}
+
+/**
+ * Potvrdí poptávku z kteréhokoli webu a přesune ji do zakázek.
+ *
+ * Od R-161 zároveň založí klientovi prostor a pošle pozvánku vázanou na e-mail
+ * z poptávky: přístup si klient vytvoří jen s tímhle e-mailem a stejným se pak
+ * přihlašuje (hook Supabase, `portal.redeem_invite`, `portal.member_lookup`).
+ * Tenhle e-mail nahrazuje dřívější potvrzení s odkazem na `/p/<token>`.
+ */
+export async function confirmWebLead(projectId: string): Promise<WebLeadConfirmResult> {
   await requireAuth()
   const rows = await sql`
     UPDATE projects
@@ -541,6 +562,32 @@ export async function confirmWebLead(projectId: string) {
     lead_origin: string | null
   }
   const cfg = LEAD_ORIGINS[toLeadOrigin(p.lead_origin)]
+  const serviceType = p.service_type ?? cfg.defaultServiceType
+
+  // E-mail přišel z veřejného formuláře, proto se na prostor nikdy nepřipojí
+  // potichu: zná-li ho už jiný prostor, rozhodne admin v detailu zakázky.
+  const email = inviteEmailSchema.safeParse(p.client_email ?? '')
+  let result: WebLeadConfirmResult = { portal: 'no_email' }
+  let inviteUrl: string | null = null
+  let invitationSent = false
+  if (email.success && !isAdminEmail(email.data)) {
+    const res = await inviteProjectToClientSpace(
+      projectId,
+      { email: email.data, company: p.client_name },
+      { variant: 'confirmed', delayMs: 0, projectTitle: serviceType },
+    )
+    if (res.success) {
+      result = { portal: res.mode === 'invite' ? 'invited' : 'linked' }
+      // Pozvánku z krystof@vizeon.cz naplánovalo pozvání. Bez Resendu sama
+      // neodejde; pak odkaz nese záložní potvrzení níž.
+      invitationSent = res.emailScheduled
+      if (!res.emailScheduled && res.mode === 'invite') inviteUrl = res.url
+    } else if (res.confirmClient) {
+      result = { portal: 'known', clientName: res.confirmClient.name }
+    } else {
+      result = { portal: 'unavailable' }
+    }
+  }
 
   const to = adminEmail()
   const portalUrl = getPublicUrl(p.public_token)
@@ -548,18 +595,22 @@ export async function confirmWebLead(projectId: string) {
   // Oba e-maily po odpovědi (AD08): potvrzení poptávky se tím z „dvě SMTP
   // kola za sebou" stane okamžitou akcí. Pořadí (klient, pak admin) zůstává.
   after(async () => {
-    if (p.client_email) {
+    if (p.client_email && !invitationSent) {
       await sendBrandedEmail({
         to: p.client_email,
-        subject: 'Váš projekt byl oficálně potvrzen – ZakazIQ',
-        heading: 'Váš projekt je oficálně zahájen',
-        intro: `Dobrý den, ${p.client_name}! S radostí vám oznamuji, že váš projekt byl oficálně potvrzen a podle vašeho zadání nyní začínám pracovat. Jakmile bude první ukázka hotová, pošlu vám odkaz, kde uvidíte aktuální stav projektu — budete ho moci ohodnotit, napsat zpětnou vazbu, nebo si se mnou rovnou rezervovat konzultaci a vše osobně probrat.`,
+        subject: 'Váš projekt byl oficiálně potvrzen – ZakazIQ',
+        heading: 'Váš projekt je oficiálně zahájen',
+        intro: inviteUrl
+          ? `Dobrý den, ${p.client_name}! Vaši poptávku jsem potvrdil a podle vašeho zadání začínám pracovat. Všechno k projektu najdete ve vašem klientském prostoru. Přístup si vytvoříte jen s touhle e-mailovou adresou a stejnou adresou se pak budete přihlašovat. Odkaz prosím nikomu nepřeposílejte.`
+          : `Dobrý den, ${p.client_name}! S radostí vám oznamuji, že váš projekt byl oficiálně potvrzen a podle vašeho zadání nyní začínám pracovat. Jakmile bude první ukázka hotová, pošlu vám odkaz, kde uvidíte aktuální stav projektu — budete ho moci ohodnotit, napsat zpětnou vazbu, nebo si se mnou rovnou rezervovat konzultaci a vše osobně probrat.`,
         fields: [
-          { label: 'Typ projektu', value: p.service_type ?? cfg.defaultServiceType },
+          { label: 'Typ projektu', value: serviceType },
           { label: 'Stav', value: 'V řešení' },
         ],
         ctas: [
-          { label: 'Sledovat stav projektu', href: portalUrl },
+          inviteUrl
+            ? { label: 'Vytvořit přístup', href: inviteUrl }
+            : { label: 'Sledovat stav projektu', href: portalUrl },
         ],
       })
     }
@@ -583,6 +634,7 @@ export async function confirmWebLead(projectId: string) {
 
   revalidatePath(LEADS_INBOX_PATH)
   revalidatePath(PROJECTS_PATH)
+  return result
 }
 
 /** Odmítne poptávku z kteréhokoli webu — smaže jen dosud nepotvrzenou. */

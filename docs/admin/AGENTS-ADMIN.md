@@ -517,7 +517,7 @@ Veřejná API: vždy `lib/api-auth.ts` (constant-time porovnání klíče, fail-
 
 ### `/dashboard/poptavky` — jeden inbox poptávek (AD02)
 - Poptávky ze všech webů čekající na potvrzení (`WHERE lead_pending`, `lib/web-leads.ts` → `loadPendingLeads`). Filtr podle zdroje je v adrese (`?zdroj=vizeon|alteno|prvotka`), na kartě je štítek s doménou.
-- „Potvrdit jako zakázku“ = `confirmWebLead`: jeden atomický `UPDATE … WHERE id = … AND lead_pending`, takže dvojklik nepošle potvrzovací e-mail dvakrát. „Smazat“ = `deleteWebLead`, smaže jen dosud nepotvrzenou.
+- „Potvrdit jako zakázku“ = `confirmWebLead`: jeden atomický `UPDATE … WHERE id = … AND lead_pending`, takže dvojklik nepošle potvrzovací e-mail dvakrát. Od R-161 potvrzení rovnou pozve klienta do prostoru: `inviteProjectToClientSpace` (`lib/portal/client-space-invite.ts`, totéž jádro jako „Pozvat do prostoru“ v detailu zakázky) založí klienta, propojí zakázku a vytvoří pozvánku vázanou na e-mail z poptávky; klient dostane z krystof@vizeon.cz jediný e-mail „Vaše poptávka je potvrzená“ s tlačítkem Vytvořit přístup (`renderPortalInviteEmail` druh `confirmed`) místo dřívějšího odkazu na `/p/<token>`. E-mail, který už zná jiný prostor, se potichu nepřipojí (toast odkáže na detail zakázky) a dostane potvrzení jako dřív; bez e-mailu žádná pozvánka. Výsledek akce `WebLeadConfirmResult` čte toast v `components/LeadCard.tsx`. „Smazat“ = `deleteWebLead`, smaže jen dosud nepotvrzenou.
 
 ### `/dashboard/new`
 - Formulář: client_name, description, focus, project_url, status, progress, price, paid, deadline, notes, client_email

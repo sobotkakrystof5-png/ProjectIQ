@@ -27,11 +27,16 @@ const SANS = "'Instrument Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sa
 
 export type PortalInviteEmailInput =
   | {
-      /** Nový člověk v prostoru: odkaz s kódem pozvánky. */
-      kind: 'invite'
+      /**
+       * Nový člověk v prostoru: odkaz s kódem pozvánky. `confirmed` = totéž
+       * jako potvrzení poptávky, které odchází hned po kliknutí na Potvrdit (R-161).
+       */
+      kind: 'invite' | 'confirmed'
       projectTitle: string
       url: string
       expiresAt: Date
+      /** Adresa, na kterou pozvánka zní; s ní se klient přihlašuje. */
+      email?: string
     }
   | {
       /** Klient už v prostoru je, přibyla mu další zakázka. */
@@ -53,24 +58,44 @@ export function renderPortalInviteEmail(input: PortalInviteEmailInput): { subjec
   }
   const title = input.projectTitle.trim().slice(0, 200)
 
-  const subject = input.kind === 'invite' ? 'Pozvánka do vašeho klientského prostoru' : 'Nová zakázka ve vašem prostoru'
-  const button = input.kind === 'invite' ? 'Nastavit heslo a vstoupit' : 'Otevřít zakázku'
+  const invite = input.kind === 'invite' || input.kind === 'confirmed'
+  const subject =
+    input.kind === 'confirmed'
+      ? 'Vaše poptávka je potvrzená'
+      : input.kind === 'invite'
+        ? 'Pozvánka do vašeho klientského prostoru'
+        : 'Nová zakázka ve vašem prostoru'
+  const button = input.kind === 'confirmed' ? 'Vytvořit přístup' : invite ? 'Nastavit heslo a vstoupit' : 'Otevřít zakázku'
   const intro =
-    input.kind === 'invite'
+    input.kind === 'confirmed'
       ? [
           'Dobrý den,',
-          `připravil jsem vám prostor, kde uvidíte, jak postupuje zakázka „${title}“. Najdete tam, co je hotové a co se právě dělá, a můžete mi tam kdykoli napsat nebo nadiktovat připomínky.`,
+          `děkuji za poptávku. Potvrdil jsem ji a pouštím se do zakázky „${title}“.`,
+          'Všechno k ní najdete ve vašem klientském prostoru: co je hotové, co se právě dělá, a můžete mi tam kdykoli napsat nebo nadiktovat připomínky. Než do něj poprvé vstoupíte, vytvořte si přístup.',
         ]
-      : [
-          'Dobrý den,',
-          `do vašeho klientského prostoru jsem přidal zakázku „${title}“. Přihlaste se stejným e-mailem a heslem jako dosud.`,
-        ]
+      : input.kind === 'invite'
+        ? [
+            'Dobrý den,',
+            `připravil jsem vám prostor, kde uvidíte, jak postupuje zakázka „${title}“. Najdete tam, co je hotové a co se právě dělá, a můžete mi tam kdykoli napsat nebo nadiktovat připomínky.`,
+          ]
+        : [
+            'Dobrý den,',
+            `do vašeho klientského prostoru jsem přidal zakázku „${title}“. Přihlaste se stejným e-mailem a heslem jako dosud.`,
+          ]
+  const address = input.kind === 'confirmed' ? input.email?.trim().slice(0, 320) : undefined
   const outro =
-    input.kind === 'invite'
+    input.kind === 'confirmed'
       ? [
-          `Heslo si nastavíte sami a nikdo jiný ho nezná. Odkaz platí do ${pragueDate(input.expiresAt)} a funguje jen pro tuhle e-mailovou adresu, takže ho prosím nikomu nepřeposílejte.`,
+          address
+            ? `Přístup si vytvoříte jen s adresou ${address} a stejnou adresou se pak budete přihlašovat. Heslo si nastavíte sami a nikdo jiný ho nezná.`
+            : 'Přístup si vytvoříte jen s touhle e-mailovou adresou a stejnou adresou se pak budete přihlašovat. Heslo si nastavíte sami a nikdo jiný ho nezná.',
+          `Odkaz platí do ${pragueDate(input.expiresAt)}, nikomu ho prosím nepřeposílejte.`,
         ]
-      : []
+      : input.kind === 'invite'
+        ? [
+            `Heslo si nastavíte sami a nikdo jiný ho nezná. Odkaz platí do ${pragueDate(input.expiresAt)} a funguje jen pro tuhle e-mailovou adresu, takže ho prosím nikomu nepřeposílejte.`,
+          ]
+        : []
 
   const text = [
     ...intro.flatMap((line) => [line, '']),

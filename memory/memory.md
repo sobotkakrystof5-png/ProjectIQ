@@ -2,7 +2,11 @@
 
 > Co se děje, proč je to takhle a co se stalo. Formát a pravidla zápisu: [`pravidla.md`](pravidla.md). Stručné instrukce: [`../AGENTS.md`](../AGENTS.md); technická fakta: [`../docs/AGENTS-REFERENCE.md`](../docs/AGENTS-REFERENCE.md).
 >
-> **Poslední aktualizace:** 2026-11-28 · **Navrhovač: firma zadaná v Nabídkách, ukázka a rozbor ceny** (R-160):
+> **Poslední aktualizace:** 2026-11-28 · **Pozvánka do prostoru už při potvrzení poptávky** (R-161): „Potvrdit jako
+> zakázku" založí klientovi prostor a pošle pozvánku vázanou na e-mail z poptávky; přístup si vytvoří jen s tím e-mailem
+> a přihlásí se jen s ním (migrace 146). Na produkci (kód), migrace 146 zatím nikde neaplikovaná, kód bez ní běží po staru.
+>
+> Předchozí: 2026-11-28 · **Navrhovač: firma zadaná v Nabídkách, ukázka a rozbor ceny** (R-160):
 > v Nabídkách se zadá web, IČO nebo název a ZakazIQ sám založí kontakt, pustí rozbor a připraví nabídku. U nabídky
 > se vybere cenová nabídka, ukázka webu (staví Growth OS, firma od robota ji má hotovou), nebo obojí, a předepsaný
 > e-mail odejde jedním kliknutím. Ke každé nabídce rozbor ceny jen pro Kryštofa (pásmo podle přínosu za měsíc z R-157).
@@ -2067,10 +2071,29 @@ pásmo podle R-157 (přínos za měsíc, záloha cena zakázky); nové pravidlo 
 je zadání `new - area of zakaziq/prompty/admin/growth-os-ukazka-k-nabidce.md`. Technika
 `docs/admin/AGENTS-ADMIN.md` → „Navrhovač nabídek: nová nabídka pro firmu, ukázka webu a rozbor ceny",
 bezpečnost DECISIONS #061, plán oddíl 14.
+
+### R-161 · Pozvánka do prostoru už při potvrzení poptávky, přihlášení jen e-mailem z pozvánky (2026-11-28)
+**Rozhodnutí:** (1) „Potvrdit jako zakázku" v Poptávkách z webů založí klientovi prostor, propojí zakázku
+a pošle pozvánku vázanou na e-mail z poptávky; klient dostane z krystof@vizeon.cz jeden e-mail „Vaše poptávka je
+potvrzená" s tlačítkem Vytvořit přístup místo dřívějšího odkazu na `/p/<token>`. (2) Přístup si vytvoří jen s tímhle
+e-mailem (platí od R-107) a do prostoru se pak přihlásí jen s ním: člen musí mít v tokenu stejný e-mail, na jaký
+přišla pozvánka (migrace 146). (3) E-mail, který už zná jiný prostor, se k němu potichu nepřipojí: potvrzení jde jako
+dřív a admin zakázku připojí v detailu (Pozvat do prostoru). Bez e-mailu v poptávce pozvánka není.
+**Proč:** Kryštof 2026-11-28: „než klient vstoupí do klientského prostoru, musí se zaregistrovat… přihlásit se může
+pouze e-mailem, na který mu byl poslán odkaz, když byla potvrzena jeho poptávka". Do teď potvrzení posílalo jen
+odkaz na `/p` bez přihlášení a pozvánka šla zvlášť tlačítkem. E-mail z formuláře je nedůvěryhodný, proto (3).
+**Důsledek:** jádro pozvání je `lib/portal/client-space-invite.ts` (tlačítko i potvrzení), nová cesta, která zve do
+prostoru, jde přes něj. `/p/<token>` zůstává (D-K2), jen ho potvrzení už neposílá. Nové čtení člena musí brát
+e-mail z tokenu (`portal.member_lookup(text, text)`). Bezpečnost DECISIONS #063.
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Pozvánka při potvrzení poptávky (R-161) — migrace a průchod:** (1) migrace 146 na produkci (aditivní, kód
+  bez ní běží po staru), (2) nasazení, (3) zkušební poptávka z vizeon.cz s vlastním e-mailem → Potvrdit → toast
+  „Klientovi jde e-mail s pozvánkou" → e-mail „Vaše poptávka je potvrzená" → Vytvořit přístup (e-mail pevný) →
+  přihlášení stejným e-mailem → zakázka v prostoru. Ověřeno jen testy nad PGlite a vzhledem přihlášení (390 a 1280 px)
+  · od 2026-11-28
 - [ ] **Opravy klientského prostoru (R-156) — projít naživo:** na produkci od 2026-11-28 (`eefdd68`, migrace 143
   a 144). Ověřeno testy, buildem a na localhostu proti testovacímu Neonu; za přihlášením na produkci ne. Projít:
   „Zaplaceno" ve výpisu faktur myší (nesmí otevřít detail), termín ve Zprávách, NPS v Profilu, u klienta druh faktury
@@ -2601,6 +2624,22 @@ bezpečnost DECISIONS #061, plán oddíl 14.
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-11-28 (pozvánka do prostoru při potvrzení poptávky, R-161)
+- **feat** Potvrzení poptávky z webu založí klientovi prostor a pošle pozvánku vázanou na e-mail z poptávky (jeden
+  e-mail „Vaše poptávka je potvrzená", tlačítko Vytvořit přístup); známý e-mail se nepřipojí, toast řekne co dál.
+  Jádro tlačítka „Pozvat do prostoru" přesunuté do knihovny. Soubory: `lib/portal/client-space-invite.ts`,
+  `app/portal-admin-actions.ts`, `app/actions.ts` (`confirmWebLead`, `WebLeadConfirmResult`), `components/LeadCard.tsx`,
+  `lib/portal/{invite-email,project-access}.ts`.
+- **feat** Do prostoru jen s e-mailem z pozvánky: `lib/portal/context.ts` volá `portal.member_lookup(účet, e-mail)`,
+  bez migrace 146 spadne na starou variantu. Na přihlášení věta „Ještě nemáte přístup?…", u vytvoření přístupu
+  „Pozvánka platí jen pro tenhle e-mail…" (`components/portal/auth-forms.tsx`).
+- **db** Migrace 146 `portal_prihlaseni_emailem` (aplikována: ne, nikde), grant v `scripts/portal-grants.sql`, migrace
+  146 doplněná do devíti testů prostoru. Na produkci předem jen čtením: 2 členové, oba s e-mailem.
+- **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/poptavka-pozvanka.test.ts` (9, PGlite: potvrzení → pozvánka
+  → hook a `redeem_invite` odmítnou cizí e-mail → přihlášení jen se shodným e-mailem, záloha bez 146, známý prostor,
+  bez e-mailu), upravený `admin-after-emails` (+3), celá sada 2347 prošlo / 0 selhalo, `npm run build`, přihlášení
+  na 390 a 1280 px.
 
 ### 2026-11-28 (navrhovač: nová nabídka, ukázka a rozbor ceny, R-160)
 - **feat** Nabídky › Nová nabídka: web, IČO nebo název → kontakt (nalezený, nebo nový `source = 'nabidka'`, jméno

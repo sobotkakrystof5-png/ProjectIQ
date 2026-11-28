@@ -33,6 +33,13 @@ vi.mock('@/lib/invoices', () => ({ parseInvoiceForm: vi.fn(), insertInvoice: vi.
 vi.mock('@/lib/admin/db', () => ({
   adminDb: Object.assign(vi.fn(async () => []), { batch: async () => [[]] }),
 }))
+// Pozvánku do prostoru při potvrzení poptávky (R-161) hlídá
+// `poptavka-pozvanka.test.ts` nad PGlite; tady jde jen o pořadí e-mailů.
+const inviteMock = vi.fn()
+vi.mock('@/lib/portal/client-space-invite', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/portal/client-space-invite')>()),
+  inviteProjectToClientSpace: (...a: unknown[]) => inviteMock(...a),
+}))
 // Dotazník má od AD16 vlastní modul a odklad 15 s — test čeká na rozhodnutí,
 // ne na časovač. Co posílá a komu, hlídá `admin-hodnoceni.test.ts`.
 const sendSurveyMock = vi.fn()
@@ -87,6 +94,8 @@ beforeEach(() => {
   sendBrandedMock.mockReset()
   sendSurveyMock.mockReset()
   createNotificationMock.mockReset()
+  inviteMock.mockReset()
+  inviteMock.mockResolvedValue({ success: false, error: 'známý', confirmClient: { id: 'c', name: 'Novák s.r.o.' } })
   afterCallbacks.length = 0
   sendBrandedMock.mockResolvedValue(true)
   createNotificationMock.mockResolvedValue(undefined)
@@ -139,7 +148,8 @@ describe('potvrzení poptávky', () => {
       lead_origin: 'vizeon',
     }]])
 
-    await confirmWebLead(PROJECT_ID)
+    // E-mail už zná jiný prostor: zakázka se nepřipojí, potvrzení jde jako dřív.
+    expect(await confirmWebLead(PROJECT_ID)).toEqual({ portal: 'known', clientName: 'Novák s.r.o.' })
 
     expect(sendBrandedMock).not.toHaveBeenCalled()
     // Jeden callback na oba e-maily — pořadí uvnitř zůstává zachované.
@@ -149,6 +159,57 @@ describe('potvrzení poptávky', () => {
     expect(sendBrandedMock).toHaveBeenCalledTimes(2)
     expect(sendBrandedMock.mock.calls[0][0]).toMatchObject({ to: 'novak@example.cz' })
     expect(sendBrandedMock.mock.calls[1][0]).toMatchObject({ to: 'admin@example.cz' })
+  })
+
+  const lead = {
+    client_name: 'Novák',
+    client_email: 'novak@example.cz',
+    service_type: 'Web',
+    description: null,
+    public_token: 'tok',
+    project_url: null,
+    lead_origin: 'vizeon',
+  }
+
+  it('s pozvánkou do prostoru klient nedostane druhé potvrzení, admin ano (R-161)', async () => {
+    queueSql([[lead]])
+    inviteMock.mockResolvedValue({
+      success: true, mode: 'invite', email: 'novak@example.cz', inviteId: 'i', url: 'https://www.zakaziq.cz/klient/pozvanka/zi_x',
+      emailScheduled: true, unlinkOnUndo: true,
+    })
+
+    expect(await confirmWebLead(PROJECT_ID)).toEqual({ portal: 'invited' })
+    expect(inviteMock).toHaveBeenCalledWith(
+      PROJECT_ID,
+      { email: 'novak@example.cz', company: 'Novák' },
+      { variant: 'confirmed', delayMs: 0, projectTitle: 'Web' },
+    )
+    await runAfter()
+    expect(sendBrandedMock).toHaveBeenCalledTimes(1)
+    expect(sendBrandedMock.mock.calls[0][0]).toMatchObject({ to: 'admin@example.cz' })
+  })
+
+  it('bez Resendu nese odkaz na vytvoření přístupu záložní potvrzení', async () => {
+    queueSql([[lead]])
+    inviteMock.mockResolvedValue({
+      success: true, mode: 'invite', email: 'novak@example.cz', inviteId: 'i', url: 'https://www.zakaziq.cz/klient/pozvanka/zi_x',
+      emailScheduled: false, unlinkOnUndo: true,
+    })
+
+    expect(await confirmWebLead(PROJECT_ID)).toEqual({ portal: 'invited' })
+    await runAfter()
+    const client = sendBrandedMock.mock.calls[0][0] as { to: string; ctas: { label: string; href: string }[] }
+    expect(client.to).toBe('novak@example.cz')
+    expect(client.ctas).toEqual([{ label: 'Vytvořit přístup', href: 'https://www.zakaziq.cz/klient/pozvanka/zi_x' }])
+  })
+
+  it('poptávku bez e-mailu potvrdí bez pozvánky', async () => {
+    queueSql([[{ ...lead, client_email: null }]])
+    expect(await confirmWebLead(PROJECT_ID)).toEqual({ portal: 'no_email' })
+    expect(inviteMock).not.toHaveBeenCalled()
+    await runAfter()
+    expect(sendBrandedMock).toHaveBeenCalledTimes(1)
+    expect(sendBrandedMock.mock.calls[0][0]).toMatchObject({ to: 'admin@example.cz' })
   })
 })
 

@@ -60,3 +60,7 @@ GRANT EXECUTE ON FUNCTION portal.client_surveys(uuid) TO portal_app;
 -- Poptávky z webu klienta (migrace 126, KP17). Klient čte jen měsíční součty
 -- svých zakázek; k událostem ani klíčům webu přístup nemá.
 GRANT EXECUTE ON FUNCTION portal.web_lead_months(uuid) TO portal_app;
+
+-- Člen jen s e-mailem z pozvánky (migrace 146, R-161). Stará varianta
+-- member_lookup(text) výš zůstává pro kód nasazený před migrací.
+GRANT EXECUTE ON FUNCTION portal.member_lookup(text, text) TO portal_app;
