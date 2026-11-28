@@ -1,6 +1,6 @@
 # Prompty pro Claude Code — ZakazIQ Workspace
 
-> **Úklid 2026-11-24:** prompty hotových sezení jsou z repa smazané, zůstal jen S19 (audit a spuštění). Smazaný prompt najdeš v gitu: `git show fdb8a63:'<cesta k souboru>'`.
+> **2026-11-28:** S19 (audit a spuštění) nahradila sada **[`spusteni/`](spusteni/00-README.md)** (SP01–SP09, denní kontrola SPD), plán `docs/workspace/LAUNCH-PLAN.md`. Prompty hotových sezení jsou z repa smazané (úklid 2026-11-24); smazaný prompt najdeš v gitu: `git show fdb8a63:'<cesta k souboru>'`, S19 `git show 57069a0:'new - area of zakaziq/prompty/S19-audit-a-spusteni.md'`.
 
 Dvacet sezení (S00–S19). **Jedno sezení = jedna nová konverzace v Claude Code** v kořeni repa
 `ZakazIQ` na větvi `workspace`. Každé sezení začíná přečtením paměti a končí jejím zápisem,

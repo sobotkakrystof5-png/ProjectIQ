@@ -1,65 +1,97 @@
-# ZakazIQ — kontrolní seznam před spuštěním
+# ZakazIQ — kontrolní seznam spuštění
 
-Pořadí, rozdělení práce a rizika: [LAUNCH-PLAN.md](LAUNCH-PLAN.md).
+Pořadí, důvody a rizika: [LAUNCH-PLAN.md](LAUNCH-PLAN.md). Postupy pro Kryštofa: [LAUNCH-RUCNI-KROKY.md](LAUNCH-RUCNI-KROKY.md). Zadání pro agenta: `new - area of zakaziq/prompty/spusteni/`.
 
-> **2026-11-27 (R-154):** Clerk z projektu odešel, Workspace se přihlašuje přes Supabase Auth jako admin a klientský prostor. Všechny kroky s Clerkem níž (produkční instance, Google OAuth pro Clerk, webhook, DNS záznamy Clerku) **odpadají**; místo nich nastavení Supabase pro Workspace v `.claude/security/STATE.md` → Otevřené položky a v `docs/AUTH-SUPABASE-PLAN.md`.
+**Stav k 2026-11-28.** Položky s **blokuje** musí být hotové a doložené před pilotem (P) nebo před veřejnou registrací (V). Kdo odškrtne, připíše datum a čím to ověřil. Seznam z 2026-11-03 je v gitu (`git show fe931f4:docs/workspace/LAUNCH.md`).
 
-Stav k 2026-11-03. Položky označené **blokuje spuštění** musí být hotové a doložené
-před veřejným spuštěním. Vercel eviduje `zakaziq.cz` i `www.zakaziq.cz` jako ověřené
-domény projektu `project-iq`; produkce stále běží ze staršího `main`.
+## Už hotové (pro přehled)
 
-## Bezpečnost a nasazení
+- [x] Právní texty na webu, provozovatel z ARES (R-079); zpracovatel Clerk nahrazen Supabase (R-154)
+- [x] Přihlášení všude přes Supabase, Clerk z kódu pryč (R-105, R-107, R-154); TOTP u adminu zapnuté (2026-11-21)
+- [x] Migrace do 144 na produkci, 097–099 ověřené čtením 2026-11-28
+- [x] CSP vynucená, ochrana proti XSS a DDoS v aplikaci (R-138), `npm audit` 0
+- [x] Klientský prostor: Supabase hook, SMTP přes Resend, bucket příloh (2026-11-21)
+- [x] Doména `zakaziq.cz` v Resendu ověřená, `WS_EMAIL_FROM` v Production
+- [x] Landing do spuštění vede na formulář „Chci to vyzkoušet" (R-134)
 
-- [x] CSP vynucená v kódu pro všechny profily; `/login` je dynamický, aby Next.js doplnil nonce.
-- [ ] Lokálně ověřit přihlášení do adminu, statické/chybové stránky a stránky s externím obsahem pod CSP.
-- [ ] Preview `https://project-pnfallur8-sobotkakrystof5-pngs-projects.vercel.app` je READY a sestavilo se; Chrome načetl landing page. Konzole hlásila chybu konfigurace NextAuth. Přihlášení a Workspace ověřit po doplnění Preview env; Safari zůstává ruční krok.
-- [x] Spustit `security-check.sh` na produkčním `www.zakaziq.cz` a Preview; výsledky jsou v `.claude/security/AUDIT-LOG.md`. Preview audit prošel hlavičkami/CSP; produkce zatím nemá CSP/COOP/CORP.
-- [ ] Ověřit TLS, přesměrování apex/www, `security.txt`, CAA a DNSSEC. TLS 1.3 a platný certifikát `www.zakaziq.cz` jsou ověřeny přímo; apex DS/CAA chybí. SPF apexu chybí, DMARC `p=none` bez `rua` (2026-11-03). CAA jde přidat, certifikáty Clerku jsou vydané. Audit hlásil `security.txt` jako nedostupný, ale soubor je v repu i Preview balíčku — ověřit HTTP odpověď po odblokování Preview.
-- [ ] Zkontrolovat HSTS preload pro produkční doménu; další zařazení do preload listu řešit samostatně.
-- [ ] Nastavit `SITE_URL` v GitHub Actions a ověřit běh bezpečnostního CI jobu.
-- [ ] Zkontrolovat chybové hlášení ve Vercelu, selhané Stripe/Clerk/Resend webhooky a doručování e-mailů; určit adresu/kanál upozornění admina.
-- [x] Dependency audit (2026-10-31): po `npm audit fix` bez `--force` hlásí `npm audit` i `npm audit --omit=dev --audit-level=high` 0 zranitelností. CI job je znovu blokující podle rozhodnutí #006; výsledek v `.claude/security/AUDIT-LOG.md`.
+## Fáze 0 — VIZEON
 
-## Provozní konfigurace
+- [ ] **blokuje (VIZEON)** [K] IBAN v Faktury › Údaje dodavatele; PDF má účet a QR
+- [ ] [K] Faktura 2026001 opravená a znovu poslaná, klientka ji má
+- [ ] [K] Webhook doručení pro vizeon.cz (R-146): endpoint v Resendu + `VIZEON_RESEND_WEBHOOK_SECRET`
 
-- [x] **Preview větve `ws/redesign-app`** (2026-10-31): stálá adresa `project-iq-git-ws-redesign-app-…vercel.app`, testovací Neon, vlastní `NEXTAUTH_SECRET`, `NEXT_PUBLIC_APP_URL` jen pro tuto větev (návrat z Checkoutu). Registrace → průvodce → Checkout sandbox ověřeny; karta nezadána.
-- [x] **Preview build:** aktuální pracovní strom sestaven ve Vercelu jako Preview; build i routy doběhly. Zbývá ruční funkční průchod po nastavení Preview env.
-- [ ] **Blokuje spuštění:** ověřit všechny produkční proměnné ve Vercelu; zejména databázi `ws_app`, `WS_KEY_PEPPER`, produkční Clerk, Stripe live a Resend. Tajné hodnoty nezapisovat do repa ani do tohoto seznamu.
-- [x] Migrace 064–096 na produkci (084 aplikoval Kryštof 2026-10-31, 092–096 2026-11-01); zbývá ověřit čtením katalogu migrace a granty `ws_app` podle `SETUP.md`.
-- [ ] **Blokuje spuštění:** vyměnit heslo `neondb_owner`, upravit `DATABASE_URL` ve Vercelu a `.env.local`, pak aplikovat migrace 097–099 na produkci.
-- [ ] **Blokuje spuštění:** přejít na Vercel Pro (Hobby je podle podmínek Vercelu jen pro nekomerční použití); rozhodnutí a platba Kryštof.
-- [ ] **Blokuje spuštění:** produkční Clerk instance — založená, `clerk.zakaziq.cz` s DNS, SSL a poštou hotové (2026-11-03). Zbývá vlastní Google OAuth klient (consent screen „In production“), `organization_settings.force_organization_selection = false` (jinak Clerk po registraci ukáže anglické „Setup your organization“ a obejde průvodce `/w/novy`), webhook a klíče ve Vercel Production; ověřit přihlášení a registraci.
-- [ ] **Blokuje spuštění:** nastavit Stripe live produkt/cenu, omezený klíč, Customer Portal, e-maily a webhook. Dokončit celý sandbox test Checkoutu, změny stavu, neúspěšné platby a zrušení.
-- [ ] **Blokuje spuštění:** ověřit doménu v Resendu, SPF/DKIM/DMARC, `WS_EMAIL_FROM` a webhook nedoručených zpráv; doručit test do Gmailu, Outlooku a Apple Mailu. Stav 2026-11-03: doména ověřená, `WS_EMAIL_FROM` a `RESEND_WEBHOOK_SECRET` ve Vercel Production, webhook vypnutý do nasazení, DMARC bez `rua`; zkušební doručení chybí.
-- [ ] Doména `zakaziq.cz`: Vercel potvrzuje apex i www jako verified. Produkční security-check proběhl; ověřit apex DNS a e-mailové DNS záznamy ve správě domény.
+## Fáze 1 — rozhodnutí a dlouhé věci
 
-## Data, obnova a ověření produktu
+- [ ] **blokuje P** [K] Ostrý účet Stripe aktivovaný
+- [x] **blokuje P** [K] DMARC `rua` + autorizační záznam u vizeon.cz (2026-11-28, ověřeno na všech 4 NS WEDOS)
+- [x] **blokuje P** [K] SPF apexu `v=spf1 -all` (2026-11-28, ověřeno na všech 4 NS). SP01 2026-11-28 z hlaviček e-mailu z `rezervace@zakaziq.cz`: Return-Path `@rsend.zakaziq.cz` (SPF pass), DKIM `d=zakaziq.cz` pass, DMARC pass, takže `-all` na apexu nic nerozbije
+- [x] [K] CAA `0 issue "letsencrypt.org"` (2026-11-28; SP01: oba certifikáty www i apex vydal Let's Encrypt YR1); obnovu certifikátu ověřit při další (platí do 2027-01-16)
+- [x] [K] DNSSEC zapnutý u WEDOS, DS záznam je vidět (2026-11-28 19:51, DS v registru .cz, Cloudflare validuje AD)
+- [x] [K] Smazané CNAME Clerku (`clerk`, `accounts`, `clkmail`, `clk._domainkey`, `clk2._domainkey`) (2026-11-28)
 
-- [ ] **Blokuje spuštění:** potvrdit Neon zálohování a retenční dobu; provést test obnovy a zaznamenat postup, datum a výsledek bez klientských údajů.
-- [ ] **Blokuje spuštění:** ověřit oddělení dvou účtů a role `ws_app` na nasazeném prostředí; žádné testovací účty ani data skutečných klientů nepoužít bez potřeby.
-- [ ] Projít hlavní tok v mobilním Chrome a Safari: registrace, poptávka, potvrzení termínu, zákazník, faktura/PDF, e-mail a klientský portál.
-- [ ] Ověřit `/w/ucet` export, žádost o výmaz, zrušení/obnovení účtu a denní cron GDPR na bezpečném testovacím účtu.
-- [ ] Ověřit veřejný web a Workspace formuláře, rate limity, webhook podpisy/idempotenci, podepsané odkazy a přístup k faktuře.
-- [ ] Ověřit dostupné závislosti; aktuálně neověřené ruční části po upgradu Next 16 jsou přihlášení NextAuth/Clerk a PDF faktury.
+## Fáze 2 — úklid a nastavení produkce (SP01)
 
-## Právní a zákaznická připravenost
+- [ ] **blokuje P** [K] Supabase: Redirect URL `https://www.zakaziq.cz/w/auth/potvrzeni?**` a šablona Magic Link s kódem — podle Kryštofa nastaveno 2026-11-28, odškrtne SP01 po zkoušce přihlášení kódem
+- [ ] **blokuje P** [C] Ve Workspace naostro prošlo přihlášení kódem a zapomenuté heslo
+- [x] [C] Vercel env bez `CLERK_*`, `NEXTAUTH_SECRET`, `ADMIN_PASSWORD_HASH`, `VIZEON_RESEND_API_KE` (2026-11-28, `vercel env ls`); navíc smazané `BESTESCHULE_*`, `LERNSAX_*`, `FATSECRET_*` po zrušené Škole a Sportu (R-089), kód je nečetl. Proměnné integrace Supabase (`SUPABASE_*`, `NEXT_PUBLIC_SUPABASE_*`, `POSTGRES_*`) zůstávají
+- [ ] [K] Aplikace v Clerku smazaná
+- [ ] **blokuje P** [C] Testovací účet Workspace z 2026-10-10 smazaný (se souhlasem), jeho předplatné v sandboxu zrušené — účet „ahoj" smazaný 2026-11-28 funkcí `ws.purge_closed_accounts_with_members()`, ve `ws` zůstaly jen systémové tabulky. **Předplatné `sub_1UOv…` v sandboxu běží dál:** klíč aplikace nemá právo Subscriptions Write (403), zrušit v dashboardu sandboxu nebo klíči právo přidat (viz SP03)
+- [x] **blokuje P** [C] Webhook Resendu pro Workspace zapnutý, vrací 200 (2026-11-28: `2a38645c` je `enabled` se 4 událostmi, podepsaná zkušební událost 200 `ignored`, bez podpisu 400, takže `RESEND_WEBHOOK_SECRET` v Production sedí)
+- [ ] [C] Klíč Resendu jen pro odesílání z `zakaziq.cz` (místo plného `RESEND_API_KEY`)
+- [ ] [K] GitHub proměnná repa `SITE_URL` (Variables, ne Secrets), bezpečnostní CI job proběhl
 
-- [x] Obchodní podmínky, ochrana údajů a zpracovatelská smlouva jsou na webu (R-079, 2026-11-03); Kryštof je potvrdil, kontrola právníkem se nedělá.
-- [ ] **Blokuje spuštění:** provozovatel (Kryštof Sobotka, Kamenice 64, 294 04 Dobšín, IČO `29977231`) je na webu a v právních textech od 2026-11-03; zbývá doplnit ho do Stripe (Public details, šablona faktury) a daňových dokladů.
-- [ ] Potvrdit, že cena 249 Kč/měsíc a 14denní zkušební doba odpovídají Stripe i textům; potvrdit režim DPH a text dokladu „Nejsem plátce DPH“.
-- [ ] Aktualizovat záznam o zpracování: provozovatel, regiony a doby uchování pro Vercel, Neon, Clerk, Stripe a Resend.
-- [ ] **Blokuje spuštění:** potvrdit konkrétního pilotního klienta a bezpečný postup jeho onboardingu. Pilot bude zdarma; délka a nastavení ještě nejsou určené.
-- [ ] **Blokuje spuštění:** určit osobu, která hlídá Hovory (`/dashboard/calls`), incidenty a selhání plateb. Kanál podpory je formulář a `info@vizeon.cz`; Kryštof potvrdil odpověď do 24 hodin (2026-10-31).
+## Fáze 3 — hosting
 
-## Spuštění
+Před pilotem nic: Vercel Hobby (R-133) a Neon Free zůstávají. Přesun na Cloudflare až s prvním platícím klientem (R-135, Po spuštění).
 
-- [ ] Po uzavření blokujících položek provést finální bezpečnostní audit produkční domény a zaznamenat jej.
-- [ ] Nasadit produkci až po výslovném schválení Kryštofem; ověřit DNS, sitemapu, canonical a e-mailové toky.
-- [ ] Prvních 14 dní denně zkontrolovat chyby, webhooky, frontu e-mailů, registrace a zpětnou vazbu pilotního klienta.
-- [ ] Uložit datum spuštění a výsledek do `memory/memory.md` a bezpečnostní audit do `.claude/security/AUDIT-LOG.md`.
+## Fáze 4 — Stripe live
 
-## Otevřené po spuštění
+- [ ] **blokuje P** [K] Produkt a cena 249 CZK měsíčně, bez daně
+- [ ] **blokuje P** [K] Omezený klíč `rk_live_…` s právy ze `SETUP.md` § 3
+- [ ] **blokuje P** [K] Public details s IČO, Customer Portal (zrušení ke konci období), připomínka 7 dní před koncem zkušební doby, šablona faktury „Nejsem plátce DPH."
+- [ ] **blokuje P** [K] Webhook `https://www.zakaziq.cz/api/stripe/webhook`, 9 událostí
+- [ ] **blokuje P** [K] Ostré klíče jen ve Vercel Production; Preview na sandboxu
+- [ ] **blokuje P** [C] `STRIPE_PRICE_MONTHLY` v Production, „Send test webhook" 200, řádek v `ws.stripe_events`
 
-- [ ] Zpřísnit DMARC z `p=none` po vyhodnocení reportů.
-- [ ] HSTS preload podle ověření a rizik subdomén.
-- [ ] Znovu vyhodnotit zranitelné/transitivní závislosti a obnovit blokující CI audit, jakmile nejsou zdůvodněné výjimky.
+## Fáze 5 — kód a bezpečnost
+
+- [x] **blokuje P** [C] SP02: zdroj účtu, 30 dní pro klienty webu, pilot 30 dní (R-163), volba v „Pozvat klienta"; nová migrace (zdroj účtu) na produkci — na produkci 2026-11-28 (`b9d3c75`, migrace 147); vzhled za přihlášením neověřen
+- [ ] **blokuje P** [C] SP03: 6 scénářů plateb ze `SETUP.md` § 6 prošlo v sandboxu — 2026-11-28 odloženo: chybí přihlášené Stripe CLI do sandboxu (omezený klíč nesmí Test clocks)
+- [ ] **blokuje P** [C] SP04: denní souhrn provozu chodí e-mailem; hlášení porušení CSP — na produkci 2026-11-28 (migrace 148, CSP hlášení ověřené); první souhrn dorazí 29. 11. v 8:00
+- [ ] **blokuje P** [C] SP05: role `admin_app`, `web-security-review` bez otevřeného vážného nálezu — role na produkci založená 2026-11-28 (DECISIONS #064), zbývá výměna `DATABASE_URL` ve Vercelu (Kryštof); review SP02 bez nálezu
+- [ ] [K] SP05: pravidla Vercel WAF nastavená (nejdřív `log`) — 3 pravidla pro Hobby připravená v `.claude/security/STATE.md`
+- [x] **blokuje P** [K+C] SP05: test obnovy Neonu do dočasné větve, postup a výsledek v `AUDIT-LOG.md` (2026-11-28: větev k 17:20 UTC, počty sedí, vrátila smazaný účet, smazaná; `SETUP.md` → Obnova ze zálohy)
+- [ ] [C] SP07: tmavý režim, přístupnost, šířky 390–1440 px
+- [ ] **blokuje V** [K+C] SP07: test s člověkem, který aplikaci neviděl (do 3 minut k první poptávce)
+
+## Fáze 6 — ostrý průchod (SP06)
+
+- [ ] **blokuje P** Pozvánka → heslo → průvodce → ostrý Checkout se zkušební dobou
+- [ ] **blokuje P** Poptávka `/r` → potvrzení → termín → zákazník → zakázka → faktura PDF s QR → e-mail → portál `/z`
+- [ ] **blokuje P** E-maily v Gmailu, Outlooku a Apple Mailu doručené mimo spam
+- [ ] **blokuje P** 390 px v Chrome i Safari
+- [ ] **blokuje P** Export, zrušení účtu, „Nechat účet", zrušení v Portalu
+- [ ] **blokuje P** Zkušební předplatné zrušené, testovací účet smazaný
+
+## Fáze 7 — pilot (SP08)
+
+- [ ] **blokuje P** [K] Pilotní klient vybraný a pozvaný, nastavení spolu proběhlo
+- [ ] **blokuje V** 14 dní denní kontroly (SPD) bez blokující chyby
+- [ ] **blokuje V** Pilot sám přijal a potvrdil aspoň jednu poptávku
+- [ ] **blokuje V** Vyhodnocení pilotu v paměti
+
+## Fáze 8 — veřejné spuštění (SP09)
+
+- [ ] **blokuje V** `WS_SIGNUP_OPEN = true`, registrace s kódem z e-mailu naostro
+- [ ] **blokuje V** Ceník, podmínky a Dotazy sedí na Stripe
+- [ ] **blokuje V** Závěrečný `web-security-audit` zapsaný
+- [ ] [K] Sitemapa v Google Search Console a Bing Webmaster Tools
+- [ ] Datum spuštění v `memory/memory.md`
+
+## Po spuštění
+
+- [ ] DMARC `p=quarantine`, pak `p=reject` (po 2–4 týdnech reportů)
+- [ ] HSTS preload: rozhodnout (po 3 měsících)
+- [ ] `ws.accounts.trial_ends_at` odstranit migrací (nepoužívá se od R-038)
+- [ ] S prvním platícím klientem plán a přesun na Cloudflare (SP-CF, R-135)
+- [ ] Konverze klientů webu KV03–KV09

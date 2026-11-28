@@ -385,9 +385,9 @@ Jedno sezení = jedna konverzace v Claude Code. S ≈ půl dne, M ≈ den, L ≈
 |---|---|---|---|---|
 | **KV00** | ~~Rozhodnutí D-KV1–D-KV9 a zápis do paměti~~ hotovo 2026-11-21 (R-134, R-135) | S | — | `memory/` |
 | **KV01a** | Landing do spuštění: hlavní akce „Vyzkoušet" → formulář „Chci to vyzkoušet" (do Hovorů, R-065); ověřit klíč Stripe ve Vercel Production | S | — | landing — **na produkci od 2026-11-21** (`1e3c993`, přepínač `SIGNUP_OPEN`); klíč Stripe neověřen |
-| **KV01** | Odblokovat placení: Workspace na Supabase (R-107, F2), Stripe live, po spuštění vrátit akci landing page na registraci | L | KV01a, `docs/AUTH-SUPABASE-PLAN.md`, `docs/workspace/LAUNCH-PLAN.md` | přihlášení, externí služby |
+| **KV01** | Odblokovat placení: Workspace na Supabase (R-107, F2; hotovo R-154), Stripe live, po spuštění vrátit akci landing page na registraci. **Od 2026-11-28 rozfázované v `docs/workspace/LAUNCH-PLAN.md` a sezeních SP00–SP09** | L | KV01a, `docs/AUTH-SUPABASE-PLAN.md`, `docs/workspace/LAUNCH-PLAN.md` | přihlášení, externí služby |
 | **KV01b** | Přesun z Vercelu na Cloudflare (R-135) — až s prvním platícím klientem; PDF přes Chromium, crony, `after()`, DPA | L | první platba | provoz |
-| **KV02** | Fáze 1: zdroj účtu (W4), delší zkušební doba pro pozvané klienty, „Pozvat klienta" předvyplněné ze zakázky (A2), dotaz na kandidáty jako skript | M | KV01, D-KV3 | Workspace, admin (výjimka) |
+| **KV02** | Fáze 1: zdroj účtu (W4) a delší zkušební doba pro pozvané klienty jsou **sezení SP02** (`prompty/spusteni/`) — **v kódu 2026-11-28** (migrace 147, R-163, nenasazeno); „Pozvat klienta" předvyplněné ze zakázky (A2), dotaz na kandidáty jako skript | M | KV01, D-KV3 | Workspace, admin (výjimka) |
 | **KV03** | Prostor: `portal.member_prompts`, P1–P6, napojení na export, výmaz a retenci | M | KV00 | `app/klient`, `components/portal`, `lib/portal`, migrace |
 | **KV04** | Vracecí smyčky: první poptávka z webu, měsíční výsledky (denní cron odešle 1. dne), rok webu; odhlášení | M | KV03 | prostor, cron |
 | **KV05** | Workspace zkušební doba: W1, W2, W3, W5 | M | KV01 | Workspace, e-maily |
