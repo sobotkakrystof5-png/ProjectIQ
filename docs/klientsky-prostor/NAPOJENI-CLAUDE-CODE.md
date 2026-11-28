@@ -20,6 +20,7 @@ Cíl: po dokončené práci v projektu klienta vznikne v ZakazIQ **koncept hlá�
    Tlačítko **Zkopírovat nastavení pro Claude Code** v adminu připraví první dva řádky a text pro `CLAUDE.md` (bez klíče).
 4. **Pravidlo do `CLAUDE.md` projektu klienta.** Vložte blok z tlačítka výše („Hlášení klientovi (ZakazIQ)"). Claude Code pak na konci práce hlášení pošle sám. Doporučený je i skill `zakaziq-hlaseni` (zkopírujte `.claude/skills/zakaziq-hlaseni/` do projektu) – obsahuje pravidla, jak psát pro laika.
 5. **Zkouška.** `node scripts/zakaziq-report.mjs --title "Zkouška" --body "Zkušební hlášení"`. V adminu se objeví koncept; zamítněte ho.
+6. **Hlášení k položce Procesu (KP20).** Když práce patří k položce v Procesu, přidejte `--polozka <číslo>` (v adminu u položky „Číslo pro Claude Code“) a volitelně `--od` a `--do` (čas sezení, ISO s časovou zónou). Po schválení vznikne u položky záznam práce: klient uvidí nadpis a den, délku jen admin. Skript ze starší verze repa `--polozka` nezná, zkopírujte ho znovu.
 
 ## Volitelná pojistka: připomenutí na konci sezení
 

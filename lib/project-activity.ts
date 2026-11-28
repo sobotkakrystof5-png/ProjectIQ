@@ -71,6 +71,24 @@ export const reportInputSchema = z.object({
     .min(1)
     .max(ACTIVITY_BODY_MAX),
   kind: z.enum(REPORT_KIND_INPUT).default('hotovo'),
+  // Proces (KP20): položka, ke které hlášení patří, a čas od–do sezení.
+  // Po schválení z toho trigger z migrace 151 založí záznam práce.
+  workItemId: z.string().uuid().optional(),
+  startedAt: z.iso.datetime({ offset: true }).optional(),
+  endedAt: z.iso.datetime({ offset: true }).optional(),
+}).superRefine((v, ctx) => {
+  if ((v.startedAt === undefined) !== (v.endedAt === undefined)) {
+    ctx.addIssue({ code: 'custom', message: 'startedAt a endedAt jen spolu', path: ['endedAt'] })
+    return
+  }
+  if (v.startedAt && v.endedAt) {
+    const from = Date.parse(v.startedAt)
+    const to = Date.parse(v.endedAt)
+    // Konec po začátku, nejvýš 24 h a ne do budoucna (s rezervou na hodiny počítače).
+    if (!(to >= from) || to - from > 24 * 3_600_000 || to > Date.now() + 10 * 60_000) {
+      ctx.addIssue({ code: 'custom', message: 'čas od–do nedává smysl', path: ['endedAt'] })
+    }
+  }
 })
 
 // --- Zakrývání citlivých řetězců ---------------------------------------------

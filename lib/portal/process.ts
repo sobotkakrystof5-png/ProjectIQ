@@ -1,6 +1,6 @@
 import 'server-only'
 import { cache } from 'react'
-import { isMissingProcess, toWorkItems, WORK_ITEM_EVENTS_SQL, WORK_ITEMS_SQL } from '@/lib/process/map'
+import { isMissingProcess, toWorkItems, WORK_ITEM_EVENTS_SQL, WORK_ITEMS_SQL, WORK_NOTES_SQL } from '@/lib/process/map'
 import type { WorkItem } from '@/lib/process/model'
 import { portalDb } from './db'
 
@@ -12,10 +12,23 @@ import { portalDb } from './db'
  */
 
 async function load(clientId: string, projectId: string | null): Promise<WorkItem[]> {
+  const params = [clientId, projectId]
+  try {
+    const [items, events, notes] = await portalDb({ clientId }).batch([
+      { text: WORK_ITEMS_SQL, params },
+      { text: WORK_ITEM_EVENTS_SQL, params },
+      // Věty ze záznamů práce (KP20, migrace 151): jen věta a den.
+      { text: WORK_NOTES_SQL, params },
+    ])
+    return toWorkItems(items, events, notes)
+  } catch (err) {
+    if (!isMissingProcess(err)) throw err
+  }
+  // Databáze bez migrace 151 (nebo 150): Proces bez vět, případně prázdný.
   try {
     const [items, events] = await portalDb({ clientId }).batch([
-      { text: WORK_ITEMS_SQL, params: [clientId, projectId] },
-      { text: WORK_ITEM_EVENTS_SQL, params: [clientId, projectId] },
+      { text: WORK_ITEMS_SQL, params },
+      { text: WORK_ITEM_EVENTS_SQL, params },
     ])
     return toWorkItems(items, events)
   } catch (err) {

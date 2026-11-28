@@ -19,6 +19,14 @@ export interface WorkItemEvent {
   createdAt: string
 }
 
+/** Věta ze záznamu práce (KP20) — co se udělalo a kdy, bez délky (D-K23). */
+export interface WorkItemNote {
+  id: string
+  /** Pražský den „YYYY-MM-DD". */
+  day: string
+  note: string
+}
+
 export interface WorkItem {
   id: string
   projectId: string
@@ -35,6 +43,8 @@ export interface WorkItem {
   confirmedAt: string | null
   updatedAt: string
   events: WorkItemEvent[]
+  /** Věty ze záznamů práce, od nejstarší (jen klientský prostor; admin vidí záznamy s délkou). */
+  notes?: WorkItemNote[]
 }
 
 export const WORK_ITEM_STATUSES: WorkItemStatus[] = [

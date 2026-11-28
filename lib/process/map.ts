@@ -1,4 +1,4 @@
-import type { WorkItem, WorkItemEvent, WorkItemEventKind, WorkItemSide, WorkItemStatus } from './model'
+import type { WorkItem, WorkItemEvent, WorkItemEventKind, WorkItemNote, WorkItemSide, WorkItemStatus } from './model'
 
 /**
  * Dotazy na Proces (migrace 150) — tentýž text pro klientský prostor
@@ -32,13 +32,29 @@ export const WORK_ITEM_EVENTS_SQL = `
   LIMIT 2000
 `
 
+/** Věty ze záznamů práce (migrace 151) — jen věta a den, délka do portal nikdy nejde. */
+export const WORK_NOTES_SQL = `
+  SELECT n.id::text, n.work_item_id::text, to_char(n.day, 'YYYY-MM-DD') AS day, n.note
+  FROM portal.work_notes n
+  WHERE n.client_id = $1 AND ($2::uuid IS NULL OR n.project_id = $2::uuid)
+  ORDER BY n.day ASC, n.created_at ASC
+  LIMIT 2000
+`
+
 type Row = Record<string, unknown>
 
 const iso = (v: unknown): string => new Date(v as string).toISOString()
 const isoOrNull = (v: unknown): string | null => (v ? iso(v) : null)
 const strOrNull = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v))
 
-export function toWorkItems(itemRows: Row[], eventRows: Row[]): WorkItem[] {
+export function toWorkItems(itemRows: Row[], eventRows: Row[], noteRows?: Row[]): WorkItem[] {
+  const notes = new Map<string, WorkItemNote[]>()
+  for (const r of noteRows ?? []) {
+    const key = String(r.work_item_id)
+    const list = notes.get(key) ?? []
+    list.push({ id: String(r.id), day: String(r.day).slice(0, 10), note: String(r.note) })
+    notes.set(key, list)
+  }
   const events = new Map<string, WorkItemEvent[]>()
   for (const r of eventRows) {
     const key = String(r.work_item_id)
@@ -70,6 +86,7 @@ export function toWorkItems(itemRows: Row[], eventRows: Row[]): WorkItem[] {
     confirmedAt: isoOrNull(r.confirmed_at),
     updatedAt: iso(r.updated_at),
     events: events.get(String(r.id)) ?? [],
+    ...(noteRows ? { notes: notes.get(String(r.id)) ?? [] } : {}),
   }))
 }
 

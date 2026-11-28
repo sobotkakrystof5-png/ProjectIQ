@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-11-28 — review: klientský prostor KP20, záznam práce a výkaz času (R-162, D-K23)
+Spouštěč: před commitem (`web-security-review`)
+Rozsah: migrace 151 (`public.work_time_entries`, `portal.work_notes`, triggery, sloupce `project_activity`), akce `app/work-time-actions.ts`, `/dashboard/proces`, záložka Proces, karta na Dnes, vstup hlášení `/api/agent/v1/projects/[id]/reports` (`workItemId`, `startedAt`, `endedAt`), skript `scripts/zakaziq-report.mjs`, upozornění na zapomenuté stopky v minutovém spouštěči.
+Výsledek: 0 chyb. Akce za `requireAuth()`, vstupy Zod (UUID, věta 3–500, délka přes `parseDuration` do 24 h, den ne do budoucna a nejvýš rok zpět). `portal_app` na `public.work_time_entries` nesmí (test `42501`), projekce délku nemá (test na sloupce), cizí klient věty nevidí. Položka cizí zakázky odmítnutá triggerem i vstupem hlášení (test). Dvoje stopky naráz odmítne databáze (test `23505`). Texty v Reactu jako text. CSP beze změny, žádná nová env ani závislost.
+Opraveno: —
+Zůstává: viz DECISIONS #067 (a)–(d).
+
 ## 2026-11-28 — review: klientský prostor KP19, Proces a dohody (R-162, D-K25)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: migrace 150 (`portal.work_items`, `portal.work_item_events`, funkce klienta i admina, export a retence), akce `app/klient/proces/actions.ts` a `app/process-actions.ts`, stránka `/klient/proces`, záložka Proces v detailu zakázky, tlačítka v chatu, PDF `/api/klient/proces/[id]/pdf` a `/api/projects/[id]/dohody`, Na tahu jste vy, GDPR skript a cron retence.

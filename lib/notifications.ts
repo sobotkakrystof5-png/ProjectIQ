@@ -37,6 +37,8 @@ export type NotificationType =
   | 'client_message'
   /** Klient v Procesu navrhl položku, nebo vrátil hotovou práci k úpravě (KP19, R-162). */
   | 'work_item'
+  /** Stopky u položky Procesu běží déle než 4 h (KP20, R-162). */
+  | 'work_timer'
   /** Připomínka schůzky klientovi neodešla, nebo neběží spouštěč (R-137). */
   | 'meeting_reminder_failed'
   /** ZakazIQ Voice: denní strop nákladů je vyčerpaný, diktáty jdou bez čištění (VO07, R-150). */

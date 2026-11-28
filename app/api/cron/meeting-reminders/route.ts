@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyBearerApiKey, verifyCronSecret } from '@/lib/api-auth'
 import { processDueReminders } from '@/lib/admin/meeting-reminders'
 import { sendOverdueInvites } from '@/lib/admin/meetings'
+import { remindForgottenTimers } from '@/lib/admin/work-time'
 
 // Připomínky schůzek e-mailem a SMS (R-137). Volá ho **každou minutu úloha
 // pg_cron `zakaziq-meeting-reminders` v Supabase** (projekt zakaziq, pg_net),
@@ -33,7 +34,12 @@ async function run(req: NextRequest) {
       console.error('[cron] meeting-reminders: pojistka pozvánek selhala', (err as Error).message)
       return 0
     })
-    return NextResponse.json({ success: true, ...reminders, invites })
+    // Zapomenuté stopky v Procesu (KP20): po 4 h se zvonek jednou zeptá.
+    const timers = await remindForgottenTimers().catch((err) => {
+      console.error('[cron] meeting-reminders: hlídání stopek selhalo', (err as Error).message)
+      return 0
+    })
+    return NextResponse.json({ success: true, ...reminders, invites, timers })
   } catch (e) {
     console.error('cron.meeting-reminders: odeslání selhalo', { error: e instanceof Error ? e.message : 'unknown' })
     return NextResponse.json({ success: false, error: 'Reminders failed' }, { status: 500 })

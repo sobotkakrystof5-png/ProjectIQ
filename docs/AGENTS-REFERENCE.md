@@ -388,6 +388,23 @@ a `/api/projects/[id]/dohody` (GET). Zvonek `work_item`. GDPR: `public.portal_ex
 (volá `scripts/portal-gdpr.mjs`), retence `public.purge_work_items_retention` z cronu `client-retention`.
 Bez migrace 150 se Proces jen neukáže (`isMissingProcess`). Bezpečnost DECISIONS #066.
 
+**Záznam práce a výkaz času (KP20, migrace 151, R-162, D-K23).** `public.work_time_entries`: zdroj
+`timer` / `manual` / `claude_code`, `started_at`/`ended_at`, `minutes` (0–1440), pražský `day`, `note`,
+`work_item_id` (položka téže zakázky, hlídá trigger), `activity_id`, měkké mazání `deleted_at`. Běží nejvýš
+jedny stopky (unikátní index). Klient vidí jen projekci `portal.work_notes` (věta a den u položky, plní ji
+trigger `portal.sync_work_note`; `portal_app` do `public` nesmí). Admin: u položky Začít / Hotovo (věta
+a opravitelná délka), záznamy se Smazat + Zpět, „Číslo pro Claude Code"; v záložce Proces karta Čas na
+zakázce (součet, efektivní hodinová sazba = cena / hodiny, ruční zápis). Obrazovka **Práce › Proces**
+`/dashboard/proces` (sloupce Čeká / Přijato / Pracuji / Ke kontrole přes všechny klienty, běžící stopky,
+výkaz za 12 měsíců po měsících a zakázkách), karta „Rozpracované položky" na Dnes
+(`components/admin/process/today-card.tsx`, vlastní dotaz v `Suspense`). Akce `app/work-time-actions.ts`,
+čtení `lib/admin/work-time.ts`, výpočty `lib/process/time.ts`, komponenty `components/admin/process/`.
+Zapomenuté stopky: po 4 h zvonek `work_timer` jednou (`remindForgottenTimers` v minutovém spouštěči
+`/api/cron/meeting-reminders`). Hlášení z Claude Code: `scripts/zakaziq-report.mjs --polozka <id>
+[--od ISO --do ISO]` → `workItemId`, `startedAt`, `endedAt`; vstup ověří položku proti projektu
+(`400 UNKNOWN_ITEM`), po schválení založí záznam trigger `work_time_from_activity` (délka jen z času od–do).
+Bezpečnost DECISIONS #067.
+
 **Poptávky z webu klienta (KP17, migrace 126, R-129, R-130).** Server webu, který Kryštof klientovi
 postavil, po odeslání formuláře volá `POST /api/public/web-udalost` (`app/api/public/web-udalost/route.ts`)
 s `Authorization: Bearer zk_web_…` a tělem `{ "druh": "poptavka" | "objednavka", "test"?: true }`.

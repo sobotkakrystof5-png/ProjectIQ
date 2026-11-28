@@ -64,11 +64,26 @@ export async function POST(
     kind: reportKindToActivityKind(parsed.data.kind),
   })
 
-  const rows = await sql`
-    INSERT INTO project_activity (project_id, status, source, kind, title, body, contains_sensitive)
-    VALUES (${resolved.projectId}, 'draft', 'claude_code', ${prepared.kind}, ${prepared.title}, ${prepared.body}, ${prepared.containsSensitive})
-    RETURNING id
-  `
+  // Položka Procesu (KP20) musí patřit téhle zakázce. Klíč jinou nevidí ani
+  // nepozná, jestli existuje: odpověď je stejná pro cizí i neexistující.
+  const workItemId = parsed.data.workItemId ?? null
+  if (workItemId) {
+    const found = await sql`SELECT 1 FROM portal.work_items WHERE id = ${workItemId} AND project_id = ${resolved.projectId}`.catch(() => [])
+    if (!found.length) return fail(400, 'UNKNOWN_ITEM')
+  }
+
+  const rows = workItemId
+    ? await sql`
+        INSERT INTO project_activity (project_id, status, source, kind, title, body, contains_sensitive, work_item_id, work_started_at, work_ended_at)
+        VALUES (${resolved.projectId}, 'draft', 'claude_code', ${prepared.kind}, ${prepared.title}, ${prepared.body}, ${prepared.containsSensitive},
+                ${workItemId}, ${parsed.data.startedAt ?? null}, ${parsed.data.endedAt ?? null})
+        RETURNING id
+      `
+    : await sql`
+        INSERT INTO project_activity (project_id, status, source, kind, title, body, contains_sensitive)
+        VALUES (${resolved.projectId}, 'draft', 'claude_code', ${prepared.kind}, ${prepared.title}, ${prepared.body}, ${prepared.containsSensitive})
+        RETURNING id
+      `
   await touchAgentKey(resolved.keyId)
 
   const nameRows = await sql`SELECT client_name FROM projects WHERE id = ${resolved.projectId}`

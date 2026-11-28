@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { requireAdminPage } from '@/lib/auth'
 import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import Link from 'next/link'
@@ -13,6 +14,7 @@ import { BASE_CURRENCY, foreignLabel, formatMoney } from '@/lib/money-currency'
 import { Card, SECTION_LABEL } from '@/components/admin/card'
 import { EmptyState } from '@/components/ws/brand'
 import { VoiceTodayCard } from '@/components/admin/voice/today-card'
+import { WorkTodayCard } from '@/components/admin/process/today-card'
 
 // Dnes (KP02): co je teď potřeba udělat. Jedna hlavní věc nahoře, zbytek pod ní.
 // Seznam všech zakázek je na /dashboard/zakazky. Vpravo peníze za tenhle měsíc
@@ -253,6 +255,10 @@ export default async function TodayPage() {
 
         <div className="flex min-w-0 flex-col gap-4 lg:self-start">
           <MonthMoneyPanel money={money} now={now} />
+          {/* Proces (KP20): vlastní dotaz, nezdrží zbytek Dnes. */}
+          <Suspense fallback={null}>
+            <WorkTodayCard />
+          </Suspense>
           {voice && <VoiceTodayCard voice={voice} />}
         </div>
       </div>

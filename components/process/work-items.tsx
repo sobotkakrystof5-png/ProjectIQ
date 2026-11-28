@@ -21,6 +21,7 @@ import {
   type WorkItemSide,
   type WorkItemStatus,
 } from '@/lib/process/model'
+import { dayLabel } from '@/lib/process/time'
 
 /**
  * Položky Procesu (KP19, R-162) — stejné pro klientský prostor i detail
@@ -41,6 +42,8 @@ export type WorkItemsProps = {
   onConfirm?: (itemId: string) => Promise<Result>
   onReview?: (itemId: string, raw: { decision: 'ok' | 'changes'; note: string }) => Promise<Result>
   onSetStatus?: (itemId: string, raw: { status: WorkItemStatus; reason: string }) => Promise<Result>
+  /** Admin: pod položkou stopky a záznamy práce (KP20), vykreslené na serveru. */
+  itemExtras?: Record<string, React.ReactNode>
   empty: React.ReactNode
 }
 
@@ -65,7 +68,7 @@ export function WorkItems(props: WorkItemsProps) {
   )
 }
 
-function WorkItemCard({ item, viewer, showProject, chatHref, onConfirm, onReview, onSetStatus }: WorkItemsProps & { item: WorkItem }) {
+function WorkItemCard({ item, viewer, showProject, chatHref, onConfirm, onReview, onSetStatus, itemExtras }: WorkItemsProps & { item: WorkItem }) {
   const turn = viewer === 'client' ? clientOnTurn(item) !== null : adminOnTurn(item)
   const proposer = item.proposedBy === viewer ? 'vy' : item.proposedBy === 'admin' ? 'Kryštof' : item.proposedByName ?? 'klient'
   const confirmer =
@@ -119,6 +122,22 @@ function WorkItemCard({ item, viewer, showProject, chatHref, onConfirm, onReview
           ))}
         </ol>
       )}
+
+      {item.notes && item.notes.length > 0 && (
+        <div className="mt-3 border-t border-navy-100 pt-3">
+          <p className="text-xs font-semibold text-ink">Co se udělalo</p>
+          <ul className="mt-1 space-y-1">
+            {item.notes.map((n) => (
+              <li key={n.id} className="flex gap-2 text-sm text-ink">
+                <span className="shrink-0 pt-0.5 font-num text-xs text-quiet">{dayLabel(n.day)}</span>
+                <span className="min-w-0 whitespace-pre-line break-words">{n.note}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {itemExtras?.[item.id]}
 
       {viewer === 'client' && clientOnTurn(item) === 'confirm' && onConfirm && <ConfirmButton itemId={item.id} onConfirm={onConfirm} />}
       {viewer === 'client' && clientOnTurn(item) === 'review' && onReview && <ReviewButtons itemId={item.id} onReview={onReview} />}

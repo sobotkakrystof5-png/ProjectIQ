@@ -18,6 +18,7 @@ import { POST } from '../route'
 
 const PROJECT = '11111111-1111-4111-8111-111111111111'
 const OTHER = '33333333-3333-4333-8333-333333333333'
+const ITEM = '44444444-4444-4444-8444-444444444444'
 
 function call(opts: { projectId?: string; key?: string | null; body?: unknown; raw?: string }) {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'x-forwarded-for': '1.2.3.4' }
@@ -43,6 +44,8 @@ function db(owner: string, key: ReturnType<typeof generateAgentKey>, revoked = f
       return [{ id: 'act1' }]
     }
     if (text.includes('FROM projects')) return [{ client_name: 'Novák', business: 'vizeon' }]
+    // Proces (KP20): položka ITEM patří projektu owner.
+    if (text.includes('FROM portal.work_items')) return values[0] === ITEM && values[1] === owner ? [{ '?column?': 1 }] : []
     return []
   })
   return inserts
@@ -169,5 +172,39 @@ describe('POST /api/agent/v1/projects/{id}/reports', () => {
     delete process.env.AGENT_KEY_PEPPER
     expect((await call({ key: 'x' })).status).toBe(503)
     expect(sqlMock).not.toHaveBeenCalled()
+  })
+
+  it('hlášení s položkou Procesu (KP20) uloží položku a čas od–do', async () => {
+    const key = generateAgentKey()
+    const inserts = db(PROJECT, key)
+    const res = await call({
+      key: key.key,
+      body: { title: 'Menu', body: 'Hotovo.', workItemId: ITEM, startedAt: '2026-11-28T09:00:00+01:00', endedAt: '2026-11-28T10:30:00+01:00' },
+    })
+    expect(res.status).toBe(201)
+    expect(inserts[0]).toContain(ITEM)
+    expect(inserts[0]).toContain('2026-11-28T09:00:00+01:00')
+  })
+
+  it('cizí nebo neexistující položka = 400 UNKNOWN_ITEM, nic se neuloží', async () => {
+    const key = generateAgentKey()
+    const inserts = db(PROJECT, key)
+    const res = await call({ key: key.key, body: { title: 'Menu', body: 'Hotovo.', workItemId: OTHER } })
+    expect(res.status).toBe(400)
+    expect((await res.json()).code).toBe('UNKNOWN_ITEM')
+    expect(inserts).toHaveLength(0)
+  })
+
+  it('čas jen od bez do, obrácený nebo delší než 24 h odmítne', async () => {
+    const key = generateAgentKey()
+    db(PROJECT, key)
+    for (const extra of [
+      { startedAt: '2026-11-28T09:00:00Z' },
+      { startedAt: '2026-11-28T10:00:00Z', endedAt: '2026-11-28T09:00:00Z' },
+      { startedAt: '2026-11-20T09:00:00Z', endedAt: '2026-11-22T09:00:00Z' },
+    ]) {
+      const res = await call({ key: key.key, body: { title: 'Menu', body: 'Hotovo.', workItemId: ITEM, ...extra } })
+      expect(res.status).toBe(400)
+    }
   })
 })

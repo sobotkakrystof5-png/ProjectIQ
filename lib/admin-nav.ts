@@ -9,7 +9,7 @@
 export type NavIcon =
   | 'today' | 'projects' | 'done' | 'requests' | 'inbox'
   | 'calendar' | 'calls' | 'contacts' | 'invoices' | 'costs' | 'finance' | 'clients' | 'news'
-  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers'
+  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process'
 
 export type CountKey = 'requests' | 'leads' | 'notifications' | 'drafts' | 'messages'
 
@@ -47,6 +47,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/dashboard/poptavky', label: 'Poptávky z webů', icon: 'inbox', count: 'leads' },
       // Chat s klienty u zakázek (KP15, R-122) — nepřečtené zprávy od klientů.
       { href: '/dashboard/zpravy', label: 'Zprávy', icon: 'messages', count: 'messages' },
+      // Proces přes všechny klienty, běžící stopky a výkaz času (KP20, R-162).
+      { href: '/dashboard/proces', label: 'Proces', icon: 'process' },
       { href: '/dashboard/pozadavky', label: 'Požadavky klientů', icon: 'requests', count: 'requests' },
       { href: '/dashboard/calls', label: 'Hovory', icon: 'calls' },
       // Hovory z Growth OS: kontakty od robota, denní reporty a analýza (R-118).

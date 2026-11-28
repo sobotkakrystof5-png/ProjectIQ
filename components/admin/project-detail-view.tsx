@@ -32,6 +32,10 @@ import { AddWorkItemForm } from '@/components/admin/process/add-work-item'
 import { loadAdminProjectProcess } from '@/lib/admin/process'
 import { isAgreement } from '@/lib/process/model'
 import { setWorkItemStatus } from '@/app/process-actions'
+import { ItemTime } from '@/components/admin/process/item-time'
+import { AddTimeEntryForm, RunningTimerBar } from '@/components/admin/process/add-time-entry'
+import { loadProjectTime } from '@/lib/admin/work-time'
+import { effectiveRate, formatHours, formatRate, sumMinutes } from '@/lib/process/time'
 import { PortalAccessCard } from '@/components/admin/portal-access-card'
 import { WebKeyPanel } from '@/components/admin/web-key-panel'
 import { WebLeadsChart } from '@/components/client-web/web-leads-chart'
@@ -472,7 +476,7 @@ async function ActivityTab({ project }: { project: Project }) {
  * Jen u zakázky propojené s klientským prostorem.
  */
 async function ProcessTab({ project }: { project: Project }) {
-  const process = await loadAdminProjectProcess(project.id)
+  const [process, time] = await Promise.all([loadAdminProjectProcess(project.id), loadProjectTime(project.id)])
   if (!process.linked) {
     return (
       <Card>
@@ -484,8 +488,28 @@ async function ProcessTab({ project }: { project: Project }) {
     )
   }
   const agreements = process.items.filter(isAgreement).length
+  // Záznam práce (KP20): délky jen tady v adminu, klient vidí u položky větu a den.
+  const finished = time.entries.filter((e) => !(e.source === 'timer' && e.endedAt === null))
+  const minutes = sumMinutes(finished)
+  const rate = effectiveRate(time.price, minutes)
+  const workable = process.items.filter((i) => i.status === 'accepted' || i.status === 'in_progress' || i.status === 'review')
+  const extras = time.available
+    ? Object.fromEntries(
+        process.items.map((i) => [
+          i.id,
+          <ItemTime
+            key={i.id}
+            itemId={i.id}
+            canStart={i.status === 'accepted' || i.status === 'in_progress' || i.status === 'review'}
+            entries={time.entries.filter((e) => e.workItemId === i.id)}
+            running={time.running}
+          />,
+        ]),
+      )
+    : undefined
   return (
     <>
+      {time.running && <RunningTimerBar timer={time.running} />}
       <Card>
         <CardHead
           title="Přidat do Procesu"
@@ -496,7 +520,7 @@ async function ProcessTab({ project }: { project: Project }) {
       <Card>
         <CardHead
           title="Proces"
-          hint="Hotovo potvrzuje klient tlačítkem Sedí. Dohoda je položka potvrzená oběma stranami."
+          hint="Hotovo potvrzuje klient tlačítkem Sedí. Dohoda je položka potvrzená oběma stranami. Stopky spustíte tlačítkem Začít u položky."
         />
         {agreements > 0 && (
           <a
@@ -513,9 +537,35 @@ async function ProcessTab({ project }: { project: Project }) {
           items={process.items}
           chatHref="/dashboard/zpravy"
           onSetStatus={setWorkItemStatus}
+          itemExtras={extras}
           empty="Zatím tu nic není. Klient přidá položku u své zprávy tlačítkem „Chci tohle udělat“, vy ji založíte výš nebo ve Zprávách."
         />
       </Card>
+      {time.available && (
+        <Card>
+          <CardHead
+            title="Čas na zakázce"
+            hint="Jen pro vás. Klient délky nevidí, u položky jen vaši větu a den."
+          />
+          <dl className="mb-5 grid gap-4 sm:grid-cols-3">
+            <div>
+              <dt className="text-xs text-quiet">Odpracováno</dt>
+              <dd className="mt-1 font-num text-xl font-semibold text-ink">{formatHours(minutes)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-quiet">Záznamů</dt>
+              <dd className="mt-1 font-num text-xl font-semibold text-ink">{finished.length}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-quiet">Vychází na hodinu</dt>
+              <dd className="mt-1 font-num text-xl font-semibold text-ink">{rate === null ? '—' : formatRate(rate)}</dd>
+              {rate === null && <p className="mt-0.5 text-xs text-quiet">{time.price ? 'Po prvních 15 minutách práce.' : 'Zakázka nemá cenu.'}</p>}
+            </div>
+          </dl>
+          <h3 className="mb-2 text-sm font-semibold text-ink">Zapsat práci ručně</h3>
+          <AddTimeEntryForm projectId={project.id} items={workable.map((i) => ({ id: i.id, body: i.body }))} />
+        </Card>
+      )}
     </>
   )
 }

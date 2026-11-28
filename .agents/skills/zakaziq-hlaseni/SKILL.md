@@ -21,6 +21,19 @@ node scripts/zakaziq-report.mjs --kind hotovo --title "Nadpis" --body "Text pro 
 
 Druhy: `hotovo`, `rozpracováno`, `otázka`. Skript čte `ZAKAZIQ_URL`, `ZAKAZIQ_PROJECT_ID` a `ZAKAZIQ_AGENT_KEY` z prostředí. Klíč nikdy nevypisuj, neloguj ani necommituj. Chybí-li proměnné, řekni to Kryštofovi, nehádej je.
 
+## Hlášení k položce Procesu (KP20)
+
+Když práce patří k položce v Procesu zakázky (to, co klient chtěl), přidej `--polozka` s číslem položky. Číslo zkopíruje Kryštof v adminu u položky („Číslo pro Claude Code") a dá ti ho; nevymýšlej ho a nehledej ho jinde. Po schválení hlášení vznikne u položky záznam práce a klient tam uvidí nadpis hlášení s dnem (délku ne).
+
+```
+node scripts/zakaziq-report.mjs --kind hotovo --title "Menu je přehlednější" --body "…" \
+  --polozka 6f1c…-…-… --od 2026-11-28T09:00:00+01:00 --do 2026-11-28T10:30:00+01:00
+```
+
+- `--od` a `--do` jsou začátek a konec sezení (ISO s časovou zónou, oba, nebo žádný, nejvýš 24 h). Dej je jen, když čas opravdu znáš (třeba z hooku na začátku a konci sezení); jinak je vynech a záznam bude bez délky. Čas si nevymýšlej.
+- Hlášení bez `--polozka` funguje dál jako dřív.
+- Server odmítne číslo položky, která k projektu nepatří („položka s tímhle číslem u projektu není").
+
 ## Jak psát (pro laika)
 
 Piš podle `zakaziq-ux-texty-cs`: obyčejná čeština, oslovení vy, krátké věty.

@@ -75,3 +75,7 @@ GRANT SELECT ON portal.work_items, portal.work_item_events TO portal_app;
 GRANT EXECUTE ON FUNCTION portal.request_work_item(uuid, uuid) TO portal_app;
 GRANT EXECUTE ON FUNCTION portal.confirm_work_item(uuid, uuid) TO portal_app;
 GRANT EXECUTE ON FUNCTION portal.review_work_item(uuid, uuid, text, text) TO portal_app;
+
+-- Záznam práce (migrace 151, KP20). Klient vidí jen větu a den u položky,
+-- délky a minuty zůstávají v public.work_time_entries, kam portal_app nesmí (D-K23).
+GRANT SELECT ON portal.work_notes TO portal_app;

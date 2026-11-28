@@ -4,7 +4,7 @@ import type { PGlite } from '@electric-sql/pglite'
 
 /**
  * Migrace prostoru po 146, na které odkazuje `scripts/portal-grants.sql`:
- * kontakt na Kryštofa (149, KP18) a Proces (150, KP19). Potřebuje je každý
+ * kontakt na Kryštofa (149, KP18), Proces (150, KP19) a záznam práce (151, KP20). Potřebuje je každý
  * test, který práva pouští celá (a má už 124). Bez `admin_settings` (testy,
  * které ji nemají) se založí ta nejmenší z migrace 107.
  */
@@ -12,4 +12,5 @@ export async function preparePortalStudio(db: PGlite): Promise<void> {
   await db.exec('CREATE TABLE IF NOT EXISTS admin_settings (id boolean PRIMARY KEY DEFAULT true CHECK (id), updated_at timestamptz NOT NULL DEFAULT now())')
   await db.exec(fs.readFileSync(path.resolve(__dirname, '../../../migrations/149_portal_kontakt.sql'), 'utf8'))
   await db.exec(fs.readFileSync(path.resolve(__dirname, '../../../migrations/150_portal_proces.sql'), 'utf8'))
+  await db.exec(fs.readFileSync(path.resolve(__dirname, '../../../migrations/151_cas_prace.sql'), 'utf8'))
 }

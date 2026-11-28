@@ -2109,6 +2109,11 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
 
 ## 3. Otevřené problémy
 
+- [ ] **KP20 záznam práce (R-162) — migrace 151, nasazení a průchod:** v kódu na `klient/treti-vlna` 2026-11-28, migrace
+  151 neaplikovaná nikde. Po nasazení projít: položka přijatá → Začít (položka na „Pracuji na tom") → Hotovo s větou
+  → klient u položky vidí větu a den bez délky; druhé stopky nejdou; ruční zápis; Smazat + Zpět; `/dashboard/proces`
+  na 390 a 1280 px; karta na Dnes; hlášení se `--polozka` (skript do projektů klientů zkopírovat znovu) a po schválení
+  záznam u položky. Zvonek po 4 h ověří jen čas · od 2026-11-28
 - [ ] **KP19 Proces (R-162) — projít naživo:** na produkci od 2026-11-28 i s migrací 150. Projít: zpráva → „Chci tohle udělat"
   → zvonek → Přijmout → Poslat ke kontrole → v prostoru Sedí; „Ještě upravit"; PDF „Co jsme si domluvili" · od 2026-11-28
 - [ ] **Klientský prostor 3. vlna (R-162) — KP18 projít naživo:** na produkci od 2026-11-28 (`c5adad1`, migrace 149
@@ -2649,6 +2654,25 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-11-28 (klientský prostor KP20 — záznam práce a výkaz času, R-162, D-K23)
+- **feat** Stopky u položky Procesu (Začít posune přijatou položku na „Pracuji na tom", Hotovo s větou a opravitelnou
+  délkou, Zahodit se Zpět), ruční zápis (den, délka, věta, nepovinně položka), záznamy se Smazat + Zpět, „Číslo pro
+  Claude Code". Karta Čas na zakázce v záložce Proces (součet, efektivní hodinová sazba). Nová obrazovka Práce › Proces
+  `/dashboard/proces` (sloupce přes všechny klienty, běžící stopky, výkaz 12 měsíců po měsících a zakázkách), karta
+  „Rozpracované položky" na Dnes, zvonek `work_timer` po 4 h z minutového spouštěče. Klient u položky vidí „Co se
+  udělalo" (věta a den, bez délky). Soubory: `lib/process/time.ts`, `lib/admin/work-time.ts`, `app/work-time-actions.ts`,
+  `components/admin/process/{item-time,add-time-entry,today-card}.tsx`, `app/dashboard/proces/page.tsx`,
+  `components/process/work-items.tsx`, `lib/process/{model,map}.ts`, `lib/portal/process.ts`, `lib/admin-nav.ts`.
+- **feat** Hlášení z Claude Code k položce: `scripts/zakaziq-report.mjs --polozka [--od --do]`, vstup
+  `/api/agent/v1/projects/[id]/reports` (`workItemId`, `startedAt`, `endedAt`, `400 UNKNOWN_ITEM`), po schválení
+  vznikne záznam práce. Skill `zakaziq-hlaseni`, `docs/klientsky-prostor/NAPOJENI-CLAUDE-CODE.md`.
+- **db** Migrace 151 `cas_prace` (`public.work_time_entries`, projekce `portal.work_notes`, triggery, sloupce
+  `project_activity.work_*`), grant v `scripts/portal-grants.sql`. Aplikována: ne.
+- **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/kp20-cas-prace.test.ts` (16, PGlite, `portal_app` délky
+  nepřečte, dvoje stopky `23505`), 3 nové testy vstupu hlášení, celá sada 2441 prošlo / 0 selhalo, `npm run build`.
+  Vzhled na dočasné stránce s vymyšlenými daty na 1280 a 390 px (bez přetečení, konzole bez chyb), smazaná.
+  Bezpečnost DECISIONS #067, AUDIT-LOG. Za přihlášením neověřeno.
 
 ### 2026-11-28 (klientský prostor KP19 — Proces a dohody, R-162, D-K25)
 - **feat** Proces v klientském prostoru: „Chci tohle udělat" u vlastní zprávy v chatu, stránka `/klient/proces`
