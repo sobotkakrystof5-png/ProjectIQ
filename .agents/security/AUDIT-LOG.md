@@ -16,6 +16,15 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-11-28 — změny produkce a review: spuštění SP01, SP02, SP04, SP05
+
+- **SP01 (produkce):** z Vercelu smazané `NEXTAUTH_SECRET` (Production i Preview), `ADMIN_PASSWORD_HASH` a překlep `VIZEON_RESEND_API_KE`; `git grep` potvrdil, že je kód nečte. Testovací účet Workspace „ahoj" (z 2026-10-09, vlastník z Clerku) smazaný `ws.purge_closed_accounts_with_members()`, ve `ws` nic nezůstalo. Jeho předplatné v sandboxu Stripe běží dál: omezený klíč nemá Subscriptions Write (403). Webhook Resendu `2a38645c` (`/api/resend/webhook`) je zapnutý; podepsaná zkušební událost 200, špatný podpis 400, `RESEND_WEBHOOK_SECRET` v Production sedí.
+- **E-mail a DNS:** e-mail z `rezervace@zakaziq.cz` má Return-Path `@rsend.zakaziq.cz` (SPF pass na subdoméně), DKIM `d=zakaziq.cz` pass, DMARC pass. Apex má `v=spf1 -all`, DMARC `p=none; rua=mailto:info@vizeon.cz`, CAA `letsencrypt.org`, CNAME Clerku jsou pryč. Chybí DS (DNSSEC) a autorizační záznam `zakaziq.cz._report._dmarc.vizeon.cz`, bez něj přijímače reporty na vizeon.cz nemusí posílat.
+- **SP02 review:** zdroj účtu (`ws.accounts.origin`) zapisuje jen `inviteClient` v adminu (Zod enum), Workspace ani registrace ho nepředávají; trigger zakazuje změnu roli `ws_app`. Delší zkušební doba se tedy nedá získat z prohlížeče. Kdo předplatné měl, zkušební dobu nedostane. Bez nálezu.
+- **SP04 a SP05:** review udělaly forky na svých větvích (CSP-LOG v12, DECISIONS #064). Integrační větev `ws/spusteni`: `tsc` čisté, 2377 testů prošlo, build prošel.
+- **Obnova ze zálohy (SP05 D):** dočasná větev Neonu `obnova-test-sp05` k 2026-11-28 17:20 UTC (přes API, `parent_timestamp`) vznikla za ~8 s. Počty `projects`, `invoices`, `contacts`, `client_leads`, `finance_transactions`, `calendar_events`, `portal.clients` sedí s produkcí; větev měla zpět i 30 minut předtím smazaný účet „ahoj" a ještě ne migraci 147. Větev smazaná. Okno obnovy na tarifu Free je 6 hodin (`history_retention_seconds = 21600`).
+- **Migrace na produkci:** 147 a 148 (aditivní, Neon MCP v transakci, zapsané v `public.schema_migrations` s otiskem). Kód, který je používá, zatím nasazený není.
+
 ## 2026-11-28 — review: navrhovač nabídek, nová nabídka a ukázka webu (R-160)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: větev `admin/nabidky-tok` — `POST /api/public/nabidky/ukazka`, `lib/admin/offers/demo.ts` (žádost do Growth OS, zápis výsledku, údržba), `lib/admin/offers/new-firm.ts` a `startOfferForFirmAction`, šablona `ukazka` v `app/lead-mail-actions.ts`, `components/admin/offers/send-panel.tsx`, migrace 145
