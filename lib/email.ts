@@ -161,12 +161,12 @@ export async function sendBrandedEmail(opts: {
   return deliver({ to: opts.to, subject: opts.subject, html: buildLayout(opts), from: NOTIFY_FROM })
 }
 
-function buildPlainLayout(text: string): string {
+function buildPlainLayout(text: string, linkify = true): string {
   const paragraphs = text
     .split(/\n{2,}/)
     .map(
       (block) =>
-        `<p style="margin:0 0 18px;color:#1f2937;font-size:15px;line-height:1.7;white-space:pre-line;">${linkifyHtml(block, 'color:#1b3868;')}</p>`
+        `<p style="margin:0 0 18px;color:#1f2937;font-size:15px;line-height:1.7;white-space:pre-line;">${linkify ? linkifyHtml(block, 'color:#1b3868;') : escapeHtml(block)}</p>`
     )
     .join('')
 
@@ -186,6 +186,15 @@ function buildPlainLayout(text: string): string {
 // admin rather than as an automated notification.
 export async function sendPlainEmail(opts: { to: string; subject: string; text: string }): Promise<boolean> {
   return deliver({ to: opts.to, subject: opts.subject, text: opts.text, html: buildPlainLayout(opts.text) })
+}
+
+/**
+ * Denní souhrn provozu Kryštofovi (SP04). Prostý text z adresy upozornění
+ * (`ZakazIQ <info@vizeon.cz>`), ne osobní dopis — je to automatické hlášení.
+ * Bez klikacích odkazů: názvy účtů i zdroje z hlášení CSP píše někdo cizí.
+ */
+export async function sendOpsSummaryEmail(opts: { to: string; subject: string; text: string }): Promise<boolean> {
+  return deliver({ to: opts.to, subject: opts.subject, text: opts.text, html: buildPlainLayout(opts.text, false), from: NOTIFY_FROM })
 }
 
 /**

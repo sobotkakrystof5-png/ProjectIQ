@@ -97,6 +97,11 @@ Změna: z profilu `workspace` na `/w/*` odebrány zdroje Clerku — `connect-src
 Kvůli: Workspace se od R-154 přihlašuje přes Supabase Auth **na serveru** (server actions), Clerk z repa odešel (DECISIONS #059). Politika se zpřísnila, nic se nepřidalo.
 Ověřeno: `npm run build` + `next start` lokálně — `/w/prihlaseni`, `/w/registrace`, `/w/zapomenute-heslo` vracejí 200 s `connect-src 'self'`, konzole prohlížeče bez chyb (Playwright, 390 a 1280 px); testy `lib/security/__tests__/csp.test.ts` a `proxy-gate-only.test.ts`.
 
+## v12 — 2026-11-28
+Změna: do obou profilů (admin i workspace) přidané `report-uri /api/public/csp-report` a `report-to csp-endpoint`, k tomu hlavička `Reporting-Endpoints: csp-endpoint="<origin>/api/public/csp-report"` (nastavuje `proxy.ts`). Žádný zdroj se nepřidal ani neubral, v devu se hlášení nezapíná.
+Kvůli: SP04 hlídání provozu — porušení CSP v produkci dosud nikdo neviděl. Routa `app/api/public/csp-report/route.ts` (tělo do 16 kB, 30 hlášení za minutu na IP v paměti, brána v `proxy.ts`) ukládá jen denní agregát do `csp_reports` (migrace 148, bez IP, cesta bez dotazu, id → `:id`, zdroj jen origin nebo klíčové slovo, rozšíření prohlížeče se zahazují). Počty jdou do denního souhrnu provozu.
+Ověřeno: `npm run build` + `next start` lokálně — `/` vrací obě direktivy a `Reporting-Endpoints`, POST hlášení 204, neplatný JSON 400; testy `lib/security/__tests__/csp.test.ts`, `app/api/public/csp-report/__tests__/route.test.ts`. Skutečné hlášení z prohlížeče na produkci zatím neověřené.
+
 ## Čeká (zapsat jako vN při přidání)
 - Přihlášení přes Google (pokud se zavede): přesměrování na Supabase a Google je navigace, ne `connect-src`; kdyby redirect po odeslání formuláře narazil na `form-action`, přidat jen to, co ukáže konzole.
 - S08 Stripe Checkout: přesměrování, pravděpodobně nic; kdyby redirect po odeslání formuláře narazil na `form-action`, přidat `https://checkout.stripe.com`.

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyCronSecret } from '@/lib/api-auth'
+import { withCronRun } from '@/lib/admin/cron-runs'
 import { purgeClientRetention } from '@/lib/client-retention'
 import { purgeMemoryRetention } from '@/lib/admin/memory/store'
 import { purgeOutreachRetention } from '@/lib/admin/outreach-reports'
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
   }
   try {
-    const result = await purgeClientRetention()
+    const result = await withCronRun('client-retention', () => purgeClientRetention())
     // Chybějící migrace 111 vrátí null; úklid klientských dat tím netrpí.
     const memory = await purgeMemoryRetention().catch(() => null)
     // Přepisy hovorů AI asistenta po 90 dnech, hovory po roce (R-118, migrace 116).

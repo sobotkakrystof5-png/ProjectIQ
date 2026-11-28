@@ -672,6 +672,8 @@ Stav zabezpečení je v `.claude/security/`:
 | CSP s nonce per request (`strict-dynamic`), výběr profilu podle cesty | `proxy.ts` + `lib/security/csp.ts` |
 | Přihlášení (Supabase Auth všude, R-105/R-107/R-154) | `proxy.ts` — `/klient`, `/w` a `/api/ws` obnovují session (`checkUserSession`) → admin (`checkAdminSession`) → CSP |
 | `frame-ancestors` pro `/r/[slug]`, CORS pro `/api/public/v1/*` | `lib/security/embed.ts` (`frameAncestorsFor`, `corsHeaders`, `preflightResponse`); domény z `web_integrations.allowed_origins` — `/r` přes `lib/ws/intake/embed-origins.ts` v proxy, API přes `lib/ws/intake/http.ts` |
+| Hlášení porušení CSP (SP04, CSP-LOG v12) | `report-uri` + `report-to` v `lib/security/csp.ts`, hlavička `Reporting-Endpoints` v `proxy.ts`, příjem `app/api/public/csp-report/route.ts` → `lib/security/csp-report.ts` (rozbor, bez IP a dotazu) → `lib/admin/csp-reports.ts` (tabulka `csp_reports`, migrace 148, denní agregát, nejvýš 500 nových řádků za den, mazání po 90 dnech) |
+| Denní souhrn provozu (SP04, D-S5) | `lib/admin/ops-summary.ts` z cronu `send-reminders` na `ADMIN_EMAIL` přes `sendOpsSummaryEmail` (`lib/email.ts`); běhy cronů `lib/admin/cron-runs.ts` (`withCronRun`, tabulka `cron_runs`). Nový cron obalit `withCronRun` a doplnit do `CRON_MAX_AGE_HOURS` |
 | Hlášení zranitelností | `public/.well-known/security.txt` (`Expires` obnovit) |
 | CI: audit závislostí, gitleaks, kontrola hlaviček živého webu | `.github/workflows/security.yml`, skript `.claude/security/security-check.sh` |
 

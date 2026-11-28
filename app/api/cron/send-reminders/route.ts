@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
-import { sendBrandedEmail } from '@/lib/email'
+import { sendBrandedEmail, sendOpsSummaryEmail } from '@/lib/email'
+import { sendDailyOpsSummary } from '@/lib/admin/ops-summary'
+import { recordCronRun } from '@/lib/admin/cron-runs'
 import { createNotification } from '@/lib/notifications'
 import {
   generateRecurringCashFlowTransactionsInternal,
@@ -278,6 +280,12 @@ export async function GET(req: NextRequest) {
         console.error('[cron] Nabídky selhaly:', err instanceof Error ? err.message.slice(0, 120) : 'unknown')
         return null
       }),
+    // Denní souhrn provozu Kryštofovi (SP04): nepovedené platby, nezpracované
+    // události, nedoručené e-maily, crony, CSP. Chyba souhrnu nezastaví připomínky.
+    sendDailyOpsSummary(sendOpsSummaryEmail).catch((err) => {
+      console.error('[cron] Souhrn provozu selhal:', err instanceof Error ? err.name : 'unknown')
+      return null
+    }),
   ])
 
   const results = { day_before: 0, two_hours: 0, lead_day_before: 0, lead_two_hours: 0, surveys: surveys.sent, errors: surveys.failed }
@@ -328,5 +336,6 @@ export async function GET(req: NextRequest) {
   results.lead_two_hours = leadTwoHourResults.filter(r => r.status === 'fulfilled').length
   results.errors += leadTwoHourResults.filter(r => r.status === 'rejected').length
 
+  await recordCronRun('send-reminders', true)
   return NextResponse.json({ ok: true, ...results })
 }

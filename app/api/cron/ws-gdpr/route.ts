@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { withCronRun } from '@/lib/admin/cron-runs'
 import { deleteAuthUserIfUnused } from '@/lib/supabase/admin-users'
 import { isCronAuthorized } from '@/lib/ws/cron'
 import { syncSubscription } from '@/lib/ws/billing'
@@ -15,6 +16,6 @@ export async function GET(req: NextRequest) {
   if (!isCronAuthorized(req.headers.get('authorization'))) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
   }
-  const result = await runDailyGdpr(deleteAuthUserIfUnused, syncSubscription)
+  const result = await withCronRun('ws-gdpr', () => runDailyGdpr(deleteAuthUserIfUnused, syncSubscription))
   return NextResponse.json({ success: true, ...result })
 }
