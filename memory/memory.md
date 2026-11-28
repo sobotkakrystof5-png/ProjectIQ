@@ -4,7 +4,7 @@
 >
 > **Poslední aktualizace:** 2026-11-28 · **Pozvánka do prostoru už při potvrzení poptávky** (R-161): „Potvrdit jako
 > zakázku" založí klientovi prostor a pošle pozvánku vázanou na e-mail z poptávky; přístup si vytvoří jen s tím e-mailem
-> a přihlásí se jen s ním (migrace 146). Na produkci (kód), migrace 146 zatím nikde neaplikovaná, kód bez ní běží po staru.
+> a přihlásí se jen s ním (migrace 146). Na produkci od 2026-11-28 (`bb40df2`) i s migrací 146; naostro potvrzení poptávky nikdo nezkusil.
 >
 > Předchozí: 2026-11-28 · **Navrhovač: firma zadaná v Nabídkách, ukázka a rozbor ceny** (R-160):
 > v Nabídkách se zadá web, IČO nebo název a ZakazIQ sám založí kontakt, pustí rozbor a připraví nabídku. U nabídky
@@ -2089,8 +2089,7 @@ e-mail z tokenu (`portal.member_lookup(text, text)`). Bezpečnost DECISIONS #063
 
 ## 3. Otevřené problémy
 
-- [ ] **Pozvánka při potvrzení poptávky (R-161) — migrace a průchod:** (1) migrace 146 na produkci (aditivní, kód
-  bez ní běží po staru), (2) nasazení, (3) zkušební poptávka z vizeon.cz s vlastním e-mailem → Potvrdit → toast
+- [ ] **Pozvánka při potvrzení poptávky (R-161) — migrace a průchod:** ~~(1) migrace 146~~ a ~~(2) nasazení~~ (2026-11-28), zbývá (3) zkušební poptávka z vizeon.cz s vlastním e-mailem → Potvrdit → toast
   „Klientovi jde e-mail s pozvánkou" → e-mail „Vaše poptávka je potvrzená" → Vytvořit přístup (e-mail pevný) →
   přihlášení stejným e-mailem → zakázka v prostoru. Ověřeno jen testy nad PGlite a vzhledem přihlášení (390 a 1280 px)
   · od 2026-11-28
@@ -2634,12 +2633,15 @@ e-mail z tokenu (`portal.member_lookup(text, text)`). Bezpečnost DECISIONS #063
 - **feat** Do prostoru jen s e-mailem z pozvánky: `lib/portal/context.ts` volá `portal.member_lookup(účet, e-mail)`,
   bez migrace 146 spadne na starou variantu. Na přihlášení věta „Ještě nemáte přístup?…", u vytvoření přístupu
   „Pozvánka platí jen pro tenhle e-mail…" (`components/portal/auth-forms.tsx`).
-- **db** Migrace 146 `portal_prihlaseni_emailem` (aplikována: ne, nikde), grant v `scripts/portal-grants.sql`, migrace
+- **db** Migrace 146 `portal_prihlaseni_emailem` (aplikována: produkce 2026-11-28 přes Neon MCP v jedné transakci na souhlas
+  Kryštofa, zapsaná v `public.schema_migrations` s otiskem souboru; `portal_app` smí, veřejnost ne, oba členové projdou; testovací Neon ne), grant v `scripts/portal-grants.sql`, migrace
   146 doplněná do devíti testů prostoru. Na produkci předem jen čtením: 2 členové, oba s e-mailem.
 - **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/poptavka-pozvanka.test.ts` (9, PGlite: potvrzení → pozvánka
   → hook a `redeem_invite` odmítnou cizí e-mail → přihlášení jen se shodným e-mailem, záloha bez 146, známý prostor,
   bez e-mailu), upravený `admin-after-emails` (+3), celá sada 2347 prošlo / 0 selhalo, `npm run build`, přihlášení
   na 390 a 1280 px.
+- **chore** **Na produkci** 2026-11-28: push `57069a0..bb40df2`; `/klient/prihlaseni` s novou větou, `/`, `/login`,
+  `/w/prihlaseni` 200, admin a `/klient` 307.
 
 ### 2026-11-28 (navrhovač: nová nabídka, ukázka a rozbor ceny, R-160)
 - **feat** Nabídky › Nová nabídka: web, IČO nebo název → kontakt (nalezený, nebo nový `source = 'nabidka'`, jméno
