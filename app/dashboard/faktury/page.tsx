@@ -1,15 +1,17 @@
 import { requireAdminPage } from '@/lib/auth'
 import Link from 'next/link'
-import { AlertTriangle, FilePlus2, Paperclip } from 'lucide-react'
+import { AlertTriangle, Building2, FilePlus2, Paperclip } from 'lucide-react'
 import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { PillNav, Toolbar } from '@/components/ws/app/toolbar'
 import { DataTable, type AdminColumn } from '@/components/admin/data-table'
 import { InvoiceDropZone, NewInvoiceButton } from '@/components/admin/invoices/invoice-drop-zone'
 import { TableSearch } from '@/components/admin/table-search'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { PaidCell } from '@/components/admin/invoices/mark-paid'
 import { DraftsPanel } from '@/components/admin/invoices/drafts-panel'
 import { isDraftsReady, listOpenDrafts } from '@/lib/admin/invoice-drafts'
+import { loadIssuerProfile } from '@/lib/admin/invoice-issue'
 import { invoiceTone, toneVariant } from '@/lib/admin-status'
 import {
   INVOICE_SORT,
@@ -162,11 +164,14 @@ export default async function FakturyPage(props: {
   })
   // Koncepty ke schválení (R-117) jdou souběžně s evidencí; bez migrace 117
   // je seznam prázdný a panel se neukáže.
-  const [screen, draftsReady, drafts] = await Promise.all([
+  const [screen, draftsReady, drafts, issuer] = await Promise.all([
     loadInvoiceRegistry(params, { year, status, query }),
     isDraftsReady(),
     listOpenDrafts(),
+    loadIssuerProfile(),
   ])
+  // Bez IBANu nemá faktura číslo účtu ani QR kód, klient nemá kam zaplatit.
+  const missingBank = !issuer.configured || issuer.profile.bank.trim() === ''
   const links = tableLinks(PATH, searchParams)
   // Pražský den, ne UTC: `toISOString()` je mezi 23:00 a půlnocí o den vedle
   // a tohle datum se od AD08 zapisuje jako datum zaplacení faktury.
@@ -193,12 +198,34 @@ export default async function FakturyPage(props: {
               Vystavit fakturu
             </Link>
             <NewInvoiceButton projects={screen.projects} />
+            <Button asChild variant="outline">
+              <Link href="/dashboard/faktury/dodavatel">
+                <Building2 size={16} strokeWidth={1.5} aria-hidden="true" />
+                Údaje dodavatele
+              </Link>
+            </Button>
           </>
         }
       />
 
       <InvoiceDropZone projects={screen.projects}>
         <div className="flex flex-col gap-4">
+          {missingBank && (
+            <div className="flex flex-col gap-3 rounded-box border border-signal-line bg-signal-bg p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="flex items-start gap-2 text-[15px] text-ink">
+                <AlertTriangle size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-signal-ink" aria-hidden="true" />
+                {issuer.configured
+                  ? 'Na fakturách chybí číslo účtu. Bez něj nemá faktura QR kód a klient nemá kam zaplatit.'
+                  : 'Než vystavíte fakturu, doplňte, kdo ji vystavuje, včetně čísla účtu.'}
+              </p>
+              <Link
+                href="/dashboard/faktury/dodavatel"
+                className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-navy-700 px-5 text-[15px] font-semibold text-white transition-colors hover:bg-navy-800"
+              >
+                Doplnit údaje dodavatele
+              </Link>
+            </div>
+          )}
           {draftsReady && <DraftsPanel drafts={drafts} />}
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
