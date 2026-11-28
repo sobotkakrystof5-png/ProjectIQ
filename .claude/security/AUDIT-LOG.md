@@ -23,7 +23,9 @@ Zůstává: co zůstává a proč
 - **SP02 review:** zdroj účtu (`ws.accounts.origin`) zapisuje jen `inviteClient` v adminu (Zod enum), Workspace ani registrace ho nepředávají; trigger zakazuje změnu roli `ws_app`. Delší zkušební doba se tedy nedá získat z prohlížeče. Kdo předplatné měl, zkušební dobu nedostane. Bez nálezu.
 - **SP04 a SP05:** review udělaly forky na svých větvích (CSP-LOG v12, DECISIONS #064). Integrační větev `ws/spusteni`: `tsc` čisté, 2377 testů prošlo, build prošel.
 - **Obnova ze zálohy (SP05 D):** dočasná větev Neonu `obnova-test-sp05` k 2026-11-28 17:20 UTC (přes API, `parent_timestamp`) vznikla za ~8 s. Počty `projects`, `invoices`, `contacts`, `client_leads`, `finance_transactions`, `calendar_events`, `portal.clients` sedí s produkcí; větev měla zpět i 30 minut předtím smazaný účet „ahoj" a ještě ne migraci 147. Větev smazaná. Okno obnovy na tarifu Free je 6 hodin (`history_retention_seconds = 21600`).
-- **Migrace na produkci:** 147 a 148 (aditivní, Neon MCP v transakci, zapsané v `public.schema_migrations` s otiskem). Kód, který je používá, zatím nasazený není.
+- **Migrace na produkci:** 147 a 148 (aditivní, Neon MCP v transakci, zapsané v `public.schema_migrations` s otiskem).
+- **Nasazení:** `ws/spusteni` → `main` `b9d3c75`, `dpl_Ff2Y…` (návrat `dpl_6C8Rz…`). Veřejně `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni`, `/podminky` 200, admin 307, cron bez klíče 401, CSP s `report-uri` a `report-to` + `Reporting-Endpoints`, `/api/public/csp-report` na neplatné tělo 400; 40 min bez běhových chyb.
+- **Role `admin_app` na produkci** založená skriptem (připojení vlastníka přes `neonctl` rovnou do ignorovaného souboru, nikde nevypsané); aplikace na ni zatím nepřepnutá.
 
 ## 2026-11-28 — review: navrhovač nabídek, nová nabídka a ukázka webu (R-160)
 Spouštěč: před commitem (`web-security-review`)
