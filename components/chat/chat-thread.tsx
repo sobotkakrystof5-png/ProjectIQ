@@ -3,8 +3,9 @@
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  Check, CheckCheck, ClipboardCheck, CornerUpLeft, ExternalLink, FileText, Loader2, Mic, Paperclip, Send, Square, X,
+  Check, CheckCheck, ClipboardCheck, CornerUpLeft, ExternalLink, FileText, ListChecks, Loader2, Mic, Paperclip, Send, Square, X,
 } from 'lucide-react'
+import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { pragueDayOf } from '@/lib/prague-time'
 import { CHAT_MAX_BODY, CHAT_MAX_FILES, CHAT_MAX_TOTAL_BYTES, REQUEST_STATUS_CHAT, type ChatMessage, type ChatReads } from '@/lib/chat/types'
@@ -32,6 +33,14 @@ export type ChatThreadProps = {
   otherName: string
   onAnswerApproval?: (messageId: string, raw: { decision: 'approved' | 'changes'; body: string }) => Promise<Result>
   onMakeRequest?: (projectId: string, messageIds: string[]) => Promise<Result & { requestId?: string }>
+  /** Proces (KP19): které zprávy už mají položku, `id zprávy → stav`. */
+  workItems?: Record<string, string>
+  /** Klient: „Chci tohle udělat" u vlastní zprávy. */
+  onRequestWorkItem?: (messageId: string) => Promise<Result>
+  /** Admin: vybrané zprávy klienta do Procesu (každá jedna položka). */
+  onAddToProcess?: (projectId: string, messageIds: string[]) => Promise<Result>
+  /** Kam vede štítek „V Procesu". */
+  processHref?: string
 }
 
 const TIME = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', hour: 'numeric', minute: '2-digit' })
@@ -76,21 +85,41 @@ export function ChatThread(props: ChatThreadProps) {
   const read = (m: ChatMessage) => Boolean(reads.otherReadAt && reads.otherReadAt >= m.createdAt)
   const selectable = (m: ChatMessage) =>
     viewer === 'admin' && m.author === 'client' && m.kind !== 'request' && m.kind !== 'approval' && !m.requestStatus
+  const inProcess = (m: ChatMessage) => Boolean(props.workItems?.[m.id])
+  // Klient: vlastní zpráva s textem, která ještě položku nemá.
+  const canRequest = (m: ChatMessage) =>
+    viewer === 'client' && m.author === 'client' && (m.kind === 'text' || m.kind === 'voice') && m.body.trim().length >= 3 && !inProcess(m)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {viewer === 'admin' && selected.length > 0 && props.onMakeRequest && (
+      {viewer === 'admin' && selected.length > 0 && (props.onMakeRequest || props.onAddToProcess) && (
         <MakeRequestBar
           count={selected.length}
           onCancel={() => setSelected([])}
-          onConfirm={async () => {
-            const res = await props.onMakeRequest!(projectId, selected)
-            if (!res.success) return res.error ?? 'Zadání se nepodařilo udělat.'
-            setSelected([])
-            setNotice('Zadání je v Požadavcích klientů. Shrnutí a příkaz pro Claude Code se připravují.')
-            router.refresh()
-            return null
-          }}
+          onConfirm={
+            props.onMakeRequest
+              ? async () => {
+                  const res = await props.onMakeRequest!(projectId, selected)
+                  if (!res.success) return res.error ?? 'Zadání se nepodařilo udělat.'
+                  setSelected([])
+                  setNotice('Zadání je v Požadavcích klientů. Shrnutí a příkaz pro Claude Code se připravují.')
+                  router.refresh()
+                  return null
+                }
+              : null
+          }
+          onProcess={
+            props.onAddToProcess
+              ? async () => {
+                  const res = await props.onAddToProcess!(projectId, selected)
+                  if (!res.success) return res.error ?? 'Do Procesu se to nepodařilo přidat.'
+                  setSelected([])
+                  setNotice('Je to v Procesu. Klient to tam potvrdí „Ano, chci".')
+                  router.refresh()
+                  return null
+                }
+              : null
+          }
         />
       )}
 
@@ -193,6 +222,23 @@ export function ChatThread(props: ChatThreadProps) {
                     <p className={cn('mt-1.5 text-xs font-semibold', own ? 'text-navy-100' : 'text-navy-700')}>
                       Zadání: {REQUEST_STATUS_CHAT[m.requestStatus]}
                     </p>
+                  )}
+                  {inProcess(m) && (
+                    props.processHref ? (
+                      <Link
+                        href={props.processHref}
+                        className={cn('mt-1.5 inline-flex min-h-8 items-center gap-1 text-xs font-semibold underline-offset-2 hover:underline', own ? 'text-navy-100' : 'text-navy-700')}
+                      >
+                        <ListChecks size={13} strokeWidth={1.5} aria-hidden="true" /> V Procesu
+                      </Link>
+                    ) : (
+                      <p className={cn('mt-1.5 inline-flex items-center gap-1 text-xs font-semibold', own ? 'text-navy-100' : 'text-navy-700')}>
+                        <ListChecks size={13} strokeWidth={1.5} aria-hidden="true" /> V Procesu
+                      </p>
+                    )
+                  )}
+                  {canRequest(m) && props.onRequestWorkItem && (
+                    <RequestWorkItemButton messageId={m.id} onRequest={props.onRequestWorkItem} />
                   )}
                   <p className={cn('mt-1 flex items-center justify-end gap-1 text-[11px]', own ? 'text-navy-200' : 'text-quiet')}>
                     {TIME.format(new Date(m.createdAt))}
@@ -308,21 +354,47 @@ function ApprovalState({
   )
 }
 
-function MakeRequestBar({ count, onCancel, onConfirm }: { count: number; onCancel: () => void; onConfirm: () => Promise<string | null> }) {
+function MakeRequestBar({
+  count,
+  onCancel,
+  onConfirm,
+  onProcess,
+}: {
+  count: number
+  onCancel: () => void
+  onConfirm: (() => Promise<string | null>) | null
+  onProcess: (() => Promise<string | null>) | null
+}) {
   const [pending, start] = useTransition()
   const [error, setError] = useState<string | null>(null)
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-navy-100 bg-navy-50 px-4 py-2">
       <span className="text-sm text-ink">Vybráno: {count}</span>
+      {onProcess && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => start(async () => setError(await onProcess()))}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-chip bg-navy-700 px-4 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-60"
+        >
+          {pending && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+          Přidat do Procesu
+        </button>
+      )}
+      {onConfirm && (
       <button
         type="button"
         disabled={pending}
         onClick={() => start(async () => setError(await onConfirm()))}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-chip bg-navy-700 px-4 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-60"
+        className={cn(
+          'inline-flex min-h-11 items-center gap-1.5 rounded-chip px-4 text-sm font-semibold disabled:opacity-60',
+          onProcess ? 'border border-navy-200 bg-surface text-ink hover:border-navy-300' : 'bg-navy-700 text-white hover:bg-navy-800',
+        )}
       >
-        {pending && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+        {pending && !onProcess && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
         Udělat z toho zadání
       </button>
+      )}
       <button type="button" onClick={onCancel} className="inline-flex min-h-11 items-center rounded-chip px-3 text-sm text-quiet hover:bg-surface">
         Zrušit výběr
       </button>
@@ -529,5 +601,32 @@ function LinkedText({ text, own }: { text: string; own: boolean }) {
         ),
       )}
     </>
+  )
+}
+
+/** „Chci tohle udělat" u vlastní zprávy klienta (KP19). Jedno klepnutí, nic se nevyptává. */
+function RequestWorkItemButton({ messageId, onRequest }: { messageId: string; onRequest: (id: string) => Promise<Result> }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <div className="mt-1">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const res = await onRequest(messageId)
+            if (!res.success) setError(res.error ?? 'Nepodařilo se to přidat.')
+            else router.refresh()
+          })
+        }
+        className="-mx-1 inline-flex min-h-11 items-center gap-1.5 rounded-chip px-1 text-xs font-semibold text-navy-100 underline-offset-2 hover:underline disabled:opacity-60"
+      >
+        {pending ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <ListChecks size={13} strokeWidth={1.5} aria-hidden="true" />}
+        Chci tohle udělat
+      </button>
+      {error && <p role="alert" className="text-xs text-white">{error}</p>}
+    </div>
   )
 }

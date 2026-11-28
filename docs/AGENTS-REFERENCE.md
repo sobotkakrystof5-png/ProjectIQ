@@ -369,7 +369,24 @@ Zprávy, Kalendář (adresa `/klient/konzultace`, nahoře Termíny), Faktury. Ko
 `portal.studio`; prostor čte `loadStudio` (`lib/portal/studio.ts`, cache požadavku) pro kartu, levý
 sloupec a telefon v hlavičce na mobilu. Tvar, dostupnost v pražském čase a popis hodin:
 `lib/client-contact/schema.ts`. Bezpečnost DECISIONS #065. Testy, které pouštějí celé
-`portal-grants.sql`, volají `preparePortalStudio` (`lib/__tests__/helpers/portal-studio.ts`).
+`portal-grants.sql`, volají `preparePortalStudio` (`lib/__tests__/helpers/portal-studio.ts`; od KP19 pouští
+migrace 149 i 150).
+
+**Proces a dohody (KP19, migrace 150, R-162, D-K25).** Položka Procesu = jeden požadavek klienta se stavem
+`pending → accepted → in_progress → review → done`, vedle `postponed`/`declined` s důvodem. Data rovnou
+v `portal.work_items` + časová osa `portal.work_item_events` (pořadí `seq`). Klient: u vlastní zprávy
+v chatu „Chci tohle udělat" (`portal.request_work_item`), „Ano, chci" u Kryštofova návrhu
+(`portal.confirm_work_item`), „Sedí" / „Ještě upravit" ke kontrole (`portal.review_work_item`); akce
+`app/klient/proces/actions.ts`, stránka `/klient/proces` (filtr Co jsme si domluvili, `?zakazka=`), menu
+Proces s odznakem, položky v Na tahu jste vy (`waitingItems`). Admin: záložka Proces v detailu zakázky
+(`?zalozka=proces`, ruční položka, změna stavu), „Přidat do Procesu" z vybraných zpráv; akce
+`app/process-actions.ts` nad `public.portal_admin_work_item_add` a `_set` (vlastní návrh potvrdí jen
+klient, Hotovo dává jen klient). Čtení `lib/portal/process.ts`, `lib/admin/process.ts`, dotazy a mapování
+`lib/process/map.ts`, stavy a popisky `lib/process/model.ts`, komponenta `components/process/work-items.tsx`.
+Dohoda = potvrzená oběma stranami; PDF `lib/invoice-pdf/agreements.ts` přes `/api/klient/proces/[id]/pdf`
+a `/api/projects/[id]/dohody` (GET). Zvonek `work_item`. GDPR: `public.portal_export_member_work_items`
+(volá `scripts/portal-gdpr.mjs`), retence `public.purge_work_items_retention` z cronu `client-retention`.
+Bez migrace 150 se Proces jen neukáže (`isMissingProcess`). Bezpečnost DECISIONS #066.
 
 **Poptávky z webu klienta (KP17, migrace 126, R-129, R-130).** Server webu, který Kryštof klientovi
 postavil, po odeslání formuláře volá `POST /api/public/web-udalost` (`app/api/public/web-udalost/route.ts`)

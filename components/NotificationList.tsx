@@ -36,6 +36,7 @@ const TYPE_META: Record<NotificationType, { icon: React.ElementType; color: stri
   consultation_changed:  { icon: Calendar,          color: ICON, label: 'Změna konzultace' },
   consultation_meet_failed: { icon: MailWarning,    color: ICON, label: 'Chybí odkaz na Meet' },
   client_message:        { icon: MessageSquarePlus, color: ICON, label: 'Zpráva od klienta' },
+  work_item:             { icon: ListChecks, color: ICON, label: 'Proces' },
   meeting_reminder_failed: { icon: Calendar,       color: ICON, label: 'Připomínka schůzky' },
   voice_cost_cap:        { icon: Mic,               color: ICON, label: 'Diktování' },
   meeting_invite_undelivered: { icon: MailWarning, color: ICON, label: 'Pozvánka nedorazila' },

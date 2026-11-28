@@ -27,6 +27,11 @@ import { ProjectActivityPanel } from '@/components/ProjectActivityPanel'
 import { AgentKeyPanel } from '@/components/AgentKeyPanel'
 import type { PortalThreadMessage } from '@/components/admin/portal-reply-panel'
 import { AdminProjectChat } from '@/components/admin/chat/project-chat'
+import { WorkItems } from '@/components/process/work-items'
+import { AddWorkItemForm } from '@/components/admin/process/add-work-item'
+import { loadAdminProjectProcess } from '@/lib/admin/process'
+import { isAgreement } from '@/lib/process/model'
+import { setWorkItemStatus } from '@/app/process-actions'
 import { PortalAccessCard } from '@/components/admin/portal-access-card'
 import { WebKeyPanel } from '@/components/admin/web-key-panel'
 import { WebLeadsChart } from '@/components/client-web/web-leads-chart'
@@ -65,7 +70,7 @@ import type {
 // i poptávky z alteno.cz mají Fakturaci, dokončení a poznámky ze schůzek.
 // `lead_origin` je už jen štítek „odkud přišla".
 
-export const DETAIL_TABS = ['prehled', 'aktivita', 'pozadavky', 'zpravy', 'fakturace'] as const
+export const DETAIL_TABS = ['prehled', 'aktivita', 'pozadavky', 'zpravy', 'proces', 'fakturace'] as const
 export type DetailTab = (typeof DETAIL_TABS)[number]
 
 const TAB_LABELS: Record<DetailTab, string> = {
@@ -73,6 +78,7 @@ const TAB_LABELS: Record<DetailTab, string> = {
   aktivita: 'Aktivita',
   pozadavky: 'Požadavky',
   zpravy: 'Zprávy',
+  proces: 'Proces',
   fakturace: 'Fakturace',
 }
 
@@ -104,9 +110,11 @@ export async function ProjectDetailView({
   // Záložky Aktivita a Fakturace čtou přes sdílené funkce (faktury a náklady
   // mají svoje mapování v `invoice-actions`/`costs-actions`), takže jim zbývá
   // druhá vlna — přepisuje je AD12/AD13.
-  const [projectRows, requestCount, journeyRows, ...tabRows] = await batchTolerant([
+  const [projectRows, requestCount, processCount, journeyRows, ...tabRows] = await batchTolerant([
     q`SELECT * FROM projects WHERE id = ${projectId} LIMIT 1`,
     q`SELECT count(*)::int AS count FROM client_requests WHERE project_id = ${projectId} AND status = 'new'`,
+    // Proces (KP19): co čeká na přijetí. Bez migrace 150 prázdno.
+    q`SELECT count(*)::int AS count FROM portal.work_items WHERE project_id = ${projectId} AND status = 'pending' AND proposed_by = 'client'`,
     // Průvodka nečte nic nového, jen se ptá, co už v databázi je (AD11).
     { text: journeySqlText(), params: [projectId] },
     ...tabQueries(tab, projectId),
@@ -119,6 +127,7 @@ export async function ProjectDetailView({
   const tabs = DETAIL_TABS
 
   const openRequests = Number((requestCount[0] as { count?: number } | undefined)?.count ?? 0)
+  const processWaiting = Number((processCount[0] as { count?: number } | undefined)?.count ?? 0)
 
   const raw = journeyRows[0] as
     | { schuzka: boolean; faktura: boolean; faktura_zaplacena: boolean; hodnoceni: boolean }
@@ -194,9 +203,9 @@ export async function ProjectDetailView({
                 )}
               >
                 {TAB_LABELS[t]}
-                {t === 'pozadavky' && openRequests > 0 && (
+                {((t === 'pozadavky' && openRequests > 0) || (t === 'proces' && processWaiting > 0)) && (
                   <span className="rounded-full bg-signal px-1.5 text-[11px] font-semibold leading-5 text-signal-ink">
-                    {openRequests}
+                    {t === 'proces' ? processWaiting : openRequests}
                   </span>
                 )}
               </Link>
@@ -210,6 +219,7 @@ export async function ProjectDetailView({
         {tab === 'aktivita' && <ActivityTab project={project} />}
         {tab === 'pozadavky' && <RequestsTab project={project} rows={tabRows[0] ?? []} />}
         {tab === 'zpravy' && <MessagesTab project={project} rows={tabRows} />}
+        {tab === 'proces' && <ProcessTab project={project} />}
         {tab === 'fakturace' && <BillingTab project={project} />}
       </div>
     </PageShell>
@@ -451,6 +461,59 @@ async function ActivityTab({ project }: { project: Project }) {
           envBlock={buildAgentEnvBlock({ projectId: project.id, baseUrl })}
           claudeMdBlock={buildClaudeMdBlock()}
           configured={isAgentKeyConfigured()}
+        />
+      </Card>
+    </>
+  )
+}
+
+/**
+ * Proces (KP19, R-162): co klient chtěl, co se dělá a co je domluvené.
+ * Jen u zakázky propojené s klientským prostorem.
+ */
+async function ProcessTab({ project }: { project: Project }) {
+  const process = await loadAdminProjectProcess(project.id)
+  if (!process.linked) {
+    return (
+      <Card>
+        <CardHead title="Proces" hint="Proces běží v klientském prostoru." />
+        <p className="text-sm text-quiet">
+          Zakázka zatím není propojená s klientským prostorem. Propojíte ji v Přehledu (Pozvat do prostoru) a pak sem půjde přidávat, co se má udělat.
+        </p>
+      </Card>
+    )
+  }
+  const agreements = process.items.filter(isAgreement).length
+  return (
+    <>
+      <Card>
+        <CardHead
+          title="Přidat do Procesu"
+          hint="Třeba z hovoru. Klient položku uvidí a potvrdí „Ano, chci“. Ze zpráv klienta přidáte víc najednou ve Zprávách."
+        />
+        <AddWorkItemForm projectId={project.id} />
+      </Card>
+      <Card>
+        <CardHead
+          title="Proces"
+          hint="Hotovo potvrzuje klient tlačítkem Sedí. Dohoda je položka potvrzená oběma stranami."
+        />
+        {agreements > 0 && (
+          <a
+            href={`/api/projects/${project.id}/dohody`}
+            target="_blank"
+            rel="noopener"
+            className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy-700 hover:underline"
+          >
+            PDF „Co jsme si domluvili“ ({agreements})
+          </a>
+        )}
+        <WorkItems
+          viewer="admin"
+          items={process.items}
+          chatHref="/dashboard/zpravy"
+          onSetStatus={setWorkItemStatus}
+          empty="Zatím tu nic není. Klient přidá položku u své zprávy tlačítkem „Chci tohle udělat“, vy ji založíte výš nebo ve Zprávách."
         />
       </Card>
     </>

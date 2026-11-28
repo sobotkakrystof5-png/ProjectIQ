@@ -35,6 +35,8 @@ export type NotificationType =
   | 'consultation_meet_failed'
   /** Nová zpráva od klienta v chatu u zakázky (KP15, R-122). */
   | 'client_message'
+  /** Klient v Procesu navrhl položku, nebo vrátil hotovou práci k úpravě (KP19, R-162). */
+  | 'work_item'
   /** Připomínka schůzky klientovi neodešla, nebo neběží spouštěč (R-137). */
   | 'meeting_reminder_failed'
   /** ZakazIQ Voice: denní strop nákladů je vyčerpaný, diktáty jdou bez čištění (VO07, R-150). */

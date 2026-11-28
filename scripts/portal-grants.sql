@@ -68,3 +68,10 @@ GRANT EXECUTE ON FUNCTION portal.member_lookup(text, text) TO portal_app;
 -- Kontakt na Kryštofa (migrace 149, KP18). Jeden řádek, jen čtení a jen
 -- s nastaveným klientem (RLS); zapisuje ho trigger z admin_settings.
 GRANT SELECT ON portal.studio TO portal_app;
+
+-- Proces (migrace 150, KP19). Klient čte položky a časovou osu svého klienta
+-- (RLS), zapisuje jen třemi funkcemi.
+GRANT SELECT ON portal.work_items, portal.work_item_events TO portal_app;
+GRANT EXECUTE ON FUNCTION portal.request_work_item(uuid, uuid) TO portal_app;
+GRANT EXECUTE ON FUNCTION portal.confirm_work_item(uuid, uuid) TO portal_app;
+GRANT EXECUTE ON FUNCTION portal.review_work_item(uuid, uuid, text, text) TO portal_app;

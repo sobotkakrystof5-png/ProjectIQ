@@ -66,11 +66,22 @@ if (members.length === 0) {
   process.exit(0)
 }
 
+// Proces (migrace 150, KP19): export položek a poznámek člena. Databáze bez
+// migrace 150 Proces nemá, export pak jen nic nepřidá.
+function missingProcess(err) {
+  if (err?.code === '42P01' || err?.code === '42883') return []
+  throw err
+}
+async function processExport(memberId) {
+  const rows = await sql.query('SELECT public.portal_export_member_work_items($1) AS e', [memberId]).catch(missingProcess)
+  return rows[0]?.e ?? {}
+}
+
 if (mode === 'export') {
   const out = []
   for (const m of members) {
     const [row] = await sql.query('SELECT public.portal_export_member($1) AS e', [m.id])
-    out.push(row.e)
+    out.push({ ...row.e, ...(await processExport(m.id)) })
   }
   process.stdout.write(`${JSON.stringify({ email, prostory: out }, null, 2)}\n`)
   log(`Export hotový: ${members.length} ${members.length === 1 ? 'prostor' : 'prostory'}. Soubor předejte klientovi a smažte ho u sebe.`)
@@ -93,6 +104,13 @@ if (!has('--ano')) {
 
 const authIds = new Set()
 for (const m of members) {
+  // Proces (migrace 150): položky, které člen sám navrhl, jsou jeho text jako
+  // zprávy. Bez --ponechat-zpravy zmizí s nimi; potvrzené Kryštofem zůstávají
+  // jen s --ponechat-zpravy. Odkaz na člena se pak sám vynuluje (cizí klíč).
+  if (!keep) {
+    const gone = await sql.query('DELETE FROM portal.work_items WHERE proposed_member_id = $1 RETURNING id', [m.id]).catch(missingProcess)
+    if (gone.length) log(`  ✓ ${m.firma}: smazáno položek Procesu ${gone.length}`)
+  }
   const [row] = await sql.query('SELECT public.portal_erase_member($1, $2) AS r', [m.id, keep])
   const r = row.r
   log(`  ✓ ${m.firma}: smazáno zpráv ${r.messages}, příloh ${r.attachments}, pozvánek ${r.invites}, konzultací upraveno ${r.consultations}`)

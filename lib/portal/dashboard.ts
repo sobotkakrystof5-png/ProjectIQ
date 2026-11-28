@@ -98,6 +98,8 @@ function waitingLabel(item: WaitingItem): string {
   switch (item.kind) {
     case 'approval':
       return 'schválit návrh'
+    case 'work_item':
+      return item.turn === 'review' ? 'zkontrolovat hotovou práci' : 'potvrdit, co se má udělat'
     case 'task':
       return item.body
     case 'unread':

@@ -2109,6 +2109,9 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
 
 ## 3. Otevřené problémy
 
+- [ ] **KP19 Proces (R-162) — migrace 150 a nasazení:** kód na větvi `klient/treti-vlna`, migrace 150 neaplikovaná
+  nikde. Zbývá souhlas Kryštofa s migrací 150 na produkci a push, pak projít naživo: zpráva → „Chci tohle udělat"
+  → zvonek → Přijmout → Poslat ke kontrole → v prostoru Sedí; „Ještě upravit"; PDF „Co jsme si domluvili" · od 2026-11-28
 - [ ] **Klientský prostor 3. vlna (R-162) — KP18 projít naživo:** na produkci od 2026-11-28 (`c5adad1`, migrace 149
   přes Neon MCP, v evidenci). Zbývá: Profil › Kontakt pro klienty vyplnit a projít `/klient` na telefonu (Zavolat,
   věta mimo dostupnost, Termíny, Kalendář, `?zakazka=`). Dál KP19 (Proces) · od 2026-11-28
@@ -2647,6 +2650,24 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-11-28 (klientský prostor KP19 — Proces a dohody, R-162, D-K25)
+- **feat** Proces v klientském prostoru: „Chci tohle udělat" u vlastní zprávy v chatu, stránka `/klient/proces`
+  po stavech s časovou osou, „Ano, chci" u Kryštofova návrhu, „Sedí" / „Ještě upravit" u práce ke kontrole,
+  filtr Co jsme si domluvili a PDF, menu Proces s odznakem, položky v Na tahu jste vy. Admin: záložka Proces
+  v detailu zakázky (ruční položka, Přijmout / Pracuji na tom / Poslat ke kontrole / Odložit / Nebude), „Přidat
+  do Procesu" z vybraných zpráv ve Zprávách, zvonek `work_item`, PDF dohod. Soubory: `lib/process/`,
+  `lib/{portal,admin}/process.ts`, `components/process/work-items.tsx`, `components/admin/process/`,
+  `app/klient/proces/`, `app/process-actions.ts`, `app/api/klient/proces/[id]/pdf`, `app/api/projects/[id]/dohody`,
+  `lib/invoice-pdf/agreements.ts`, `components/chat/chat-thread.tsx`, `components/portal/{client-shell,overview}.tsx`,
+  `lib/portal/overview.ts`, `scripts/portal-gdpr.mjs`, `lib/client-retention.ts`.
+- **db** Migrace 150 `portal_proces` (`portal.work_items`, `portal.work_item_events`, funkce klienta a admina,
+  `portal_export_member_work_items`, `purge_work_items_retention`; politika a práva pro `admin_app`, když role
+  existuje), grant v `scripts/portal-grants.sql` (aplikována: ne, nikde). Odchylka od plánu: bez projekce z `public`.
+- **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/kp19-proces.test.ts` (20, PGlite: migrace dvakrát,
+  stavy, práva, oddělení klientů, PDF s escapováním, export, retence), celá sada 2422 prošlo, `npm run build`.
+  Vzhled seznamu (klient i admin) na dočasné stránce s vymyšlenými daty na 390 / 768 / 1280 / 1440 px (bez
+  přetečení, plochy ≥ 44 px, konzole bez chyb), stránka smazaná. Za přihlášením a PDF v Chromu neověřeno.
 
 ### 2026-11-28 (klientský prostor KP18 — kontakt a nový Přehled, R-162)
 - **docs** Plán třetí vlny `docs/klientsky-prostor/TRETI-VLNA-PLAN.md` a rozfázování `TRETI-VLNA-FAZE.md`

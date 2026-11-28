@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CalendarClock, ChevronRight, FileWarning, MessagesSquare, PenLine, Star, Stamp } from 'lucide-react'
+import { CalendarClock, ChevronRight, FileWarning, ListChecks, MessagesSquare, PenLine, Star, Stamp } from 'lucide-react'
 import type { OverviewProject, WaitingItem } from '@/lib/portal/overview'
 import { TaskDoneButton } from '@/components/portal/task-done-button'
 import { countLabel, formatMoney } from '@/lib/portal/format'
@@ -20,7 +20,7 @@ const action =
   '-ml-3 inline-flex min-h-11 shrink-0 items-center sm:ml-0 gap-1 rounded-chip px-3 text-sm font-semibold text-navy-700 hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 function ItemIcon({ kind }: { kind: WaitingItem['kind'] }) {
-  const Icon = { approval: Stamp, task: PenLine, unread: MessagesSquare, invoice: FileWarning, survey: Star }[kind]
+  const Icon = { approval: Stamp, work_item: ListChecks, task: PenLine, unread: MessagesSquare, invoice: FileWarning, survey: Star }[kind]
   return (
     <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-signal-ink">
       <Icon size={17} strokeWidth={1.5} aria-hidden="true" />
@@ -38,6 +38,15 @@ function WaitingRow({ item }: { item: WaitingItem }) {
       detail = item.body ? `${item.projectName} · ${item.body}` : item.projectName
       end = (
         <Link href={`/klient/zpravy/${item.projectId}`} className={action}>
+          Otevřít <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
+        </Link>
+      )
+      break
+    case 'work_item':
+      title = item.turn === 'review' ? 'Zkontrolovat hotovou práci' : 'Potvrdit, co se má udělat'
+      detail = `${item.projectName} · ${item.body}`
+      end = (
+        <Link href={`/klient/proces?zakazka=${item.projectId}`} className={action}>
           Otevřít <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
         </Link>
       )
@@ -100,7 +109,7 @@ export function WaitingCard({ items }: { items: WaitingItem[] }) {
       <h2 id="ceka-na-vas" className="text-lg font-semibold text-ink">Na tahu jste vy</h2>
       <ul className="mt-4 divide-y divide-signal-line">
         {shown.map((item) => (
-          <WaitingRow key={`${item.kind}-${'taskId' in item ? item.taskId : 'messageId' in item ? item.messageId : 'invoice' in item ? item.invoice.id : item.projectId}`} item={item} />
+          <WaitingRow key={`${item.kind}-${'itemId' in item ? item.itemId : 'taskId' in item ? item.taskId : 'messageId' in item ? item.messageId : 'invoice' in item ? item.invoice.id : item.projectId}`} item={item} />
         ))}
       </ul>
       {rest > 0 && <p className="mt-3 text-sm text-signal-ink">A ještě {countLabel(rest, ITEM_FORMS)} najdete u zakázek níž.</p>}

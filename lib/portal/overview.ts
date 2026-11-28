@@ -1,4 +1,5 @@
 import 'server-only'
+import { clientOnTurn, type WorkItem } from '@/lib/process/model'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import type { ChatThreadSummary } from '@/lib/chat/types'
 import { CONSULTATION_LIST_DAYS, type FreeSlot } from '@/lib/consultations/rules'
@@ -39,6 +40,8 @@ export type { ClientSurvey }
 
 export type WaitingItem =
   | { kind: 'approval'; projectId: string; projectName: string; messageId: string; body: string }
+  /** Proces (KP19): potvrdit Kryštofův návrh, nebo zkontrolovat hotovou práci. */
+  | { kind: 'work_item'; projectId: string; projectName: string; itemId: string; body: string; turn: 'confirm' | 'review' }
   | { kind: 'task'; projectId: string; projectName: string; taskId: string; body: string; phaseName: string }
   | { kind: 'unread'; projectId: string; projectName: string; count: number }
   | { kind: 'invoice'; projectId: string; projectName: string; invoice: PortalInvoice }
@@ -101,7 +104,7 @@ export async function loadClientOverview(
 ): Promise<ClientOverview> {
   const now = new Date()
   const until = new Date(now.getTime() + CONSULTATION_LIST_DAYS * 86_400_000)
-  const [projectRows, phaseRows, taskRows, moneyRows, invoiceRows, consultationRows, slotRows, approvalRows, surveyRows, webLeadRows, activityRows] =
+  const [projectRows, phaseRows, taskRows, moneyRows, invoiceRows, consultationRows, slotRows, approvalRows, surveyRows, webLeadRows, activityRows, workItemRows] =
     await tolerantBatch(clientId, [
       { text: `${PROJECT_SELECT_SQL} WHERE p.client_id = $1 ORDER BY p.updated_at DESC`, params: [clientId] },
       pq`SELECT id, project_id, name, description, due_date, status, done_at FROM portal.phases
@@ -125,6 +128,10 @@ export async function loadClientOverview(
       WEB_LEADS_SQL(memberId),
       pq`SELECT id::text, project_id, title, published_at FROM portal.activity
          WHERE client_id = ${clientId} ORDER BY published_at DESC LIMIT 12`,
+      // Proces (KP19): co čeká na klienta. Bez migrace 150 prázdno.
+      pq`SELECT id::text, project_id::text, body, status, proposed_by FROM portal.work_items
+         WHERE client_id = ${clientId} AND (status = 'review' OR (status = 'pending' AND proposed_by = 'admin'))
+         ORDER BY updated_at`,
     ])
 
   const todayIso = getPragueTodayISO()
@@ -153,7 +160,17 @@ export async function loadClientOverview(
 
   return {
     projects,
-    waiting: waitingItems(projects, approvalRows ?? []),
+    waiting: waitingItems(
+      projects,
+      approvalRows ?? [],
+      (workItemRows ?? []).map((r) => ({
+        id: String(r.id),
+        projectId: String(r.project_id),
+        body: String(r.body),
+        status: r.status as WorkItem['status'],
+        proposedBy: r.proposed_by as WorkItem['proposedBy'],
+      })),
+    ),
     freeSlots: (slotRows ?? []).map((r) => ({
       startsAt: new Date(r.starts_at as string).toISOString(),
       endsAt: new Date(r.ends_at as string).toISOString(),
@@ -170,16 +187,29 @@ export async function loadClientOverview(
 
 /**
  * Co čeká na klienta, v pořadí, ve kterém na tom nejvíc záleží: rozhodnutí
- * (schválení), úkol z etapy, nepřečtené zprávy, faktura po splatnosti,
- * hodnocení hotové zakázky.
+ * (schválení, položky Procesu ke kontrole a k potvrzení), úkol z etapy,
+ * nepřečtené zprávy, faktura po splatnosti, hodnocení hotové zakázky.
  */
-export function waitingItems(projects: OverviewProject[], approvalRows: PortalRow[]): WaitingItem[] {
+export function waitingItems(
+  projects: OverviewProject[],
+  approvalRows: PortalRow[],
+  workItems: Pick<WorkItem, 'id' | 'projectId' | 'body' | 'status' | 'proposedBy'>[] = [],
+): WaitingItem[] {
   const name = new Map(projects.map((p) => [p.project.id, p.project.name]))
   const items: WaitingItem[] = []
   for (const r of approvalRows) {
     const projectId = String(r.project_id)
     const projectName = name.get(projectId)
     if (projectName) items.push({ kind: 'approval', projectId, projectName, messageId: String(r.id), body: snippet(r.body) })
+  }
+  // Ke kontrole dřív než k potvrzení: hotová práce čeká na „Sedí".
+  for (const turn of ['review', 'confirm'] as const) {
+    for (const w of workItems) {
+      const projectName = name.get(w.projectId)
+      if (projectName && clientOnTurn(w) === turn) {
+        items.push({ kind: 'work_item', projectId: w.projectId, projectName, itemId: w.id, body: snippet(w.body), turn })
+      }
+    }
   }
   for (const p of projects) {
     for (const { task, phase } of openTasks(p.phases)) {

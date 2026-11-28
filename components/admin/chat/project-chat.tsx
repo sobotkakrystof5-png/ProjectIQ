@@ -3,6 +3,8 @@ import { MessagesSquare } from 'lucide-react'
 import { loadAdminThread } from '@/lib/admin/chat'
 import { ChatThread } from '@/components/chat/chat-thread'
 import { isTranscriptionConfigured } from '@/lib/transcribe'
+import { addWorkItemsFromMessages } from '@/app/process-actions'
+import { loadAdminMessageWorkItems } from '@/lib/admin/process'
 import { makeRequestFromMessages } from '@/app/dashboard/zpravy/actions'
 
 /**
@@ -10,7 +12,10 @@ import { makeRequestFromMessages } from '@/app/dashboard/zpravy/actions'
  * nepropojená s klientským prostorem chat nemá.
  */
 export async function AdminProjectChat({ projectId }: { projectId: string }) {
-  const thread = await loadAdminThread(projectId).catch(() => null)
+  const [thread, workItems] = await Promise.all([
+    loadAdminThread(projectId).catch(() => null),
+    loadAdminMessageWorkItems(projectId).catch(() => ({})),
+  ])
   if (!thread) return null
   return (
     <div className="space-y-2">
@@ -25,6 +30,9 @@ export async function AdminProjectChat({ projectId }: { projectId: string }) {
           transcribeUrl={isTranscriptionConfigured() ? '/api/ai-assistant/prepis' : null}
           otherName={thread.info.clientName}
           onMakeRequest={makeRequestFromMessages}
+          workItems={workItems}
+          onAddToProcess={addWorkItemsFromMessages}
+          processHref={`/dashboard/${projectId}?zalozka=proces`}
         />
       </div>
       <Link href={`/dashboard/zpravy/${projectId}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy-700 hover:underline">

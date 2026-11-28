@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-11-28 — review: klientský prostor KP19, Proces a dohody (R-162, D-K25)
+Spouštěč: před commitem (`web-security-review`)
+Rozsah: migrace 150 (`portal.work_items`, `portal.work_item_events`, funkce klienta i admina, export a retence), akce `app/klient/proces/actions.ts` a `app/process-actions.ts`, stránka `/klient/proces`, záložka Proces v detailu zakázky, tlačítka v chatu, PDF `/api/klient/proces/[id]/pdf` a `/api/projects/[id]/dohody`, Na tahu jste vy, GDPR skript a cron retence.
+Výsledek: 0 chyb. Vstupy Zod na serveru (UUID, text 3–2000, důvod a poznámka ≤ 500, výčet stavů), člen ze session, zakázka a stav ověřené v databázi (test: klient B nevidí ani nezapíše nic klienta A, `portal_app` nesmí přímý zápis ani admin funkce ani `work_item_log`, člen A nejedná za člena B). Text klienta v Reactu jako text, v PDF přes `escapeHtml` (test s `<img onerror>`). Odkaz ze zprávy jen naše cesta s UUID. PDF: přihlášení, 404 pro cizí zakázku, limit na člena, `no-store`. CSP beze změny, žádná nová env ani závislost.
+Opraveno: kroky časové osy ve stejném okamžiku se přehazovaly — pořadí podle `seq` (identity).
+Zůstává: viz DECISIONS #066 (a)–(c).
+
 ## 2026-11-28 — změny produkce a review: spuštění SP01, SP02, SP04, SP05
 
 - **SP01 (produkce):** z Vercelu smazané `NEXTAUTH_SECRET` (Production i Preview), `ADMIN_PASSWORD_HASH` a překlep `VIZEON_RESEND_API_KE`; `git grep` potvrdil, že je kód nečte. Testovací účet Workspace „ahoj" (z 2026-10-09, vlastník z Clerku) smazaný `ws.purge_closed_accounts_with_members()`, ve `ws` nic nezůstalo. Jeho předplatné v sandboxu Stripe běží dál: omezený klíč nemá Subscriptions Write (403). Webhook Resendu `2a38645c` (`/api/resend/webhook`) je zapnutý; podepsaná zkušební událost 200, špatný podpis 400, `RESEND_WEBHOOK_SECRET` v Production sedí.

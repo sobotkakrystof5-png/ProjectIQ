@@ -15,9 +15,20 @@ export type ClientRetentionRun = {
   invites: number
   /** Od migrace 127: témata konzultací po lhůtě. Do té doby chybí. */
   consultation_topics?: number
+  /** Od migrace 150: položky Procesu dokončených zakázek po lhůtě. */
+  work_items?: number
 }
 
 export async function purgeClientRetention(): Promise<ClientRetentionRun> {
   const [row] = await sql`SELECT public.purge_client_retention(${CLIENT_RETENTION_YEARS}) AS r`
-  return row.r as ClientRetentionRun
+  const run = row.r as ClientRetentionRun
+  try {
+    const [w] = await sql`SELECT public.purge_work_items_retention(${CLIENT_RETENTION_YEARS}) AS n`
+    run.work_items = Number(w.n)
+  } catch (err) {
+    // Databáze bez migrace 150 Proces nemá — nic k úklidu.
+    const code = (err as { code?: string } | null)?.code
+    if (code !== '42883' && code !== '42P01') throw err
+  }
+  return run
 }

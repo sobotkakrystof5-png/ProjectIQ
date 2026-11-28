@@ -132,6 +132,9 @@ Kryštof nespadne (ukáže jen Napsat zprávu); test oddělení klientů prochá
 - **Data** — migrace: `work_items`, `work_item_events`, projekce `portal.work_items`,
   `portal.work_item_events`, funkce `portal.request_work_item`, `portal.confirm_work_item`,
   `portal.review_work_item`.
+  **Jak je to v kódu (2026-11-28):** migrace 150, položky leží rovnou v `portal.work_items` a
+  `portal.work_item_events` bez projekce z `public` (nic interního v nich není, DECISIONS #066); hodiny
+  práce z KP20 půjdou do `public`. Admin „Hotovo" nedává, jen „Poslat ke kontrole"; Hotovo je klientovo „Sedí".
 
 **Hotovo, když:** zpráva → položka → stavy → Sedí projde u klienta i v adminu; klient nemůže měnit
 stav za Kryštofa ani položku cizí zakázky; PDF dohod sedí s položkami.
@@ -254,7 +257,7 @@ výřezem; dokumenty respektují „skrýt před klientem".
 | Fáze | Sezení | Obsah | Vel. | Migrace | Stav |
 |---|---|---|---|---|---|
 | F1 | **KP18** | Menu, kontakt pro klienty, karta Kryštof, stavový řádek, Na tahu jste vy, Postup, Peníze, Co je nového, Termíny, rychlé akce, odpočet | L | 149 | **na produkci 2026-11-28** (`c5adad1`, migrace 149); za přihlášením neověřeno |
-| F2 | **KP19** | Proces: položky, stavy, časová osa, potvrzení, Sedí / Ještě upravit, Dohody a PDF | L | 1 | nezačato |
+| F2 | **KP19** | Proces: položky, stavy, časová osa, potvrzení, Sedí / Ještě upravit, Dohody a PDF | L | 150 | v kódu 2026-11-28 (větev `klient/treti-vlna`), migrace 150 neaplikovaná |
 | F2 | **KP20** | Záznam práce: stopky, ruční zápis, hlášení s položkou, výkaz a hodinová sazba, Práce › Proces, karta na Dnes | M | 1 | nezačato |
 | F3 | **KP21** | Shrnutí po schůzce: návrh od AI, úprava, e-mail a zpráva v chatu, dohody do Procesu | M | 1 | nezačato |
 | F4 | **KP22** | Kalendář: zakázka a „Vidí klient" v adminu, mřížka v prostoru, rezervace kliknutím, `.ics`, odběr | L | 1 | nezačato |

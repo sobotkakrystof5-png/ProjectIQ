@@ -8,6 +8,8 @@ import { listAdminThreads, loadAdminThread } from '@/lib/admin/chat'
 import { AdminInbox, AdminThreadAside } from '@/components/admin/chat/inbox'
 import { ChatThread } from '@/components/chat/chat-thread'
 import { isTranscriptionConfigured } from '@/lib/transcribe'
+import { addWorkItemsFromMessages } from '@/app/process-actions'
+import { loadAdminMessageWorkItems } from '@/lib/admin/process'
 import { makeRequestFromMessages } from '../actions'
 
 export const metadata: Metadata = { title: 'Zprávy' }
@@ -18,7 +20,7 @@ export default async function ZpravyThreadPage({ params }: { params: Promise<{ i
   await requireAdminPage()
   const { id } = await params
   if (!z.string().uuid().safeParse(id).success) notFound()
-  const [threads, thread] = await Promise.all([listAdminThreads(), loadAdminThread(id)])
+  const [threads, thread, workItems] = await Promise.all([listAdminThreads(), loadAdminThread(id), loadAdminMessageWorkItems(id).catch(() => ({}))])
   if (!thread) notFound()
 
   return (
@@ -45,6 +47,9 @@ export default async function ZpravyThreadPage({ params }: { params: Promise<{ i
         transcribeUrl={isTranscriptionConfigured() ? '/api/ai-assistant/prepis' : null}
         otherName={thread.info.clientName}
         onMakeRequest={makeRequestFromMessages}
+        workItems={workItems}
+        onAddToProcess={addWorkItemsFromMessages}
+        processHref={`/dashboard/${id}?zalozka=proces`}
       />
     </AdminInbox>
   )

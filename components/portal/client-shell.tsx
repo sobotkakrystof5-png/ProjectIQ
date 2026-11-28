@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CalendarDays, LayoutGrid, MessagesSquare, Phone, Receipt } from 'lucide-react'
+import { CalendarDays, LayoutGrid, ListChecks, MessagesSquare, Phone, Receipt } from 'lucide-react'
 import { signOutClient } from '@/app/klient/actions'
 import { touchThread } from '@/app/klient/zpravy/actions'
 import { Logo } from '@/components/ws/brand'
@@ -8,6 +8,8 @@ import { ThreadList } from '@/components/chat/thread-list'
 import { listClientThreads, totalUnread } from '@/lib/portal/chat'
 import { getPortalContext, type PortalContext } from '@/lib/portal/context'
 import { loadStudio } from '@/lib/portal/studio'
+import { loadClientWorkItems } from '@/lib/portal/process'
+import { countClientTurn } from '@/lib/process/model'
 import { initials } from '@/lib/client-contact/schema'
 import { telHref } from '@/lib/contacts/href'
 import type { ChatThreadSummary } from '@/lib/chat/types'
@@ -16,18 +18,19 @@ import { cn } from '@/lib/utils'
 /**
  * Klientský prostor rozvržený jako Slack, jen jednodušší (KP15, R-123).
  * Vlevo firma klienta, Přehled, zakázky jako kanály (nepřečtené tučně
- * s počtem), Kalendář a Faktury, dole kontakt na Kryštofa (KP18). Uprostřed
- * obsah stránky. Na telefonu jako WhatsApp: dole lišta Přehled · Zprávy ·
- * Kalendář · Faktury, nahoře telefon na jedno klepnutí a chat přes celou
+ * s počtem), Kalendář, Proces (KP19) a Faktury, dole kontakt na Kryštofa (KP18).
+ * Uprostřed obsah stránky. Na telefonu jako WhatsApp: dole lišta Přehled ·
+ * Zprávy · Kalendář · Proces · Faktury, nahoře telefon na jedno klepnutí a chat přes celou
  * obrazovku. Sekce `konzultace` je od KP18 v menu „Kalendář" (adresa zůstala).
  */
 
-export type ClientSection = 'zpravy' | 'prehled' | 'faktury' | 'konzultace'
+export type ClientSection = 'zpravy' | 'prehled' | 'faktury' | 'konzultace' | 'proces'
 
 const NAV: { section: ClientSection; href: string; label: string; icon: typeof LayoutGrid }[] = [
   { section: 'prehled', href: '/klient', label: 'Přehled', icon: LayoutGrid },
   { section: 'zpravy', href: '/klient/zpravy', label: 'Zprávy', icon: MessagesSquare },
   { section: 'konzultace', href: '/klient/konzultace', label: 'Kalendář', icon: CalendarDays },
+  { section: 'proces', href: '/klient/proces', label: 'Proces', icon: ListChecks },
   { section: 'faktury', href: '/klient/faktury', label: 'Faktury', icon: Receipt },
 ]
 
@@ -48,11 +51,14 @@ export async function ClientShell({
   threads?: ChatThreadSummary[]
   children: React.ReactNode
 }) {
-  const [threads, studio] = await Promise.all([
+  const [threads, studio, workItems] = await Promise.all([
     given ?? listClientThreads(ctx.clientId).catch(() => []),
     loadStudio(ctx.clientId).catch(() => null),
+    loadClientWorkItems(ctx.clientId).catch(() => []),
   ])
   const unread = totalUnread(threads)
+  const onTurn = countClientTurn(workItems)
+  const badge = (n: ClientSection) => (n === 'zpravy' ? unread : n === 'proces' ? onTurn : 0)
   const tel = telHref(studio?.phone)
 
   return (
@@ -84,6 +90,12 @@ export async function ClientShell({
             >
               <n.icon size={17} strokeWidth={1.5} aria-hidden="true" />
               {n.label}
+              {badge(n.section) > 0 && (
+                <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-signal px-1 text-[11px] font-semibold text-signal-ink">
+                  <span className="sr-only">Čeká na vás: </span>
+                  {badge(n.section) > 99 ? '99+' : badge(n.section)}
+                </span>
+              )}
             </Link>
           ))}
         </nav>
@@ -125,7 +137,7 @@ export async function ClientShell({
 
       {!fullScreenOnPhone && (
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-navy-100 bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-navy-100 bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
           aria-label="Klientský prostor"
         >
           {NAV.map((n) => (
@@ -137,9 +149,9 @@ export async function ClientShell({
             >
               <n.icon size={20} strokeWidth={1.5} aria-hidden="true" />
               {n.label}
-              {n.section === 'zpravy' && unread > 0 && (
-                <span className="absolute right-[22%] top-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-signal px-1 text-[11px] font-semibold text-signal-ink">
-                  {unread > 99 ? '99+' : unread}
+              {badge(n.section) > 0 && (
+                <span className="absolute right-[18%] top-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-signal px-1 text-[11px] font-semibold text-signal-ink">
+                  {badge(n.section) > 99 ? '99+' : badge(n.section)}
                 </span>
               )}
             </Link>
