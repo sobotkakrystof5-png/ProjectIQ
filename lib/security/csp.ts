@@ -14,6 +14,8 @@
  * ani `unsafe-eval` do `script-src` v produkci, nikdy `*`.
  */
 
+import { CSP_REPORT_GROUP, CSP_REPORT_PATH } from './csp-report'
+
 export type CspProfile = 'admin' | 'workspace'
 
 export type CspMode = 'enforce' | 'report-only'
@@ -124,7 +126,17 @@ export function buildCsp({
   // V Report-Only prohlížeč upgrade-insecure-requests ignoruje (a hlásí to do konzole),
   // na localhostu přes http by rozbil dev.
   if (mode === 'enforce' && !isDev) parts.push('upgrade-insecure-requests')
+  // Hlášení porušení (SP04, CSP-LOG v12): `report-to` pro moderní prohlížeče
+  // (koncový bod z hlavičky `Reporting-Endpoints`, nastavuje proxy.ts),
+  // `report-uri` jako záloha pro ty, které Reporting API neumí. V devu ne —
+  // HMR by hlášení zbytečně plnil.
+  if (!isDev) parts.push(`report-uri ${CSP_REPORT_PATH}`, `report-to ${CSP_REPORT_GROUP}`)
   return parts.join('; ')
+}
+
+/** Hodnota hlavičky `Reporting-Endpoints` pro `report-to` (absolutní adresa naší domény). */
+export function reportingEndpointsHeader(origin: string): string {
+  return `${CSP_REPORT_GROUP}="${origin}${CSP_REPORT_PATH}"`
 }
 
 /** 128 bitů náhody, base64. Nový pro každý request — statický nonce = unsafe-inline. */

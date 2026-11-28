@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { withCronRun } from '@/lib/admin/cron-runs'
 import { isCronAuthorized } from '@/lib/ws/cron'
 import { runDailyEmails } from '@/lib/ws/email/scheduled'
 
@@ -14,6 +15,6 @@ export async function GET(req: NextRequest) {
   if (!isCronAuthorized(req.headers.get('authorization'))) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
   }
-  const result = await runDailyEmails()
+  const result = await withCronRun('ws-email', () => runDailyEmails())
   return NextResponse.json({ success: true, ...result })
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCsp, createNonce, cspProfileFor, hasPrefix } from '@/lib/security/csp'
+import { buildCsp, createNonce, cspProfileFor, hasPrefix, reportingEndpointsHeader } from '@/lib/security/csp'
 
 const directive = (csp: string, name: string) =>
   csp.split('; ').find((d) => d === name || d.startsWith(`${name} `))
@@ -130,5 +130,22 @@ describe('createNonce', () => {
     const b = createNonce()
     expect(a).not.toBe(b)
     expect(a.length).toBeGreaterThanOrEqual(22)
+  })
+})
+
+describe('hlášení porušení (SP04, CSP-LOG v12)', () => {
+  it('report-uri i report-to v produkci u obou profilů, v devu ne', () => {
+    for (const profile of ['admin', 'workspace'] as const) {
+      const csp = buildCsp({ nonce: 'n', pathname: '/', profile, mode: 'enforce' })
+      expect(directive(csp, 'report-uri')).toBe('report-uri /api/public/csp-report')
+      expect(directive(csp, 'report-to')).toBe('report-to csp-endpoint')
+      const dev = buildCsp({ nonce: 'n', pathname: '/', profile, mode: 'enforce', isDev: true })
+      expect(directive(dev, 'report-uri')).toBeUndefined()
+      expect(directive(dev, 'report-to')).toBeUndefined()
+    }
+  })
+
+  it('Reporting-Endpoints míří na absolutní adresu naší domény', () => {
+    expect(reportingEndpointsHeader('https://www.zakaziq.cz')).toBe('csp-endpoint="https://www.zakaziq.cz/api/public/csp-report"')
   })
 })

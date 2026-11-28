@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyCronSecret } from '@/lib/api-auth'
+import { withCronRun } from '@/lib/admin/cron-runs'
 import { syncTaxNews } from '@/lib/tax-news'
 
 export const dynamic = 'force-dynamic'
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const result = await syncTaxNews()
+    const result = await withCronRun('tax-news', () => syncTaxNews())
 
     // Mrtvý feed nemá shodit celý běh — ostatní zdroje se stáhly a zapsaly.
     // Do odpovědi se ale jmenuje, ať je v logu Vercelu vidět, který to byl.

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { applyCookies, checkAdminSession, checkUserSession } from '@/lib/supabase/proxy'
-import { buildCsp, cspProfileFor, createNonce, hasPrefix } from '@/lib/security/csp'
+import { buildCsp, cspProfileFor, createNonce, hasPrefix, reportingEndpointsHeader } from '@/lib/security/csp'
 import { frameAncestorsFor } from '@/lib/security/embed'
 import { frontGate } from '@/lib/security/front-gate'
 import { embedOriginsForSlug, orderSlugFromPath } from '@/lib/ws/intake/embed-origins'
@@ -131,6 +131,9 @@ async function withCsp(req: NextRequest): Promise<NextResponse> {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } })
   response.headers.set(header, csp)
+  if (process.env.NODE_ENV !== 'development') {
+    response.headers.set('Reporting-Endpoints', reportingEndpointsHeader(req.nextUrl.origin))
+  }
   return response
 }
 
