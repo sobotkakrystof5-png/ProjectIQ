@@ -2666,6 +2666,16 @@ se Zkopírovat; schůzku jde začít kdykoli, i během dokončování předchoz�
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 
+### 2026-11-30 (navrhovač nabídek — nové pokyny rozboru firmy)
+- **fix** Rozbory firem končily „nic nenalezeno": ze 7 na produkci 2× `gave_up`, ostatní s weby nenačtenými z cloudu
+  (503; z Česka tytéž weby odpovídají), cenou zakázky bez zdroje a prázdným odhadem hodnoty. Skill `zakaziq-rozbor-firmy`
+  přepsaný: žebřík čtení webu (WebFetch → www/http → `curl` s prohlížečovou hlavičkou → čtečka `r.jina.ai` → archiv
+  `web.archive.org` → úryvky hledání, podstránky ze `sitemap.xml`), totožnost firmy předem z ARES (JSON API včetně
+  hledání podle názvu, RES s počtem zaměstnanců, RŽP, VR), cena zakázky vždy s čísly (ceník firmy → konkurence → obor
+  v ČR), odhad hodnoty vždy vyplněný, „nezjištěno" do `ask_client`, varování jen skutečná rizika, vzdát se jen u neznámé
+  firmy. Zdroje ověřené z Macu (ARES, archiv, čtečka odpovídají 200), z cloudu zatím ne. DECISIONS #056 doplnění (10)–(13).
+  Bez změny kódu; úloha čte skill z `main`.
+
 ### 2026-11-30 (ZakazIQ Voice — vkládání diktátu, nabídka schůzky, shrnutí AI, R-166)
 - **feat** Diktát se po přepisu **vždy vloží** tam, kde se píše (⌘V), a nad lištou na 12 s zůstane karta s přepisem
   a tlačítkem Zkopírovat. Volba Nastavení › Diktování má tři hodnoty (Vložit a ukázat přepis = výchozí, Jen vložit,
