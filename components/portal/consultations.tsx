@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { CalendarClock, Loader2, Video } from 'lucide-react'
 import { SlotPicker } from '@/components/consultations/slot-picker'
 import { bookConsultation, cancelConsultation, moveConsultation } from '@/app/klient/projekt/[id]/actions'
@@ -31,6 +31,16 @@ export type ClientConsultation = {
 
 type Mode = { kind: 'idle' } | { kind: 'book' } | { kind: 'move'; id: string }
 
+/**
+ * Požadavek z mřížky kalendáře (KP22): klik do volného času = rezervace v tom
+ * čase, klik na vlastní konzultaci = přesunout nebo zrušit. `nonce` se při
+ * každém kliknutí zvýší, aby se stejný požadavek šel poslat znovu.
+ */
+export type ConsultationRequest =
+  | { kind: 'book'; day: string; start: string | null; nonce: number }
+  | { kind: 'move'; id: string; nonce: number }
+  | { kind: 'cancel'; id: string; nonce: number }
+
 const minutesBetween = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60_000)
 
 const primary =
@@ -47,6 +57,7 @@ export function ProjectConsultations({
   freeSlots,
   projects = [],
   title = 'Konzultace',
+  request = null,
 }: {
   projectId: string
   today: string
@@ -55,6 +66,8 @@ export function ProjectConsultations({
   /** Souhrnná stránka: víc zakázek — klient vybere, ke které konzultace patří. */
   projects?: { id: string; name: string }[]
   title?: string
+  /** Požadavek z kalendáře nad tímto blokem (KP22). */
+  request?: ConsultationRequest | null
 }) {
   const [bookFor, setBookFor] = useState(projectId)
   const [mode, setMode] = useState<Mode>({ kind: 'idle' })
@@ -117,6 +130,29 @@ export function ProjectConsultations({
       setNotice('Konzultace je zpátky. Nový odkaz na Google Meet vám přijde e-mailem.')
     })
   }
+
+  // Požadavek z mřížky kalendáře: otevře rezervaci s předvybraným časem,
+  // přesun, nebo rovnou zruší. Každý nonce se zpracuje jednou.
+  const handled = useRef<number | null>(null)
+  useEffect(() => {
+    if (!request || handled.current === request.nonce) return
+    handled.current = request.nonce
+    if (request.kind === 'cancel') {
+      const target = upcoming.find((c) => c.id === request.id)
+      if (target) cancel(target)
+    } else if (request.kind === 'move') {
+      open({ kind: 'move', id: request.id })
+    } else {
+      open({ kind: 'book' })
+      setDay(request.day)
+      setStart(request.start)
+    }
+    document.getElementById('konzultace')?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reaguje jen na nový požadavek
+  }, [request?.nonce])
 
   const picking = mode.kind !== 'idle'
 

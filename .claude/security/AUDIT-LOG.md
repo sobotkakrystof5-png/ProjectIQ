@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-11-30 — review: klientský prostor KP22, společný kalendář (R-162, D-K21)
+Spouštěč: před commitem (`web-security-review`)
+Rozsah: migrace 153 (`calendar_events.client_*`, `portal.events`, `portal.calendar_feeds`, funkce `put_event`, `sync_event`, `backfill_events`, `create_calendar_feed`, `revoke_calendar_feed`, `calendar_feed_lookup`), veřejný vstup `app/api/public/klient-kalendar/[token]`, stažení události `app/api/klient/kalendar/[typ]/[id]`, akce odběru `app/klient/konzultace/actions.ts`, admin akce `app/calendar-client-actions.ts`, `lib/client-calendar/{model,ics}.ts`, `lib/portal/{calendar,calendar-feed}.ts`.
+Výsledek: 0 chyb. Všech 6 funkcí `SECURITY DEFINER` má pevný `search_path` a je odebrané `PUBLIC` (hlídací test). Token odběru 256 bitů, v databázi HMAC otisk, `portal_app` ho nepřečte (test `42501`); vstup vrací pro neplatný, zneplatněný i cizí odkaz stejné 404, bez pepře 404; odebraný člen a archivovaný klient odkaz nepoužijí (test). Soubor `.ics` escapuje čárky, středníky a zalomení, zalamuje řádky na 75 bajtů, odkaz jen `https` (test na `javascript:`, `http:`, `data:`), název souboru jen z písmen a číslic. Klient nevidí cizí událost ani neviditelnou, interní název ani popis (test nad skutečnou route). Admin akce: `requireAuth`, Zod, jen ruční události bez zrcadla konzultace, zakázka musí být v prostoru; SQL jen s parametry.
+Opraveno: test hned zachytil, že do popisu `.ics` šel odkaz na Meet bez ověření (`javascript:` jako text); teď se bere jedna ověřená adresa pro popis i místo.
+Zůstává: viz DECISIONS #069 (a)–(d). Bez nové závislosti a bez změny CSP.
+
 ## 2026-11-30 — review: klientský prostor KP21, shrnutí po schůzce (R-162, D-K26)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: migrace 152 (`public.meeting_summaries`, `purge_meeting_summaries`), akce `app/client-summary-actions.ts`, `lib/admin/client-summary/` (model, kontrola citací, e-mail, návrh od AI, databáze a odeslání), karty ve Voice, v záložce Proces a na Dnes, napojení na crony `meeting-reminders` (dohnání odeslání) a `client-retention` (3 roky).

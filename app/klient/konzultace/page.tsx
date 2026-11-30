@@ -5,23 +5,26 @@ import { listClientThreads } from '@/lib/portal/chat'
 import { loadClientOverview } from '@/lib/portal/overview'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { ClientPageHeader, ClientShell } from '@/components/portal/client-shell'
-import { ProjectConsultations } from '@/components/portal/consultations'
+import { ClientCalendar } from '@/components/portal/calendar'
 import { DeadlinesCard } from '@/components/portal/dashboard'
 import { buildDeadlines } from '@/lib/portal/dashboard'
+import { loadClientCalendar } from '@/lib/portal/calendar'
 
 export const metadata: Metadata = { title: 'Kalendář' }
 
 const isDone = (s: string) => s === 'done' || s === 'paid'
 
 // Kalendář (od KP18; dřív Konzultace, KP15, KP16). Nahoře Termíny — co musíme
-// dodržet a do kdy (KP18, R-162) —, pod nimi konzultace přes všechny zakázky
-// klienta. Mřížka kalendáře přibude v KP22. U konzultací nahoře domluvené
-// (s názvem zakázky, když jich je víc), rezervace v Kryštofově volnu (KP14)
-// s výběrem zakázky. `?zakazka=` z panelu O zakázce ji rovnou předvybere.
+// dodržet a do kdy (KP18, R-162) —, pod nimi společný kalendář (KP22): měsíc,
+// týden a seznam s konzultacemi, událostmi označenými „Vidí klient" a termíny,
+// volná okna pro konzultace a odběr do vlastního kalendáře. Pod ním domluvené
+// konzultace s rezervací v Kryštofově volnu (KP14) a výběrem zakázky.
+// `?zakazka=` z panelu O zakázce ji rovnou předvybere.
 export default async function KlientKonzultacePage({ searchParams }: { searchParams: Promise<{ zakazka?: string }> }) {
   const ctx = await requireClient()
   const threads = await listClientThreads(ctx.clientId).catch(() => [])
   const overview = await loadClientOverview(ctx.clientId, ctx.memberId, threads)
+  const calendar = await loadClientCalendar(ctx.clientId, ctx.memberId, overview)
   const wanted = z.string().uuid().safeParse((await searchParams).zakazka)
   const ordered = [...overview.projects].sort((a, b) => Number(isDone(a.project.status)) - Number(isDone(b.project.status)))
   const preselected =
@@ -50,20 +53,24 @@ export default async function KlientKonzultacePage({ searchParams }: { searchPar
             <p className="mt-6 rounded-box border border-navy-100 bg-surface p-5 text-sm text-quiet">
               Konzultaci si domluvíte, jakmile spolu začneme na zakázce pracovat.
             </p>
-          ) : !overview.consultationsEnabled ? (
-            <p className="mt-6 rounded-box border border-navy-100 bg-surface p-5 text-sm text-quiet">
-              Konzultaci si zatím domluvte ve Zprávách. Rezervace tady brzy přibude.
-            </p>
           ) : (
-            <ProjectConsultations
-              key={preselected.project.id}
-              projectId={preselected.project.id}
-              projects={ordered.map((p) => ({ id: p.project.id, name: p.project.name }))}
-              today={today}
-              upcoming={upcoming}
-              freeSlots={overview.freeSlots}
-              title="Vaše konzultace"
-            />
+            <>
+              {!overview.consultationsEnabled && (
+                <p className="mt-6 rounded-box border border-navy-100 bg-surface p-5 text-sm text-quiet">
+                  Konzultaci si zatím domluvte ve Zprávách. Rezervace tady brzy přibude.
+                </p>
+              )}
+              <ClientCalendar
+                items={calendar.items}
+                freeSlots={overview.freeSlots}
+                today={today}
+                projects={ordered.map((p) => ({ id: p.project.id, name: p.project.name }))}
+                upcoming={upcoming}
+                preselectedProjectId={preselected.project.id}
+                consultationsEnabled={overview.consultationsEnabled}
+                feed={calendar.feed}
+              />
+            </>
           )}
         </div>
       </div>

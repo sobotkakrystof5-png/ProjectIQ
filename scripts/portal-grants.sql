@@ -79,3 +79,13 @@ GRANT EXECUTE ON FUNCTION portal.review_work_item(uuid, uuid, text, text) TO por
 -- Záznam práce (migrace 151, KP20). Klient vidí jen větu a den u položky,
 -- délky a minuty zůstávají v public.work_time_entries, kam portal_app nesmí (D-K23).
 GRANT SELECT ON portal.work_notes TO portal_app;
+
+-- Společný kalendář (migrace 153, KP22). Klient čte jen události, které
+-- Kryštof označil „Vidí klient" (RLS), a o svém odkazu na odběr jen to, že
+-- existuje — otisk tokenu nevidí. Odkaz zakládá a ruší úzkými funkcemi;
+-- veřejný vstup odběru najde klienta podle otisku funkcí calendar_feed_lookup.
+GRANT SELECT ON portal.events TO portal_app;
+GRANT SELECT (id, client_id, member_id, created_at, last_read_at) ON portal.calendar_feeds TO portal_app;
+GRANT EXECUTE ON FUNCTION portal.create_calendar_feed(uuid, text) TO portal_app;
+GRANT EXECUTE ON FUNCTION portal.revoke_calendar_feed(uuid) TO portal_app;
+GRANT EXECUTE ON FUNCTION portal.calendar_feed_lookup(text) TO portal_app;

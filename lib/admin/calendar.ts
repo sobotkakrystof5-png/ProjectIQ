@@ -69,6 +69,13 @@ export type RawCalendarEvent = {
   invite_to?: string | null
   meeting_phone?: string | null
   reminders_on?: string | null
+  /**
+   * Událost je pro klienta v prostoru vidět (KP22, migrace 153). `client_visible`
+   * je 'true' / 'false', bez migrace null; text pro klienta je zvlášť od interního.
+   */
+  client_visible?: string | null
+  client_title?: string | null
+  client_note?: string | null
   /** Co se s pozvánkou stalo podle webhooku Resendu (R-146, migrace 135). Bez migrace null. */
   invite_delivery?: string | null
   invite_delivery_at?: string | null
@@ -164,7 +171,10 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
         to_jsonb(e) ->> 'invite_sent_at' AS invite_sent_at,
         to_jsonb(e) ->> 'invite_to' AS invite_to,
         to_jsonb(e) ->> 'meeting_phone' AS meeting_phone,
-        to_jsonb(e) ->> 'reminders_on' AS reminders_on
+        to_jsonb(e) ->> 'reminders_on' AS reminders_on,
+        to_jsonb(e) ->> 'client_visible' AS client_visible,
+        to_jsonb(e) ->> 'client_title' AS client_title,
+        to_jsonb(e) ->> 'client_note' AS client_note
       FROM calendar_events e
       -- Dvojice z obou stran: události založené z kalendáře do 2026-11-18
       -- mají prázdné lead_id a kontakt na ně ukazuje jen přes calendar_event_id.

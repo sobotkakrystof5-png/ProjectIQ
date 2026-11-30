@@ -13,6 +13,7 @@ import {
 import { toast } from '@/components/ui/toast'
 import { ContactPicker, keepDialogForPicker } from '@/components/admin/contact-picker'
 import { createCalendarEvent, createClientAvailability, updateCalendarEvent } from '@/app/calendar-actions'
+import { listClientSpaceProjects, setEventForClient, type ClientSpaceProject } from '@/app/calendar-client-actions'
 import {
   createCalendarMeeting,
   findClientPhone,
@@ -51,6 +52,13 @@ export type EditableEvent = {
   contactName: string | null
   phone: string | null
   email: string | null
+  /** Pro klienta v prostoru (KP22): zakázka, „Vidí klient" a text pro klienta. */
+  forClient?: {
+    projectId: string | null
+    visible: boolean
+    title: string | null
+    note: string | null
+  }
   /** Událost je schůzka s Google Meet (R-114, R-121). */
   meeting?: {
     inviteStatus: string | null
@@ -181,6 +189,25 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
+  // ─── Pro klienta v prostoru (KP22) ───
+  const [clVisible, setClVisible] = useState(editing?.forClient?.visible ?? false)
+  const [clProject, setClProject] = useState(editing?.forClient?.projectId ?? '')
+  const [clTitle, setClTitle] = useState(editing?.forClient?.title ?? '')
+  const [clNote, setClNote] = useState(editing?.forClient?.note ?? '')
+  const [clProjects, setClProjects] = useState<ClientSpaceProject[] | null>(null)
+
+  useEffect(() => {
+    if (eventType !== 'manual' || clProjects) return
+    let alive = true
+    listClientSpaceProjects()
+      .then((list) => { if (alive) setClProjects(list) })
+      .catch((err: unknown) => {
+        console.error('[kalendář] zakázky klientského prostoru se nenačetly', err)
+        if (alive) setClProjects([])
+      })
+    return () => { alive = false }
+  }, [eventType, clProjects])
+
   // ─── Schůzka přes Google Meet (R-137) ───
   const existingMeeting = editing?.meeting ?? null
   const [readiness, setReadiness] = useState<MeetingReadiness | null>(null)
@@ -300,6 +327,10 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
       setError('Schůzku přes Google Meet teď nejde založit. Podívejte se na upozornění pod volbou Google Meet.')
       return
     }
+    if (eventType === 'manual' && clVisible && !clProject) {
+      setError('Vyberte zakázku, ke které událost patří, nebo klientovi událost neukazujte.')
+      return
+    }
     setError(null)
     startTransition(async () => {
       try {
@@ -323,8 +354,10 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
             draft,
           })
           if (!res.ok) { setError(res.error); return }
+          const clientErr = await applyForClient(res.eventId)
           close(true)
           announceInvite(res.eventId, 'delete')
+          if (clientErr) toast.error(clientErr)
           return
         }
 
@@ -341,8 +374,10 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
           email: eventType === 'manual' ? email.trim() || null : null,
         }
         if (!editing) {
-          await createCalendarEvent(payload)
+          const created = await createCalendarEvent(payload)
+          const clientErr = await applyForClient(created.id)
           close(true)
+          if (clientErr) toast.error(clientErr)
           return
         }
 
@@ -358,20 +393,39 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
           })
           if (!saved.ok) { setError(saved.error); return }
         }
+        const clientErr = await applyForClient(editing.id)
         if (settingUp) {
           const res = await makeEventMeeting({ eventId: editing.id, draft })
           if (!res.ok) { setError(res.error); return }
           close(true)
           announceInvite(res.eventId, 'revert')
+          if (clientErr) toast.error(clientErr)
           return
         }
         close(true)
-        if (update.warning) toast.error(update.warning)
+        if (clientErr) toast.error(clientErr)
+        else if (update.warning) toast.error(update.warning)
         else if (update.noticeQueued) toast.success('Uloženo. Klient dostane zprávu o změně termínu.')
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Chyba serveru.')
       }
     })
+  }
+
+  /** Uloží „Vidí klient" po uložení události. Vrací text chyby, nebo `null`. */
+  async function applyForClient(eventId: string | null): Promise<string | null> {
+    if (eventType !== 'manual' || !eventId) return null
+    const before = editing?.forClient
+    const touched = clVisible || before?.visible === true || (before?.projectId ?? '') !== clProject
+    if (!touched) return null
+    const res = await setEventForClient({
+      eventId,
+      projectId: clProject || null,
+      visible: clVisible,
+      title: clTitle.trim() || title.trim(),
+      note: clNote.trim(),
+    })
+    return res.ok ? null : `Událost je uložená, ale klientovi se neukázala: ${res.error}`
   }
 
   function announceInvite(eventId: string, mode: 'delete' | 'revert') {
@@ -729,6 +783,96 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
               placeholder="Detail nebo připomínka…"
               className={cn(inputCls, 'resize-none')}
             />
+          </div>
+        )}
+
+        {/* Ukázat klientovi v prostoru (KP22, D-K21) */}
+        {eventType === 'manual' && (
+          <div role="group" aria-labelledby="for-client-label" className="flex flex-col gap-1.5">
+            <span id="for-client-label" className="text-sm font-medium text-ink">Ukázat klientovi v jeho prostoru?</span>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                { on: false, label: 'Ne' },
+                { on: true, label: 'Ano' },
+              ] as const).map(({ on, label }) => {
+                const selected = clVisible === on
+                const disabled = on && clProjects !== null && clProjects.length === 0 && !clProject
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={disabled}
+                    onClick={() => {
+                      setClVisible(on)
+                      if (on && !clTitle.trim()) setClTitle(title.trim())
+                    }}
+                    className={cn(
+                      'flex min-h-11 items-center justify-center rounded-chip border px-3 text-sm font-medium transition-colors duration-150',
+                      'disabled:cursor-not-allowed disabled:opacity-50',
+                      selected
+                        ? 'border-navy-400 bg-navy-50 text-navy-800'
+                        : 'border-navy-100 bg-surface text-ink hover:border-navy-200 hover:bg-navy-50/50',
+                    )}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+            {clProjects !== null && clProjects.length === 0 && !clProject && (
+              <p className="text-[11px] leading-snug text-quiet">
+                Zatím nemáte klienta s přístupem do prostoru. Pozvěte ho u zakázky (Pozvat do prostoru).
+              </p>
+            )}
+            {clVisible && (
+              <div className="mt-1 flex flex-col gap-3 rounded-chip border border-navy-100 p-3">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="for-client-project" className="text-sm font-medium text-ink">Zakázka</label>
+                  <select
+                    id="for-client-project"
+                    value={clProject}
+                    onChange={(e) => setClProject(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="">Vyberte zakázku…</option>
+                    {clProject && !(clProjects ?? []).some((p) => p.id === clProject) && (
+                      <option value={clProject}>Zakázka bez přístupu do prostoru</option>
+                    )}
+                    {(clProjects ?? []).map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="for-client-title" className="text-sm font-medium text-ink">Jak se to jmenuje u klienta</label>
+                  <input
+                    id="for-client-title"
+                    type="text"
+                    value={clTitle}
+                    maxLength={120}
+                    onChange={(e) => setClTitle(e.target.value)}
+                    placeholder="Třeba: Schůzka k návrhu úvodní stránky"
+                    className={inputCls}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="for-client-note" className="text-sm font-medium text-ink">Poznámka pro klienta (nepovinné)</label>
+                  <textarea
+                    id="for-client-note"
+                    value={clNote}
+                    onChange={(e) => setClNote(e.target.value)}
+                    rows={2}
+                    maxLength={500}
+                    placeholder="Co si má připravit, kde se sejdete…"
+                    className={cn(inputCls, 'resize-none')}
+                  />
+                </div>
+                <p className="text-[11px] leading-snug text-quiet">
+                  Klient uvidí jen tenhle název a poznámku, čas a odkaz na Google Meet. Váš interní název, popis a kontakt neuvidí.
+                </p>
+              </div>
+            )}
           </div>
         )}
 

@@ -115,6 +115,13 @@ interface UnifiedEvent {
       phone: string | null
       email: string | null
     }
+    /** Pro klienta v prostoru (KP22): zakázka, „Vidí klient" a text pro klienta. */
+    forClient?: {
+      projectId: string | null
+      visible: boolean
+      title: string | null
+      note: string | null
+    }
     /** Schůzka s Google Meet (R-114, R-121): kam jdou připomínky. */
     meeting?: {
       inviteStatus: string | null
@@ -294,6 +301,10 @@ function buildUnified({ consultations, deadlines, events, leads }: CalendarData,
         // Do úpravy jen jméno člověka — název firmy (= název události) by se
         // při uložení zapsal jako jméno kontaktu.
         contactDraft: { name: e.contact_person ?? null, phone: e.contact_phone, email: e.contact_email },
+        forClient:
+          e.event_type === 'block'
+            ? undefined
+            : { projectId: e.project_id, visible: e.client_visible === 'true', title: e.client_title ?? null, note: e.client_note ?? null },
         // Schůzka s Google Meet (R-112): tlačítko „Připojit se" a stav e-mailu klientovi.
         meetingLink: e.meet_url ?? null,
         invite,
@@ -1839,6 +1850,7 @@ export function SmartCalendar({
                 phone: ev.meta.contactDraft?.phone ?? null,
                 email: ev.meta.contactDraft?.email ?? null,
                 meeting: ev.meta.meeting ?? null,
+                forClient: ev.meta.forClient,
                 startAsMeeting: options?.startAsMeeting === true,
               },
             })

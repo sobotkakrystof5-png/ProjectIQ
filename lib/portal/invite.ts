@@ -29,6 +29,14 @@ export function hashInviteCode(code: string): string {
   return createHmac('sha256', pepper()).update(code).digest('hex')
 }
 
+/**
+ * Otisk jiného tajného odkazu stejným pepřem, s vlastní doménou, aby se otisk
+ * odkazu na odběr kalendáře nikdy nerovnal otisku pozvánky (KP22).
+ */
+export function hashWithPepper(domain: string, value: string): string {
+  return createHmac('sha256', pepper()).update(`${domain}:${value}`).digest('hex')
+}
+
 export function generateInviteCode(): { code: string; hash: string } {
   let token = ''
   while (token.length < 32) {

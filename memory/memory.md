@@ -2109,6 +2109,13 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
 
 ## 3. Otevřené problémy
 
+- [ ] **KP22 společný kalendář (R-162) — migrace 153, nasazení a průchod:** v kódu na větvi `klient/treti-vlna`, **nenasazené,
+  migrace 153 neaplikovaná nikde mimo PGlite**. Před nasazením: migrace 153 na produkci (Kryštof), po ní `node scripts/portal-create-role.js`
+  (práva `portal_app`) a `node scripts/admin-create-role.js` (nové tabulky pro `admin_app`). Projít: Kalendář › událost v adminu s „Ukázat
+  klientovi" → v `/klient/konzultace` se objeví jen název a poznámka pro klienta, ne interní popis; klik do volného času otevře rezervaci
+  s předvybraným časem; Přesunout a Zrušit z mřížky; „Přidat do kalendáře" stáhne `.ics`; Zapnout odběr → odkaz do Google a Apple
+  kalendáře (změna události se tam do několika hodin přepíše), Vypnout → starý odkaz vrací 404; 390 a 1280 px. Okno události
+  v adminu („Ukázat klientovi") okem neověřené (potřebuje přihlášení) · od 2026-11-30
 - [ ] **KP21 shrnutí po schůzce (R-162) — migrace 152, nasazení a průchod:** na produkci od 2026-11-30 (`35cdbdf`, migrace 152
   aplikovaná). Projít: schůzka ve Voice s kontaktem, který má zakázku v prostoru → Připravit shrnutí
   pro klienta (skutečný model, zkontrolovat citace a vyřazené body) → úprava → Poslat na vlastní e-mail člena → Zpět během
@@ -2658,6 +2665,26 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-11-30 (klientský prostor KP22 — společný kalendář, R-162, D-K21)
+- **feat** Klient v Kalendáři (`/klient/konzultace`) má měsíc, týden a seznam (na telefonu výchozí seznam) s konzultacemi, termíny
+  (kdo je na tahu, po termínu) a událostmi, které Kryštof označil „Vidí klient"; volné časy pro konzultace jsou šrafované. Klik na
+  volný čas otevře rezervaci s předvybraným časem, u vlastní konzultace Přesunout a Zrušit (stávající pravidla R-126). „Přidat do
+  kalendáře" stáhne `.ics` jedné události, „Zapnout odběr" dá tajný odkaz (webcal) pro Google, Apple a Outlook; jde vytvořit nový
+  (starý přestane fungovat) nebo vypnout. Soubory: `components/portal/calendar.tsx`, `app/klient/konzultace/{page,actions}.tsx|ts`,
+  `lib/client-calendar/{model,ics}.ts`, `lib/portal/{calendar,calendar-feed}.ts`, `app/api/public/klient-kalendar/[token]/`,
+  `app/api/klient/kalendar/[typ]/[id]/`.
+- **feat** Admin: v okně události přepínač „Ukázat klientovi v jeho prostoru?" se zakázkou (jen ty s přístupem do prostoru),
+  názvem a poznámkou pro klienta zvlášť od interního názvu a popisu. Samostatná akce `setEventForClient`, velké SQL uložení
+  události beze změny. Soubory: `app/calendar-client-actions.ts`, `components/{AdminEventModal,SmartCalendar}.tsx`, `lib/admin/calendar.ts`.
+- **db** Migrace 153 `portal_kalendar`: `calendar_events.client_visible|client_title|client_note`, projekce `portal.events` (trigger),
+  `portal.calendar_feeds` (HMAC otisk, jeden na člena), úzké funkce `create_calendar_feed`, `revoke_calendar_feed`,
+  `calendar_feed_lookup` (aplikována: ne, nikde mimo PGlite). Práva v `scripts/portal-grants.sql`. Bez nové env (pepř z pozvánek).
+- **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/kp22-kalendar.test.ts` (48, PGlite: migrace 153 třikrát, oddělení klientů,
+  skutečná route odběru, odkaz zneplatněný/neznámý/cizí vždy 404, `.ics` escapování a `javascript:`), celá sada 2508 prošlo,
+  `npm run build`, vzhled na dočasné stránce na 390 a 1280 px (bez přetečení, plochy ≥ 44 px, konzole čistá; oprava šrafování
+  a týdne). Za přihlášením a s Googlem/Apple Kalendářem naostro neověřeno. Bezpečnostní review: test hned zachytil neověřený odkaz
+  na Meet v popisu `.ics`, opraveno (AUDIT-LOG, DECISIONS #069).
 
 ### 2026-11-30 (klientský prostor KP21 — shrnutí po schůzce, R-162, D-K26)
 - **feat** Po schůzce ve Voice nebo po konzultaci si Kryštof připraví shrnutí pro klienta: návrh od AI z přepisu (model `smart`,
