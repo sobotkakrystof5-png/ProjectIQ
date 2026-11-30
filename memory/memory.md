@@ -2163,11 +2163,12 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
 
 ## 3. Otevřené problémy
 
-- [ ] **KP24 dokumenty a podklady (R-162) — migrace 155, nasazení a průchod:** migrace 155 na produkci (pak `scripts/portal-grants.sql`
-  a `scripts/admin-grants.sql` bez změny hesel, jako u 153 a 154), nasazení, pak projít: admin nahraje smlouvu → klient ji vidí
-  a stáhne, Skrýt před klientem → zmizí; klient z telefonu vyfotí podklad → zvonek, soubor v kartě Dokumenty a podklady; vystavit
-  předávací dokument → klient ho stáhne; klient klikne do návrhu a napíše komentář → položka v Procesu s výřezem, špendlík v kartě
-  Obrázky; 390 a 1280 px. Lupa galerie s komentářem okem neověřená (na dočasné stránce nebyly skutečné obrázky) · od 2026-11-30
+- [ ] **KP24 dokumenty a podklady (R-162) — nasazení a průchod:** ~~migrace 155 a práva~~ (produkce 2026-11-30). Zbývá push
+  `klient/treti-vlna` na `main` (souhlas Kryštofa) a projít: admin nahraje smlouvu (PDF i Word) → klient ji vidí a stáhne, Skrýt před
+  klientem → zmizí; klient z telefonu vyfotí podklad a nahraje Word → zvonek; vystavit předávací dokument → klient ho stáhne; klient
+  klikne do návrhu i do snímku živé verze a napíše komentář → položka v Procesu s výřezem, špendlík v kartě Obrázky, po novém snímku
+  ten okomentovaný zůstane ve „Starších snímcích"; Profil › Nahrát fotku → klient ji vidí v kartě; 390 a 1280 px. Lupa s komentářem
+  okem neověřená · od 2026-11-30
 - [ ] **KP23 obrázky projektu (R-162) — průchod:** na produkci od 2026-11-30, migrace 154 (a 153) aplikované a práva `portal_app`
   i `admin_app` doplněná (bucket `chat-prilohy` a `SUPABASE_SERVICE_ROLE_KEY` už jsou). Projít: zakázka s odkazem na živou verzi (https) → Obrázky › Vyfotit živou verzi (do ~20 s; na Vercelu Chromium naostro dosud
   neběžel, jen lokálně) → klient ho vidí na Přehledu s přepínačem Počítač / Telefon; adresa na `localhost` se odmítne; galerie:
@@ -2751,6 +2752,14 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 
+### 2026-11-30 (migrace 155 na produkci)
+- **db** Migrace 155 aplikovaná na produkční Neon na souhlas Kryštofa (`apply-migration.js` s připojením vlastníka, 65 příkazů,
+  evidence v `public.schema_migrations`, otisk sedí na soubor), pak `scripts/portal-grants.sql` (50 příkazů) a `scripts/admin-grants.sql`
+  (18) přímo, bez výměny hesel rolí. Ověřeno čtením: tabulky a sloupce fotky, RLS na `portal.documents` a `portal.work_item_pins`,
+  `portal_app` čte `portal.documents` a spouští `add_upload`, `request_pin_work_item`, `studio_photo`, `public.project_documents`
+  nečte, bez BYPASSRLS; `admin_app` zapisuje dokumenty a fotku, spouští `media_has_pins`; triggery fotky i studia jsou. Kód KP24
+  na produkci zatím není (větev `klient/treti-vlna`, push na `main` čeká na souhlas).
+
 ### 2026-11-30 (KP24 přesně podle plánu — bez odchylek)
 - **feat** Na pokyn Kryštofa („dodržet přesně ten plán") zmizely tři odchylky: (1) komentovat jde každý obrázek včetně snímku
   živé verze (tlačítko „Napsat, co změnit" pod snímkem); okomentovaný snímek obnova nesmaže (`public.media_has_pins`), admin ho
@@ -2779,7 +2788,7 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
   `components/admin/project-detail-view.tsx`, `lib/notifications.ts`, `components/NotificationList.tsx`.
 - **db** Migrace 155 `dokumenty_a_podklady`: `public.project_documents`, projekce `portal.documents`, `portal.work_item_pins`,
   funkce `document_file`, `add_upload`, `delete_upload`, `request_pin_work_item`, `project_extras`, `handover_for_member`,
-  výmaz podkladů s členem, `portal_export_member_documents`, `purge_documents_retention` (aplikována: ne, nikde mimo PGlite).
+  výmaz podkladů s členem, `portal_export_member_documents`, `purge_documents_retention` (aplikována: produkce 2026-11-30, testovací Neon ne).
   Práva v `scripts/portal-grants.sql`; retence v `lib/client-retention.ts`, export v `scripts/portal-gdpr.mjs`. Bez nové env.
 - **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/kp24-dokumenty.test.ts` (19, PGlite: migrace 155 třikrát, oddělení
   klientů, skutečné routy a akce), celá sada 2613 prošlo / 0 selhalo, `npm run build`, vzhled na dočasné stránce na 390 a 1280 px
