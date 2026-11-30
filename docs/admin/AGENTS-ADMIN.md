@@ -1811,15 +1811,17 @@ Tady jen to, co je v kódu.
   `lib/admin/voice/__tests__/meeting-{transcript,turn}.test.ts`, `app/api/public/voice/meetings/__tests__/meetings.test.ts`,
   `voice-mac/Tests/…/MeetingTests.swift`; ladicí `ZAKAZIQ_VOICE_MEETING_TEST=/složka` (jen debug) nahraje schůzku
   bez serveru do souborů.
-- **Shrnutí schůzky klientovi (R-167):** karta „Poslat klientovi" u schůzky se shrnutím. Text skládá
-  `shareMessage` (`lib/admin/voice/meeting-share.ts`, čisté funkce) jen ze shrnutí bez `internalNotes`; e-mail dostane
-  podpis a větu o příloze až při odeslání (`emailText`, `emailHtml`), WhatsApp krátký podpis (`whatsappText`).
-  PDF a e-mail mají vzhled a patičku ZakazIQ („Vytvořeno v ZakazIQ"), nikde nezmiňují nahrávání ani přepis (hlídá test).
-  Odeslání `POST /api/voice/meetings/[id]/send` (session + shodný `Origin`, Zod, 10 za 10 min na IP, idempotence podle
-  obsahu) → `sendMeetingSummary` (`meeting-send.ts`): PDF `lib/invoice-pdf/meeting.ts`, `sendVizeonMail` z krystof@vizeon.cz,
-  záznam `recordMeetingShare` do `voice_meetings.summary.shares` (bez migrace; nové shrnutí ho smaže) a e-mail do kontaktu
-  bez e-mailu (`absorbIntoContact`). Stažení PDF `POST /api/voice/meetings/[id]/pdf`. Obě cesty mají Chromium v
-  `next.config.mjs`. E-mail a telefon klienta bere `loadMeeting` z kořene sloučeného kontaktu (`contactEmail`, `contactPhone`).
+- **Shrnutí pro klienta (R-167 + KP21), jedna karta u schůzky:** data `loadClientCard` (`lib/admin/voice/meeting-client.ts`):
+  text = shrnutí do prostoru (`meeting_summaries`, KP21) → rozepsaný text u schůzky (`voice_meetings.summary.client`) →
+  výchozí z AI shrnutí (`contentFromMeetingSummary`). Text má tvar KP21 (`SummaryContent`), klientské výstupy skládá
+  `lib/admin/voice/meeting-share.ts` (e-mail, WhatsApp) a `lib/invoice-pdf/meeting.ts` (PDF ve vzhledu ZakazIQ, patička
+  „Vytvořeno v ZakazIQ"); nikde nepadne `internalNotes` ani zmínka o nahrávání (hlídá test). „Poslat klientovi" čeká 15 s
+  na „Zpět" v prohlížeči a pak volá `POST /api/voice/meetings/[id]/send` (session + shodný `Origin`, Zod, 10 za 10 min na IP)
+  → `sendMeetingSummary`: nejdřív e-mail s PDF z krystof@vizeon.cz (`sendVizeonMail`, idempotence podle obsahu, záznam
+  `summary.shares`, e-mail do kontaktu bez e-mailu), pak prostor: koncept KP21 se založí nebo uloží a `sendSummaryNow`
+  ho odešle hned (chat zakázky, zaškrtnuté položky Procesu; s e-mailem `skipEmail`, ať členové nedostanou druhý). Když
+  e-mail selže, neodejde nic. „Uložit koncept" = `saveVoiceMeetingClientDraft`. Stažení PDF `POST /api/voice/meetings/[id]/pdf`
+  (pole formuláře `content` s aktuálním textem). Obě cesty mají Chromium v `next.config.mjs`.
 - **Nabídka nahrát hovor (R-152, jen Mac):** `CallWatcher` (`voice-mac/…/Meeting/CallWatcher.swift`) každé 2 s
   zjistí přes `MicUsage` (Core Audio, seznam procesů s otevřeným vstupem, bez oprávnění), které aplikace na hovory
   nebo prohlížeče drží mikrofon; pomocné procesy převede na hlavní aplikaci (`com.google.Chrome.helper` → Chrome,

@@ -4,9 +4,11 @@ import { getAdminSession } from '@/lib/auth'
 import { getClientIp } from '@/lib/api-auth'
 import { isApiRateLimited, recordApiRequest } from '@/lib/api-rate-limit'
 import { sendMeetingSummary } from '@/lib/admin/voice/meeting-send'
+import { normalizeContent } from '@/lib/admin/client-summary/model'
 
 /**
- * Odeslání shrnutí schůzky klientovi e-mailem (ZakazIQ Voice, R-151).
+ * Odeslání shrnutí schůzky klientovi (R-167 + KP21): e-mail s PDF a/nebo
+ * zpráva v chatu zakázky v klientském prostoru.
  *
  * Route handler a ne server action, protože PDF příloha vzniká v Chromiu a ten
  * `next.config.mjs` stopuje jen k cestám, které ho potřebují. Přihlášení na
@@ -19,11 +21,20 @@ export const maxDuration = 60
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+const LIST = z.array(z.string().max(1000)).max(40)
 const bodySchema = z.object({
-  to: z.string().trim().max(254).email(),
-  subject: z.string().trim().min(1).max(200),
-  text: z.string().trim().min(1).max(8000),
-  pdf: z.boolean(),
+  content: z.object({
+    subject: z.string().max(400),
+    intro: z.string().max(6000),
+    agreements: LIST,
+    mySteps: LIST,
+    clientSteps: LIST,
+    openQuestions: LIST,
+    internalNotes: LIST,
+    itemPicks: z.array(z.number().int().min(0).max(100)).max(40),
+  }),
+  email: z.object({ to: z.string().trim().max(254).email(), pdf: z.boolean() }).nullable(),
+  portal: z.object({ projectId: z.string().uuid() }).nullable(),
 })
 
 function sameOrigin(req: NextRequest): boolean {
@@ -51,7 +62,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   }
   const parsed = bodySchema.safeParse(body)
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Zkontrolujte e-mailovou adresu, předmět a text zprávy.' }, { status: 400 })
+    return NextResponse.json({ error: 'Zkontrolujte e-mailovou adresu a text shrnutí.' }, { status: 400 })
   }
 
   const ip = getClientIp(req)
@@ -61,9 +72,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   await recordApiRequest('voice-meeting-email', ip)
 
   try {
-    const result = await sendMeetingSummary(params.id, parsed.data)
+    const result = await sendMeetingSummary(params.id, { ...parsed.data, content: normalizeContent(parsed.data.content) })
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status })
-    return NextResponse.json({ ok: true })
+    return NextResponse.json(result)
   } catch (err) {
     if ((err as { code?: string })?.code === '42P01' || (err as { code?: string })?.code === '42703') {
       return NextResponse.json({ error: 'Databáze ještě nemá tabulky schůzek (migrace 139).' }, { status: 503 })

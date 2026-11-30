@@ -51,6 +51,7 @@ import {
   purgeSummaries,
   saveSummaryContent,
   scheduleSend,
+  sendSummaryNow,
 } from '@/lib/admin/client-summary/store'
 
 // KP21 (R-162, D-K26): shrnutí po schůzce. Migrace 152 dvakrát po sobě nad
@@ -300,6 +301,19 @@ describe('KP21 — databáze (migrace 152)', () => {
     // Jen zaškrtnutá položka, ve stavu „čeká na potvrzení klientem".
     const items = (await db.query<{ body: string; status: string; proposed_by: string }>('SELECT body, status, proposed_by FROM portal.work_items')).rows
     expect(items).toEqual([{ body: 'Pošlu návrh do středy.', status: 'pending', proposed_by: 'admin' }])
+  })
+
+  it('z karty schůzky (R-167): odešle hned, bez e-mailu členům, když klient dostal e-mail s PDF', async () => {
+    okSend.mockClear()
+    const { id } = await createSummary({ projectId: PA, source: 'manual', meetingAt: null, content: content() })
+    expect(await sendSummaryNow(id, { send: okSend, skipEmail: true })).toBe('sent')
+    expect(await sendSummaryNow(id, { send: okSend, skipEmail: true })).toBe('skipped') // podruhé nic
+    expect(okSend).not.toHaveBeenCalled()
+    const s = await loadSummary(id)
+    expect(s?.status).toBe('sent')
+    expect(s?.hasMessage).toBe(true)
+    expect(s?.emailsSent).toBe(0)
+    expect(s?.itemCount).toBe(1)
   })
 
   it('e-mail se nepovedl, chat ano: shrnutí je odeslané a ukáže, že e-mail nedošel', async () => {

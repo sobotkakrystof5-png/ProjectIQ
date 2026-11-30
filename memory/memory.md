@@ -2140,19 +2140,23 @@ schůzky (kořen sloučených), zpráva je předepsaná ze shrnutí (o čem jsme
 co prosím udělejte vy, co zůstává otevřené), jde upravit a odejde jedním kliknutím z krystof@vizeon.cz; výchozí s PDF
 „Shrnutí schůzky" v příloze. (2) Tentýž text jde zkopírovat pro WhatsApp nebo otevřít ve WhatsAppu (číslo z kontaktu).
 (3) Klientovi nikdy nejde přepis ani poznámky „Jen pro mě". (4) Schůzky jsou vlastní položka menu Práce › Schůzky
-(`/dashboard/schuzky`), záložka ve Voice přesměrovává; karta KP21 „Shrnutí pro klienta" (do klientského prostoru) je
-na stejné stránce. (5) Odeslání se zapíše do `summary.shares` (bez migrace); nové shrnutí záznamy smaže. E-mail zadaný
+(`/dashboard/schuzky`), záložka ve Voice přesměrovává. (5) Odeslání se zapíše do `summary.shares` (bez migrace); nové shrnutí záznamy smaže. E-mail zadaný
 ručně ke kontaktu bez e-mailu se uloží do kontaktu (R-141). (6) Klientovi se nikde neříká, že se hovor nahrával (PDF,
 e-mail ani WhatsApp nezmiňují přepis ani záznam). PDF má vzhled ZakazIQ (logo, patička „Vytvořeno v ZakazIQ ·
 zakaziq.cz" na každé stránce), e-mail drobnou patičku s odkazem na zakaziq.cz: shrnutí je zároveň reklama ZakazIQ.
+(7) Karta R-167 a karta KP21 jsou od 2026-11-30 **jedna karta „Shrnutí pro klienta"**: jeden text v tvaru KP21
+(předmět, o čem jsme mluvili, čtyři seznamy), výchozí z AI shrnutí schůzky, a kanály E-mailem (s PDF) a Do klientského
+prostoru (zpráva v chatu zakázky + zaškrtnuté položky Procesu); WhatsApp a PDF zvlášť. „Poslat klientovi" čeká 15 s
+na „Zpět" v prohlížeči, pak pošle obojí najednou. Když jde i e-mail, členové prostoru druhý e-mail nedostanou
+(`sendSummaryNow(..., { skipEmail })`). Samostatný AI návrh KP21 s citacemi se u schůzek nepoužívá (jedno volání modelu).
 **Proč:** Kryštof 2026-11-30: „jedním klikem poslat klientovi shrnutí, na čem jsme se domluvili, nebo zkopírovat
 na WhatsApp… schůzky evidovat v sekci Schůzky… kompletní dokument do PDF jako přílohu", „nechci sdělovat, že se hovor
 nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy se skládá ze shrnutí bez dalšího volání modelu
 (zdarma, nic nového si nevymyslí, B10).
 **Důsledek:** `lib/admin/voice/{meeting-share,meeting-send}.ts`, `lib/invoice-pdf/meeting.ts`, routy
 `/api/voice/meetings/[id]/{send,pdf}` (Chromium v `next.config.mjs`), `components/admin/voice/meeting-share.tsx`,
-`app/dashboard/schuzky/page.tsx`. Nový kanál ke klientovi bere text jen ze shrnutí bez `internalNotes`. Překryv s KP21
-(dvě shrnutí u jedné schůzky) je otevřený — Otevřené problémy.
+`app/dashboard/schuzky/page.tsx`, `lib/admin/voice/meeting-client.ts`. Nový kanál ke klientovi bere text jen ze shrnutí
+bez `internalNotes`. KP21 u konzultací (záložka Proces) zůstává beze změny.
 
 ### R-168 · Workspace jen pro obory péče o tělo, řemeslníci pryč (2026-11-30)
 **Rozhodnutí:** cílovka Workspace jsou obory, které pracují přímo na těle zákazníka, na objednávku, v časových blocích a s opakovanými návštěvami: kadeřnictví, barber, kosmetika, nehty (manikúra, pedikúra), řasy a obočí, masáže, tetování a piercing, fyzioterapie a rehabilitace, chiropraxe. Řemeslníci (zámečnictví, studnařství, azbest, autoservis, úklid, stavba) už cílovka nejsou: zmizely jejich šablony, pás oborů na landing i ukázky.
@@ -2176,9 +2180,6 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
   v adminu („Ukázat klientovi") okem neověřené (potřebuje přihlášení) · od 2026-11-30
 
 - [ ] **Cílovka péče o tělo (R-168) — co dál:** (1) landing mluví obecně o „poptávkách" a „zakázkách"; přepsat hero a sekce na rezervace pro salony (vlastní sezení, `humanize-text-cs`), (2) rozhodnout kolonky o zdraví a souhlas před ošetřením (masáže, fyzio, tetování, čl. 9 GDPR), (3) ukázková data `scripts/ws-seed.mjs` jsou kadeřnictví, další obory nemají, (4) Zakázky jsou pro salony skoro zbytečné, zvážit je u nových oborů úplně schovat · od 2026-11-30
-- [ ] **Schůzky: dvě shrnutí u jedné schůzky (R-167 × KP21):** karta „Poslat e-mailem nebo přes WhatsApp" bere AI shrnutí
-  schůzky, karta KP21 „Shrnutí pro klienta" má vlastní návrh s citacemi a posílá do klientského prostoru. Rozhodnout,
-  jestli je sjednotit (jeden text, kanály e-mail + PDF, WhatsApp, prostor) · `app/dashboard/schuzky/page.tsx` · od 2026-11-30
 - [ ] **KP21 shrnutí po schůzce (R-162) — migrace 152, nasazení a průchod:** na produkci od 2026-11-30 (`35cdbdf`, migrace 152
   aplikovaná). Projít: schůzka ve Voice s kontaktem, který má zakázku v prostoru → Připravit shrnutí
   pro klienta (skutečný model, zkontrolovat citace a vyřazené body) → úprava → Poslat na vlastní e-mail člena → Zpět během
@@ -2745,6 +2746,19 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-11-30 (Schůzky: jedna karta „Shrnutí pro klienta", R-167 + KP21)
+- **refactor** Karta „Poslat e-mailem nebo přes WhatsApp" a karta KP21 „Shrnutí pro klienta" sloučené do jedné: upravitelný
+  text (předmět, o čem jsme mluvili, dohody, moje kroky, co od klienta potřebuji, otevřené), kanály E-mailem s PDF a Do
+  klientského prostoru se zakázkou a položkami Procesu, „Poslat klientovi" s 15 s „Zpět", Zkopírovat pro WhatsApp, Otevřít
+  WhatsApp, Stáhnout PDF (s aktuálním textem), Uložit koncept. Soubory: `components/admin/voice/{meeting-share,meetings}.tsx`,
+  `lib/admin/voice/{meeting-share,meeting-send,meeting-client,meetings}.ts`, `app/api/voice/meetings/[id]/{send,pdf}/route.ts`,
+  `app/voice-actions.ts` (`saveVoiceMeetingClientDraft`), `lib/admin/client-summary/store.ts` (`sendSummaryNow`,
+  `skipEmail`, schůzka poslaná jen e-mailem už na Dnes nevisí), `lib/invoice-pdf/meeting.ts` (nadpisy jako v chatu),
+  `components/admin/client-summary/today-card.tsx` (odkaz na `/dashboard/schuzky`); smazaná `meeting-panel.tsx`. Bez migrace.
+- **chore** Ověřeno: `npx tsc --noEmit`, testy `lib/admin/voice`, `lib/__tests__`, `components`, `app/api` (1984 prošlo,
+  nový test odeslání do prostoru bez e-mailu), `npm run build`, karta na dočasné stránce s vymyšlenými daty na 1280 a 390 px
+  (bez přetečení, konzole bez chyb, odpočet a „Zpět" vyzkoušené; stránka smazaná). Skutečné odeslání neověřené.
 
 ### 2026-11-30 (nasazení KP22 a KP23 na produkci)
 - **db** Migrace 153 a 154 aplikované na produkční Neon (`Projectiq`, běhoun `apply-migration.js` s připojením vlastníka, evidence

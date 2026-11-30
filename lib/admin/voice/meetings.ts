@@ -15,7 +15,8 @@ import {
 import { suggestContacts } from '@/lib/admin/contacts'
 import type { MeetingCreateInput, MeetingTurnMeta, MeetingTurnOutcome } from './meeting-turn'
 import { parseStoredSummary, summaryText, type MeetingSummary } from './meeting-summary'
-import { parseShares, type MeetingShare } from './meeting-share'
+import { parseClientDraft, parseShares, type MeetingShare } from './meeting-share'
+import type { SummaryContent } from '@/lib/admin/client-summary/model'
 
 /**
  * ZakazIQ Voice — schůzky (R-151, migrace 139): databáze schůzek a promluv.
@@ -46,6 +47,8 @@ export interface MeetingDetail extends MeetingListItem {
   contactPhone: string | null
   /** Kdy a komu shrnutí odešlo e-mailem (nejnovější první). */
   shares: MeetingShare[]
+  /** Rozepsaný text pro klienta (karta „Shrnutí pro klienta"), jinak `null`. */
+  clientDraft: SummaryContent | null
   blocks: (TranscriptBlock & { label: string })[]
   transcript: string
   words: number
@@ -197,6 +200,7 @@ export async function loadMeeting(id: string, deviceId: string | null): Promise<
     contactEmail: r.contact_email?.trim() || null,
     contactPhone: r.contact_phone?.trim() || null,
     shares: parseShares(r.summary).reverse(),
+    clientDraft: parseClientDraft(r.summary),
     blocks: blocks.map((b) => ({ ...b, label: names[b.speaker] })),
     transcript: transcriptText(blocks, names),
     words: transcriptWords(blocks),
@@ -324,4 +328,13 @@ export async function recordMeetingShare(id: string, share: MeetingShare): Promi
     ), updated_at = now()
     WHERE id = ${id} AND summary IS NOT NULL
   `
+}
+
+/** Uloží rozepsaný text pro klienta k shrnutí schůzky (`summary.client`). */
+export async function saveMeetingClientDraft(id: string, content: SummaryContent): Promise<boolean> {
+  const rows = await adminDb<{ id: string }>`
+    UPDATE voice_meetings SET summary = jsonb_set(summary, '{client}', ${JSON.stringify(content)}::jsonb), updated_at = now()
+    WHERE id = ${id} AND summary IS NOT NULL RETURNING id
+  `
+  return rows.length > 0
 }

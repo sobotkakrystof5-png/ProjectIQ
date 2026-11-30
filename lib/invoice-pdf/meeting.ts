@@ -93,8 +93,8 @@ export async function meetingHtml(doc: MeetingPdf, brand: PdfBrand): Promise<str
     (doc.summary ? '<section><h2>O čem jsme mluvili</h2><p class="lead">' + escapeHtml(doc.summary) + '</p></section>' : '') +
     block('Na čem jsme se domluvili', doc.agreements) +
     block('Co udělám já', doc.mySteps) +
-    block('Co prosím udělejte vy', doc.clientSteps) +
-    block('Co zůstává otevřené', doc.openQuestions) +
+    block('Co od vás potřebuji', doc.clientSteps) +
+    block('Co zůstalo otevřené', doc.openQuestions) +
     '<p class="end">Kdyby něco nesedělo, napište mi a upravíme to.</p>' +
     '</body></html>'
   )

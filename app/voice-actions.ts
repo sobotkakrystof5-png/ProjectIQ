@@ -40,7 +40,9 @@ import {
 import { SEARCH_MAX } from '@/lib/admin/voice/queries'
 import { runVoiceLearningNow } from '@/lib/admin/voice/learner'
 import { summarizeMeeting } from '@/lib/admin/voice/meeting-summary'
-import { deleteMeeting, loadMeeting, renameMeeting, saveMeetingSummary, setMeetingContact } from '@/lib/admin/voice/meetings'
+import { deleteMeeting, loadMeeting, renameMeeting, saveMeetingClientDraft, saveMeetingSummary, setMeetingContact } from '@/lib/admin/voice/meetings'
+import { normalizeContent } from '@/lib/admin/client-summary/model'
+import { loadSummaryForMeeting, saveSummaryContent } from '@/lib/admin/client-summary/store'
 import { isIsoDate } from '@/lib/prague-time'
 
 // ZakazIQ Voice (R-150): zařízení s klíčem v adminu (VO01). Klíč se vrací jen
@@ -442,5 +444,40 @@ export async function renameVoiceMeeting(rawId: unknown, rawTitle: unknown): Pro
     return { ok: true }
   } catch (err) {
     return meetingFailure(err, 'přejmenování schůzky')
+  }
+}
+
+const CLIENT_LIST = z.array(z.string().max(1000)).max(40)
+const clientContentSchema = z.object({
+  subject: z.string().max(400),
+  intro: z.string().max(6000),
+  agreements: CLIENT_LIST,
+  mySteps: CLIENT_LIST,
+  clientSteps: CLIENT_LIST,
+  openQuestions: CLIENT_LIST,
+  internalNotes: CLIENT_LIST,
+  itemPicks: z.array(z.number().int().min(0).max(100)).max(40),
+})
+
+/**
+ * „Uložit koncept" u karty Shrnutí pro klienta (R-167 + KP21): text se uloží
+ * u shrnutí schůzky, a když už je rozepsané shrnutí do prostoru, i tam.
+ */
+export async function saveVoiceMeetingClientDraft(rawId: unknown, rawContent: unknown): Promise<VoiceResult> {
+  await requireAuth()
+  const id = idSchema.safeParse(rawId)
+  const content = clientContentSchema.safeParse(rawContent)
+  if (!id.success) return { ok: false, error: 'Schůzka nenalezena.' }
+  if (!content.success) return { ok: false, error: 'Zkontrolujte prosím text shrnutí.' }
+  try {
+    const c = normalizeContent(content.data)
+    const saved = await saveMeetingClientDraft(id.data, c)
+    const portal = await loadSummaryForMeeting(id.data).catch(() => null)
+    const portalSaved = portal?.status === 'draft' ? await saveSummaryContent(portal.id, c) : false
+    if (!saved && !portalSaved) return { ok: false, error: 'Koncept nejde uložit. Nejdřív schůzku shrňte.' }
+    revalidatePath('/dashboard/schuzky')
+    return { ok: true }
+  } catch (err) {
+    return meetingFailure(err, 'uložení konceptu shrnutí')
   }
 }

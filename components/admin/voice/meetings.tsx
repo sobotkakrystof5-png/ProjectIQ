@@ -4,7 +4,7 @@ import { Card, CardHead } from '@/components/admin/card'
 import { EmptyState } from '@/components/ws/brand'
 import type { MeetingDetail, MeetingListItem } from '@/lib/admin/voice/meetings'
 import { formatOffset } from '@/lib/admin/voice/meeting-transcript'
-import { shareMessage, shareSubject } from '@/lib/admin/voice/meeting-share'
+import type { ClientCardData } from '@/lib/admin/voice/meeting-client'
 import { formatDateTime } from '@/lib/utils'
 import { MeetingActions, MeetingContact, MeetingCopyButton, MeetingSummarizeButton } from './meeting-controls'
 import { MeetingShareCard } from './meeting-share'
@@ -56,7 +56,16 @@ export function VoiceMeetingsList({ meetings, activeId }: { meetings: MeetingLis
   )
 }
 
-export function VoiceMeetingDetail({ meeting, aiReady }: { meeting: MeetingDetail; aiReady: boolean }) {
+export function VoiceMeetingDetail({
+  meeting,
+  aiReady,
+  client = null,
+}: {
+  meeting: MeetingDetail
+  aiReady: boolean
+  /** Karta „Shrnutí pro klienta" (R-167 + KP21); `null` = zatím není z čeho. */
+  client?: ClientCardData | null
+}) {
   const s = meeting.summary
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -110,20 +119,22 @@ export function VoiceMeetingDetail({ meeting, aiReady }: { meeting: MeetingDetai
         )}
       </Card>
 
-      {s && (
+      {client && (
         <Card>
           <CardHead
-            title="Poslat e-mailem nebo přes WhatsApp"
-            hint={meeting.shares.length ? `Naposledy odesláno ${formatDateTime(meeting.shares[0].at)}` : undefined}
+            title="Shrnutí pro klienta"
+            hint="E-mailem s PDF, do klientského prostoru, nebo přes WhatsApp. Nic neodejde, dokud neklepnete na Poslat."
           />
           <MeetingShareCard
-            key={`${meeting.id}-${meeting.summaryAt ?? ''}-${meeting.contactEmail ?? ''}`}
+            key={`${meeting.id}-${meeting.summaryAt ?? ''}-${meeting.contactId ?? ''}-${client.lockedProjectId ?? ''}-${client.portalDone?.at ?? ''}`}
             meetingId={meeting.id}
+            initial={client.initial}
             contactName={meeting.contactName}
             defaultTo={meeting.contactEmail ?? ''}
             phone={meeting.contactPhone}
-            defaultSubject={shareSubject(meeting.startedAt)}
-            defaultBody={shareMessage(s)}
+            projects={client.projects}
+            portalDone={client.portalDone}
+            lockedProjectId={client.lockedProjectId}
             shares={meeting.shares}
           />
         </Card>

@@ -27,7 +27,7 @@ export async function SummaryTodayCard() {
         {todos.map((t) => {
           const href =
             t.kind === 'meeting'
-              ? `/dashboard/voice?tab=schuzky&schuzka=${t.id}`
+              ? `/dashboard/schuzky?schuzka=${t.id}`
               : `${projectPath(t.projectId)}?zalozka=proces`
           const note =
             t.kind === 'draft' ? (t.sending ? 'odesílá se' : 'rozepsané') : `${t.kind === 'meeting' ? 'schůzka' : 'konzultace'} ${formatDateTime(t.at)}`

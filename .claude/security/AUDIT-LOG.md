@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-11-30 — review: jedna karta „Shrnutí pro klienta" (R-167 + KP21)
+Spouštěč: sloučení karet
+Rozsah: `app/api/voice/meetings/[id]/{send,pdf}`, `lib/admin/voice/{meeting-send,meeting-client}.ts`, `lib/admin/client-summary/store.ts` (`sendSummaryNow`), `app/voice-actions.ts` (`saveVoiceMeetingClientDraft`)
+Výsledek: 0 chyb
+Nálezy: žádné. Tělo odeslání má Zod se stropy jako akce KP21 a `normalizeContent`; prostor se ověří (zakázka kontaktu v `portal.projects`, rozepsané shrnutí jen ke své zakázce, odeslané znovu neodejde) dřív, než cokoli odejde. Pole `content` u PDF má strop 60 kB a prochází `normalizeContent`. Akce konceptu `requireAuth()` + Zod.
+Opraveno: —
+Zůstává: odpočet „Zpět" běží v prohlížeči; zavřená stránka během 15 s znamená, že nic neodešlo (bezpečná strana).
+
 ## 2026-11-30 — review: klientský prostor KP23, obrázky projektu a snímky živé verze (R-162, D-K24, D-K27)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: migrace 154 (`public.project_media`, `portal.media`, `put_media`, `sync_media`, `backfill_media`, `media_file`, `queue_media_deletion`), `lib/project-media/{url-guard,snapshot,model,image-size}.ts`, `lib/admin/project-media.ts`, `app/project-media-actions.ts`, routy `app/api/projects/[id]/media/**` a `app/api/klient/media/[id]`, napojení po schválení hlášení, komponenty `components/portal/{live-preview,gallery}.tsx` a `components/admin/media/`.

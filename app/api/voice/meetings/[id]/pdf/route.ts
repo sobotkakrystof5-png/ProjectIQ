@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
 import { loadMeeting } from '@/lib/admin/voice/meetings'
-import { durationLabel, meetingDateTime, pdfFilename } from '@/lib/admin/voice/meeting-share'
-import { renderMeetingPdf } from '@/lib/invoice-pdf/meeting'
+import { contentFromMeetingSummary, pdfFilename } from '@/lib/admin/voice/meeting-share'
+import { meetingPdf } from '@/lib/admin/voice/meeting-send'
+import { normalizeContent, type SummaryContent } from '@/lib/admin/client-summary/model'
 
 /**
  * Shrnutí schůzky jako PDF ke stažení (ZakazIQ Voice, R-151). Vyrábí se při
@@ -35,25 +36,21 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   if (!sameOrigin(req)) return new NextResponse('Neplatný požadavek', { status: 403 })
   if (!UUID.test(params.id)) return new NextResponse('Schůzka nenalezena', { status: 404 })
 
+  // Text z karty (i neuložené úpravy) přijde jako pole formuláře; jinak uložený.
+  let fromForm: SummaryContent | null = null
+  try {
+    const raw = (await req.formData()).get('content')
+    if (typeof raw === 'string' && raw.length < 60_000) fromForm = normalizeContent(JSON.parse(raw) as Record<string, unknown>)
+  } catch {
+    fromForm = null
+  }
+
   try {
     const meeting = await loadMeeting(params.id, null)
-    if (!meeting?.summary) return new NextResponse('Schůzka zatím nemá shrnutí.', { status: 404 })
-    const s = meeting.summary
-    const pdf = await renderMeetingPdf(
-      {
-        title: s.title,
-        when: meetingDateTime(meeting.startedAt),
-        duration: durationLabel(meeting.durationMs),
-        clientName: meeting.contactName ?? '',
-        issuerName: 'Kryštof Sobotka',
-        summary: s.summary,
-        agreements: s.agreements,
-        mySteps: s.mySteps,
-        clientSteps: s.clientSteps,
-        openQuestions: s.openQuestions,
-      },
-      { name: 'VIZEON', logo: null },
-    )
+    if (!meeting) return new NextResponse('Schůzka nenalezena.', { status: 404 })
+    const content = fromForm ?? meeting.clientDraft ?? (meeting.summary ? contentFromMeetingSummary(meeting.summary, meeting.startedAt) : null)
+    if (!content) return new NextResponse('Schůzka zatím nemá shrnutí.', { status: 404 })
+    const pdf = await meetingPdf(meeting, content)
     return new NextResponse(new Uint8Array(pdf), {
       headers: {
         'Content-Type': 'application/pdf',

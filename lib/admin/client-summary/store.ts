@@ -27,7 +27,14 @@ import { summaryEmail } from './email'
  * ani e-mail, shrnutí se vrátí do konceptu i s důvodem.
  */
 
-export type Deps = { send?: (mail: VizeonMail) => Promise<SendResult> }
+export type Deps = {
+  send?: (mail: VizeonMail) => Promise<SendResult>
+  /**
+   * Bez e-mailů členům prostoru: klient shrnutí dostane e-mailem s PDF přímo
+   * z karty schůzky (R-167), prostor dostane jen zprávu v chatu a Proces.
+   */
+  skipEmail?: boolean
+}
 
 type DbRow = Record<string, unknown>
 /** Dotaz s číslovanými parametry (`adminDb` má jen šablonový tvar a dávku). */
@@ -332,7 +339,7 @@ export async function deliverSummary(id: string, deps: Deps = {}): Promise<Deliv
 
   let recipients = 0
   let emailsSent = 0
-  try {
+  if (!deps.skipEmail) try {
     const head = (await adminDb`SELECT name, client_id::text AS client_id FROM portal.projects WHERE id = ${summary.projectId}`) as {
       name: string
       client_id: string
@@ -363,7 +370,7 @@ export async function deliverSummary(id: string, deps: Deps = {}): Promise<Deliv
     console.error('[shrnuti-klientovi] e-mail selhal:', err instanceof Error ? err.name : 'unknown')
   }
 
-  if (messageId === null && emailsSent === 0) {
+  if (messageId === null && (deps.skipEmail || emailsSent === 0)) {
     await revert('Neodešlo ani zprávu do chatu, ani e-mail. Zkuste to prosím znovu.')
     return 'failed'
   }
@@ -387,6 +394,20 @@ export async function deliverSummary(id: string, deps: Deps = {}): Promise<Deliv
     [id, messageId, recipients, emailsSent, JSON.stringify(itemIds)],
   )
   return 'sent'
+}
+
+/**
+ * Odešle hned, bez 15 s čekání (karta schůzky má vlastní „Zpět" před odesláním,
+ * R-167). Jen koncept; odeslané nebo odesílané shrnutí znovu neodejde.
+ */
+export async function sendSummaryNow(id: string, deps: Deps = {}): Promise<DeliverOutcome> {
+  const rows = (await run(
+    `UPDATE meeting_summaries SET status = 'sending', send_at = now(), send_error = NULL, updated_at = now()
+      WHERE id = $1::uuid AND status = 'draft' RETURNING id`,
+    [id],
+  )) as { id: string }[]
+  if (rows.length === 0) return 'skipped'
+  return deliverSummary(id, deps)
 }
 
 /** Pro `after()`: počká na „Zpět" a pak odešle. */
@@ -433,6 +454,8 @@ export async function loadSummaryTodos(): Promise<SummaryTodo[]> {
                  FROM voice_meetings m JOIN contacts c ON c.id = m.contact_id
                 WHERE m.status = 'done' AND m.started_at > now() - interval '7 days'
                   AND NOT EXISTS (SELECT 1 FROM meeting_summaries s WHERE s.voice_meeting_id = m.id)
+                  -- Shrnutí poslané jen e-mailem z karty schůzky (R-167) se počítá taky.
+                  AND jsonb_array_length(coalesce(m.summary->'shares', '[]'::jsonb)) = 0
                   AND EXISTS (SELECT 1 FROM voice_meeting_turns t WHERE t.meeting_id = m.id AND t.status = 'ok')
                   AND EXISTS (SELECT 1 FROM projects p JOIN portal.projects pp ON pp.id = p.id
                                WHERE p.contact_id IN (SELECT x.id FROM contacts x WHERE coalesce(x.merged_into, x.id) = coalesce(c.merged_into, c.id)))

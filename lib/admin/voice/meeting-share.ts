@@ -1,16 +1,16 @@
 import { escapeHtml } from '@/lib/security/html'
+import { normalizeContent, type SummaryContent } from '@/lib/admin/client-summary/model'
 import type { MeetingSummary } from './meeting-summary'
 
 /**
- * ZakazIQ Voice — schůzky: shrnutí pro klienta (e-mail, WhatsApp, PDF).
+ * Shrnutí schůzky pro klienta: jedna karta, jeden text, víc cest (R-167 + KP21).
  *
- * Čistá logika bez databáze a bez sítě, ať jde testovat zvlášť. Klientovi jde
- * jen to, co je psané pro něj: shrnutí, dohody a kroky. Poznámky „Jen pro mě“
- * (`internalNotes`) a přepis se neposílají nikdy, v žádném kanálu.
+ * Obsah má tvar KP21 (`SummaryContent`: předmět, úvod, čtyři seznamy). Z něj
+ * vznikne e-mail s PDF, text pro WhatsApp i zpráva do klientského prostoru.
+ * Čistá logika bez databáze a sítě, ať jde testovat zvlášť.
  *
- * Text zprávy je výchozí návrh, který Kryštof před odesláním vidí a upraví.
- * Podpis a věta o příloze se přidávají až při odeslání e-mailu, takže stejný
- * text jde beze změny zkopírovat i do WhatsAppu.
+ * Klientovi jde jen to, co je psané pro něj. Poznámky „Jen pro mě" a přepis
+ * nejdou nikdy a nikde se nepíše, že se schůzka nahrávala.
  */
 
 const PRAGUE = 'Europe/Prague'
@@ -35,47 +35,82 @@ export function shareSubject(startedAt: string): string {
   return `Shrnutí naší schůzky ${meetingDayShort(startedAt)}`
 }
 
+/** Nadpisy částí, stejné v e-mailu, PDF, WhatsAppu i v chatu prostoru (KP21). */
+export const SECTIONS = {
+  agreements: 'Na čem jsme se domluvili',
+  mySteps: 'Co udělám já',
+  clientSteps: 'Co od vás potřebuji',
+  openQuestions: 'Co zůstalo otevřené',
+} as const
+
 export const SHARE_SIGNATURE = ['Kryštof Sobotka', 'VIZEON', 'krystof@vizeon.cz']
 export const ATTACHMENT_LINE = 'Celé shrnutí schůzky najdete také v příloze jako PDF.'
 /** Drobná patička e-mailu: shrnutí je zároveň vizitka ZakazIQ (R-167). */
 export const ZAKAZIQ_LINE = 'Vytvořeno v ZakazIQ · zakaziq.cz'
 const ZAKAZIQ_URL = 'https://www.zakaziq.cz'
 
-const section = (title: string, items: string[]): string =>
-  items.length ? `${title}:\n${items.map((i) => `- ${i}`).join('\n')}` : ''
+/** Výchozí obsah z AI shrnutí schůzky (bez dalšího volání modelu). */
+export function contentFromMeetingSummary(s: MeetingSummary, startedAt: string): SummaryContent {
+  return normalizeContent({
+    subject: shareSubject(startedAt),
+    intro: s.summary,
+    agreements: s.agreements,
+    mySteps: s.mySteps,
+    clientSteps: s.clientSteps,
+    openQuestions: s.openQuestions,
+    internalNotes: s.internalNotes,
+    itemPicks: [],
+  })
+}
 
-/**
- * Výchozí text zprávy klientovi. Bez podpisu a bez věty o příloze (viz výše).
- * Kroky už model píše ve správné osobě: moje v 1. osobě, klientovy s vykáním.
- */
-export function shareMessage(summary: MeetingSummary): string {
-  const hasContent =
-    summary.agreements.length + summary.mySteps.length + summary.clientSteps.length + summary.openQuestions.length > 0
+/** Rozepsaný text pro klienta uložený u shrnutí schůzky (`summary.client`). */
+export function parseClientDraft(value: unknown): SummaryContent | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = (value as Record<string, unknown>).client
+  if (!raw || typeof raw !== 'object') return null
+  return normalizeContent(raw as Record<string, unknown>)
+}
+
+const hasLists = (c: SummaryContent) =>
+  c.agreements.length + c.mySteps.length + c.clientSteps.length + c.openQuestions.length > 0
+
+type Part = { title: string | null; lines: string[] }
+
+function bodyParts(c: SummaryContent): Part[] {
+  const parts: Part[] = [
+    {
+      title: null,
+      lines: [
+        hasLists(c)
+          ? 'děkuji za schůzku. Posílám stručné shrnutí, na čem jsme se domluvili.'
+          : 'děkuji za schůzku. Posílám stručné shrnutí.',
+      ],
+    },
+  ]
+  if (c.intro) parts.push({ title: null, lines: [c.intro] })
+  for (const key of ['agreements', 'mySteps', 'clientSteps', 'openQuestions'] as const) {
+    if (c[key].length) parts.push({ title: SECTIONS[key], lines: c[key] })
+  }
+  parts.push({ title: null, lines: ['Kdyby cokoli nesedělo, napište mi.'] })
+  return parts
+}
+
+/** Text zprávy (e-mail i WhatsApp) bez podpisu. */
+export function shareMessage(c: SummaryContent): string {
   return [
     'Dobrý den,',
-    hasContent
-      ? 'děkuji za schůzku. Posílám stručné shrnutí, na čem jsme se domluvili.'
-      : 'děkuji za schůzku. Posílám stručné shrnutí.',
-    summary.summary,
-    section('Na čem jsme se domluvili', summary.agreements),
-    section('Co udělám já', summary.mySteps),
-    section('Co prosím udělejte vy', summary.clientSteps),
-    section('Co zůstává otevřené', summary.openQuestions),
-    'Kdyby cokoli nesedělo, napište mi.',
-  ]
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .join('\n\n')
+    ...bodyParts(c).map((p) => (p.title ? `${p.title}:\n${p.lines.map((l) => `- ${l}`).join('\n')}` : p.lines.join('\n'))),
+  ].join('\n\n')
 }
 
-/** Text pro WhatsApp: tatáž zpráva, jen s krátkým podpisem. */
-export function whatsappText(body: string): string {
-  return `${body.trim()}\n\nKryštof`
+/** Text pro WhatsApp: tatáž zpráva s krátkým podpisem. */
+export function whatsappText(c: SummaryContent): string {
+  return `${shareMessage(c)}\n\nKryštof`
 }
 
-/** E-mail: text zprávy + věta o příloze + podpis. */
-export function emailText(body: string, withPdf: boolean): string {
-  return [body.trim(), withPdf ? ATTACHMENT_LINE : '', SHARE_SIGNATURE.join('\n'), `${ZAKAZIQ_LINE} (${ZAKAZIQ_URL})`]
+/** E-mail jako prostý text: zpráva, věta o příloze, podpis a patička ZakazIQ. */
+export function emailText(c: SummaryContent, withPdf: boolean): string {
+  return [shareMessage(c), withPdf ? ATTACHMENT_LINE : '', SHARE_SIGNATURE.join('\n'), `${ZAKAZIQ_LINE} (${ZAKAZIQ_URL})`]
     .filter(Boolean)
     .join('\n\n')
 }
@@ -84,51 +119,27 @@ export function emailText(body: string, withPdf: boolean): string {
 const C = { ink: '#0c1a36', quiet: '#4a5878', line: '#dce7f7', navy700: '#23478b', surface: '#ffffff' } as const
 const SANS = "'Instrument Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 
-/**
- * Text zprávy do HTML. Odstavce jsou oddělené prázdným řádkem; řádky začínající
- * „- " jsou odrážky a řádek před nimi končící dvojtečkou je jejich nadpis.
- * Všechno prochází `escapeHtml`, nic z textu se nevykreslí jako HTML.
- */
-export function bodyToHtml(body: string): string {
-  type Group = { type: 'p'; lines: string[]; closed?: boolean } | { type: 'ul'; items: string[] }
-  const groups: Group[] = []
-  for (const block of body.replace(/\r\n?/g, '\n').trim().split(/\n{2,}/)) {
-    for (const raw of block.split('\n')) {
-      const line = raw.trimEnd()
-      const last = groups[groups.length - 1]
-      if (/^-\s+/.test(line)) {
-        const item = line.replace(/^-\s+/, '')
-        if (last?.type === 'ul') last.items.push(item)
-        else groups.push({ type: 'ul', items: [item] })
-      } else if (last?.type === 'p' && last.lines.length > 0 && !last.closed) {
-        last.lines.push(line)
-      } else {
-        groups.push({ type: 'p', lines: [line] })
-      }
-    }
-    // Prázdný řádek ukončí odstavec.
-    const last = groups[groups.length - 1]
-    if (last?.type === 'p') last.closed = true
-  }
-  return groups
-    .map((g, i) => {
-      if (g.type === 'ul') {
-        return `<ul style="margin:0 0 14px;padding-left:20px">${g.items.map((it) => `<li style="margin:0 0 4px">${escapeHtml(it)}</li>`).join('')}</ul>`
-      }
-      const heading = g.lines.length === 1 && g.lines[0].endsWith(':') && groups[i + 1]?.type === 'ul'
-      const style = heading ? 'margin:0 0 6px;font-weight:bold' : 'margin:0 0 14px'
-      return `<p style="${style}">${g.lines.map(escapeHtml).join('<br>')}</p>`
-    })
+/** E-mail jako HTML. Všechen text prochází `escapeHtml`, nic se nevykreslí jako HTML. */
+export function emailHtml(c: SummaryContent, withPdf: boolean): string {
+  const p = (s: string, style = 'margin:0 0 14px') => `<p style="${style}">${s}</p>`
+  const body = bodyParts(c)
+    .map((part) =>
+      part.title
+        ? p(escapeHtml(part.title), 'margin:0 0 6px;font-weight:bold') +
+          `<ul style="margin:0 0 14px;padding-left:20px">${part.lines.map((l) => `<li style="margin:0 0 4px">${escapeHtml(l)}</li>`).join('')}</ul>`
+        : part.lines
+            .join('\n')
+            .split(/\n{2,}/)
+            .map((para) => p(escapeHtml(para).replace(/\n/g, '<br>')))
+            .join(''),
+    )
     .join('')
-}
-
-export function emailHtml(body: string, withPdf: boolean): string {
-  const signature = SHARE_SIGNATURE.map(escapeHtml).join('<br>')
   return `<!doctype html><html lang="cs"><body style="margin:0;padding:24px;background:${C.surface};font-family:${SANS};font-size:15px;line-height:1.55;color:${C.ink}">
 <div style="max-width:560px">
-${bodyToHtml(body)}
-${withPdf ? `<p style="margin:0 0 14px;color:${C.quiet}">${escapeHtml(ATTACHMENT_LINE)}</p>` : ''}
-<p style="margin:18px 0 0">${signature}</p>
+${p('Dobrý den,')}
+${body}
+${withPdf ? p(escapeHtml(ATTACHMENT_LINE), `margin:0 0 14px;color:${C.quiet}`) : ''}
+<p style="margin:18px 0 0">${SHARE_SIGNATURE.map(escapeHtml).join('<br>')}</p>
 <p style="margin:28px 0 0;padding-top:12px;border-top:1px solid ${C.line};font-size:12px;color:${C.quiet}">Vytvořeno v <a href="${ZAKAZIQ_URL}" style="color:${C.navy700};text-decoration:none;font-weight:bold">ZakazIQ</a> · zakaziq.cz</p>
 </div></body></html>`
 }
@@ -139,7 +150,15 @@ export function pdfFilename(startedAt: string): string {
   return `Shrnuti-schuzky-${d}.pdf`
 }
 
-/** Záznam o odeslání shrnutí klientovi (uložený u shrnutí, `summary.shares`). */
+/** „45 min", „1 h 5 min"; prázdné, když délka není známá. */
+export function durationLabel(ms: number | null): string {
+  if (ms === null) return ''
+  const minutes = Math.max(1, Math.round(ms / 60_000))
+  if (minutes < 60) return `${minutes} min`
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+}
+
+/** Záznam o odeslání shrnutí e-mailem (u shrnutí schůzky, `summary.shares`). */
 export interface MeetingShare {
   at: string
   to: string
@@ -155,12 +174,4 @@ export function parseShares(value: unknown): MeetingShare[] {
     .map((s) => ({ at: String(s.at ?? ''), to: String(s.to ?? ''), pdf: s.pdf === true }))
     .filter((s) => s.at && s.to)
     .slice(-20)
-}
-
-/** „45 min", „1 h 5 min"; prázdné, když délka není známá. */
-export function durationLabel(ms: number | null): string {
-  if (ms === null) return ''
-  const minutes = Math.max(1, Math.round(ms / 60_000))
-  if (minutes < 60) return `${minutes} min`
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }

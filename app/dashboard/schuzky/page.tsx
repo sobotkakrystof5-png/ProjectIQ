@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { Card } from '@/components/admin/card'
 import { VoiceMeetingDetail, VoiceMeetingsList } from '@/components/admin/voice/meetings'
-import { MeetingClientSummary } from '@/components/admin/client-summary/meeting-panel'
+import { loadClientCard } from '@/lib/admin/voice/meeting-client'
 import { isMissingVoiceSchema } from '@/lib/admin/voice/devices'
 import { listMeetings, loadMeeting } from '@/lib/admin/voice/meetings'
 import { isAiConfigured } from '@/lib/ai/models'
@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic'
 
 /**
  * Schůzky s klienty (ZakazIQ Voice, R-151): seznam všech nahraných schůzek,
- * přepis, shrnutí od AI a odeslání shrnutí klientovi (e-mail s PDF, WhatsApp).
+ * přepis, shrnutí od AI a jedna karta „Shrnutí pro klienta“ (e-mail s PDF,
+ * klientský prostor, WhatsApp; R-167 + KP21).
  * Přepis zůstává, dokud ho Kryštof nesmaže, takže se ke schůzce jde vrátit kdykoli.
  */
 
@@ -30,16 +31,11 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
   try {
     const [meetings, detail] = await Promise.all([listMeetings(null), id ? loadMeeting(id, null) : Promise.resolve(null)])
     const active = detail ?? (meetings[0] ? await loadMeeting(meetings[0].id, null) : null)
+    const client = active ? await loadClientCard(active) : null
     body = (
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
         <VoiceMeetingsList meetings={meetings} activeId={active?.id ?? null} />
-        {active && (
-          <div className="flex min-w-0 flex-col gap-4">
-            <VoiceMeetingDetail meeting={active} aiReady={isAiConfigured()} />
-            {/* Shrnutí do klientského prostoru (KP21): chat zakázky, e-mail členům, položky Procesu. */}
-            <MeetingClientSummary meetingId={active.id} contactId={active.contactId} hasTranscript={active.blocks.length > 0} />
-          </div>
-        )}
+        {active && <VoiceMeetingDetail meeting={active} aiReady={isAiConfigured()} client={client} />}
       </div>
     )
   } catch (err) {
