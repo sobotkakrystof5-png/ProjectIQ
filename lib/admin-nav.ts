@@ -9,7 +9,7 @@
 export type NavIcon =
   | 'today' | 'projects' | 'done' | 'requests' | 'inbox'
   | 'calendar' | 'calls' | 'contacts' | 'invoices' | 'costs' | 'finance' | 'clients' | 'news'
-  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process'
+  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings'
 
 export type CountKey = 'requests' | 'leads' | 'notifications' | 'drafts' | 'messages'
 
@@ -57,6 +57,8 @@ export const ADMIN_NAV: NavGroup[] = [
       // Navrhovač nabídek (R-147, R-155): odeslané nabídky, vyhodnocení a cenová pravidla.
       { href: '/dashboard/nabidky', label: 'Nabídky', icon: 'offers' },
       { href: '/dashboard/calendar', label: 'Kalendář', icon: 'calendar' },
+      // Nahrané online schůzky s přepisem, shrnutím a odesláním klientovi (ZakazIQ Voice, R-151).
+      { href: '/dashboard/schuzky', label: 'Schůzky', icon: 'meetings' },
       // Hodnocení v menu není (AD11, R-090): je na zakázce, souhrn na Profilu.
     ],
   },

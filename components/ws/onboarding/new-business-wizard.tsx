@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Biohazard, Car, Check, Droplets, HardHat, KeyRound, Scissors, Shapes, Sparkles, type LucideIcon } from 'lucide-react'
+import { Activity, Bone, Check, Eye, Hand, HandHeart, PenTool, Scissors, Shapes, Sparkles, type LucideIcon } from 'lucide-react'
 import { AccentHeading, SectionLabel } from '@/components/ws/brand'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,13 +24,15 @@ export type IndustrySummary = {
 }
 
 const ICONS: Record<IndustryKey, LucideIcon> = {
-  'kadernictvi-kosmetika': Scissors,
-  zamecnictvi: KeyRound,
-  studnarstvi: Droplets,
-  azbest: Biohazard,
-  autoservis: Car,
-  uklid: Sparkles,
-  stavba: HardHat,
+  kadernictvi: Scissors,
+  barber: Scissors,
+  kosmetika: Sparkles,
+  nehty: Hand,
+  'rasy-oboci': Eye,
+  masaze: HandHeart,
+  tetovani: PenTool,
+  fyzioterapie: Activity,
+  chiropraxe: Bone,
   vlastni: Shapes,
 }
 

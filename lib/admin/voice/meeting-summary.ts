@@ -17,7 +17,6 @@ import { llmCostUsd } from './costs'
 
 /** Dvě hodiny řeči jsou kolem 150 000 znaků; víc se do jednoho volání nepošle. */
 export const SUMMARY_TRANSCRIPT_LIMIT = 400_000
-export const SUMMARY_TIMEOUT_MS = 240_000
 
 const outputSchema = z.object({
   title: z.string().describe('Krátký český název schůzky do 80 znaků podle tématu, např. "Nový web a e-shop pro Ateliér Horák"'),
@@ -120,38 +119,59 @@ export type SummaryResult =
 
 export type MeetingSummarizer = (transcript: string, startedAt: string) => Promise<SummaryResult>
 
+type Attempt = { effort: 'medium' | 'low'; maxTokens: number; timeoutMs: number }
+
+/**
+ * Druhý pokus je lehčí (méně přemýšlení, víc místa na výstup): shrnutí dlouhé schůzky
+ * občas narazí na strop tokenů nebo model nevrátí platný tvar, a Kryštof by ho jinak
+ * musel spouštět znovu ručně.
+ */
+const ATTEMPTS: Attempt[] = [
+  { effort: 'medium', maxTokens: 16000, timeoutMs: 150_000 },
+  { effort: 'low', maxTokens: 24000, timeoutMs: 120_000 },
+]
+
 export const summarizeMeeting: MeetingSummarizer = async (transcript, startedAt) => {
   if (!isAiConfigured()) return { ok: false, code: 'NOT_CONFIGURED' }
   if (!transcript.trim()) return { ok: false, code: 'EMPTY' }
   const model = aiModel('smart')
   const cut = transcript.length > SUMMARY_TRANSCRIPT_LIMIT
-  try {
-    const client = new Anthropic({ timeout: SUMMARY_TIMEOUT_MS, maxRetries: 1 })
-    const res = await client.messages.parse({
-      model,
-      max_tokens: 16000,
-      system: SYSTEM_PROMPT,
-      output_config: { effort: 'medium', format: zodOutputFormat(outputSchema) },
-      messages: [
-        {
-          role: 'user',
-          content: [
-            `Začátek schůzky (UTC): ${startedAt}`,
-            `<prepis>\n${escapeTranscript(transcript.slice(0, SUMMARY_TRANSCRIPT_LIMIT))}\n</prepis>`,
-            cut ? `(Přepis je delší, výše je prvních ${SUMMARY_TRANSCRIPT_LIMIT} znaků.)` : '',
-          ]
-            .filter(Boolean)
-            .join('\n\n'),
-        },
-      ],
-    })
-    const costUsd = llmCostUsd(model, res.usage.input_tokens, res.usage.output_tokens)
-    if (res.stop_reason === 'refusal') return { ok: false, code: 'REFUSED' }
-    if (res.stop_reason === 'max_tokens') return { ok: false, code: 'TRUNCATED' }
-    if (!res.parsed_output) return { ok: false, code: 'FAILED' }
-    return { ok: true, summary: sanitizeSummary(res.parsed_output), model, costUsd }
-  } catch (err) {
-    console.error('[voice/meeting-summary] selhalo:', err instanceof Error ? err.name : 'unknown')
-    return { ok: false, code: 'FAILED' }
+  const content = [
+    `Začátek schůzky (UTC): ${startedAt}`,
+    `<prepis>\n${escapeTranscript(transcript.slice(0, SUMMARY_TRANSCRIPT_LIMIT))}\n</prepis>`,
+    cut ? `(Přepis je delší, výše je prvních ${SUMMARY_TRANSCRIPT_LIMIT} znaků.)` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+
+  let costUsd = 0
+  let last: Extract<SummaryResult, { ok: false }> = { ok: false, code: 'FAILED' }
+  for (const attempt of ATTEMPTS) {
+    try {
+      const client = new Anthropic({ timeout: attempt.timeoutMs, maxRetries: 0 })
+      const res = await client.messages.parse({
+        model,
+        max_tokens: attempt.maxTokens,
+        system: SYSTEM_PROMPT,
+        output_config: { effort: attempt.effort, format: zodOutputFormat(outputSchema) },
+        messages: [{ role: 'user', content }],
+      })
+      costUsd += llmCostUsd(model, res.usage.input_tokens, res.usage.output_tokens)
+      // Odmítnutí se nezkouší znovu: stejný přepis by model odmítl stejně.
+      if (res.stop_reason === 'refusal') return { ok: false, code: 'REFUSED' }
+      if (res.stop_reason === 'max_tokens') {
+        last = { ok: false, code: 'TRUNCATED' }
+        continue
+      }
+      if (!res.parsed_output) {
+        last = { ok: false, code: 'FAILED' }
+        continue
+      }
+      return { ok: true, summary: sanitizeSummary(res.parsed_output), model, costUsd }
+    } catch (err) {
+      console.error('[voice/meeting-summary] selhalo:', err instanceof Error ? err.name : 'unknown')
+      last = { ok: false, code: 'FAILED' }
+    }
   }
+  return last
 }

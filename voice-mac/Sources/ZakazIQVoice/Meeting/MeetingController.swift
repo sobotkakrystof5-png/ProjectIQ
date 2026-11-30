@@ -77,7 +77,8 @@ final class MeetingController: ObservableObject {
 
   /// `app`: aplikace hovoru z nabídky (R-152); bez ní ta, která je zrovna vepředu.
   func start(app source: FrontApp? = nil) {
-    guard phase == .idle else { return }
+    // Dokončování předchozí schůzky (přepis, odeslání) běží na pozadí a novou nezdržuje.
+    guard phase != .recording else { return }
     let bar = dictation.bar
     guard dictation.phase == .idle else {
       return bar.show(BarMessage("Nejdřív dokončete diktát"))
@@ -228,18 +229,20 @@ final class MeetingController: ObservableObject {
 
     let recorders = self.recorders
     self.recorders = []
+    let create = createTask
+    createTask = nil
     Task { [weak self] in
       // Dopsat rozpracované promluvy obou stop.
       for recorder in recorders {
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in recorder.finish { done.resume() } }
       }
-      await self?.complete(id: id, endedAt: endedAt, durationMs: Int((duration * 1000).rounded()))
+      await self?.complete(id: id, endedAt: endedAt, durationMs: Int((duration * 1000).rounded()), createTask: create)
     }
   }
 
-  private func complete(id: UUID, endedAt: Date, durationMs: Int) async {
+  private func complete(id: UUID, endedAt: Date, durationMs: Int, createTask create: Task<Void, Never>?) async {
     let bar = dictation.bar
-    let sent = await uploader.drain(timeout: 90)
+    let sent = await uploader.drain(meetingId: id, timeout: 90)
     var detail: MeetingDetailDTO?
     if let api = makeAPI() {
       for attempt in 1...3 {
@@ -250,11 +253,13 @@ final class MeetingController: ObservableObject {
         try? await Task.sleep(for: .seconds(Double(attempt) * 3))
       }
     }
-    createTask?.cancel()
-    createTask = nil
-    meetingId = nil
-    phase = .idle
-    dictation.blockedMessage = nil
+    create?.cancel()
+    // Mezitím mohla začít nová schůzka: její stav se nesmí přepsat.
+    if meetingId == id {
+      meetingId = nil
+      phase = .idle
+      dictation.blockedMessage = nil
+    }
     lastMeetingId = id.uuidString.lowercased()
 
     if detail == nil {

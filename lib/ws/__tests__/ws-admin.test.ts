@@ -92,7 +92,7 @@ describe('bez admina nic', () => {
     setAdminAuthForTests(async () => null)
     const before = await rows<{ n: number }>(`SELECT (SELECT count(*) FROM ws.accounts) + (SELECT count(*) FROM ws.product_news) + (SELECT count(*) FROM ws.audit_log) AS n`)
     const results = await Promise.all([
-      inviteClientAction({ email: 'novy@example.cz', businessName: 'Nový klient', industry: 'zamecnictvi' }),
+      inviteClientAction({ email: 'novy@example.cz', businessName: 'Nový klient', industry: 'masaze' }),
       resendInviteAction({ accountId: A.account, email: 'x@example.cz' }),
       generateWebKeysAction({ accountId: A.account, businessId: A.business }),
       saveNewsAction({ id: null, title: 'X', body: 'Y', link: '', tag: 'new', image: { action: 'keep' } }),
@@ -140,13 +140,13 @@ describe('přehled klientů', () => {
 
 describe('pozvat klienta', () => {
   it('založí účet s byznysem ze šablony bez člena, pošle pozvánku s kódem a zapíše audit', async () => {
-    const res = await inviteClient(admin, { email: 'Klient@Example.cz', businessName: 'Zámečnictví Pozvánka', industry: 'zamecnictvi', origin: 'web_client' })
+    const res = await inviteClient(admin, { email: 'Klient@Example.cz', businessName: 'Kadeřnictví Pozvánka', industry: 'kadernictvi', origin: 'web_client' })
     expect(res.status).toBe('invited')
     const accountId = res.accountId
     expect(calls).toEqual(['mail:klient@example.cz'])
     const code = codeFromMail(sentMails[0].text)
     expect(code).toMatch(/^zw_/)
-    expect(sentMails[0].text).toContain('Zámečnictví Pozvánka')
+    expect(sentMails[0].text).toContain('Kadeřnictví Pozvánka')
 
     const [biz] = await rows<{ industry: string; stages: number; fields: number }>(
       `SELECT b.industry, (SELECT count(*)::int FROM ws.stages s WHERE s.business_id = b.id) AS stages,
@@ -154,7 +154,7 @@ describe('pozvat klienta', () => {
        FROM ws.businesses b WHERE b.account_id = $1`,
       [accountId],
     )
-    expect(biz.industry).toBe('zamecnictvi')
+    expect(biz.industry).toBe('kadernictvi')
     // Zdroj účtu zapsal server z pozvání (SP02, migrace 147) → 30 dní zdarma.
     const [acc] = await rows<{ origin: string }>(`SELECT origin FROM ws.accounts WHERE id = $1`, [accountId])
     expect(acc.origin).toBe('web_client')
@@ -190,7 +190,7 @@ describe('pozvat klienta', () => {
 
   it('nová pozvánka zneplatní starou; když e-mail neodejde, účet zůstane a jde poslat znovu', async () => {
     setInviteMailerForTests(fakeMailer(false))
-    const res = await inviteClient(admin, { email: 'druhy@example.cz', businessName: 'Úklid Druhý', industry: 'uklid', origin: 'web_client' })
+    const res = await inviteClient(admin, { email: 'druhy@example.cz', businessName: 'Nehty Druhý', industry: 'nehty', origin: 'web_client' })
     expect(res.status).toBe('invite_failed')
     expect(await rows(`SELECT 1 FROM ws.accounts WHERE id = $1`, [res.accountId])).toHaveLength(1)
 
@@ -203,7 +203,7 @@ describe('pozvat klienta', () => {
   })
 
   it('kdo už vlastní jiný účet, druhý vlastnit nemůže (23505), pozvánka zůstane nevyužitá', async () => {
-    const res = await inviteClient(admin, { email: 'user_a@example.cz', businessName: 'Druhý účet', industry: 'uklid', origin: 'web_client' })
+    const res = await inviteClient(admin, { email: 'user_a@example.cz', businessName: 'Druhý účet', industry: 'nehty', origin: 'web_client' })
     const { hashWsInviteCode } = await import('../invite')
     const hash = hashWsInviteCode(codeFromMail(sentMails[0].text))
     await expect(rows(`SELECT ws.redeem_account_invite($1, 'user_a', 'user_a@example.cz', NULL)`, [hash])).rejects.toMatchObject({ code: '23505' })
@@ -211,7 +211,7 @@ describe('pozvat klienta', () => {
   })
 
   it('akce ověří vstup (e-mail, obor)', async () => {
-    expect((await inviteClientAction({ email: 'neni-email', businessName: 'Firma', industry: 'uklid' })).ok).toBe(false)
+    expect((await inviteClientAction({ email: 'neni-email', businessName: 'Firma', industry: 'nehty' })).ok).toBe(false)
     expect((await inviteClientAction({ email: 'a@example.cz', businessName: 'Firma', industry: 'kosmonautika' })).ok).toBe(false)
     expect(calls).toEqual([])
   })
@@ -315,7 +315,7 @@ describe('novinky', () => {
   it('účet založený po odeslání novinku e-mailem nedostane', async () => {
     // Hodiny PGlite mezi transakcemi neběží spolehlivě — odeslání posuneme do minulosti.
     await db.query(`UPDATE ws.product_news SET emailed_at = now() - interval '1 hour' WHERE emailed_at IS NOT NULL`)
-    const res = await inviteClient(admin, { email: 'pozdni@example.cz', businessName: 'Pozdní Klient', industry: 'uklid', origin: 'web_client' })
+    const res = await inviteClient(admin, { email: 'pozdni@example.cz', businessName: 'Pozdní Klient', industry: 'nehty', origin: 'web_client' })
     await db.query(`INSERT INTO ws.members (account_id, clerk_user_id, role, email) VALUES ($1, 'user_pozdni', 'owner', 'pozdni@example.cz')`, [res.accountId])
     expect(await queueNewsForAccount({ accountId: res.accountId })).toBe(0)
   })

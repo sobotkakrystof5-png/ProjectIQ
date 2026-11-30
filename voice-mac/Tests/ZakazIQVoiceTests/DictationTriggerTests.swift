@@ -215,11 +215,21 @@ struct ShortcutTests {
     #expect(prefs.showBarWhenIdle)
     #expect(!prefs.sounds)
     #expect(prefs.historyDays == 90)
-    #expect(prefs.afterDictation == .showText)
+    #expect(prefs.afterDictation == .pasteAndShow)
+    #expect(prefs.afterDictation.pastes && prefs.afterDictation.showsCard)
+    #expect(prefs.afterDictation.cardHideAfter == 12)
     prefs.afterDictation = .paste
     #expect(prefs.afterDictation == .paste)
-    defaults.set("nesmysl", forKey: "afterDictation")
-    #expect(prefs.afterDictation == .showText)
+    #expect(!prefs.afterDictation.showsCard)
+    prefs.afterDictation = .showText
+    #expect(!prefs.afterDictation.pastes)
+    #expect(prefs.afterDictation.cardHideAfter == nil)
+    defaults.set("nesmysl", forKey: "afterDictationMode")
+    #expect(prefs.afterDictation == .pasteAndShow)
+    // Starý klíč s výchozím „jen ukázat" se už nečte.
+    defaults.removeObject(forKey: "afterDictationMode")
+    defaults.set("show_text", forKey: "afterDictation")
+    #expect(prefs.afterDictation == .pasteAndShow)
     prefs.shortcut = .rightOption
     prefs.showBarWhenIdle = false
     prefs.historyDays = 2

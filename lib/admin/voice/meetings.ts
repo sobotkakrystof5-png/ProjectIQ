@@ -15,6 +15,7 @@ import {
 import { suggestContacts } from '@/lib/admin/contacts'
 import type { MeetingCreateInput, MeetingTurnMeta, MeetingTurnOutcome } from './meeting-turn'
 import { parseStoredSummary, summaryText, type MeetingSummary } from './meeting-summary'
+import { parseShares, type MeetingShare } from './meeting-share'
 
 /**
  * ZakazIQ Voice — schůzky (R-151, migrace 139): databáze schůzek a promluv.
@@ -40,6 +41,11 @@ export interface MeetingListItem {
 export interface MeetingDetail extends MeetingListItem {
   endedAt: string | null
   contactId: string | null
+  /** E-mail a telefon z kontaktu (kořene sloučených), kam jde shrnutí. */
+  contactEmail: string | null
+  contactPhone: string | null
+  /** Kdy a komu shrnutí odešlo e-mailem (nejnovější první). */
+  shares: MeetingShare[]
   blocks: (TranscriptBlock & { label: string })[]
   transcript: string
   words: number
@@ -63,6 +69,8 @@ type MeetingRow = {
   app_name: string | null
   contact_id: string | null
   contact_name: string | null
+  contact_email: string | null
+  contact_phone: string | null
   summary: unknown
   summary_at: string | null
   cost_usd: string | number
@@ -84,9 +92,12 @@ const toListItem = (r: MeetingRow): MeetingListItem => ({
 // `q` neumí skládat kusy dotazů, proto hotový text a parametry ručně.
 const MEETING_SELECT = `
   SELECT m.id, m.title, m.started_at, m.ended_at, m.duration_ms, m.status, m.app_name, m.contact_id,
-         c.display_name AS contact_name, m.summary, m.summary_at, m.cost_usd,
+         c.display_name AS contact_name, cr.email AS contact_email, cr.phone AS contact_phone,
+         m.summary, m.summary_at, m.cost_usd,
          (SELECT count(*) FROM voice_meeting_turns t WHERE t.meeting_id = m.id AND t.status = 'ok') AS turns
-  FROM voice_meetings m LEFT JOIN contacts c ON c.id = m.contact_id`
+  FROM voice_meetings m
+  LEFT JOIN contacts c ON c.id = m.contact_id
+  LEFT JOIN contacts cr ON cr.id = coalesce(c.merged_into, c.id)`
 
 const meetingQuery = (where: string, params: unknown[]): AdminQuery => ({ text: `${MEETING_SELECT} ${where}`, params })
 
@@ -183,6 +194,9 @@ export async function loadMeeting(id: string, deviceId: string | null): Promise<
     ...toListItem(r),
     endedAt: iso(r.ended_at),
     contactId: r.contact_id,
+    contactEmail: r.contact_email?.trim() || null,
+    contactPhone: r.contact_phone?.trim() || null,
+    shares: parseShares(r.summary).reverse(),
     blocks: blocks.map((b) => ({ ...b, label: names[b.speaker] })),
     transcript: transcriptText(blocks, names),
     words: transcriptWords(blocks),
@@ -293,4 +307,21 @@ export async function setDeviceMeetingContact(
   `
   if (rows.length) return 'ok'
   return (await meetingOwnedBy(id, deviceId)) ? 'no-contact' : 'no-meeting'
+}
+
+/**
+ * Zapíše, že shrnutí odešlo klientovi (u shrnutí, `summary.shares`; čte se posledních 20).
+ * Bez migrace: shrnutí je jsonb a jeho čtení nezná cizí klíče. Nové shrnutí
+ * záznamy smaže, protože ukazují na starý text. Chyba zápisu e-mail nevrací:
+ * ten už odešel.
+ */
+export async function recordMeetingShare(id: string, share: MeetingShare): Promise<void> {
+  await adminDb`
+    UPDATE voice_meetings
+    SET summary = jsonb_set(
+      summary, '{shares}',
+      (coalesce(summary->'shares', '[]'::jsonb) || ${JSON.stringify(share)}::jsonb)
+    ), updated_at = now()
+    WHERE id = ${id} AND summary IS NOT NULL
+  `
 }

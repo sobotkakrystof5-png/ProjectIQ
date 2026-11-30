@@ -21,7 +21,7 @@ Jedna Next.js aplikace se třemi částmi:
 | **ZakazIQ Workspace** (SaaS pro firmy) | `/w/*`, `/api/ws/*`, `/api/public/v1/*` | Supabase Auth (R-154) | ve výstavbě |
 | **Landing page** | `/` a marketingové stránky v `app/(marketing)/` | žádné | ve výstavbě |
 
-Workspace je přehled podnikání pro malé firmy (kadeřnictví, zámečnictví, studnařství, likvidace azbestu…): poptávky z webu, kalendář, zákazníci a věrnostní karty, zakázky, faktury, příjmy, odhad daní. Jeden tarif **249 Kč měsíčně** přes Stripe, registrace přímo z landing page.
+Workspace je přehled podnikání pro obory péče o tělo (kadeřnictví, barber, kosmetika, nehty, řasy a obočí, masáže, tetování, fyzioterapie, chiropraxe; R-168, řemeslníky necílíme): poptávky z webu, kalendář, zákazníci a věrnostní karty, zakázky, faktury, příjmy, odhad daní. Jeden tarif **249 Kč měsíčně** přes Stripe, registrace přímo z landing page.
 
 ## Komunikace a průběh práce
 

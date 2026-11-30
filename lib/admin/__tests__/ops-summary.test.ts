@@ -205,11 +205,38 @@ describe('odeslání souhrnu', () => {
     vi.stubEnv('ADMIN_EMAIL', '')
     expect(await sendDailyOpsSummary(mailer)).toEqual({ sent: false, problems: 0 })
     vi.stubEnv('ADMIN_EMAIL', 'admin@example.cz')
-    const res = await sendDailyOpsSummary(mailer)
+    await exec(`DELETE FROM cron_runs WHERE name = 'ops-summary'`)
+    const res = await sendDailyOpsSummary(mailer, new Date('2030-01-16T10:00:00Z'))
     expect(res.sent).toBe(true)
     expect(mails).toHaveLength(1)
     expect(mails[0].to).toBe('admin@example.cz')
     expect(mails[0].subject).toMatch(/^Provoz ZakazIQ /)
+    vi.unstubAllEnvs()
+  })
+
+  it('pošle nejvýš jednou za den a ne před 7:00 pražského času', async () => {
+    const mails: string[] = []
+    const mailer = async (m: { subject: string }) => (mails.push(m.subject), true)
+    vi.stubEnv('ADMIN_EMAIL', 'admin@example.cz')
+    await exec(`DELETE FROM cron_runs WHERE name = 'ops-summary'`)
+    // noc (00:10 Praha = 23:10 UTC předchozího dne): nic
+    expect((await sendDailyOpsSummary(mailer, new Date('2030-01-14T23:10:00Z'))).sent).toBe(false)
+    expect(mails).toHaveLength(0)
+    // ráno projde jednou, další volání po 15 minutách ne
+    expect((await sendDailyOpsSummary(mailer, new Date('2030-01-15T07:00:00Z'))).sent).toBe(true)
+    for (let i = 1; i <= 4; i++) {
+      expect((await sendDailyOpsSummary(mailer, new Date(Date.parse('2030-01-15T07:00:00Z') + i * 15 * 60_000))).sent).toBe(false)
+    }
+    expect(mails).toHaveLength(1)
+    vi.unstubAllEnvs()
+  })
+
+  it('neúspěšné odeslání uvolní zábor a další běh to zkusí znovu', async () => {
+    vi.stubEnv('ADMIN_EMAIL', 'admin@example.cz')
+    await exec(`DELETE FROM cron_runs WHERE name = 'ops-summary'`)
+    const now = new Date('2030-01-15T08:00:00Z')
+    expect((await sendDailyOpsSummary(async () => false, now)).sent).toBe(false)
+    expect((await sendDailyOpsSummary(async () => true, now)).sent).toBe(true)
     vi.unstubAllEnvs()
   })
 })

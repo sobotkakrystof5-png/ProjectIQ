@@ -153,9 +153,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     switch meeting.phase {
     case .idle: meetingItem?.title = "Začít schůzku"
     case .recording: meetingItem?.title = "Ukončit schůzku (\(BarLayout.elapsedText(meeting.elapsed)))"
-    case .finishing: meetingItem?.title = "Dokončuji přepis schůzky…"
+    // Přepis předchozí schůzky se dokončuje na pozadí, nová jde začít hned.
+    case .finishing: meetingItem?.title = "Začít schůzku (předchozí se dokončuje)"
     }
-    meetingItem?.isEnabled = meeting.phase != .finishing
+    meetingItem?.isEnabled = true
     let waiting = dictation.queueCount
     queueLine?.isHidden = waiting == 0
     queueLine?.title = "Ve frontě: \(waiting) \(Self.dictationWord(waiting))"
@@ -164,7 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   @objc private func toggleDictation() { dictation.toggleFromMenu() }
   @objc private func copyLast() { dictation.copyLastDictation() }
   @objc private func toggleMeeting() {
-    meeting.phase == .idle ? meeting.start() : meeting.stop()
+    meeting.phase == .recording ? meeting.stop() : meeting.start()
   }
 
   /// Schůzka ↔ záložka Schůzky v okně a otevření přepisu po konci.

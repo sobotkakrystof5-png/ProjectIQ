@@ -51,13 +51,13 @@ Tohle je nejdůležitější část zadání a platí pro každé rozhodnutí n�
 
 **Cena:** 249 Kč měsíčně, konečná cena bez DPH navíc (R-018). Prvních 14 dní zdarma, karta se zadává při registraci (R-038, nahradilo R-019). V ceně 1 byznys a neomezeně pracovníků, všechny funkce (R-026).
 
-**Obory** (pás oborů, šablony): Kadeřnictví, Kosmetika, Zámečnictví, Studnařství, Likvidace azbestu, Autoservis, Úklid, Stavba a řemesla.
+**Obory** (pás oborů, šablony; R-168, řemesla od 2026-11-30 necílíme): Kadeřnictví, Barber, Kosmetika, Nehty, Řasy a obočí, Masáže, Tetování a piercing, Fyzioterapie, Chiropraxe.
 
 > **Do spuštění Workspace na Supabase (R-134, D-KV2):** přepínač `SIGNUP_OPEN = false` v `components/marketing/content.ts`. Všechna tlačítka „Vyzkoušet 14 dní zdarma" se jmenují „Chci to vyzkoušet" a vedou na `/#vyzkouset` (kontaktní formulář s předvyplněnou zprávou), „Přihlásit" vede do `/klient/prihlaseni`, vedlejší „Napište nám" v úvodu se neukazuje a nadpis patičky je „Přístup vám nastavím osobně.". Níže popsaný stav platí po přepnutí na `true`.
 
 **Cíl stránky:** registrace (`/w/registrace`). Jedna hlavní akce na celé stránce: „Vyzkoušet 14 dní zdarma“. Vedlejší cesta je kontakt na podporu, pro lidi, kteří se chtějí nejdřív zeptat. Podmínky u CTA vždy jasně uvádějí kartu při registraci, první platbu po 14 dnech, cenu 249 Kč měsíčně a možnost kdykoli zrušit.
 
-**Tón:** přímý, v první osobě zakladatele („Web vám postavím a rovnou napojím.“), bez superlativů, oslovení „vy“. Čtenář je kadeřnice nebo zámečník s telefonem v ruce, žádný IT člověk. Pravidla a slovník: skill `zakaziq-ux-texty-cs` (v textech „funkce“, ne „modul“; „skupina“, ne „segment“; „účet“, ne „workspace“). Žádné technické termíny mimo sekci Napojení, kde smí padnout „kód“.
+**Tón:** přímý, v první osobě zakladatele („Web vám postavím a rovnou napojím.“), bez superlativů, oslovení „vy“. Čtenář je kadeřnice, masérka nebo fyzioterapeut s telefonem v ruce, žádný IT člověk. Pravidla a slovník: skill `zakaziq-ux-texty-cs` (v textech „funkce“, ne „modul“; „skupina“, ne „segment“; „účet“, ne „workspace“). Žádné technické termíny mimo sekci Napojení, kde smí padnout „kód“.
 
 **Co nemáme a nevymýšlíme:** počty klientů, recenze, citace, loga zákazníků, procenta úspor, reference. Sekce „Kdo za tím stojí“ se nedělá (R-023). Pilotní klient zatím není, takže sociální důkaz na stránce nebude. Až bude, přidá se jako samostatný krok.
 
@@ -171,7 +171,7 @@ Texty níže jsou návrh (prošly `zakaziq-ux-texty-cs` a `humanize-text-cs`). S
 
 ### 4.2 Pás oborů
 
-Úzký světlý pás těsně pod přetékající ukázkou. Nekonečně běžící řada oborů se znakem 2×2 jako odrážkou: Kadeřnictví · Kosmetika · Zámečnictví · Studnařství · Likvidace azbestu · Autoservis · Úklid · Stavba a řemesla. CSS `zq-marquee`, při hoveru se zastaví, při `prefers-reduced-motion` stojí a zalomí se do řádků. Pro čtečky jeden seznam (`aria-label="Obory"`), duplikát smyčky `aria-hidden`.
+Úzký světlý pás těsně pod přetékající ukázkou. Nekonečně běžící řada oborů se znakem 2×2 jako odrážkou: Kadeřnictví · Barber · Kosmetika · Nehty · Řasy a obočí · Masáže · Tetování a piercing · Fyzioterapie · Chiropraxe. CSS `zq-marquee`, při hoveru se zastaví, při `prefers-reduced-motion` stojí a zalomí se do řádků. Pro čtečky jeden seznam (`aria-label="Obory"`), duplikát smyčky `aria-hidden`.
 
 ### 4.3 01 Proč to řešit (`#proc`), nová sekce (R-031, přepracováno 2026-10-17)
 
@@ -398,7 +398,7 @@ Kadeřnice, která landing otevře v telefonu, má za pět vteřin vědět, co s
 
 Provedení v S05 skilly `seo` + `seo-quality-principles`, klíčová slova případně `seo-collabim-keyword-loop` (R-022). Tady jen co se má stát:
 
-- **Klíčová slova:** ověřit, nic nepředjímat. Kandidáti k ověření: rezervační systém pro kadeřnictví, objednávkový systém pro řemeslníky, správa poptávek, věrnostní karta pro salon, evidence zákazníků pro malou firmu. Rozhodnout, jestli `/cenik` jako samostatná stránka (§ 3).
+- **Klíčová slova:** ověřit, nic nepředjímat. Kandidáti k ověření: rezervační systém pro kadeřnictví, rezervační systém pro masáže, objednávkový systém pro nehtové studio, správa poptávek, věrnostní karta pro salon, evidence zákazníků pro malou firmu. Rozhodnout, jestli `/cenik` jako samostatná stránka (§ 3).
 - **Metadata:** `title`, `description`, `canonical` na `https://zakaziq.cz/`, `lang="cs"`, `metadataBase`. Právní stránky: vlastní title, do vyplnění textů zvážit `noindex`.
 - **Open Graph a Twitter:** OG obrázek podle § 6, `og:locale` `cs_CZ`.
 - **Strukturovaná data (JSON-LD, s nonce):** `SoftwareApplication` (`applicationCategory: BusinessApplication`, `offers` 249 CZK měsíčně), `Organization` (jméno, URL, logo, e-mail podpory, až bude), `FAQPage` z § 4.9. Žádné `aggregateRating` ani recenze, nemáme je.

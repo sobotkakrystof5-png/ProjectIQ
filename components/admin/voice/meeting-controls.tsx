@@ -171,7 +171,7 @@ export function MeetingActions({ id, title }: { id: string; title: string | null
               const res = await deleteVoiceMeeting(id)
               if (!res.ok) return void toast.error(res.error)
               toast.success('Schůzka smazaná')
-              router.push('/dashboard/voice?tab=schuzky')
+              router.push('/dashboard/schuzky')
               router.refresh()
             })
           }

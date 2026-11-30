@@ -350,8 +350,9 @@ final class DictationController: ObservableObject {
     switch outcome {
     case .success(let response):
       try? FileManager.default.removeItem(at: take.url)
+      let mode = prefs.afterDictation
       let message: BarMessage?
-      if prefs.afterDictation == .showText {
+      if !mode.pastes {
         // Nic se nevkládá: přepis se ukáže v kartě a zkopíruje se jedním tlačítkem.
         if !response.hasText {
           message = BarMessage(VoiceMessages.nothingHeard)
@@ -362,7 +363,15 @@ final class DictationController: ObservableObject {
           message = nil
         }
       } else {
+        // Text se vloží sám; karta s tlačítkem Zkopírovat zůstane po ruce (a pro případ,
+        // že se vložení nepovedlo, text je i ve schránce, viz `pasteResult`).
         message = pasteResult(response, ctx: ctx)
+        if mode.showsCard, response.hasText, !abandoned {
+          transcript.show(
+            .init(id: ctx.id, text: response.text, words: response.words, appName: ctx.app?.name),
+            hideAfter: mode.cardHideAfter
+          )
+        }
       }
       let totalMs = Int(((ProcessInfo.processInfo.systemUptime - released) * 1000).rounded())
       record(HistoryEntry(

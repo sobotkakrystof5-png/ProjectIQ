@@ -19,6 +19,7 @@ final class MeetingUploader {
   private let api: () -> VoiceAPI?
   private var items: [Item] = []
   private var running = 0
+  private var runningByMeeting: [UUID: Int] = [:]
   private var created: Set<UUID> = []
   private var wakeTask: Task<Void, Never>?
   /// Promluvy, které server odmítl natrvalo (vadný soubor, schůzka neexistuje).
@@ -30,6 +31,11 @@ final class MeetingUploader {
   }
 
   var pendingCount: Int { items.count + running }
+
+  /// Kolik promluv jedné schůzky ještě neodešlo (nová schůzka nezdržuje dokončení staré).
+  func pendingCount(for meetingId: UUID) -> Int {
+    items.filter { $0.meetingId == meetingId }.count + (runningByMeeting[meetingId] ?? 0)
+  }
 
   func markCreated(_ id: UUID) {
     created.insert(id)
@@ -44,13 +50,13 @@ final class MeetingUploader {
   }
 
   /// Počká, až fronta odejde, nejdéle `timeout`. `true` = všechno odešlo.
-  func drain(timeout: TimeInterval) async -> Bool {
+  func drain(meetingId: UUID, timeout: TimeInterval) async -> Bool {
     let deadline = Date().addingTimeInterval(timeout)
-    while pendingCount > 0, Date() < deadline {
+    while pendingCount(for: meetingId) > 0, Date() < deadline {
       pump()
       try? await Task.sleep(for: .milliseconds(300))
     }
-    return pendingCount == 0
+    return pendingCount(for: meetingId) == 0
   }
 
   private func pump() {
@@ -59,6 +65,7 @@ final class MeetingUploader {
           let index = items.firstIndex(where: { created.contains($0.meetingId) && $0.nextAttempt <= now }) {
       let item = items.remove(at: index)
       running += 1
+      runningByMeeting[item.meetingId, default: 0] += 1
       Task { await self.send(item) }
     }
     scheduleWake()
@@ -78,6 +85,8 @@ final class MeetingUploader {
   private func send(_ item: Item) async {
     defer {
       running -= 1
+      runningByMeeting[item.meetingId, default: 1] -= 1
+      if runningByMeeting[item.meetingId] ?? 0 <= 0 { runningByMeeting[item.meetingId] = nil }
       onChange?()
       pump()
     }

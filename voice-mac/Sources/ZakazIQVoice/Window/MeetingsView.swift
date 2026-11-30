@@ -39,14 +39,17 @@ struct MeetingsView: View {
           Spacer()
           Button("Ukončit schůzku") { model.stopMeeting?() }.buttonStyle(HubPrimaryButton())
         }
-      } else if model.finishing {
-        HStack(spacing: 12) {
-          ProgressView().controlSize(.small)
-          Text("Dokončuji přepis…").font(DilkyFont.sans(14, weight: 500))
-        }
       } else {
         VStack(alignment: .leading, spacing: 10) {
           Button("Začít schůzku") { model.startMeeting?() }.buttonStyle(HubPrimaryButton())
+          if model.finishing {
+            HStack(spacing: 8) {
+              ProgressView().controlSize(.small)
+              Text("Přepis předchozí schůzky se ještě dokončuje, novou ale můžete začít hned.")
+                .font(DilkyFont.sans(12, weight: 500))
+                .foregroundStyle(Dilky.quiet)
+            }
+          }
           Text("Ukončíte ji tlačítkem na liště dole nebo tady. Doporučujeme sluchátka, bez nich mikrofon slyší klienta i z reproduktorů. Klientovi řekněte, že si schůzku nahráváte.")
             .font(DilkyFont.sans(12))
             .foregroundStyle(Dilky.quiet)

@@ -77,7 +77,7 @@ struct CallDetectorTests {
   func dismissUntilEnd() {
     var d = CallDetector()
     #expect(run(&d, [zoom], from: 0, to: 4) == [.offerStart(zoom)])
-    d.dismissOffer()
+    d.dismissOffer(now: t0.addingTimeInterval(4))
     #expect(run(&d, [zoom], from: 6, to: 60) == [])
     // Krátký výpadek je pořád tentýž hovor.
     #expect(run(&d, [], from: 62, to: 68) == [])
@@ -110,7 +110,7 @@ struct CallDetectorTests {
     _ = d.update(active: [zoom], now: t0, canOffer: true)
     _ = d.update(active: [zoom, meet], now: t0.addingTimeInterval(2), canOffer: true)
     #expect(d.update(active: [zoom, meet], now: t0.addingTimeInterval(4), canOffer: true) == [.offerStart(zoom)])
-    d.dismissOffer()
+    d.dismissOffer(now: t0.addingTimeInterval(4))
     #expect(d.update(active: [zoom, meet], now: t0.addingTimeInterval(6), canOffer: true) == [.offerStart(meet)])
   }
 
@@ -131,7 +131,7 @@ struct CallDetectorTests {
     #expect(run(&d, [], from: 602, to: 614, canOffer: false) == [])
     #expect(d.update(active: [], now: t0.addingTimeInterval(618), canOffer: false) == [.offerEnd(meet)])
     #expect(run(&d, [], from: 620, to: 700, canOffer: false) == [])
-    #expect(d.recordingStopped() == [.withdraw])
+    #expect(d.recordingStopped(now: t0.addingTimeInterval(700)) == [.withdraw])
   }
 
   @Test("hovor se vrátí: otázka na konec zmizí a hlídá se znovu")
@@ -175,9 +175,29 @@ struct CallDetectorTests {
     var d = CallDetector()
     _ = d.recordingStarted(call: zoom, now: t0)
     _ = run(&d, [zoom], from: 0, to: 20, canOffer: false)
-    _ = d.recordingStopped()
+    _ = d.recordingStopped(now: t0.addingTimeInterval(20))
     #expect(run(&d, [zoom], from: 22, to: 40) == [])
     #expect(run(&d, [], from: 42, to: 60) == [])
     #expect(run(&d, [meet], from: 62, to: 66) == [.offerStart(meet)])
+  }
+
+  @Test("„Teď ne\" u hovoru, který mikrofon nepouští, se po 10 minutách nabídne znovu")
+  func reofferAfterDismiss() {
+    var d = CallDetector()
+    #expect(run(&d, [meet], from: 0, to: 4) == [.offerStart(meet)])
+    d.dismissOffer(now: t0.addingTimeInterval(4))
+    #expect(run(&d, [meet], from: 6, to: 590) == [])
+    #expect(run(&d, [meet], from: 592, to: 612) == [.offerStart(meet)])
+  }
+
+  @Test("po konci nahrávání uprostřed hovoru se hovor po 3 minutách nabídne znovu")
+  func reofferAfterRecording() {
+    var d = CallDetector()
+    _ = d.update(active: [meet], now: t0, canOffer: false)
+    _ = d.recordingStarted(call: meet, now: t0)
+    _ = run(&d, [meet], from: 2, to: 100, canOffer: false)
+    _ = d.recordingStopped(now: t0.addingTimeInterval(100))
+    #expect(run(&d, [meet], from: 102, to: 270) == [])
+    #expect(run(&d, [meet], from: 272, to: 292) == [.offerStart(meet)])
   }
 }

@@ -197,7 +197,7 @@ Přidáváš novou env proměnnou → zapiš ji do `.env.example` **i** do tabul
 
 ## B1. Produkt v jednom odstavci
 
-ZakazIQ Workspace je SaaS pro malé firmy, které dostávají poptávky (kadeřnictví, kosmetika, zámečnictví, studnařství, likvidace azbestu, autoservis, úklid, stavba). Poptávka z webu klienta se sama objeví v kalendáři, potvrdí se jedním klikem, zákazník dostane e-mail, po návštěvě razítko na věrnostní kartu. K tomu zákazníci a segmenty, zakázky s vlastními stavy a kolonkami, faktury, příjmy, odhad daní a měsíční přehled. Jeden tarif 249 Kč měsíčně. Kryštof klientům staví weby (v Claude Code) a napojuje je na Workspace.
+ZakazIQ Workspace je SaaS pro obory péče o tělo, které pracují na objednávku v časových blocích a mají vracející se zákazníky (kadeřnictví, barber, kosmetika, nehty, řasy a obočí, masáže, tetování a piercing, fyzioterapie, chiropraxe; R-168). Řemeslníky od 2026-11-30 necílíme, šablony oborů jsou v `lib/ws/templates/pece.ts`. Poptávka z webu klienta se sama objeví v kalendáři, potvrdí se jedním klikem, zákazník dostane e-mail, po návštěvě razítko na věrnostní kartu. K tomu zákazníci a segmenty, zakázky s vlastními stavy a kolonkami, faktury, příjmy, odhad daní a měsíční přehled. Jeden tarif 249 Kč měsíčně. Kryštof klientům staví weby (v Claude Code) a napojuje je na Workspace.
 
 ## B2. Tech stack
 

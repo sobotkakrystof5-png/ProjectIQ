@@ -1805,12 +1805,21 @@ Tady jen to, co je v kódu.
   (`Preferences.systemAudioCheck`). Přepis skládá `buildTranscript`
   (`lib/admin/voice/meeting-transcript.ts`): promluvy podle času, téhož mluvčího s mezerou do 30 s v jednom odstavci,
   **ozvěna** (promluva z mikrofonu, která se z ≥ 50 % kryje s druhou stranou a má ≥ 60 % stejných slov) se vynechá.
-  Admin: `/dashboard/voice?tab=schuzky&schuzka=<id>` (seznam, shrnutí, přepis, přiřazení ke kontaktu, přejmenování,
+  Admin: `/dashboard/schuzky?schuzka=<id>` (menu Práce › Schůzky, R-167; stará `/dashboard/voice?tab=schuzky` přesměruje) (seznam, shrnutí, přepis, přiřazení ke kontaktu, přejmenování,
   smazání; akce v `app/voice-actions.ts`). Na Macu záložka Schůzky v okně, položka Začít/Ukončit schůzku v menu,
   lišta ve stavu `meeting`; během schůzky se nediktuje. Text natrvalo do smazání; DECISIONS #058. Testy
   `lib/admin/voice/__tests__/meeting-{transcript,turn}.test.ts`, `app/api/public/voice/meetings/__tests__/meetings.test.ts`,
   `voice-mac/Tests/…/MeetingTests.swift`; ladicí `ZAKAZIQ_VOICE_MEETING_TEST=/složka` (jen debug) nahraje schůzku
   bez serveru do souborů.
+- **Shrnutí schůzky klientovi (R-167):** karta „Poslat klientovi" u schůzky se shrnutím. Text skládá
+  `shareMessage` (`lib/admin/voice/meeting-share.ts`, čisté funkce) jen ze shrnutí bez `internalNotes`; e-mail dostane
+  podpis a větu o příloze až při odeslání (`emailText`, `emailHtml`), WhatsApp krátký podpis (`whatsappText`).
+  PDF a e-mail mají vzhled a patičku ZakazIQ („Vytvořeno v ZakazIQ"), nikde nezmiňují nahrávání ani přepis (hlídá test).
+  Odeslání `POST /api/voice/meetings/[id]/send` (session + shodný `Origin`, Zod, 10 za 10 min na IP, idempotence podle
+  obsahu) → `sendMeetingSummary` (`meeting-send.ts`): PDF `lib/invoice-pdf/meeting.ts`, `sendVizeonMail` z krystof@vizeon.cz,
+  záznam `recordMeetingShare` do `voice_meetings.summary.shares` (bez migrace; nové shrnutí ho smaže) a e-mail do kontaktu
+  bez e-mailu (`absorbIntoContact`). Stažení PDF `POST /api/voice/meetings/[id]/pdf`. Obě cesty mají Chromium v
+  `next.config.mjs`. E-mail a telefon klienta bere `loadMeeting` z kořene sloučeného kontaktu (`contactEmail`, `contactPhone`).
 - **Nabídka nahrát hovor (R-152, jen Mac):** `CallWatcher` (`voice-mac/…/Meeting/CallWatcher.swift`) každé 2 s
   zjistí přes `MicUsage` (Core Audio, seznam procesů s otevřeným vstupem, bez oprávnění), které aplikace na hovory
   nebo prohlížeče drží mikrofon; pomocné procesy převede na hlavní aplikaci (`com.google.Chrome.helper` → Chrome,

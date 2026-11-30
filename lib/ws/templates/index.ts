@@ -1,30 +1,35 @@
-import { autoservis } from './autoservis'
-import { azbest } from './azbest'
-import { kadernictviKosmetika } from './kadernictvi-kosmetika'
-import { stavba } from './stavba'
-import { studnarstvi } from './studnarstvi'
+import { barber, chiropraxe, fyzioterapie, kadernictvi, kosmetika, masaze, nehty, rasyOboci, tetovani } from './pece'
 import type { IndustryKey, IndustryTemplate } from './types'
-import { uklid } from './uklid'
 import { vlastni } from './vlastni'
-import { zamecnictvi } from './zamecnictvi'
 
 export * from './types'
 export { templateSeedQueries } from './seed'
 
-/** Pořadí = pořadí v průvodci Nový byznys, „Jiný obor“ vždy poslední. */
+/** Pořadí = pořadí v průvodci Nový byznys, „Jiný obor“ vždy poslední (R-168). */
 export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
-  kadernictviKosmetika,
-  zamecnictvi,
-  studnarstvi,
-  azbest,
-  autoservis,
-  uklid,
-  stavba,
+  kadernictvi,
+  barber,
+  kosmetika,
+  nehty,
+  rasyOboci,
+  masaze,
+  tetovani,
+  fyzioterapie,
+  chiropraxe,
   vlastni,
 ]
 
+/**
+ * Obory z doby před R-168. Byznys si klíč v `ws.businesses.industry` nechává
+ * (sloupec nemá CHECK), jen se mu ukáže nový název. Řemesla spadnou na Jiný obor.
+ */
+const LEGACY_KEYS: Readonly<Record<string, IndustryKey>> = {
+  'kadernictvi-kosmetika': 'kadernictvi',
+}
+
 export function getIndustryTemplate(key: string): IndustryTemplate {
-  return INDUSTRY_TEMPLATES.find((t) => t.key === key) ?? vlastni
+  const k = LEGACY_KEYS[key] ?? key
+  return INDUSTRY_TEMPLATES.find((t) => t.key === k) ?? vlastni
 }
 
 export const isIndustryKey = (key: string): key is IndustryKey => INDUSTRY_TEMPLATES.some((t) => t.key === key)

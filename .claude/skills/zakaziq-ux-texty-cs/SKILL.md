@@ -5,7 +5,7 @@ description: Pravidla pro všechny české texty ZakazIQ — tlačítka, popisky
 
 # Texty ZakazIQ
 
-Čtenář je kadeřnice mezi dvěma zákaznicemi nebo zámečník v autě. Má telefon v jedné ruce a
+Čtenář je kadeřnice mezi dvěma zákaznicemi nebo masérka mezi dvěma klienty. Má telefon v jedné ruce a
 pět vteřin. Každý text musí být pochopitelný napoprvé a říct, co se stalo nebo co udělat.
 
 ## Pravidla
