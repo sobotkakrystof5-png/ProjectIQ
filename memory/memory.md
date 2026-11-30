@@ -2683,8 +2683,9 @@ se Zkopírovat; schůzku jde začít kdykoli, i během dokončování předchoz�
   nejdřív zkontroluje, jestli se shrnutí na serveru neuložilo, pak zkusí znovu, dřívější shrnutí nechá vidět
   a výsledek nepřipíše jiné schůzce, než o kterou se žádalo (`MeetingsModel.swift`).
 - **chore** Ověřeno: `swift test` 143 prošlo (nové testy opakované nabídky a voleb po diktátu), release bez varování,
-  `tsc` čisté, testy Voice na serveru. **Naostro neověřeno** (aplikace se nenainstalovala, shrnutí se skutečným modelem
-  nespustilo). Produkční DB agent číst nesměl, příčina selhání shrnutí tak není potvrzená z dat, jen z kódu.
+  `tsc` čisté, testy Voice na serveru. Aplikace nainstalovaná 2026-11-30; **vložení diktátu do chatu naostro ověřil Kryštof**, shrnutí se skutečným
+  modelem ověřené na vymyšleném přepisu (6,7 s, 0,02 USD). Opakovaná nabídka schůzky a start během dokončování naostro
+  neověřené. Produkční DB agent číst nesměl, příčina selhání shrnutí tak není potvrzená z dat, jen z kódu.
 - **decision** **R-166**: po diktátu se text vkládá vždy, karta ke zkopírování je navíc (Kryštof 2026-11-30); upřesňuje
   R-150 a mění výchozí z 2026-11-27.
 
