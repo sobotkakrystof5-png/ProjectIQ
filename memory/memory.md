@@ -2109,8 +2109,8 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
 
 ## 3. Otevřené problémy
 
-- [ ] **KP21 shrnutí po schůzce (R-162) — migrace 152, nasazení a průchod:** v kódu na `klient/treti-vlna` 2026-11-30, migrace
-  152 neaplikovaná nikde. Po nasazení projít: schůzka ve Voice s kontaktem, který má zakázku v prostoru → Připravit shrnutí
+- [ ] **KP21 shrnutí po schůzce (R-162) — migrace 152, nasazení a průchod:** na produkci od 2026-11-30 (`35cdbdf`, migrace 152
+  aplikovaná). Projít: schůzka ve Voice s kontaktem, který má zakázku v prostoru → Připravit shrnutí
   pro klienta (skutečný model, zkontrolovat citace a vyřazené body) → úprava → Poslat na vlastní e-mail člena → Zpět během
   15 s → znovu Poslat → zpráva v chatu u klienta, e-mail z krystof@vizeon.cz, zaškrtnutá položka v Procesu čeká na „Ano, chci";
   konzultace bez nahrávky → Napsat ručně; karta na Dnes; 390 a 1280 px. **Model ani Resend nikdo nezkusil naživo** · od 2026-11-30
@@ -2666,7 +2666,7 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
   klientovi** s 15 s na „Zpět": zpráva v chatu zakázky, e-mail členům z krystof@vizeon.cz a zaškrtnuté „co udělám já" jako
   položky Procesu (klient potvrdí „Ano, chci"). Karta u schůzky ve Voice, „Shrnutí schůzek" v záložce Proces, karta na Dnes,
   dohnání odeslání minutovým cronem, retence 3 roky. Soubory: `lib/admin/client-summary/{model,check,email,draft-ai,store}.ts`,
-  `app/client-summary-actions.ts`, `components/admin/client-summary/`, migrace 152 (aplikována: ne).
+  `app/client-summary-actions.ts`, `components/admin/client-summary/`, migrace 152 (aplikována: produkce 2026-11-30 přes Neon MCP v jedné transakci na souhlas Kryštofa, zapsaná v `public.schema_migrations` s otiskem souboru; ověřeno 27 sloupců, 5 indexů, `admin_app` smí, `portal_app` ne, 0 řádků; testovací Neon ne). Na produkci push `37f1dbf..35cdbdf`, nasazení `dpl_Agc3…` Ready (`fra1`); veřejně `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard*` 307, oba crony bez klíče 401, 30 min bez běhových chyb.
 - **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/kp21-shrnuti.test.ts` (19, PGlite, migrace 152 dvakrát), celá sada
   2460 prošlo / 0 selhalo, `npm run build`, vzhled editoru na dočasné stránce na 390 a 1280 px (bez přetečení, plochy ≥ 44 px),
   smazaná. Model naostro nevolaný. Bezpečnostní review bez nálezu (AUDIT-LOG, DECISIONS #068).
