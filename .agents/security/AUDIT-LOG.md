@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-11-30 — review
+Spouštěč: nová funkce (shrnutí schůzky klientovi, R-167)
+Rozsah: `app/api/voice/meetings/[id]/{send,pdf}`, `lib/admin/voice/{meeting-share,meeting-send}.ts`, `lib/invoice-pdf/meeting.ts`, `components/admin/voice/meeting-share.tsx`
+Výsledek: 0 chyb
+Nálezy: žádné. Obě routy: admin session (proxy `/api` nehlídá), shodný `Origin`, UUID; odeslání Zod (adresa, předmět do 200, text do 8 000), 10 za 10 min na IP, hlavičky e-mailu hlídá `sendVizeonMail` (konce řádků v předmětu a adrese). Text z AI shrnutí do HTML e-mailu i PDF jen přes `escapeHtml` (test se `<script>` a `<img onerror>`), PDF v Chromiu bez sítě a JS. Klientovi nikdy nejde přepis ani `internalNotes` (test). Odkaz WhatsApp skládá `whatsappHref` s `encodeURIComponent`.
+Opraveno: —
+Zůstává: text e-mailu napsal model z přepisu hovoru s cizím člověkem; před odesláním ho vždy vidí a může upravit Kryštof (nic neodchází samo, R-111).
 ## 2026-11-30 — review: klientský prostor KP21, shrnutí po schůzce (R-162, D-K26)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: migrace 152 (`public.meeting_summaries`, `purge_meeting_summaries`), akce `app/client-summary-actions.ts`, `lib/admin/client-summary/` (model, kontrola citací, e-mail, návrh od AI, databáze a odeslání), karty ve Voice, v záložce Proces a na Dnes, napojení na crony `meeting-reminders` (dohnání odeslání) a `client-retention` (3 roky).

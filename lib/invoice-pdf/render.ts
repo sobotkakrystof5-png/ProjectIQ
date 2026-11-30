@@ -233,12 +233,12 @@ async function renderPdfNow(html: string): Promise<Buffer> {
 // z `:root`, `var(--quiet)` by tam zůstala prázdná.
 export const ZAKAZIQ_FOOTER = 'Vystaveno v systému ZakazIQ · zakaziq.cz'
 
-const FOOTER_MARK =
+export const FOOTER_MARK =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' viewBox='0 0 9 9'%3E" +
   "%3Cg fill='%2323478b'%3E%3Crect width='4' height='4' rx='1'/%3E%3Crect x='5' width='4' height='4' rx='1'/%3E" +
   "%3Crect y='5' width='4' height='4' rx='1'/%3E%3Crect x='5' y='5' width='4' height='4' rx='1'/%3E%3C/g%3E%3C/svg%3E"
 
-const PAGE_BOX = 'font-family:InvoiceSans,sans-serif;font-size:8.5px;color:rgb(74 88 120);vertical-align:top;padding-top:6mm'
+export const PAGE_BOX = 'font-family:InvoiceSans,sans-serif;font-size:8.5px;color:rgb(74 88 120);vertical-align:top;padding-top:6mm'
 
 // `body[data-app="ws"]`, ne jen `body`: tokeny Workspace nastavují font-family
 // na `[data-app="ws"]`, což je sám `<body>` — a `var(--font-instrument-sans)`

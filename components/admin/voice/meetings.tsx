@@ -4,15 +4,17 @@ import { Card, CardHead } from '@/components/admin/card'
 import { EmptyState } from '@/components/ws/brand'
 import type { MeetingDetail, MeetingListItem } from '@/lib/admin/voice/meetings'
 import { formatOffset } from '@/lib/admin/voice/meeting-transcript'
+import { shareMessage, shareSubject } from '@/lib/admin/voice/meeting-share'
 import { formatDateTime } from '@/lib/utils'
 import { MeetingActions, MeetingContact, MeetingCopyButton, MeetingSummarizeButton } from './meeting-controls'
+import { MeetingShareCard } from './meeting-share'
 
 /**
  * ZakazIQ Voice — schůzky (R-151): seznam a detail v adminu. Text přepisu
  * a shrnutí se vykresluje jen jako text (React escapuje), nikdy jako HTML.
  */
 
-export const MEETINGS_PATH = '/dashboard/voice?tab=schuzky'
+export const MEETINGS_PATH = '/dashboard/schuzky'
 
 export function durationText(ms: number | null): string {
   if (ms === null) return 'probíhá'
@@ -26,7 +28,7 @@ export function VoiceMeetingsList({ meetings, activeId }: { meetings: MeetingLis
     return (
       <EmptyState
         title="Zatím žádná schůzka"
-        description="Na Macu v liště ZakazIQ Voice zvolte Začít schůzku. Nahraje se váš mikrofon i zvuk hovoru a přepis se objeví tady."
+        description="Na Macu v liště ZakazIQ Voice zvolte Začít schůzku. Nahraje se váš mikrofon i zvuk hovoru, přepis se objeví tady a zůstane, dokud ho nesmažete."
       />
     )
   }
@@ -36,7 +38,7 @@ export function VoiceMeetingsList({ meetings, activeId }: { meetings: MeetingLis
         {meetings.map((m) => (
           <li key={m.id}>
             <Link
-              href={`${MEETINGS_PATH}&schuzka=${m.id}`}
+              href={`${MEETINGS_PATH}?schuzka=${m.id}`}
               aria-current={m.id === activeId ? 'page' : undefined}
               className={`flex min-h-14 flex-col gap-0.5 px-4 py-3 hover:bg-navy-50 ${m.id === activeId ? 'bg-navy-50' : ''}`}
             >
@@ -107,6 +109,25 @@ export function VoiceMeetingDetail({ meeting, aiReady }: { meeting: MeetingDetai
           </p>
         )}
       </Card>
+
+      {s && (
+        <Card>
+          <CardHead
+            title="Poslat e-mailem nebo přes WhatsApp"
+            hint={meeting.shares.length ? `Naposledy odesláno ${formatDateTime(meeting.shares[0].at)}` : undefined}
+          />
+          <MeetingShareCard
+            key={`${meeting.id}-${meeting.summaryAt ?? ''}-${meeting.contactEmail ?? ''}`}
+            meetingId={meeting.id}
+            contactName={meeting.contactName}
+            defaultTo={meeting.contactEmail ?? ''}
+            phone={meeting.contactPhone}
+            defaultSubject={shareSubject(meeting.startedAt)}
+            defaultBody={shareMessage(s)}
+            shares={meeting.shares}
+          />
+        </Card>
+      )}
 
       <Card>
         <CardHead title="Přepis" />

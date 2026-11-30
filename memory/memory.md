@@ -2112,6 +2112,26 @@ se Zkopírovat; schůzku jde začít kdykoli, i během dokončování předchoz�
 **Důsledek:** výchozí volba `pasteAndShow`; změna proti 2026-11-27 („jen ukázat"). Vše se dál ukládá do Historie na Macu
 (90 dní) a na server (admin `/dashboard/voice`, natrvalo), schůzky v záložce Schůzky.
 
+### R-167 · Shrnutí schůzky jde klientovi e-mailem s PDF nebo přes WhatsApp, Schůzky mají vlastní sekci (2026-11-30)
+**Rozhodnutí:** (1) U schůzky se shrnutím je karta „Poslat e-mailem nebo přes WhatsApp": e-mail se vezme z kontaktu
+schůzky (kořen sloučených), zpráva je předepsaná ze shrnutí (o čem jsme mluvili, na čem jsme se domluvili, co udělám já,
+co prosím udělejte vy, co zůstává otevřené), jde upravit a odejde jedním kliknutím z krystof@vizeon.cz; výchozí s PDF
+„Shrnutí schůzky" v příloze. (2) Tentýž text jde zkopírovat pro WhatsApp nebo otevřít ve WhatsAppu (číslo z kontaktu).
+(3) Klientovi nikdy nejde přepis ani poznámky „Jen pro mě". (4) Schůzky jsou vlastní položka menu Práce › Schůzky
+(`/dashboard/schuzky`), záložka ve Voice přesměrovává; karta KP21 „Shrnutí pro klienta" (do klientského prostoru) je
+na stejné stránce. (5) Odeslání se zapíše do `summary.shares` (bez migrace); nové shrnutí záznamy smaže. E-mail zadaný
+ručně ke kontaktu bez e-mailu se uloží do kontaktu (R-141). (6) Klientovi se nikde neříká, že se hovor nahrával (PDF,
+e-mail ani WhatsApp nezmiňují přepis ani záznam). PDF má vzhled ZakazIQ (logo, patička „Vytvořeno v ZakazIQ ·
+zakaziq.cz" na každé stránce), e-mail drobnou patičku s odkazem na zakaziq.cz: shrnutí je zároveň reklama ZakazIQ.
+**Proč:** Kryštof 2026-11-30: „jedním klikem poslat klientovi shrnutí, na čem jsme se domluvili, nebo zkopírovat
+na WhatsApp… schůzky evidovat v sekci Schůzky… kompletní dokument do PDF jako přílohu", „nechci sdělovat, že se hovor
+nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy se skládá ze shrnutí bez dalšího volání modelu
+(zdarma, nic nového si nevymyslí, B10).
+**Důsledek:** `lib/admin/voice/{meeting-share,meeting-send}.ts`, `lib/invoice-pdf/meeting.ts`, routy
+`/api/voice/meetings/[id]/{send,pdf}` (Chromium v `next.config.mjs`), `components/admin/voice/meeting-share.tsx`,
+`app/dashboard/schuzky/page.tsx`. Nový kanál ke klientovi bere text jen ze shrnutí bez `internalNotes`. Překryv s KP21
+(dvě shrnutí u jedné schůzky) je otevřený — Otevřené problémy.
+
 ### R-168 · Workspace jen pro obory péče o tělo, řemeslníci pryč (2026-11-30)
 **Rozhodnutí:** cílovka Workspace jsou obory, které pracují přímo na těle zákazníka, na objednávku, v časových blocích a s opakovanými návštěvami: kadeřnictví, barber, kosmetika, nehty (manikúra, pedikúra), řasy a obočí, masáže, tetování a piercing, fyzioterapie a rehabilitace, chiropraxe. Řemeslníci (zámečnictví, studnařství, azbest, autoservis, úklid, stavba) už cílovka nejsou: zmizely jejich šablony, pás oborů na landing i ukázky.
 **Proč:** Kryštof 2026-11-30: „na řemeslníky od teď kašlem a zaměříme se pouze na toto".
@@ -2122,6 +2142,9 @@ se Zkopírovat; schůzku jde začít kdykoli, i během dokončování předchoz�
 ## 3. Otevřené problémy
 
 - [ ] **Cílovka péče o tělo (R-168) — co dál:** (1) landing mluví obecně o „poptávkách" a „zakázkách"; přepsat hero a sekce na rezervace pro salony (vlastní sezení, `humanize-text-cs`), (2) rozhodnout kolonky o zdraví a souhlas před ošetřením (masáže, fyzio, tetování, čl. 9 GDPR), (3) ukázková data `scripts/ws-seed.mjs` jsou kadeřnictví, další obory nemají, (4) Zakázky jsou pro salony skoro zbytečné, zvážit je u nových oborů úplně schovat · od 2026-11-30
+- [ ] **Schůzky: dvě shrnutí u jedné schůzky (R-167 × KP21):** karta „Poslat e-mailem nebo přes WhatsApp" bere AI shrnutí
+  schůzky, karta KP21 „Shrnutí pro klienta" má vlastní návrh s citacemi a posílá do klientského prostoru. Rozhodnout,
+  jestli je sjednotit (jeden text, kanály e-mail + PDF, WhatsApp, prostor) · `app/dashboard/schuzky/page.tsx` · od 2026-11-30
 - [ ] **KP21 shrnutí po schůzce (R-162) — migrace 152, nasazení a průchod:** na produkci od 2026-11-30 (`35cdbdf`, migrace 152
   aplikovaná). Projít: schůzka ve Voice s kontaktem, který má zakázku v prostoru → Připravit shrnutí
   pro klienta (skutečný model, zkontrolovat citace a vyřazené body) → úprava → Poslat na vlastní e-mail člena → Zpět během
@@ -2676,6 +2699,19 @@ se Zkopírovat; schůzku jde začít kdykoli, i během dokončování předchoz�
 - **decision** **R-168**: Workspace jen pro kadeřnictví, barbery, kosmetiku, nehty, řasy a obočí, masáže, tetování a piercing, fyzioterapii a chiropraxi; řemeslníci pryč.
 - **feat** Šablony oborů: 9 nových v `lib/ws/templates/pece.ts`, řemeslné smazané, starý klíč `kadernictvi-kosmetika` → `kadernictvi` (`LEGACY_KEYS` v `index.ts`), ikony v průvodci `components/ws/onboarding/new-business-wizard.tsx`. Landing: pás oborů, ukázkové poptávky bez zámku a střechy, popis pro vyhledávače (`components/marketing/{content,seo}.ts`). Bez migrace.
 - **docs** `PRODUCT.md`, `CLAUDE.md`, `docs/AGENTS-REFERENCE.md`, `docs/landing/PROJECT-BRIEF.md`, skill `zakaziq-ux-texty-cs` (+ `.agents/`).
+### 2026-11-30 (Schůzky: shrnutí klientovi e-mailem s PDF a přes WhatsApp, R-167)
+- **feat** Karta „Poslat e-mailem nebo přes WhatsApp" u schůzky se shrnutím: komu (e-mail z kontaktu), předmět,
+  upravitelná zpráva, „Přiložit PDF", Poslat e-mailem, Zkopírovat pro WhatsApp, Otevřít WhatsApp, Stáhnout PDF a seznam
+  odeslaných. PDF „Shrnutí schůzky" ve vzhledu ZakazIQ s patičkou „Vytvořeno v ZakazIQ" na každé stránce, bez zmínky
+  o nahrávání; e-mail s drobnou patičkou ZakazIQ. Soubory: `lib/admin/voice/{meeting-share,meeting-send,meetings}.ts`,
+  `lib/invoice-pdf/{meeting,render}.ts`, `app/api/voice/meetings/[id]/{send,pdf}/route.ts`,
+  `components/admin/voice/{meeting-share,meetings,meeting-controls}.tsx`, `next.config.mjs`. Bez migrace.
+- **feat** Nová položka menu Práce › Schůzky (`/dashboard/schuzky`, ikona Video) i s kartou KP21; `/dashboard/voice?tab=schuzky`
+  přesměruje i s `schuzka=`. Soubory: `app/dashboard/schuzky/page.tsx`, `app/dashboard/voice/page.tsx`, `lib/admin-nav.ts`,
+  `components/admin/admin-icons.tsx`.
+- **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/admin/voice/__tests__/meeting-share.test.ts` (8, mimo jiné že klientovi
+  nikde nepadne „přepis", „záznam" ani „nahrávání"), hlídací testy adminu, bezpečnosti a Voice, PDF vyrobené Chromiem
+  a prohlédnuté, karta na dočasné stránce na 1280 a 390 px. Skutečné odeslání přes Resend za přihlášením neověřené.
 
 ### 2026-11-30 (navrhovač nabídek — nové pokyny rozboru firmy)
 - **fix** Rozbory firem končily „nic nenalezeno": ze 7 na produkci 2× `gave_up`, ostatní s weby nenačtenými z cloudu

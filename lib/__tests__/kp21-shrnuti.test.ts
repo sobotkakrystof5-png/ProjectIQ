@@ -90,7 +90,7 @@ beforeAll(async () => {
   db = new PGlite()
   await db.exec(`
     CREATE TABLE contacts (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_name text NOT NULL,
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_name text NOT NULL, email text, phone text,
       merged_into uuid REFERENCES contacts(id) ON DELETE SET NULL
     );
     CREATE TABLE projects (
