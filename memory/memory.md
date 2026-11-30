@@ -2188,6 +2188,10 @@ Upřesňuje R-151 (shrnutí už ne jen na kliknutí) a R-167. Bez migrace. DECIS
   v adminu („Ukázat klientovi") okem neověřené (potřebuje přihlášení) · od 2026-11-30
 
 - [ ] **Cílovka péče o tělo (R-168) — co dál:** (1) landing mluví obecně o „poptávkách" a „zakázkách"; přepsat hero a sekce na rezervace pro salony (vlastní sezení, `humanize-text-cs`), (2) rozhodnout kolonky o zdraví a souhlas před ošetřením (masáže, fyzio, tetování, čl. 9 GDPR), (3) ukázková data `scripts/ws-seed.mjs` jsou kadeřnictví, další obory nemají, (4) Zakázky jsou pro salony skoro zbytečné, zvážit je u nových oborů úplně schovat · od 2026-11-30
+- [ ] **Shrnutí samo a odeslání z Macu (R-169) — projít naostro:** na produkci od 2026-11-30 (`cfc4b05`). Zkušební schůzka
+  aspoň 20 slov s přiřazeným kontaktem → do pár minut shrnutí a předvyplněná zpráva na Macu i v adminu → Poslat e-mailem
+  na vlastní adresu z Macu, Zkopírovat pro WhatsApp, Otevřít WhatsApp; u klienta s jednou zakázkou v prostoru návrh KP21
+  sám. Hlídat, jestli `after()` stihne obě volání modelu do 300 s · od 2026-11-30
 - [ ] **Schůzky: dvě shrnutí u jedné schůzky (R-167 × KP21):** karta „Poslat e-mailem nebo přes WhatsApp" bere AI shrnutí
   schůzky, karta KP21 „Shrnutí pro klienta" má vlastní návrh s citacemi a posílá do klientského prostoru. Rozhodnout,
   jestli je sjednotit (jeden text, kanály e-mail + PDF, WhatsApp, prostor) · `app/dashboard/schuzky/page.tsx` · od 2026-11-30
@@ -2770,6 +2774,10 @@ Upřesňuje R-151 (shrnutí už ne jen na kliknutí) a R-167. Bez migrace. DECIS
 - **chore** Ověřeno: `tsc`, `npx vitest run` 2482 prošlo, nový test toku (konec → shrnutí samo → přiřazení → odeslání,
   cizí zařízení 404), `make -C voice-mac test` 147, `swift build -c release`, `npm run build`. V okně Macu ani v adminu
   za přihlášením neviděno, skutečný model a Resend nevolané.
+- **chore** **Na produkci** 2026-11-30: přeskládáno na `main` s KP22 a KP23 (DECISIONS přečíslované #069 → **#071**),
+  2595 testů a build prošly, push `3c811fc..cfc4b05`. Veřejně: `POST /api/public/voice/meetings/<id>/send` bez klíče 401,
+  s `Origin` 403, `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard/schuzky` 307. Aplikace na Macu
+  nainstalovaná (`make -C voice-mac run`, stejný certifikát) a běží.
 
 ### 2026-11-30 (nasazení KP22 a KP23 na produkci)
 - **db** Migrace 153 a 154 aplikované na produkční Neon (`Projectiq`, běhoun `apply-migration.js` s připojením vlastníka, evidence
