@@ -319,13 +319,53 @@ export function formatOpsSummary(d: OpsSummaryData, now: Date = new Date()): Ops
 
 export type OpsSummaryMailer = (mail: { to: string; subject: string; text: string }) => Promise<boolean>
 
-/** Načte, složí a pošle souhrn na ADMIN_EMAIL. Bez adresy nic. */
+const PRAGUE_HOUR = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Prague', hour: '2-digit', hourCycle: 'h23' })
+
+/** Souhrn chodí ráno od 7:00 pražského času, ne o půlnoci. */
+export const OPS_SUMMARY_FROM_HOUR = 7
+const OPS_GUARD = 'ops-summary'
+
+/**
+ * Jednou za pražský den: atomicky si „zabere" dnešní odeslání v `cron_runs`.
+ * Cron `send-reminders` smí volat kdokoli (i externí spouštěč po 15 minutách),
+ * souhrn kvůli tomu nesmí chodit víckrát za den. Bez migrace 148 (chybí
+ * tabulka) se chová jako dřív, tedy pošle.
+ */
+async function claimToday(): Promise<boolean> {
+  try {
+    const rows = await adminDb`
+      INSERT INTO cron_runs (name, last_run_at, last_ok) VALUES (${OPS_GUARD}, now(), true)
+      ON CONFLICT (name) DO UPDATE SET last_run_at = now(), last_ok = true
+      WHERE (cron_runs.last_run_at AT TIME ZONE 'Europe/Prague')::date < (now() AT TIME ZONE 'Europe/Prague')::date
+      RETURNING name
+    `
+    return rows.length > 0
+  } catch (err) {
+    if (isMissingSchema(err)) return true
+    throw err
+  }
+}
+
+/** Odeslání se nepovedlo: dnešní zábor se uvolní, ať to další běh zkusí znovu. */
+async function releaseClaim(): Promise<void> {
+  await adminDb`UPDATE cron_runs SET last_run_at = now() - interval '2 days' WHERE name = ${OPS_GUARD}`.catch(() => null)
+}
+
+/** Načte, složí a pošle souhrn na ADMIN_EMAIL. Bez adresy nic. Nejvýš jednou denně, od 7:00 pražského času. */
 export async function sendDailyOpsSummary(mailer: OpsSummaryMailer, now: Date = new Date()): Promise<{ sent: boolean; problems: number }> {
   const to = process.env.ADMIN_EMAIL
   if (!to) return { sent: false, problems: 0 }
-  const data = await loadOpsSummary(now)
-  const summary = formatOpsSummary(data, now)
-  const sent = await mailer({ to, subject: summary.subject, text: summary.text })
-  await tolerant(() => purgeOldCspReports(now)).catch(() => null)
-  return { sent, problems: summary.problems }
+  if (Number(PRAGUE_HOUR.format(now)) < OPS_SUMMARY_FROM_HOUR) return { sent: false, problems: 0 }
+  if (!(await claimToday())) return { sent: false, problems: 0 }
+  try {
+    const data = await loadOpsSummary(now)
+    const summary = formatOpsSummary(data, now)
+    const sent = await mailer({ to, subject: summary.subject, text: summary.text })
+    if (!sent) await releaseClaim()
+    await tolerant(() => purgeOldCspReports(now)).catch(() => null)
+    return { sent, problems: summary.problems }
+  } catch (err) {
+    await releaseClaim()
+    throw err
+  }
 }
