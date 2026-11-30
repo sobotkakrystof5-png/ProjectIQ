@@ -1,0 +1,13 @@
+{
+  "id": "P016",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Zákaznice mám skoro samé stálé z okolí, ty mi volají nebo píšou a já je mám v sešitě a v kalendáři v telefonu. Už mám něco na objednávání a faktury píšu, jak jsem zvyklá, tak proč měnit.",
+  "objection": "Každou korunu počítám a nevím, proč bych platila za další aplikaci, když to teď nějak funguje. A ještě po mně chtějí kartu hned na začátku, to se mi nelíbí, zapomenu zrušit a budu platit.",
+  "would_change_my_mind": "Kdyby mi někdo, komu věřím, všechno nastavil a převedl moje zákaznice, a kdyby to bylo zdarma bez karty, nebo kdyby to nahradilo moji dnešní placenou aplikaci a bylo to levnější.",
+  "price_too_cheap": 60,
+  "price_cheap": 129,
+  "price_expensive": 299,
+  "price_too_expensive": 499
+}

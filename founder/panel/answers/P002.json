@@ -1,0 +1,13 @@
+{
+  "id": "P002",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "Já si věci píšu do sešitu a zákazníci mi volají, to mi stačí. Nějaká aplikace od neznámého člověka, kde mám zadat kartu, to ne, to bych se v tom ztratil a pak bych musel volat dceru, ať mi to pomůže.",
+  "objection": "Za tím stojí jeden člověk. Co když to zavře a všechny moje zákazníky a faktury nemám nikde jinde?",
+  "would_change_my_mind": "Kdyby mi to někdo, koho znám, nastavil a ukázal u nás v dílně, a kdyby šlo bez karty vyzkoušet a data si kdykoli vytáhnout.",
+  "price_too_cheap": 50,
+  "price_cheap": 120,
+  "price_expensive": 350,
+  "price_too_expensive": 600
+}

@@ -6,6 +6,12 @@
 > zakázku" založí klientovi prostor a pošle pozvánku vázanou na e-mail z poptávky; přístup si vytvoří jen s tím e-mailem
 > a přihlásí se jen s ním (migrace 146). Na produkci od 2026-11-28 (`bb40df2`) i s migrací 146; naostro potvrzení poptávky nikdo nezkusil.
 >
+> Předchozí: 2026-11-28 · **Plán spuštění do ostrého provozu:** nový `docs/workspace/LAUNCH-PLAN.md`
+> (ověřený stav, fáze 0–9; Hobby a Neon Free zůstávají), kontrolní seznam `LAUNCH.md`, Kryštofovy kroky
+> `LAUNCH-RUCNI-KROKY.md` (K0–K12) a prompty `new - area of zakaziq/prompty/spusteni/` (SP01–SP09, SPD, SP-CF);
+> S19 smazaný. Zjištěno čtením: produkce má klíče Stripe ze sandboxu (2026-10-10), Neon na Free s obnovou 6 h,
+> DNS bez SPF, CAA a DNSSEC, ve Vercelu zbytky Clerku a NextAuthu, chybí IBAN. Kód beze změny.
+>
 > Předchozí: 2026-11-28 · **Navrhovač: firma zadaná v Nabídkách, ukázka a rozbor ceny** (R-160):
 > v Nabídkách se zadá web, IČO nebo název a ZakazIQ sám založí kontakt, pustí rozbor a připraví nabídku. U nabídky
 > se vybere cenová nabídka, ukázka webu (staví Growth OS, firma od robota ji má hotovou), nebo obojí, a předepsaný
@@ -380,12 +386,13 @@ na skutečných datech za přihlášením**. Konkrétně zbývá:
 3. **p75 per route z produkce** (Vercel runtime logy / Observability) — plán, sekce 11, má
    u p75 pořád „Nic". Poprvé to jde změřit.
 
-**Pak teprve spuštění Workspace** (nemění se): Kryštof — aktivace Stripe live, provozovatel
-do Stripe, migrace 097–099 na produkci, Google OAuth klient pro Clerk, pilotní klient
-a podpora (D4, D6, D7), Vercel Pro, test obnovy Neonu, DNS CAA, SPF a `rua` v DMARC. Agent —
-klientský prostor v prohlížeči, scénáře Stripe sandboxu, zkušební e-maily, telefon 390 px
-a RD15. Pořadí v `docs/workspace/LAUNCH-PLAN.md`. Workspace je na produkci spolu s adminem,
-ale vypnutý zůstává tím, co mu chybí (Stripe live, produkční Clerk).
+**Spuštění Workspace do ostrého provozu (od 2026-11-28):** plán `docs/workspace/LAUNCH-PLAN.md`,
+seznam `LAUNCH.md`, Kryštofovy kroky `LAUNCH-RUCNI-KROKY.md`, prompty `new - area of zakaziq/prompty/spusteni/`.
+Workspace je na produkci, ale prodat ho nejde: registrace zavřená (`WS_SIGNUP_OPEN = false`), Stripe jen sandbox
+(produkční `STRIPE_*` z 2026-10-10), zkušební doba všem 14 dní, Vercel Hobby, Neon Free (obnova 6 h), DNS bez SPF,
+CAA a DNSSEC, Supabase bez Redirect URL a šablony kódu pro `/w`, žádné hlídání chyb, ostrý průchod nikdo neudělal.
+**Spuštění: hotovo SP01, SP02, SP04, SP05, na produkci od 2026-11-28 (`b9d3c75`, migrace 147 a 148); SP03 odložené.** Rozhodnutí R-163–R-165: pilot 30 dní, Hobby a pilot až po přesunu na Cloudflare (SP-CF), Neon Free, `admin_app` před pilotem. **Další krok:** projít přihlášený admin na roli `admin_app`, Kryštof pustí WAF, SP03 s přihlášeným Stripe CLI, SP-CF; Kryštof K0 (IBAN) a K1 (Stripe live).
+Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odešel (R-154).
 
 **Prostředí agentů:** `AGENTS.md` + `docs/AGENTS-REFERENCE.md` (R-047), skilly a bezpečnost synchronizované do `.agents/` (R-046, `docs/CODEX.md`); řemeslné skilly třetích stran jsou uživatelské mimo repo, dostupnost ověřuj (R-080).
 
@@ -2105,6 +2112,21 @@ klientovi po každé schůzce, ne v pátek), D-K27 (snímek se po hlášení obn
 interní popis události a cesty k souborům do `portal` nikdy. D-K19 platí: Proces ukazuje, co a kdy se
 udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka Procesu potvrzená oběma stranami + PDF.
 
+### R-163 · Pilot a klient webu 30 dní zdarma, zdroj účtu volí jen admin (2026-11-28)
+**Rozhodnutí:** (D-S4) pilotní klient dostane 30 dní zkušební doby, stejně jako klient webu (R-134); běžná registrace 14 dní. Účet nese zdroj `ws.accounts.origin` (`self`, `web_client`, `pilot`), nastavuje ho jen „Pozvat klienta" v adminu (volba Typ účtu, výchozí Klient webu). Kdo předplatné už měl, zkušební dobu nedostane.
+**Proč:** Kryštof 2026-11-28 vybral 30 dní místo doporučených 90. Jeden mechanismus (trial ve Stripe) místo kupónu.
+**Důsledek:** migrace 147, délka jen v `trialDaysFor` (`lib/ws/billing.ts`), trigger brání změně zdroje roli `ws_app`. Upřesňuje R-066 (pilot zdarma) a R-134. Reference B5.
+
+### R-164 · Hosting zůstává Vercel Hobby, pilot až po přesunu na Cloudflare; hlídání vlastním souhrnem (2026-11-28)
+**Rozhodnutí:** (D-S1) Vercel Pro se nekupuje, placený provoz poběží na Cloudflare podle R-135 a **pilot ani ostrý průchod se nespustí, dokud přesun nebude hotový** (napřed sezení SP-CF). (D-S5) hlídání chyb = vlastní denní souhrn e-mailem, bez Observability a Sentry.
+**Proč:** Kryštof 2026-11-28 („Cloudflare později"). Hobby je podle podmínek Vercelu jen nekomerční.
+**Důsledek:** potvrzuje R-133 a R-135, mění je v tom, že přesun se teď připraví (SP-CF) před pilotem. SP06 čeká na SP-CF i na Stripe live (K1). Souhrn SP04 nepotřebuje žádnou závislost a poběží i na Cloudflare.
+
+### R-165 · Neon zůstává Free, admin dostane roli `admin_app` před pilotem (2026-11-28)
+**Rozhodnutí:** (D-S2) tarif Neonu Free, obnova ze zálohy jen 6 hodin zpět (ověřeno 2026-11-28, `AUDIT-LOG.md`). (D-S6) admin poběží rolí `admin_app` bez DDL a bez BYPASSRLS ještě před pilotem; vlastník tabulek jen na migrace (`DATABASE_URL_OWNER`).
+**Proč:** Kryštof 2026-11-28. Chybu v datech, kterou si všimnete až druhý den, Free nevrátí — přijaté riziko.
+**Důsledek:** po každé migraci s novou tabulkou pustit `scripts/admin-create-role.js` znovu (DECISIONS #064). D-S3 (Supabase Free) a D-S7 (registrace až po pilotu) zatím nikdo výslovně nerozhodl, platí doporučení z plánu.
+
 ### R-166 · Po diktátu se text vždy vloží, karta ke zkopírování je navíc (2026-11-30)
 **Rozhodnutí:** ZakazIQ Voice vkládá přepis automaticky tam, kde se píše (chat, e-mail, pole), a nad lištou nechá kartu
 se Zkopírovat; schůzku jde začít kdykoli, i během dokončování předchozí.
@@ -2171,6 +2193,21 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
 - [ ] **Klientský prostor 3. vlna (R-162) — KP18 projít naživo:** na produkci od 2026-11-28 (`c5adad1`, migrace 149
   přes Neon MCP, v evidenci). Zbývá: Profil › Kontakt pro klienty vyplnit a projít `/klient` na telefonu (Zavolat,
   věta mimo dostupnost, Termíny, Kalendář, `?zakazka=`). Dál KP19 (Proces) · od 2026-11-28
+- [ ] **Spuštění SP02, SP04, SP05 — dohled na produkci:** nasazeno 2026-11-28 (`b9d3c75`), admin od 2026-11-28 běží
+  rolí `admin_app` (`DATABASE_URL` Production přepnutá přes Vercel CLI, nové nasazení; připojení vlastníka jen v ignorovaném
+  `.claude/worktrees/spusteni-sp02/.env.production.local` jako `DATABASE_URL_OWNER` — při úklidu worktree soubor přesunout;
+  ověřeno 2026-11-28 večer: produkce se k Neonu připojuje jen rolí `admin_app`, 6 h bez běhových chyb).
+  Zbývá: (1) projít přihlášený admin (Dnes, Zakázky, Faktury vystavení + PDF, Klienti, Kontakty) — kdyby něco hlásilo
+  `permission denied`, návrat `vercel env update DATABASE_URL production` s `DATABASE_URL_OWNER`; (2) první denní souhrn
+  29. 11. v 8:00; (3) pravidla WAF (K9, `STATE.md`); (4) Pozvat klienta a průvodce na 390 a 1280 px; (5) migrace teď jen
+  přes `DATABASE_URL_OWNER` nebo Neon MCP a po nové tabulce znovu `node scripts/admin-create-role.js --env …` · od 2026-11-28
+- [ ] **SP03 platby v sandboxu neproběhlo:** omezený sandboxový klíč nesmí Test clocks ani Subscriptions Write a párování
+  Stripe CLI (`stripe login --project-name zakaziq`) dvakrát vypršelo; Kryštof SP03 odložil. Ve stejném kroku zrušit
+  předplatné `sub_1UOv…` smazaného účtu „ahoj" v sandboxu a klíči přidat Subscriptions Write (bez něj padá Zrušit účet) · od 2026-11-28
+- [ ] **SP01 přihlášení do Workspace naostro neprošlo:** pozvánka → heslo → kód → zapomenuté heslo s aliasem `+spusteni`
+  nikdo nezkusil (Supabase K3 podle Kryštofa nastavené). Udělat spolu se SP06 · od 2026-11-28
+- [ ] **K1 Stripe live — aktivace neprošla ověřením totožnosti:** účet ZAKAZIQ má smlouvu o službě „Incomplete“ a ověření osobních údajů ve formuláři aktivace neprošlo. Kryštof to řeší s podporou Stripe. Do jejich odpovědi ve formuláři nic neměnit. Když Stripe odmítne, rozhodnout o jiné cestě (jiný majitel účtu, jiná platební brána, nebo odklad). K7 a K8 čekají. Z K7 hotové 2026-11-28 (agent v Chromu): webhook „ZakazIQ produkce“ (`we_1Ugt0oRC72Iq33LIgC4eLscQ`, `https://www.zakaziq.cz/api/stripe/webhook`, API `2026-08-26.dahlia`, 9 událostí), Branding (ikona, barvy `#23478b`), účtenka po platbě, Google Pay. Zbytek (produkt a cena, omezený klíč, portál, e-maily předplatného, šablona faktury) Stripe do aktivace nepustí. Podpisový klíč webhooku dát do Vercelu až spolu s live klíči, jinak se rozbije sandbox · od 2026-11-28
+- [ ] **SP06 blokované:** Stripe live (K1, K7, K8) a podle R-164 přesun na Cloudflare (SP-CF) před ostrým průchodem · od 2026-11-28
 
 - [ ] **Pozvánka při potvrzení poptávky (R-161) — migrace a průchod:** ~~(1) migrace 146~~ a ~~(2) nasazení~~ (2026-11-28), zbývá (3) zkušební poptávka z vizeon.cz s vlastním e-mailem → Potvrdit → toast
   „Klientovi jde e-mail s pozvánkou" → e-mail „Vaše poptávka je potvrzená" → Vytvořit přístup (e-mail pevný) →
@@ -2244,9 +2281,11 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
   ve Voice → u konceptu Ze schůzky → Načíst → Použít → Uložit. Hlídat spotřebu limitu předplatného (až 10
   automatických rozborů denně) a jestli spam z formulářů nezakládá kontakty · od 2026-11-28
 - [ ] **Navrhovač: nová nabídka a ukázka (R-160) — dopojit Growth OS a projít:** ~~(1) migrace 145 na produkci~~
-  (2026-11-28, Neon MCP, v evidenci), ~~(2) push na `main`~~ (2026-11-28, `6c66642`). Zbývá: (3) strana Growth OS podle zadání
-  `new - area of zakaziq/prompty/admin/growth-os-ukazka-k-nabidce.md` (vstup pro žádost, stavba bez e-mailu,
-  hlášení zpět), pak `GROWTH_OS_DEMO_URL` a `GROWTH_OS_DEMO_KEY` do Vercelu, (4) projít naživo: Nabídky › Nová
+  (2026-11-28, Neon MCP, v evidenci), ~~(2) push na `main`~~ (2026-11-28, `6c66642`). Zbývá: (3) strana Growth OS je
+  v kódu 2026-11-28 (autopilot D-143, větev `claude/zakaziq-ukazka` `d6bc1d5`, 263 testů, vstup
+  `https://navrhy.vizeon.cz/api/zakaziq-demo`, firma do D1 mimo frontu robota); zbývá push autopilota a `ZAKAZIQ_DEMO_KEY`
+  do Cloudflare Pages (klíč v Klíčence `zakaziq-growth-os-demo-key`; `GROWTH_OS_DEMO_KEY` a `GROWTH_OS_DEMO_URL` jsou ve Vercelu Production
+  od 2026-11-28), pak ZakazIQ nasadit znovu, (4) projít naživo: Nabídky › Nová
   nabídka s webem firmy → karta kontaktu → koncept → „Jak je cena složená" → u firmy s ukázkou od robota (Kovarson,
   Reality Dvořák) „Odeslat e-mail" na vlastní adresu. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty
   (1280 a 390 px) · od 2026-11-28
@@ -2468,7 +2507,7 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
   Workspace přihlášení kódem ani zapomenuté heslo (odkaz skončí na Site URL), heslo a pozvánka fungují,
   (3) ~~nasazení~~, (4) průchod: Pozvat klienta z adminu na vlastní e-mail → `/w/pozvanka/…` → přístup →
   krok 2 (předplatné); přihlášení heslem i kódem; zapomenuté heslo; účet z `/klient` přijme pozvánku;
-  odhlášení všude; 390 a 1280 px, (5) smazat `CLERK_*` z Vercelu, aplikaci v Clerku a 5 CNAME Clerku u WEDOS.
+  odhlášení všude; 390 a 1280 px, (5) ~~`CLERK_*` z Vercelu~~ (2026-11-28) i z `.env.local`; zbývá smazat aplikaci v Clerku a CNAME Clerku u WEDOS.
   Free plán Supabase pro placený Workspace je přijaté riziko (DECISIONS #059 b) · od 2026-11-27
 - [ ] **Klientský prostor bez vlastního limitu pokusů o heslo:** `signInClient` (`app/klient/actions.ts`) jde do
   Supabase z našeho serveru, limity Supabase vidí jen IP Vercelu. Workspace to od R-154 má (heslo i kód na IP
@@ -2904,6 +2943,55 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
 - **chore** **Na produkci** 2026-11-28: `f7756a6`, nasazení `dpl_97rC…` Ready. Veřejně `/`, `/login` 200,
   `/dashboard/kontakty` 307, `/api/public/rozbory` bez klíče 401. Ruční rozbor vizeon.cz po opravě zatím neběžel.
 
+### 2026-11-28 (spuštění SP01, SP02, SP04, SP05)
+- **chore** SP01: z Vercelu smazané `NEXTAUTH_SECRET` (Production i Preview), `ADMIN_PASSWORD_HASH`, `VIZEON_RESEND_API_KE`;
+  testovací účet „ahoj" smazaný `ws.purge_closed_accounts_with_members()` (předplatné v sandboxu běží dál, klíč nemá právo);
+  webhook Resendu `2a38645c` zapnutý, podepsaná událost 200 (klíč sedí); Return-Path e-mailů `@rsend.zakaziq.cz`, DKIM
+  a DMARC pass, takže SPF apexu `-all` je v pořádku. Souběžně totéž ověřilo sezení zakaziq-89 (LAUNCH.md).
+- **decision** **R-163** (pilot 30 dní, zdroj účtu), **R-164** (Hobby, pilot po Cloudflare, vlastní souhrn), **R-165** (Neon Free, `admin_app`).
+- **feat** SP02 zdroj účtu a délka zkušební doby: `ws.accounts.origin`, `trialDaysFor`, volba Typ účtu v Pozvat klienta,
+  typ účtu v detailu klienta, průvodce `/w/novy` s délkou podle zdroje. Soubory: `lib/ws/{billing,onboarding}.ts`,
+  `lib/ws/admin/{invite,clients}.ts`, `app/dashboard/klienti/**`, `components/ws/onboarding/subscribe-step.tsx`, migrace 147
+  (aplikována: produkce ano, test ne). Texty podmínek beze změny (delší doba „individuálně" tam už je), `LEGAL_VERSION` beze změny.
+- **feat** SP04 denní souhrn provozu z `send-reminders` na `ADMIN_EMAIL` (platby, lhůty, nezpracované události Stripe
+  a Resendu, nedoručené e-maily, chyby příjmu poptávek, crony přes `cron_runs`, porušení CSP, zkušební doby do 3 dnů;
+  jen počty a názvy účtů) a hlášení porušení CSP `/api/public/csp-report` (jen denní agregát bez IP, CSP-LOG v12).
+  Soubory `lib/admin/{ops-summary,cron-runs,csp-reports}.ts`, `lib/security/{csp,csp-report}.ts`, `proxy.ts`, crony,
+  migrace 148 (aplikována: produkce ano, test ne).
+- **feat** SP05 role `admin_app` (`scripts/admin-create-role.js`, `scripts/admin-grants.sql`, DECISIONS #064), ověřená na
+  testovacím Neonu (38 adres, PDF, faktura, 6 cronů bez `42501`), na produkci ne; připravená 3 pravidla Vercel WAF pro Hobby
+  (`log`, `STATE.md`); test obnovy Neonu: větev k 17:20 UTC za ~8 s, počty sedí, vrátila i smazaný účet, smazaná (`SETUP.md` → Obnova ze zálohy).
+- **chore** Ověřeno na `ws/spusteni` po sloučení `main`: `tsc`, `npx vitest run` 2380 prošlo, `npm run build`. **Na produkci od 2026-11-28 (`b9d3c75`, `dpl_Ff2Y…`)**: veřejné adresy, CSP s hlášením, cron 401, 40 min bez běhových chyb. Role `admin_app` na produkci založená a aplikace na ni přepnutá (Vercel CLI, nové nasazení, po migraci 149 práva doplněná); čtení hlavních tabulek sedí s vlastníkem, spouštěč připomínek zapisuje, bez `permission denied` a běhových chyb.
+  Číslo migrace KP18 přečíslované na 150 (domluva se sezením zakaziq-34).
+
+### 2026-11-28 (K2 DNS a K3 Supabase)
+- **chore** DNS zakaziq.cz u WEDOS (Kryštof): DMARC s `rua=mailto:info@vizeon.cz`, CAA `0 issue "letsencrypt.org"`, SPF apexu
+  `v=spf1 -all` (z apexu se neodesílá, Resend posílá přes `send.zakaziq.cz`, MX na apexu je příjem Resendu), CNAME Clerku smazané.
+  Ověřeno na všech čtyřech NS WEDOS (SOA 2026112802), web 200. DNSSEC aktivní od 19:51 (DS v registru .cz, Cloudflare validuje). TXT
+  `zakaziq.cz._report._dmarc` u vizeon.cz od 20:39. Supabase: Redirect URL a šablona Magic Link podle
+  Kryštofa nastavené, ověří SP01. Šablona `docs/workspace/supabase-sablona-kod.html` převedená na HTML entity (tvrdila to, ale neměla).
+
+### 2026-11-28 (zbytky Clerku pryč)
+- **chore** Ve Vercelu smazané `CLERK_SECRET_KEY` a `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (Production i Preview), z `.env.local`
+  taky; kód je nečetl od R-154. Zastaralé komentáře v `app/w/README.md`, `components/ws/auth/auth-shell.tsx`,
+  `lib/ws/admin/auth.ts`. Redirect URL a šablonu Magic Link v Supabase agent nenastavil (rozšíření Chrome nepřipojené,
+  Management API bez tokenu), šablona s entitami připravená pro Kryštofa. `NEXTAUTH_URL` zůstává (záložní adresa v e-mailech).
+
+### 2026-11-28 (Údaje dodavatele ze seznamu faktur)
+- **fix** Seznam Faktur má tlačítko „Údaje dodavatele" a upozornění „Doplnit údaje dodavatele", když chybí číslo účtu (dřív byl odkaz jen v detailu vystavené faktury). Soubor: `app/dashboard/faktury/page.tsx`. Na produkci od 2026-11-28 (`267b9d0`); ověřeno `tsc`, hlídací testy adminu, `npm run build`, veřejně 307 na přihlášení; za přihlášením neviděno.
+
+### 2026-11-28 (klientský prostor 3. vlna — plán, R-162)
+- **docs** Plán `docs/klientsky-prostor/TRETI-VLNA-PLAN.md`: společný kalendář a Termíny, kontakt na Kryštofa,
+  snímky živé verze a galerie, Proces se stopkami a záznamem práce, dohody, nový Přehled (náčrt počítač
+  i telefon), návrhy N1–N10, data a migrace od 147, sezení KP18–KP22. Podklad: průzkum `/klient`
+  (`client-shell`, `overview`, `project-aside`, `portal.*`), kalendáře (`calendar_events` bez příznaku pro
+  klienta), etap a chatu; měření času práce v repu dosud není. Kód beze změny.
+- **decision** **R-162** (D-K21–D-K24 vybral Kryštof).
+- **docs** Rozfázování `docs/klientsky-prostor/TRETI-VLNA-FAZE.md`: šest fází (kostra a Přehled → Proces →
+  shrnutí po schůzce → kalendář → obrázky a dokumenty → po spuštění a upozornění), sezení KP18–KP25,
+  závislosti, co patří kam a kdy je fáze hotová. Plán oddíl 6 a 7 přepsaný na nové pořadí.
+- **decision** D-K26 (všechny N1–N10, N1 po každé schůzce), D-K27 a D-K28 doplněné do R-162.
+
 ### 2026-11-28 (pozvánka do prostoru při potvrzení poptávky, R-161)
 - **feat** Potvrzení poptávky z webu založí klientovi prostor a pošle pozvánku vázanou na e-mail z poptávky (jeden
   e-mail „Vaše poptávka je potvrzená", tlačítko Vytvořit přístup); známý e-mail se nepřipojí, toast řekne co dál.
@@ -2922,6 +3010,18 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
   na 390 a 1280 px.
 - **chore** **Na produkci** 2026-11-28: push `57069a0..bb40df2`; `/klient/prihlaseni` s novou větou, `/`, `/login`,
   `/w/prihlaseni` 200, admin a `/klient` 307.
+
+### 2026-11-28 (plán spuštění do ostrého provozu)
+- **docs** Nový plán spuštění: `docs/workspace/LAUNCH-PLAN.md` (přepsaný; ověřený stav, fáze 0–9, rizika, návrat zpět;
+  sezení s rozhodnutími SP00 a doporučení Vercel Pro a placeného Neonu na pokyn Kryštofa vyřazené), `LAUNCH.md` (přepsaný po fázích, „blokuje P/V"), nový `LAUNCH-RUCNI-KROKY.md`
+  (K0–K12 klik po kliku), prompty `new - area of zakaziq/prompty/spusteni/` (SP01–SP09, SPD, SP-CF). Prompt
+  S19 smazaný (nahrazený), `SETUP.md` § 4 bez `[DOPLNIT]` u provozovatele, `memory/index.md`.
+- **chore** Ověřeno jen čtením 2026-11-28: migrace 097–099 na produkci jsou; `admin_settings.issuer_profile`
+  bez IBANu; 1 testovací účet Workspace s předplatným ze sandboxu (období do 2026-11-10, poslední událost
+  Stripe 2026-10-10); produkční `STRIPE_*` ve Vercelu změněné 2026-10-10 (sandbox); ve Vercelu zbytky
+  `CLERK_*`, `NEXTAUTH_SECRET`, `ADMIN_PASSWORD_HASH` (kód je nečte) a překlep `VIZEON_RESEND_API_KE`;
+  Neon organizace na Free, `history_retention_seconds = 21600`; DNS (přes DoH): apex bez SPF, CAA a DS,
+  DMARC `p=none` bez `rua`, CNAME Clerku `clerk`, `accounts`, `clkmail` pořád existují. Kód beze změny.
 
 ### 2026-11-28 (navrhovač: nová nabídka, ukázka a rozbor ceny, R-160)
 - **feat** Nabídky › Nová nabídka: web, IČO nebo název → kontakt (nalezený, nebo nový `source = 'nabidka'`, jméno

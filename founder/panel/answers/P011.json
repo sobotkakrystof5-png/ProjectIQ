@@ -1,0 +1,13 @@
+{
+  "id": "P011",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Rezervace už mám v jednom systému a zákaznice jsou na něj zvyklé, přecházet na nový kvůli faktuře s QR kódem se mi nechce. Ve 61 letech nechci všechno přenášet a učit se znovu, papíry mi stejně dělá rodina.",
+  "objection": "Proč po mně chtějí kartu, když je to zkušební doba zdarma? Zapomenu to zrušit a stáhnou mi peníze. A musela bych všechno převést ze starého systému.",
+  "would_change_my_mind": "Zkouška úplně bez karty a někdo, kdo mi data z mého dosavadního systému převede, nebo doporučení od kolegyně z oboru, která to používá.",
+  "price_too_cheap": 79,
+  "price_cheap": 149,
+  "price_expensive": 349,
+  "price_too_expensive": 599
+}

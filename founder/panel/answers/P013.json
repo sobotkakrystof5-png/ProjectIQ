@@ -1,0 +1,13 @@
+{
+  "id": "P013",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Zapisuju do papirového diáře a lidi mi volají nebo píšou, to funguje roky. Do aplikace s kartou bych nešel, i když 249 Kč není moc.",
+  "objection": "Musel bych se všechno učit, přepisovat zákazníky z diáře a dát číslo karty. Na papírech mi pomáhá partnerka a ta by to nepoužívala.",
+  "would_change_my_mind": "Kdyby mi to někdo v salonu nastavil a přenesl zákazníky za mě, a mohl jsem to zkusit bez zadávání karty.",
+  "price_too_cheap": 79,
+  "price_cheap": 149,
+  "price_expensive": 350,
+  "price_too_expensive": 600
+}

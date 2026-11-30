@@ -1,0 +1,13 @@
+{
+  "id": "P014",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Můj diář a telefon mi fungují a zákazníci jsou skoro samí stálí z okolí, co zavolají nebo napíšou. Za software jsem nikdy neplatila a nechce se mi se učit nový systém pro lidi, kteří mi stejně volají.",
+  "objection": "Musela bych zadat kartu, přepsat diář do aplikace a naučit se to, a ještě to naučit lidi v týmu. Přitom problém nemám, zákazníci mi volají a já si to zapíšu. Bojím se, že na to po týdnu zapomenu a karta mi bude dál strhávat peníze.",
+  "would_change_my_mind": "Kdyby mi to někdo z oboru, koho znám, ukázal naživo a pomohl mi to nastavit a převést diář, a bez nutnosti zadávat kartu předem.",
+  "price_too_cheap": 79,
+  "price_cheap": 149,
+  "price_expensive": 400,
+  "price_too_expensive": 800
+}

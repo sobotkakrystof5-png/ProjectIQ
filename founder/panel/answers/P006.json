@@ -1,0 +1,13 @@
+{
+  "id": "P006",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Diář a telefon mi fungujou, jsem na zakázkách po celým kraji a nechci se učit další věc. Papíry a faktury mi stejně dělá manžel, tak proč bych platila program, kterej by si on pak musel osahat.",
+  "objection": "Jsem sama na zakázkách, večer jsem utahaná a další přihlašování a klikání mi nepřinese víc zakázek. A chtějí tam kartu hned na začátku, to nemám ráda, na zrušení bych zapomněla.",
+  "would_change_my_mind": "Kdyby mi to on sám nastavil, přenesl zákazníky z mýho sešitu a manžel řekl, že mu to ušetří práci s fakturama, tak bych to těch 14 dní zkusila, i kdyby bez karty.",
+  "price_too_cheap": 49,
+  "price_cheap": 99,
+  "price_expensive": 399,
+  "price_too_expensive": 799
+}

@@ -1,0 +1,94 @@
+{
+ "n": 20,
+ "seed": 89810,
+ "customer": {
+  "business": "ZakazIQ Workspace (Czech app for small service businesses, 249 Kč/month)",
+  "target": "Owners of Czech micro service businesses (1-10 people) who get customer requests by phone, website or messages and work on appointments or jobs; most are not technical. Note: your income below is shown converted to US dollars (1 USD is about 23 Kč); all prices in the offer and your price answers are in Czech koruna (Kč) per month.",
+  "where": "Czech Republic, small and mid-size towns and Prague",
+  "age": [
+   24,
+   62
+  ],
+  "segments": [
+   {
+    "name": "Owner of a salon on appointments (hairdresser, beautician, massage), alone or with 1-3 staff",
+    "share": 0.4,
+    "income": [
+     13000,
+     26000
+    ]
+   },
+   {
+    "name": "Tradesman working on jobs (locksmith, plumber, well driller, asbestos removal), alone or with 1-2 helpers",
+    "share": 0.35,
+    "income": [
+     17000,
+     52000
+    ]
+   },
+   {
+    "name": "Owner of a small team business (car service, cleaning company) with 3-10 people",
+    "share": 0.25,
+    "income": [
+     26000,
+     87000
+    ]
+   }
+  ],
+  "behaviours": [
+   {
+    "name": "Paper diary and phone",
+    "share": 0.25,
+    "how": "Writes appointments in a paper diary, customers call or text, never paid for business software."
+   },
+   {
+    "name": "Already pays for a booking or invoicing tool",
+    "share": 0.2,
+    "how": "Uses a booking system or an invoicing app today and would have to switch."
+   },
+   {
+    "name": "Web client of the founder's studio",
+    "share": 0.15,
+    "how": "The person offering this is building your new website right now; you know and trust him."
+   },
+   {
+    "name": "Counts every crown",
+    "share": 0.15,
+    "how": "Cancels subscriptions that are not obviously paying for themselves."
+   },
+   {
+    "name": "Avoids technology",
+    "share": 0.1,
+    "how": "Uses the phone for calls and WhatsApp, gets lost in apps, asks family for help."
+   },
+   {
+    "name": "Wants to grow",
+    "share": 0.1,
+    "how": "Busy, losing track of requests, looking for something to get organised and bring customers back."
+   },
+   {
+    "name": "Asks other owners first",
+    "share": 0.05,
+    "how": "Only buys what a colleague in the same trade already uses."
+   }
+  ],
+  "objections": [
+   "Another monthly fee, I already pay for enough",
+   "I don't have time to learn and set up a new app",
+   "My diary and phone work fine",
+   "I already use a booking system or an invoicing app",
+   "My customers call me, they don't book on a website",
+   "Why do they want my card for a free trial?",
+   "It's one person behind it, what if it shuts down and my data is gone?",
+   "It does too many things, I only need one"
+  ],
+  "habits": [
+   "you answer customer calls between jobs or appointments",
+   "your evenings go on invoices and messages",
+   "you check your phone on the way between customers",
+   "your partner or a family member helps with paperwork",
+   "most of your customers are regulars from the area"
+  ]
+ },
+ "pitch": "ZakazIQ, a Czech app for small service businesses, on your phone and computer.\nRequests from your website, a booking page or a QR code land straight in a calendar; you confirm one with one click and the customer gets an email.\nIn the same place: customers and their history, loyalty cards, jobs, invoices with a QR payment code, income and expenses, and an estimate of your taxes.\nOne plan, everything included: 249 Kč a month, no VAT added, unlimited staff, one business.\n14 days free, a payment card is required at sign-up; cancel any time, it ends at the end of the paid month."
+}

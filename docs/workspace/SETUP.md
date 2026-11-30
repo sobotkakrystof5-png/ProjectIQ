@@ -111,7 +111,7 @@ ID ceny (`price_…`) → `STRIPE_PRICE_MONTHLY`. Bez Stripe Tax a bez `tax_beha
 
 - **`STRIPE_SECRET_KEY`** — omezený klíč (`rk_…`), ne `sk_…`. Developers → API keys → Create restricted key, práva:
   - Customers: **Write** · Checkout Sessions: **Write** · Customer portal: **Write**
-  - Subscriptions: **Read** · Invoices: **Read**
+  - Subscriptions: **Write** (zrušení účtu mění předplatné, `app/w/ucet/actions.ts`) · Invoices: **Read**
   - vše ostatní **None**
 - **`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`** — `pk_…`. Kód ho zatím nepotřebuje (Checkout je přesměrování), proměnná je připravená.
 - Klíče jen do `.env.local` a Vercelu, nikdy do repa ani do chatu.
@@ -120,13 +120,13 @@ ID ceny (`price_…`) → `STRIPE_PRICE_MONTHLY`. Bez Stripe Tax a bez `tax_beha
 
 | Kde | Co |
 |---|---|
-| Settings → Business → Public details | Název, adresa, IČO `[DOPLNIT]`, e-mail podpory `[DOPLNIT]` |
+| Settings → Business → Public details | Kryštof Sobotka, Kamenice 64, 294 04 Dobšín, IČO 29977231 (R-079), e-mail podpory info@vizeon.cz |
 | Settings → Branding | Logo ZakazIQ, barva `#23478b` (navy-700) |
 | Settings → Payment methods | Karta zapnutá, Apple Pay a Google Pay zapnuté (v Checkoutu bez ověřování domény). Kód `payment_method_types` neposílá, metody řídí tohle nastavení |
 | Settings → Billing → Customer portal | Zapnout: změna platební metody, historie faktur, změna fakturačních údajů (adresa, DIČ), **zrušení předplatného ke konci období**. Vypnout: změna tarifu. Odkazy na podmínky a ochranu údajů (`/podminky`, `/ochrana-udaju`) |
 | Settings → Billing → Subscriptions and emails | **Připomínka 7 dní před koncem zkušební doby: zapnout** (landing to v Dotazech slibuje). E-mail o neúspěšné platbě s odkazem na Customer Portal: zapnout. Smart Retries: zapnout. Po vyčerpání pokusů: **zrušit předplatné** (účet pak přejde na jen čtení) |
 | Settings → Emails | Potvrzení úspěšné platby (účtenka): zapnout |
-| Settings → Billing → Invoice template | Patička „Nejsem plátce DPH.“, IČO a adresa provozovatele `[DOPLNIT]`, předčíslí faktur `ZIQ` |
+| Settings → Billing → Invoice template | Patička „Nejsem plátce DPH.“, IČO 29977231 a adresa provozovatele, předčíslí faktur `ZIQ` |
 
 ### 5. Webhook
 
@@ -157,6 +157,17 @@ Na delší scénáře (obnova po měsíci, opakované pokusy o platbu) jsou v da
 ### 7. Live
 
 Před spuštěním (S19) totéž v live módu: produkt a cena, omezený klíč, Customer Portal, e-maily, šablona faktury, webhook endpoint. Live klíče a `whsec_…` jen do Vercelu (Production). Sandbox klíče zůstávají v Preview a lokálně.
+
+## Obnova ze zálohy (Neon, SP05)
+
+Tarif Free drží historii **6 hodin** (`history_retention_seconds = 21600`, R-165). Obnova = nová větev k času před chybou, produkce se nemění.
+
+1. Neon API (MCP `call_api`) `POST /projects/raspy-flower-49492931/branches` s tělem `{"branch": {"name": "obnova-…", "parent_id": "<id větve production>", "parent_timestamp": "<UTC čas před chybou>"}, "endpoints": [{"type": "read_write"}]}` (nebo v konzoli Neonu Branches → Create branch → Past data).
+2. Ověřit data dotazem na nové větvi (počty hlavních tabulek, hledaný řádek).
+3. Buď z ní ručně vrátit řádky do produkce, nebo (celková havárie) přepnout `DATABASE_URL*` ve Vercelu na novou větev a nasadit znovu. Role `ws_app`, `portal_app` (a `admin_app`) se kopírují s větví.
+4. Dočasnou větev smazat.
+
+Vyzkoušeno 2026-11-28: větev k 17:20 UTC vznikla za ~8 s, počty `projects`, `invoices`, `contacts`, `client_leads`, `finance_transactions`, `calendar_events`, `portal.clients` seděly a větev měla zpět i účet smazaný o 15 minut později. Detail `.claude/security/AUDIT-LOG.md`.
 
 ## Peníze (S14): migrace 080
 

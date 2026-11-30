@@ -1,0 +1,13 @@
+{
+  "id": "P010",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Uz platim za rezervace a fakturace a mam to zavedene, prechod by me stal cas, ktery nemam. Mezi zakazkami beru telefony, takze me aplikace s webem a QR kodem moc neresi.",
+  "objection": "Proc po me chteji kartu na zkousku zdarma, kdyz mam jinej nastroj, co funguje? Nechci pak honit, abych to stihl zrusit, a presouvat vsechny zakazniky a faktury jinam.",
+  "would_change_my_mind": "Zkouska bez karty a hotovy import zakazniku a faktur z meho nastroje, aby prechod zabral hodinu, ne vecer.",
+  "price_too_cheap": 79,
+  "price_cheap": 149,
+  "price_expensive": 399,
+  "price_too_expensive": 699
+}
