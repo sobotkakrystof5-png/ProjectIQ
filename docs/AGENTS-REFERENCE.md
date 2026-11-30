@@ -405,6 +405,19 @@ Zapomenuté stopky: po 4 h zvonek `work_timer` jednou (`remindForgottenTimers` v
 (`400 UNKNOWN_ITEM`), po schválení založí záznam trigger `work_time_from_activity` (délka jen z času od–do).
 Bezpečnost DECISIONS #067.
 
+**Shrnutí po schůzce pro klienta (KP21, migrace 152, R-162, D-K26).** `public.meeting_summaries`: koncept → `sending`
+(15 s na „Zpět") → `sent`; jen v `public`, `portal_app` k ní nemá právo, poznámky „Jen pro mě" klient nikdy nevidí.
+Zdroje: schůzka ve Voice (návrh od AI z přepisu, `lib/admin/client-summary/draft-ai.ts`, každý bod s citací ověřenou
+`check.ts`: bod bez opory v přepisu nebo s nezaznělou částkou se vyřadí a spočítá), konzultace bez nahrávky a ruční
+(prázdný koncept). Odeslání: `deliverSummary` v `store.ts` zabere řádek atomicky (`UPDATE … WHERE status = 'sending'
+AND send_at <= now()`), pak zpráva do chatu zakázky (`portal_admin_post`, strop 2000 znaků), e-mail aktivním členům
+z krystof@vizeon.cz (`email.ts`, idempotence) a jen zaškrtnuté „co udělám já" jako položky Procesu
+(`portal_admin_work_item_add`, klient je potvrdí). `after()` čeká 15 s, minutový cron `meeting-reminders` dožene to, co
+nedoběhlo (`flushDueSummaries`); retence 3 roky v `client-retention`. UI: karta u schůzky ve Voice
+(`components/admin/client-summary/meeting-panel.tsx`), „Shrnutí schůzek" v záložce Proces, karta na Dnes. Akce
+`app/client-summary-actions.ts`. „Co uděláte vy" jde jen do textu e-mailu a chatu (samostatný úkol klienta v Procesu
+zatím není, odchylka od plánu).
+
 **Poptávky z webu klienta (KP17, migrace 126, R-129, R-130).** Server webu, který Kryštof klientovi
 postavil, po odeslání formuláře volá `POST /api/public/web-udalost` (`app/api/public/web-udalost/route.ts`)
 s `Authorization: Bearer zk_web_…` a tělem `{ "druh": "poptavka" | "objednavka", "test"?: true }`.

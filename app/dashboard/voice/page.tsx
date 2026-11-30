@@ -9,6 +9,7 @@ import { VoiceDictionaryPanel } from '@/components/admin/voice/dictionary-panel'
 import { VoiceHistoryView } from '@/components/admin/voice/history'
 import { VoiceLearningPanel } from '@/components/admin/voice/learning-panel'
 import { VoiceMeetingDetail, VoiceMeetingsList } from '@/components/admin/voice/meetings'
+import { MeetingClientSummary } from '@/components/admin/client-summary/meeting-panel'
 import { RunLearningButton } from '@/components/admin/voice/run-learning'
 import { VoiceOverviewView } from '@/components/admin/voice/overview'
 import { VoiceDeleteCard, VoiceSettingsForm } from '@/components/admin/voice/settings-panel'
@@ -70,7 +71,12 @@ async function meetingsContent(meetingId: string | null): Promise<React.ReactNod
     return (
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
         <VoiceMeetingsList meetings={meetings} activeId={active?.id ?? null} />
-        {active && <VoiceMeetingDetail meeting={active} aiReady={isAiConfigured()} />}
+        {active && (
+          <div className="flex min-w-0 flex-col gap-4">
+            <VoiceMeetingDetail meeting={active} aiReady={isAiConfigured()} />
+            <MeetingClientSummary meetingId={active.id} contactId={active.contactId} hasTranscript={active.blocks.length > 0} />
+          </div>
+        )}
       </div>
     )
   } catch (err) {

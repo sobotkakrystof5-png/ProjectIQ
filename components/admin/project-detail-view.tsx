@@ -29,6 +29,7 @@ import type { PortalThreadMessage } from '@/components/admin/portal-reply-panel'
 import { AdminProjectChat } from '@/components/admin/chat/project-chat'
 import { WorkItems } from '@/components/process/work-items'
 import { AddWorkItemForm } from '@/components/admin/process/add-work-item'
+import { ProjectSummaries } from '@/components/admin/client-summary/project-summaries'
 import { loadAdminProjectProcess } from '@/lib/admin/process'
 import { isAgreement } from '@/lib/process/model'
 import { setWorkItemStatus } from '@/app/process-actions'
@@ -517,6 +518,7 @@ async function ProcessTab({ project }: { project: Project }) {
         />
         <AddWorkItemForm projectId={project.id} />
       </Card>
+      <ProjectSummaries projectId={project.id} />
       <Card>
         <CardHead
           title="Proces"

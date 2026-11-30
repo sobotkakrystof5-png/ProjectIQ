@@ -3,6 +3,7 @@ import { verifyBearerApiKey, verifyCronSecret } from '@/lib/api-auth'
 import { processDueReminders } from '@/lib/admin/meeting-reminders'
 import { sendOverdueInvites } from '@/lib/admin/meetings'
 import { remindForgottenTimers } from '@/lib/admin/work-time'
+import { flushDueSummaries } from '@/lib/admin/client-summary/store'
 
 // Připomínky schůzek e-mailem a SMS (R-137). Volá ho **každou minutu úloha
 // pg_cron `zakaziq-meeting-reminders` v Supabase** (projekt zakaziq, pg_net),
@@ -39,7 +40,12 @@ async function run(req: NextRequest) {
       console.error('[cron] meeting-reminders: hlídání stopek selhalo', (err as Error).message)
       return 0
     })
-    return NextResponse.json({ success: true, ...reminders, invites, timers })
+    // Shrnutí schůzky pro klienta (KP21), které mělo odejít, ale `after()` nedoběhlo.
+    const summaries = await flushDueSummaries().catch((err) => {
+      console.error('[cron] meeting-reminders: odeslání shrnutí selhalo', (err as Error).message)
+      return 0
+    })
+    return NextResponse.json({ success: true, ...reminders, invites, timers, summaries })
   } catch (e) {
     console.error('cron.meeting-reminders: odeslání selhalo', { error: e instanceof Error ? e.message : 'unknown' })
     return NextResponse.json({ success: false, error: 'Reminders failed' }, { status: 500 })

@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-11-30 — review: klientský prostor KP21, shrnutí po schůzce (R-162, D-K26)
+Spouštěč: před commitem (`web-security-review`)
+Rozsah: migrace 152 (`public.meeting_summaries`, `purge_meeting_summaries`), akce `app/client-summary-actions.ts`, `lib/admin/client-summary/` (model, kontrola citací, e-mail, návrh od AI, databáze a odeslání), karty ve Voice, v záložce Proces a na Dnes, napojení na crony `meeting-reminders` (dohnání odeslání) a `client-retention` (3 roky).
+Výsledek: 0 chyb. Každá akce začíná `requireAuth()`, vstupy Zod (UUID, délky řádků i seznamů), zakázka u schůzky musí patřit kontaktu schůzky a být v klientském prostoru (test), konzultace zakázce. SQL jen s parametry (hlídací test `sql-guard` prošel). Do e-mailu jde vše přes `escapeHtml`, odkaz přes `safeHttpUrl` (test na `<script>` i `javascript:`); do chatu prostý text. Poznámky jen pro Kryštofa jsou v tabulce, ke které `portal_app` nemá právo (test `42501`), a v chatu ani e-mailu nejsou (test). Přepis do modelu přes `escapeTranscript` (`lib/ai/untrusted`); výstup model nepouští dál bez citace, která v přepisu je, a bez částek, které zazněly. Odeslání se zabírá atomicky (`UPDATE … WHERE status = 'sending'`), takže `after()` a cron nikdy neodešlou dvakrát (test); „Zpět" rozhoduje databáze. E-mail má klíč idempotence. CSP beze změny, žádná nová env ani závislost.
+Opraveno: —
+Zůstává: viz DECISIONS #068 (a)–(c).
+
 ## 2026-11-28 — review: klientský prostor KP20, záznam práce a výkaz času (R-162, D-K23)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: migrace 151 (`public.work_time_entries`, `portal.work_notes`, triggery, sloupce `project_activity`), akce `app/work-time-actions.ts`, `/dashboard/proces`, záložka Proces, karta na Dnes, vstup hlášení `/api/agent/v1/projects/[id]/reports` (`workItemId`, `startedAt`, `endedAt`), skript `scripts/zakaziq-report.mjs`, upozornění na zapomenuté stopky v minutovém spouštěči.
