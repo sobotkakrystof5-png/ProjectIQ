@@ -2714,6 +2714,8 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
 - **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/admin/voice/__tests__/meeting-share.test.ts` (8, mimo jiné že klientovi
   nikde nepadne „přepis", „záznam" ani „nahrávání"), hlídací testy adminu, bezpečnosti a Voice, PDF vyrobené Chromiem
   a prohlédnuté, karta na dočasné stránce na 1280 a 390 px. Skutečné odeslání přes Resend za přihlášením neověřené.
+- **chore** **Na produkci** 2026-11-30: push `f2ced43..cdf1d15`, nasazení `dpl_9HTH…`. Veřejně: obě nové routy bez přihlášení
+  401, `/dashboard/schuzky` a stará záložka ve Voice 307, `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, bez běhových chyb.
 
 ### 2026-11-30 (navrhovač nabídek — nové pokyny rozboru firmy)
 - **fix** Rozbory firem končily „nic nenalezeno": ze 7 na produkci 2× `gave_up`, ostatní s weby nenačtenými z cloudu
