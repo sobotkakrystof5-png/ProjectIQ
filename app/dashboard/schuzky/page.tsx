@@ -37,7 +37,12 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
           <div className="flex min-w-0 flex-col gap-4">
             <VoiceMeetingDetail meeting={active} aiReady={isAiConfigured()} />
             {/* Shrnutí do klientského prostoru (KP21): chat zakázky, e-mail členům, položky Procesu. */}
-            <MeetingClientSummary meetingId={active.id} contactId={active.contactId} hasTranscript={active.blocks.length > 0} />
+            <MeetingClientSummary
+              meetingId={active.id}
+              contactId={active.contactId}
+              hasTranscript={active.blocks.length > 0}
+              pending={active.summaryPending}
+            />
           </div>
         )}
       </div>

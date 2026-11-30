@@ -15,6 +15,14 @@ import type { MeetingSummary } from './meeting-summary'
 
 const PRAGUE = 'Europe/Prague'
 
+/**
+ * Pod tolik slov se shrnutí samo nedělá: přepis s pár slovy je výpadek
+ * nahrávání a model by jen napsal, že z něj shrnutí udělat nejde.
+ */
+export const MIN_AUTO_SUMMARY_WORDS = 20
+/** Jak dlouho po konci schůzky ukazovat „Shrnutí se připravuje" (po výpadku přestane). */
+export const AUTO_SUMMARY_WINDOW_MS = 10 * 60_000
+
 /** „30. listopadu 2026" */
 export function meetingDay(startedAt: string): string {
   return new Intl.DateTimeFormat('cs-CZ', { timeZone: PRAGUE, day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(startedAt))

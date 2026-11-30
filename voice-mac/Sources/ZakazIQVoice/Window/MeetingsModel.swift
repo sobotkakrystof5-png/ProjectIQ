@@ -43,6 +43,16 @@ final class MeetingsModel: ObservableObject {
     quietQuery = false
   }
 
+  /// Zpráva klientovi (e-mail, WhatsApp): předvyplní se ze shrnutí, jde přepsat.
+  @Published var shareTo = ""
+  @Published var shareSubject = ""
+  @Published var shareBody = ""
+  @Published var sharePdf = true
+  @Published private(set) var sending = false
+  /// Ke kterému shrnutí patří rozepsaná zpráva (nové shrnutí ji předvyplní znovu).
+  private var shareSource: String?
+  private var pendingTask: Task<Void, Never>?
+
   var startMeeting: (() -> Void)?
   var stopMeeting: (() -> Void)?
   /// Krátká hláška dole v okně.
@@ -91,12 +101,103 @@ final class MeetingsModel: ObservableObject {
     guard let api = api() else { return }
     switch await api.meeting(id: id) {
     case .success(let detail):
-      selected = detail
+      apply(detail)
       error = nil
       if changed || contacts == nil { await loadContacts(query: "") }
     case .failure(let err):
       error = VoiceMessages.text(for: err)
     }
+  }
+
+  /// Nová podoba schůzky: předvyplnit zprávu klientovi a hlídat, jestli se shrnutí ještě připravuje.
+  private func apply(_ detail: MeetingDetailDTO) {
+    selected = detail
+    let source = detail.share.map { "\(detail.id)|\($0.subject)|\($0.body)" }
+    if source != shareSource {
+      shareSource = source
+      shareTo = detail.contactEmail ?? ""
+      shareSubject = detail.share?.subject ?? ""
+      shareBody = detail.share?.body ?? ""
+      sharePdf = true
+    } else if shareTo.isEmpty, let email = detail.contactEmail {
+      shareTo = email
+    }
+    watchPending(detail)
+  }
+
+  /// Shrnutí dělá server sám po konci schůzky: dokud ho nemá, podívat se každých 8 s (nejvýš 10 min).
+  private func watchPending(_ detail: MeetingDetailDTO) {
+    guard detail.summaryPending == true, !isDemo else {
+      pendingTask?.cancel()
+      pendingTask = nil
+      return
+    }
+    if pendingTask != nil { return }
+    let id = detail.id
+    pendingTask = Task { [weak self] in
+      for _ in 0..<75 {
+        try? await Task.sleep(for: .seconds(8))
+        guard !Task.isCancelled, let self, self.selectedId == id, let api = self.api() else { break }
+        guard case .success(let fresh) = await api.meeting(id: id), self.selectedId == id else { continue }
+        if fresh.summaryPending != true {
+          self.pendingTask = nil
+          self.apply(fresh)
+          if fresh.summary != nil { self.toast?("Shrnutí a zpráva pro klienta jsou připravené") }
+          if case .success(let items) = await api.meetings() { self.list = items }
+          return
+        }
+      }
+      self?.pendingTask = nil
+    }
+  }
+
+  // MARK: Zpráva klientovi
+
+  var canSendEmail: Bool {
+    !sending && MeetingShareText.looksLikeEmail(shareTo)
+      && !shareSubject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      && !shareBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  }
+
+  func sendEmail() async {
+    guard let id = selectedId, let api = api(), canSendEmail else { return }
+    sending = true
+    error = nil
+    defer { sending = false }
+    let to = shareTo.trimmingCharacters(in: .whitespacesAndNewlines)
+    switch await api.sendMeetingSummary(id: id, to: to, subject: shareSubject, text: shareBody, pdf: sharePdf) {
+    case .success(let detail):
+      if selectedId == id { apply(detail) }
+      toast?("Shrnutí odešlo na \(to)")
+    case .failure(let err):
+      if selectedId == id { error = Self.sendError(err) }
+    }
+  }
+
+  static func sendError(_ error: VoiceError) -> String {
+    if case .server(let code, _) = error {
+      switch code {
+      case "MAIL_NOT_CONFIGURED": return "Na serveru nejsou nastavené e-maily."
+      case "NO_SUMMARY": return "Schůzka zatím nemá shrnutí."
+      case "PDF_FAILED": return "PDF se nepovedlo připravit, e-mail neodešel. Zkuste to znovu, nebo bez PDF."
+      case "SEND_FAILED": return "E-mail se nepodařilo odeslat. Zkuste to prosím znovu."
+      case "INVALID_BODY": return "Zkontrolujte adresu, předmět a text zprávy."
+      default: break
+      }
+    }
+    return VoiceMessages.text(for: error)
+  }
+
+  func copyForWhatsApp() {
+    copy(MeetingShareText.whatsapp(shareBody))
+  }
+
+  var whatsappURL: URL? {
+    MeetingShareText.whatsappURL(digits: selected?.contactWhatsapp, text: shareBody)
+  }
+
+  func openWhatsApp() {
+    if let url = whatsappURL { NSWorkspace.shared.open(url) }
   }
 
   // MARK: Kontrola
@@ -141,7 +242,7 @@ final class MeetingsModel: ObservableObject {
     self.idleRoute = idleRoute
     self.systemAudio = systemAudio
     demoNote = note
-    selected = detail
+    apply(detail)
     selectedId = detail.id
     self.contacts = contacts
     setQueryQuietly(query)
@@ -186,7 +287,7 @@ final class MeetingsModel: ObservableObject {
     defer { assigning = false }
     switch await api.setMeetingContact(id: id, contactId: contact?.id) {
     case .success(let detail):
-      selected = detail
+      apply(detail)
       error = nil
       setQueryQuietly("")
       toast?(contact.map { "Schůzka patří ke kontaktu \($0.name)" } ?? "Schůzka je bez kontaktu")
@@ -224,7 +325,7 @@ final class MeetingsModel: ObservableObject {
     switch result {
     case .success(let detail):
       // Mezitím se mohla vybrat jiná schůzka: shrnutí patří té, o kterou se žádalo.
-      if selectedId == id { selected = detail }
+      if selectedId == id { apply(detail) }
       error = nil
       Task { await refreshListOnly(keep: 0) }
     case .failure(let err):
@@ -266,8 +367,8 @@ final class MeetingsModel: ObservableObject {
 
   func openInAdmin() {
     guard let id = selectedId else { return }
-    var components = URLComponents(url: prefs.serverAddress.appendingPathComponent("dashboard/voice"), resolvingAgainstBaseURL: false)
-    components?.queryItems = [URLQueryItem(name: "tab", value: "schuzky"), URLQueryItem(name: "schuzka", value: id)]
+    var components = URLComponents(url: prefs.serverAddress.appendingPathComponent("dashboard/schuzky"), resolvingAgainstBaseURL: false)
+    components?.queryItems = [URLQueryItem(name: "schuzka", value: id)]
     if let url = components?.url { NSWorkspace.shared.open(url) }
   }
 }

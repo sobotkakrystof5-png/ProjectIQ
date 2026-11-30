@@ -1,14 +1,19 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { isMissingVoiceSchema } from '@/lib/admin/voice/devices'
 import { WRITE_MAX_BYTES, authorizeVoiceDevice, voiceFail, voiceOk } from '@/lib/admin/voice/http'
 import { meetingFinishSchema } from '@/lib/admin/voice/meeting-turn'
 import { finishMeeting, loadMeeting } from '@/lib/admin/voice/meetings'
+import { autoPrepareMeeting } from '@/lib/admin/voice/meeting-auto'
 import { readJsonLimited } from '@/lib/security/request-body'
 
 // ZakazIQ Voice — schůzky (R-151): konec schůzky. Vrátí přepis, jak je
 // v tu chvíli (promluvy, které ještě čekají ve frontě Macu, přibydou později).
+// Mac volá konec až po odeslání fronty promluv, takže po odpovědi se na pozadí
+// připraví shrnutí a zpráva pro klienta (`meeting-auto.ts`, jen koncepty).
 
+// `after()` běží v téže funkci: na shrnutí modelem je potřeba až pár minut.
+export const maxDuration = 300
 export const dynamic = 'force-dynamic'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -25,6 +30,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
   if (!parsed.success) return voiceFail(400, 'INVALID_BODY')
   try {
     if (!(await finishMeeting(id.data, auth.device.id, parsed.data.endedAt, parsed.data.durationMs))) return voiceFail(404, 'NOT_FOUND')
+    after(() => autoPrepareMeeting(id.data).then(() => undefined))
     return voiceOk({ meeting: await loadMeeting(id.data, auth.device.id) })
   } catch (err) {
     if (isMissingVoiceSchema(err)) return voiceFail(503, 'NOT_CONFIGURED')

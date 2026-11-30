@@ -1,13 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { isMissingVoiceSchema } from '@/lib/admin/voice/devices'
 import { WRITE_MAX_BYTES, authorizeVoiceDevice, voiceFail, voiceOk } from '@/lib/admin/voice/http'
 import { deleteMeeting, loadMeeting, setDeviceMeetingContact } from '@/lib/admin/voice/meetings'
+import { autoPrepareMeeting } from '@/lib/admin/voice/meeting-auto'
 import { readJsonLimited } from '@/lib/security/request-body'
 
 // ZakazIQ Voice — schůzky (R-151): GET přepis a shrnutí, PATCH přiřadí schůzku
 // ke kontaktu, DELETE smaže schůzku i s přepisem. Jen schůzky tohoto zařízení.
 
+// Po přiřazení ke kontaktu se na pozadí připraví návrh pro klientský prostor (`after()`).
+export const maxDuration = 300
 export const dynamic = 'force-dynamic'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -59,6 +62,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     const result = await setDeviceMeetingContact(id.data, auth.device.id, parsed.data.contactId)
     if (result === 'no-meeting') return voiceFail(404, 'NOT_FOUND')
     if (result === 'no-contact') return voiceFail(404, 'CONTACT_NOT_FOUND')
+    if (parsed.data.contactId) after(() => autoPrepareMeeting(id.data).then(() => undefined))
     return voiceOk({ meeting: await loadMeeting(id.data, auth.device.id) })
   } catch (err) {
     if (isMissingVoiceSchema(err)) return voiceFail(503, 'NOT_CONFIGURED')

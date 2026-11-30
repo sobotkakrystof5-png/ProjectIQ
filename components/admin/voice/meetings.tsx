@@ -1,13 +1,14 @@
 import Link from 'next/link'
-import { Mic } from 'lucide-react'
+import { Loader2, Mic } from 'lucide-react'
 import { Card, CardHead } from '@/components/admin/card'
 import { EmptyState } from '@/components/ws/brand'
 import type { MeetingDetail, MeetingListItem } from '@/lib/admin/voice/meetings'
 import { formatOffset } from '@/lib/admin/voice/meeting-transcript'
-import { shareMessage, shareSubject } from '@/lib/admin/voice/meeting-share'
+import { MIN_AUTO_SUMMARY_WORDS } from '@/lib/admin/voice/meeting-share'
 import { formatDateTime } from '@/lib/utils'
 import { MeetingActions, MeetingContact, MeetingCopyButton, MeetingSummarizeButton } from './meeting-controls'
 import { MeetingShareCard } from './meeting-share'
+import { MeetingAutoRefresh } from './auto-refresh'
 
 /**
  * ZakazIQ Voice — schůzky (R-151): seznam a detail v adminu. Text přepisu
@@ -92,6 +93,13 @@ export function VoiceMeetingDetail({ meeting, aiReady }: { meeting: MeetingDetai
             {meeting.summaryText && <MeetingCopyButton text={meeting.summaryText} label="Zkopírovat shrnutí" />}
           </div>
         )}
+        {meeting.summaryPending && (
+          <div role="status" className="mb-4 flex items-center gap-2 rounded-box bg-navy-50 px-3 py-2 text-sm text-ink">
+            <Loader2 size={15} className="animate-spin text-navy-700" aria-hidden="true" />
+            Shrnutí a zprávu pro klienta připravuji z přepisu. Za chvilku se tu objeví samo.
+            <MeetingAutoRefresh />
+          </div>
+        )}
         {s ? (
           <div className="flex flex-col gap-4 text-sm text-ink">
             <p className="whitespace-pre-line">{s.summary}</p>
@@ -101,6 +109,11 @@ export function VoiceMeetingDetail({ meeting, aiReady }: { meeting: MeetingDetai
             <SummaryList title="Otevřené otázky" items={s.openQuestions} />
             <SummaryList title="Jen pro mě" items={s.internalNotes} />
           </div>
+        ) : meeting.summaryPending ? null : meeting.status === 'done' && meeting.words < MIN_AUTO_SUMMARY_WORDS ? (
+          <p className="text-sm text-quiet">
+            Přepis má jen {meeting.words} slov, schůzka se nejspíš nenahrála celá. Shrnutí z něj udělat nejde. Podívejte se na
+            Mac do záložky Schůzky na Kontrolu obou stran.
+          </p>
         ) : (
           <p className="text-sm text-quiet">
             {aiReady
@@ -110,7 +123,7 @@ export function VoiceMeetingDetail({ meeting, aiReady }: { meeting: MeetingDetai
         )}
       </Card>
 
-      {s && (
+      {s && meeting.share && (
         <Card>
           <CardHead
             title="Poslat e-mailem nebo přes WhatsApp"
@@ -122,8 +135,8 @@ export function VoiceMeetingDetail({ meeting, aiReady }: { meeting: MeetingDetai
             contactName={meeting.contactName}
             defaultTo={meeting.contactEmail ?? ''}
             phone={meeting.contactPhone}
-            defaultSubject={shareSubject(meeting.startedAt)}
-            defaultBody={shareMessage(s)}
+            defaultSubject={meeting.share.subject}
+            defaultBody={meeting.share.body}
             shares={meeting.shares}
           />
         </Card>
