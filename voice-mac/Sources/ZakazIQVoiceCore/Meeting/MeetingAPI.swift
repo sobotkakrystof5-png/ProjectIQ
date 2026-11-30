@@ -98,6 +98,17 @@ public struct MeetingDetailDTO: Decodable, Equatable, Sendable, Identifiable {
   public let failedTurns: Int
   /// Starší server ho neposílá.
   public let check: MeetingCheckDTO?
+  /// Kontakt schůzky: kam jde shrnutí. Starší server je neposílá.
+  public let contactEmail: String?
+  public let contactPhone: String?
+  /// Číslo pro wa.me (mezinárodní tvar bez „+").
+  public let contactWhatsapp: String?
+  /// Předvyplněná zpráva klientovi ze shrnutí (předmět a text).
+  public let share: MeetingShareDraftDTO?
+  /// Kdy a komu shrnutí odešlo e-mailem, nejnovější první.
+  public let shares: [MeetingShareRecordDTO]?
+  /// Shrnutí se po konci schůzky připravuje samo na serveru: podívat se znovu za chvíli.
+  public let summaryPending: Bool?
 
   /// Kontrola obou stran. Bez `check` ze serveru se počítá z odstavců přepisu (bez čísel).
   public func evaluateCheck(note: MeetingRecordingNote?) -> MeetingCheck {
@@ -112,6 +123,43 @@ public struct MeetingDetailDTO: Decodable, Equatable, Sendable, Identifiable {
       otherTurns: blocks.filter { $0.speaker == .other }.count,
       echoTurns: 0, failedTurns: failedTurns, exact: false, note: note
     )
+  }
+}
+
+public struct MeetingShareDraftDTO: Decodable, Equatable, Sendable {
+  public let subject: String
+  public let body: String
+}
+
+public struct MeetingShareRecordDTO: Decodable, Equatable, Sendable {
+  public let at: String
+  public let to: String
+  public let pdf: Bool
+}
+
+/// Zpráva klientovi ze shrnutí: WhatsApp (text s krátkým podpisem) a odkaz wa.me.
+/// E-mail skládá server (podpis, věta o příloze, PDF), aby byl stejný jako z adminu.
+public enum MeetingShareText {
+  public static func whatsapp(_ body: String) -> String {
+    "\(body.trimmingCharacters(in: .whitespacesAndNewlines))\n\nKryštof"
+  }
+
+  /// `https://wa.me/420…?text=…`; bez čísla `nil`. Číslo chodí ze serveru už bez „+".
+  public static func whatsappURL(digits: String?, text: String) -> URL? {
+    guard let digits, !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+    // `URLQueryItem` nechá „&", „=" a „+" být; WhatsApp by text utnul. Kóduje se všechno mimo RFC 3986 unreserved.
+    // Jen ASCII: `CharacterSet.alphanumerics` by nechal „č" nezakódované.
+    let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+    guard let encoded = whatsapp(text).addingPercentEncoding(withAllowedCharacters: unreserved) else { return nil }
+    return URL(string: "https://wa.me/\(digits)?text=\(encoded)")
+  }
+
+  /// Jednoduchá kontrola adresy před odesláním (přesnou dělá server).
+  public static func looksLikeEmail(_ value: String) -> Bool {
+    let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard v.count <= 254, let at = v.firstIndex(of: "@"), at != v.startIndex else { return false }
+    let domain = v[v.index(after: at)...]
+    return domain.contains(".") && !domain.hasPrefix(".") && !domain.hasSuffix(".") && !v.contains(" ")
   }
 }
 
@@ -215,6 +263,16 @@ extension VoiceAPI {
     var request = VoiceClient.request(base: base, path: "meetings/\(id)", key: key, method: "PATCH")
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = try? JSONEncoder().encode(Body(contactId: contactId))
+    return await send(request, as: MeetingEnvelope.self).map(\.meeting)
+  }
+
+  /// Pošle shrnutí klientovi e-mailem z krystof@vizeon.cz (volitelně s PDF). Vrátí schůzku se záznamem o odeslání.
+  public func sendMeetingSummary(id: String, to: String, subject: String, text: String, pdf: Bool) async -> Result<MeetingDetailDTO, VoiceError> {
+    struct Body: Encodable { let to: String; let subject: String; let text: String; let pdf: Bool }
+    var request = VoiceClient.request(base: base, path: "meetings/\(id)/send", key: key, method: "POST")
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.timeoutInterval = 90
+    request.httpBody = try? JSONEncoder().encode(Body(to: to, subject: subject, text: text, pdf: pdf))
     return await send(request, as: MeetingEnvelope.self).map(\.meeting)
   }
 

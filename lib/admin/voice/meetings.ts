@@ -15,7 +15,16 @@ import {
 import { suggestContacts } from '@/lib/admin/contacts'
 import type { MeetingCreateInput, MeetingTurnMeta, MeetingTurnOutcome } from './meeting-turn'
 import { parseStoredSummary, summaryText, type MeetingSummary } from './meeting-summary'
-import { parseShares, type MeetingShare } from './meeting-share'
+import {
+  AUTO_SUMMARY_WINDOW_MS,
+  MIN_AUTO_SUMMARY_WORDS,
+  parseShares,
+  shareMessage,
+  shareSubject,
+  type MeetingShare,
+} from './meeting-share'
+import { isAiConfigured } from '@/lib/ai/models'
+import { telDigits } from '@/lib/contacts/href'
 
 /**
  * ZakazIQ Voice — schůzky (R-151, migrace 139): databáze schůzek a promluv.
@@ -44,6 +53,8 @@ export interface MeetingDetail extends MeetingListItem {
   /** E-mail a telefon z kontaktu (kořene sloučených), kam jde shrnutí. */
   contactEmail: string | null
   contactPhone: string | null
+  /** Číslo pro `wa.me` (mezinárodní tvar bez „+"), nebo `null`. */
+  contactWhatsapp: string | null
   /** Kdy a komu shrnutí odešlo e-mailem (nejnovější první). */
   shares: MeetingShare[]
   blocks: (TranscriptBlock & { label: string })[]
@@ -57,6 +68,10 @@ export interface MeetingDetail extends MeetingListItem {
   failedTurns: number
   /** Slyšel Mac obě strany? Kontrola po schůzce. */
   check: TranscriptCheck
+  /** Předvyplněná zpráva klientovi ze shrnutí (e-mail i WhatsApp). Bez shrnutí `null`. */
+  share: { subject: string; body: string } | null
+  /** Shrnutí se po konci schůzky připravuje samo (`meeting-auto.ts`); Mac i admin se mají podívat znovu. */
+  summaryPending: boolean
 }
 
 type MeetingRow = {
@@ -190,22 +205,33 @@ export async function loadMeeting(id: string, deviceId: string | null): Promise<
   const names: SpeakerNames = { ...DEFAULT_SPEAKERS, other: r.contact_name?.trim() || DEFAULT_SPEAKERS.other }
   const blocks = buildTranscript(turns)
   const summary = parseStoredSummary(r.summary)
+  const words = transcriptWords(blocks)
+  const endedAt = iso(r.ended_at)
   return {
     ...toListItem(r),
-    endedAt: iso(r.ended_at),
+    endedAt,
     contactId: r.contact_id,
     contactEmail: r.contact_email?.trim() || null,
     contactPhone: r.contact_phone?.trim() || null,
+    contactWhatsapp: telDigits(r.contact_phone)?.slice(1) ?? null,
     shares: parseShares(r.summary).reverse(),
     blocks: blocks.map((b) => ({ ...b, label: names[b.speaker] })),
     transcript: transcriptText(blocks, names),
-    words: transcriptWords(blocks),
+    words,
     summary,
     summaryText: summary ? summaryText(summary) : null,
     summaryAt: iso(r.summary_at),
     costUsd: Number(r.cost_usd),
     failedTurns: turns.filter((t) => t.status === 'error').length,
     check: transcriptCheck(turns),
+    share: summary ? { subject: shareSubject(iso(r.started_at) ?? ''), body: shareMessage(summary) } : null,
+    summaryPending:
+      !summary &&
+      r.status === 'done' &&
+      words >= MIN_AUTO_SUMMARY_WORDS &&
+      endedAt !== null &&
+      Date.now() - new Date(endedAt).getTime() < AUTO_SUMMARY_WINDOW_MS &&
+      isAiConfigured(),
   }
 }
 
@@ -218,6 +244,22 @@ export async function saveMeetingSummary(id: string, summary: MeetingSummary, mo
         cost_usd = cost_usd + ${Number(costUsd.toFixed(6))}, updated_at = now()
     WHERE id = ${id}
   `
+}
+
+/**
+ * Totéž jako `saveMeetingSummary`, ale jen když schůzka shrnutí ještě nemá
+ * (automatické shrnutí nepřepíše ruční „Shrnout znovu", které doběhlo dřív).
+ */
+export async function saveMeetingSummaryIfMissing(id: string, summary: MeetingSummary, model: string, costUsd: number): Promise<boolean> {
+  const rows = await adminDb<{ id: string }>`
+    UPDATE voice_meetings
+    SET summary = ${JSON.stringify(summary)}::jsonb, summary_at = now(), summary_model = ${model},
+        title = COALESCE(title, ${summary.title.slice(0, 160)}),
+        cost_usd = cost_usd + ${Number(costUsd.toFixed(6))}, updated_at = now()
+    WHERE id = ${id} AND summary IS NULL
+    RETURNING id
+  `
+  return rows.length > 0
 }
 
 /** Smaže schůzku i s promluvami (cizí klíč). `deviceId = null` = admin. */

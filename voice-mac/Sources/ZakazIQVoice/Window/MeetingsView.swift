@@ -96,7 +96,25 @@ struct MeetingsView: View {
         checkSection(model.check(for: m))
         contactSection(m)
       }
+      if m.summaryPending == true && m.summary == nil {
+        HStack(spacing: 8) {
+          ProgressView().controlSize(.small)
+          Text("Shrnutí a zprávu pro klienta připravuji z přepisu. Za chvilku se tu objeví samo.")
+            .font(DilkyFont.sans(13, weight: 500))
+            .foregroundStyle(Dilky.navy950)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Dilky.navy50, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      } else if m.summary == nil, m.status == "done", m.words < Self.minSummaryWords {
+        Text("Přepis má jen pár slov, schůzka se nejspíš nenahrála celá. Shrnutí z něj udělat nejde.")
+          .font(DilkyFont.sans(13))
+          .foregroundStyle(Dilky.quiet)
+          .fixedSize(horizontal: false, vertical: true)
+      }
       if let s = m.summary { summary(s, text: m.summaryText) }
+      if m.summary != nil, m.share != nil { shareSection(m) }
       Divider().overlay(Dilky.navy100)
       if m.blocks.isEmpty {
         Text("Přepis zatím nemá žádnou promluvu.").font(DilkyFont.sans(13)).foregroundStyle(Dilky.quiet)
@@ -242,6 +260,69 @@ struct MeetingsView: View {
     }
     .padding(14)
     .background(Dilky.navy50, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+  }
+
+  // MARK: Poslat klientovi
+
+  /// Stejná hranice jako `MIN_AUTO_SUMMARY_WORDS` na serveru.
+  static let minSummaryWords = 20
+
+  private func shareSection(_ m: MeetingDetailDTO) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(alignment: .firstTextBaseline) {
+        Text("Poslat klientovi").font(DilkyFont.sans(14, weight: 600))
+        Spacer()
+        if let last = m.shares?.first {
+          Text(verbatim: "Odesláno \(Self.date(last.at)) na \(last.to)")
+            .font(DilkyFont.sans(12))
+            .foregroundStyle(Dilky.quiet)
+            .lineLimit(1)
+        }
+      }
+      Text("Zprávu jsem předvyplnil ze shrnutí. Přepis ani poznámky „Jen pro mě“ klientovi nepůjdou.")
+        .font(DilkyFont.sans(12))
+        .foregroundStyle(Dilky.quiet)
+        .fixedSize(horizontal: false, vertical: true)
+      fieldLabel("Komu")
+      HubTextField(placeholder: "E-mail klienta", text: $model.shareTo)
+      fieldLabel("Předmět")
+      HubTextField(placeholder: "Předmět e-mailu", text: $model.shareSubject)
+      fieldLabel("Zpráva")
+      TextEditor(text: $model.shareBody)
+        .font(DilkyFont.sans(14))
+        .scrollContentBackground(.hidden)
+        .padding(8)
+        .frame(minHeight: 220)
+        .background(Dilky.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Dilky.navy100, lineWidth: 1))
+      Toggle("Přiložit shrnutí jako PDF", isOn: $model.sharePdf)
+        .toggleStyle(.checkbox)
+        .font(DilkyFont.sans(13))
+      HStack(spacing: 8) {
+        Button(model.sending ? "Odesílám…" : "Poslat e-mailem") { Task { await model.sendEmail() } }
+          .buttonStyle(HubPrimaryButton())
+          .disabled(!model.canSendEmail)
+        Button("Zkopírovat pro WhatsApp") { model.copyForWhatsApp() }
+          .buttonStyle(HubSecondaryButton())
+          .disabled(model.shareBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        if model.whatsappURL != nil {
+          Button("Otevřít WhatsApp") { model.openWhatsApp() }.buttonStyle(HubSecondaryButton())
+        }
+        Spacer()
+      }
+      if m.contactName == nil {
+        Text("Schůzka nemá kontakt. Přiřaďte ho výš, ať se e-mail i telefon doplní samy.")
+          .font(DilkyFont.sans(12))
+          .foregroundStyle(Dilky.quiet)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .padding(14)
+    .background(Dilky.navy50, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+  }
+
+  private func fieldLabel(_ text: String) -> some View {
+    Text(text).font(DilkyFont.sans(12, weight: 600)).foregroundStyle(Dilky.quiet)
   }
 
   @ViewBuilder

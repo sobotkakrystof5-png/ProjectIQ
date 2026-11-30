@@ -22,19 +22,20 @@ import { loadMeeting, recordMeetingShare } from './meetings'
 
 const BRAND = { name: 'VIZEON', logo: null } as const
 
-export type SendMeetingResult = { ok: true } | { ok: false; error: string; status: number }
+export type SendMeetingCode = 'MAIL_NOT_CONFIGURED' | 'NOT_FOUND' | 'NO_SUMMARY' | 'PDF_FAILED' | 'SEND_FAILED'
+export type SendMeetingResult = { ok: true } | { ok: false; error: string; status: number; code: SendMeetingCode }
 
 export async function sendMeetingSummary(
   id: string,
   opts: { to: string; subject: string; text: string; pdf: boolean },
 ): Promise<SendMeetingResult> {
   if (!vizeonMailConfigured()) {
-    return { ok: false, error: 'E-maily nejsou nastavené (chybí VIZEON_RESEND_API_KEY).', status: 503 }
+    return { ok: false, error: 'E-maily nejsou nastavené (chybí VIZEON_RESEND_API_KEY).', status: 503, code: 'MAIL_NOT_CONFIGURED' }
   }
   const meeting = await loadMeeting(id, null)
-  if (!meeting) return { ok: false, error: 'Schůzka nenalezena.', status: 404 }
+  if (!meeting) return { ok: false, error: 'Schůzka nenalezena.', status: 404, code: 'NOT_FOUND' }
   const s = meeting.summary
-  if (!s) return { ok: false, error: 'Schůzka zatím nemá shrnutí. Nejdřív ho vytvořte.', status: 400 }
+  if (!s) return { ok: false, error: 'Schůzka zatím nemá shrnutí. Nejdřív ho vytvořte.', status: 400, code: 'NO_SUMMARY' }
 
   const attachments: { filename: string; content: Buffer; contentType: string }[] = []
   if (opts.pdf) {
@@ -58,7 +59,7 @@ export async function sendMeetingSummary(
     } catch (err) {
       console.error('[Schůzky] PDF se nepodařilo vyrobit.', err instanceof Error ? `${err.name}: ${err.message}` : String(err))
       // Bez PDF by klient dostal e-mail, který na přílohu odkazuje. Radši nic.
-      return { ok: false, error: 'PDF se nepovedlo připravit, e-mail jsem neposlal.', status: 503 }
+      return { ok: false, error: 'PDF se nepovedlo připravit, e-mail jsem neposlal.', status: 503, code: 'PDF_FAILED' }
     }
   }
 
@@ -74,7 +75,7 @@ export async function sendMeetingSummary(
   })
   if (!sent.ok) {
     console.error('[Schůzky] E-mail se nepodařilo odeslat.', sent.error)
-    return { ok: false, error: 'E-mail se nepodařilo odeslat. Zkuste to prosím znovu.', status: 502 }
+    return { ok: false, error: 'E-mail se nepodařilo odeslat. Zkuste to prosím znovu.', status: 502, code: 'SEND_FAILED' }
   }
 
   // E-mail už odešel: chyby zápisu níž ho nesmí vrátit, jen se zalogují.

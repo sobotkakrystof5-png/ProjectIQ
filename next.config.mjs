@@ -74,6 +74,8 @@ const nextConfig = {
     // Shrnutí schůzky z ZakazIQ Voice: PDF ke stažení a příloha e-mailu klientovi (R-151).
     '/api/voice/meetings/*/pdf': ['./node_modules/@sparticuz/chromium/bin/**/*'],
     '/api/voice/meetings/*/send': ['./node_modules/@sparticuz/chromium/bin/**/*'],
+    // Totéž odeslání z aplikace na Macu (klíč zařízení).
+    '/api/public/voice/meetings/*/send': ['./node_modules/@sparticuz/chromium/bin/**/*'],
     // Klientský prostor: PDF vystavené faktury se vyrábí z projekce při stažení (KP13).
     '/api/klient/faktury/*/pdf': ['./node_modules/@sparticuz/chromium/bin/**/*'],
     '/z/*/faktura/*': ['./node_modules/@sparticuz/chromium/bin/**/*'],

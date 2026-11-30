@@ -7,6 +7,17 @@ import { NextRequest } from 'next/server'
 let db: PGlite
 
 vi.mock('server-only', () => ({}))
+/** Úlohy z `after()` (automatické shrnutí po konci schůzky); test je spouští sám. */
+const afterQueue: (() => Promise<unknown> | unknown)[] = []
+const runAfter = async () => {
+  while (afterQueue.length) await afterQueue.shift()!()
+}
+vi.mock('next/server', async (orig) => ({ ...(await orig<typeof import('next/server')>()), after: (fn: () => unknown) => afterQueue.push(fn) }))
+const mailMock = vi.fn(async (..._a: unknown[]) => ({ ok: true as const, id: 'mail_1' }))
+vi.mock('@/lib/admin/vizeon-mail', () => ({
+  vizeonMailConfigured: () => true,
+  sendVizeonMail: (...a: unknown[]) => mailMock(...a),
+}))
 vi.setConfig({ testTimeout: 30_000 })
 vi.mock('@/lib/db', () => ({
   sql: async (strings: TemplateStringsArray, ...params: unknown[]) => {
@@ -24,6 +35,7 @@ import { GET as CONTACTS } from '@/app/api/public/voice/meetings/[id]/contacts/r
 import { POST as TURN } from '@/app/api/public/voice/meetings/[id]/turns/route'
 import { POST as FINISH } from '@/app/api/public/voice/meetings/[id]/finish/route'
 import { POST as SUMMARIZE } from '@/app/api/public/voice/meetings/[id]/summary/route'
+import { POST as SEND } from '@/app/api/public/voice/meetings/[id]/send/route'
 
 // ZakazIQ Voice — schůzky (R-151): celý tok přes skutečné route handlery,
 // PGlite s migracemi 138 a 139, podvržený přepis (OpenAI) a Claude.
@@ -122,6 +134,8 @@ beforeEach(async () => {
   delete process.env.GROQ_API_KEY
   process.env.ANTHROPIC_API_KEY = 'sk-ant-test'
   sttTexts = []
+  afterQueue.length = 0
+  mailMock.mockClear()
   fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => reply(url, init))
   vi.stubGlobal('fetch', fetchMock)
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -169,6 +183,10 @@ describe('schůzky přes /api/public/voice/meetings', () => {
     expect(meeting.transcript).toBe('[0:00] Kryštof: Dobrý den, tady Kryštof z Prvotka.\n\n[0:04] Klient: Dobrý den, cena bude čtyřicet tisíc.')
     // Kontrola po schůzce: obě strany slyšet, jedna promluva z mikrofonu byla ozvěna.
     expect(meeting.check).toEqual({ meTurns: 1, otherTurns: 1, echoTurns: 1 })
+    // 12 slov: automatické shrnutí se nedělá (výpadek nahrávání), model se nevolá.
+    expect(meeting.summaryPending).toBe(false)
+    await runAfter()
+    expect(fetchMock.mock.calls.filter((c) => isClaude(c[0]))).toHaveLength(0)
 
     const sum = await SUMMARIZE(json(`http://localhost/api/public/voice/meetings/${id}/summary`, {}), ctx(id))
     expect(sum.status).toBe(200)
@@ -186,6 +204,66 @@ describe('schůzky přes /api/public/voice/meetings', () => {
     const del = await DELETE(new NextRequest(`http://localhost/api/public/voice/meetings/${id}`, { method: 'DELETE', headers: headers() }), ctx(id))
     expect(del.status).toBe(200)
     expect((await db.query('SELECT count(*)::int AS n FROM voice_meeting_turns')).rows[0]).toEqual({ n: 0 })
+  })
+
+  it('po konci schůzky se shrnutí a zpráva pro klienta připraví samy, z Macu jde shrnutí odeslat', async () => {
+    const id = crypto.randomUUID()
+    await CREATE(json('http://localhost/api/public/voice/meetings', createBody(id)))
+    await db.query(`INSERT INTO contacts (display_name, email, phone) VALUES ('Jan Horák', 'jan@horak.example', '777 123 456')`)
+    sttTexts = [
+      'Dobrý den, děkuji, že jste si udělal čas. Pojďme probrat nový web a e-shop pro váš ateliér.',
+      'Dobrý den, souhlasím s cenou čtyřicet tisíc korun a pošlu vám fotky produktů do pátku.',
+    ]
+    await TURN(turnReq(id, { track: 'me', idx: 0, startMs: 0, durationMs: 6000, speechMs: 5000 }), ctx(id))
+    await TURN(turnReq(id, { track: 'other', idx: 0, startMs: 8000, durationMs: 6000, speechMs: 5000 }), ctx(id))
+
+    // Bez shrnutí nejde nic poslat.
+    const early = await SEND(json(`http://localhost/x/${id}/send`, { to: 'jan@horak.example', subject: 'S', text: 'T', pdf: false }), ctx(id))
+    expect(early.status).toBe(400)
+    expect((await body(early)).code).toBe('NO_SUMMARY')
+
+    const fin = await FINISH(json(`http://localhost/x/${id}/finish`, { endedAt: new Date().toISOString(), durationMs: 60_000 }), ctx(id))
+    const finished = (await body(fin)).meeting
+    expect(finished.summary).toBeNull()
+    expect(finished.summaryPending).toBe(true)
+    expect(finished.share).toBeNull()
+
+    await runAfter()
+    const detail = (await body(await DETAIL(new NextRequest(`http://localhost/x/${id}`, { headers: headers() }), ctx(id)))).meeting
+    expect(detail.summaryPending).toBe(false)
+    expect(detail.summary.agreements).toEqual(['Cena 40 000 Kč.'])
+    expect(detail.share.subject).toMatch(/^Shrnutí naší schůzky /)
+    expect(detail.share.body).toContain('Na čem jsme se domluvili:\n- Cena 40 000 Kč.')
+    expect(detail.share.body).toContain('Co prosím udělejte vy:\n- Pošlete fotky.')
+
+    // Druhé spuštění (např. po přiřazení kontaktu) hotové shrnutí nepřepíše ani nezaplatí znovu.
+    const claudeCalls = () => fetchMock.mock.calls.filter((c) => isClaude(c[0])).length
+    const before = claudeCalls()
+    const { autoPrepareMeeting } = await import('@/lib/admin/voice/meeting-auto')
+    expect((await autoPrepareMeeting(id)).summary).toBe('exists')
+    expect(claudeCalls()).toBe(before)
+
+    // Přiřazení kontaktu: e-mail a číslo pro WhatsApp se doplní samy.
+    const [{ c }] = (await db.query<{ c: string }>(`SELECT id::text AS c FROM contacts WHERE display_name = 'Jan Horák'`)).rows
+    const assigned = (await body(await PATCH(json(`http://localhost/x/${id}`, { contactId: c }, key, 'PATCH'), ctx(id)))).meeting
+    expect(assigned.contactEmail).toBe('jan@horak.example')
+    expect(assigned.contactWhatsapp).toBe('420777123456')
+
+    // Cizí zařízení nepošle nic, nesmyslné tělo 400.
+    const sendBody = { to: 'jan@horak.example', subject: detail.share.subject, text: detail.share.body, pdf: false }
+    expect((await SEND(json(`http://localhost/x/${id}/send`, sendBody, otherKey), ctx(id))).status).toBe(404)
+    expect((await SEND(json(`http://localhost/x/${id}/send`, { ...sendBody, to: 'neni-email' }), ctx(id))).status).toBe(400)
+    expect(mailMock).not.toHaveBeenCalled()
+
+    const sent = await SEND(json(`http://localhost/x/${id}/send`, sendBody), ctx(id))
+    expect(sent.status).toBe(200)
+    expect(mailMock).toHaveBeenCalledTimes(1)
+    const mail = mailMock.mock.calls[0][0] as { to: string; text: string; attachments: unknown[] }
+    expect(mail.to).toBe('jan@horak.example')
+    expect(mail.text).toContain('Cena 40 000 Kč.')
+    expect(mail.text).not.toContain('přepis')
+    expect(mail.attachments).toEqual([])
+    expect((await body(sent)).meeting.shares[0]).toMatchObject({ to: 'jan@horak.example', pdf: false })
   })
 
   it('cizí zařízení schůzku nevidí, nepřidá do ní promluvu a nesmaže ji', async () => {

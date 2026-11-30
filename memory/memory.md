@@ -2,7 +2,7 @@
 
 > Co se děje, proč je to takhle a co se stalo. Formát a pravidla zápisu: [`pravidla.md`](pravidla.md). Stručné instrukce: [`../AGENTS.md`](../AGENTS.md); technická fakta: [`../docs/AGENTS-REFERENCE.md`](../docs/AGENTS-REFERENCE.md).
 >
-> **Poslední aktualizace:** 2026-11-28 · **Pozvánka do prostoru už při potvrzení poptávky** (R-161): „Potvrdit jako
+> **Poslední aktualizace:** 2026-11-30 · **Shrnutí schůzky se připraví samo a jde poslat i z Macu** (R-169). Předchozí: 2026-11-28 · **Pozvánka do prostoru už při potvrzení poptávky** (R-161): „Potvrdit jako
 > zakázku" založí klientovi prostor a pošle pozvánku vázanou na e-mail z poptávky; přístup si vytvoří jen s tím e-mailem
 > a přihlásí se jen s ním (migrace 146). Na produkci od 2026-11-28 (`bb40df2`) i s migrací 146; naostro potvrzení poptávky nikdo nezkusil.
 >
@@ -2159,6 +2159,18 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
 **Proč:** Kryštof 2026-11-30: „na řemeslníky od teď kašlem a zaměříme se pouze na toto".
 **Důsledek:** šablony v `lib/ws/templates/pece.ts` (všude kalendář, připomínky, stavy návštěvy, ceny prázdné). Starý klíč `kadernictvi-kosmetika` se čte jako `kadernictvi`, řemeslné klíče jako Jiný obor (sloupec `ws.businesses.industry` nemá CHECK, bez migrace). Kolonky o zdraví (masáže, fyzio, chiro) záměrně nejsou: zvláštní kategorie údajů (čl. 9 GDPR), chce samostatné rozhodnutí. Přebíjí seznam oborů v `docs/workspace/PLAN.md`. Týká se jen Workspace, ne VIZEONu a Growth OS (weby dál pro kohokoli).
 
+### R-169 · Shrnutí schůzky se připraví samo, poslat jde i z Macu (2026-11-30)
+**Rozhodnutí:** (1) Po konci schůzky ve Voice se ze přepisu samo udělá shrnutí a z něj předvyplněná zpráva klientovi
+(e-mail i WhatsApp); u kontaktu s jedinou zakázkou v klientském prostoru i návrh „Shrnutí pro klienta" (KP21). Totéž
+po přiřazení schůzky ke kontaktu. Přepis pod 20 slov se neshrnuje (výpadek nahrávání). (2) Klientovi nic neodejde samo,
+odeslání je dál jedno kliknutí. (3) Na Macu je u schůzky karta „Poslat klientovi" (komu, předmět, zpráva, PDF, Poslat
+e-mailem, Zkopírovat pro WhatsApp, Otevřít WhatsApp), stejná jako v adminu.
+**Proč:** Kryštof 2026-11-30: „ať to předvyplní z přepisu a napíše odpověď, abych nic nemusel psát… do Schůzek i do
+ZakazIQ Voice".
+**Důsledek:** `lib/admin/voice/meeting-auto.ts` přes `after()` ve `finish` a po přiřazení kontaktu, nový vstup
+`POST /api/public/voice/meetings/[id]/send` (klíč zařízení, 10/h), Mac dostává e-mail a telefon kontaktu schůzky.
+Upřesňuje R-151 (shrnutí už ne jen na kliknutí) a R-167. Bez migrace. DECISIONS #072.
+
 ---
 
 ## 3. Otevřené problémy
@@ -2182,6 +2194,10 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
   v adminu („Ukázat klientovi") okem neověřené (potřebuje přihlášení) · od 2026-11-30
 
 - [ ] **Cílovka péče o tělo (R-168) — co dál:** (1) landing mluví obecně o „poptávkách" a „zakázkách"; přepsat hero a sekce na rezervace pro salony (vlastní sezení, `humanize-text-cs`), (2) rozhodnout kolonky o zdraví a souhlas před ošetřením (masáže, fyzio, tetování, čl. 9 GDPR), (3) ukázková data `scripts/ws-seed.mjs` jsou kadeřnictví, další obory nemají, (4) Zakázky jsou pro salony skoro zbytečné, zvážit je u nových oborů úplně schovat · od 2026-11-30
+- [ ] **Shrnutí samo a odeslání z Macu (R-169) — projít naostro:** na produkci od 2026-11-30 (`cfc4b05`). Zkušební schůzka
+  aspoň 20 slov s přiřazeným kontaktem → do pár minut shrnutí a předvyplněná zpráva na Macu i v adminu → Poslat e-mailem
+  na vlastní adresu z Macu, Zkopírovat pro WhatsApp, Otevřít WhatsApp; u klienta s jednou zakázkou v prostoru návrh KP21
+  sám. Hlídat, jestli `after()` stihne obě volání modelu do 300 s · od 2026-11-30
 - [ ] **Schůzky: dvě shrnutí u jedné schůzky (R-167 × KP21):** karta „Poslat e-mailem nebo přes WhatsApp" bere AI shrnutí
   schůzky, karta KP21 „Shrnutí pro klienta" má vlastní návrh s citacemi a posílá do klientského prostoru. Rozhodnout,
   jestli je sjednotit (jeden text, kanály e-mail + PDF, WhatsApp, prostor) · `app/dashboard/schuzky/page.tsx` · od 2026-11-30
@@ -2794,6 +2810,23 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
   klientů, skutečné routy a akce), celá sada 2613 prošlo / 0 selhalo, `npm run build`, vzhled na dočasné stránce na 390 a 1280 px
   (bez přetečení, plochy ≥ 44 px, konzole čistá; opraveno přetečení admin formuláře na telefonu), stránka smazaná. Hlídací test SQL
   zachytil jméno člena jako parametr, opraveno. Bezpečnostní review AUDIT-LOG, DECISIONS #071. Za přihlášením neověřeno.
+
+### 2026-11-30 (schůzky: shrnutí samo a odeslání z Macu, R-169)
+- **feat** Po konci schůzky se shrnutí, zpráva klientovi a u klienta s jednou zakázkou v prostoru i návrh KP21 připraví
+  samy (`lib/admin/voice/meeting-auto.ts`, `after()` ve `finish`, PATCH a `setVoiceMeetingContact`); admin ukazuje
+  „připravuji" a obnovuje se (`components/admin/voice/auto-refresh.tsx`), u přepisu pod 20 slov vysvětlí, že se
+  schůzka nenahrála. Soubory i `lib/admin/voice/{meetings,meeting-share,meeting-send,http}.ts`,
+  `components/admin/{voice/meetings,client-summary/meeting-panel}.tsx`, `app/dashboard/schuzky/page.tsx`. Bez migrace.
+- **feat** Mac: karta „Poslat klientovi" u schůzky (e-mail s PDF, WhatsApp), čekání na shrnutí, odkaz do adminu na
+  `/dashboard/schuzky`. Vstup `POST /api/public/voice/meetings/[id]/send`. Soubory `voice-mac/…/Meeting/MeetingAPI.swift`,
+  `Window/Meetings{Model,View}.swift`, test `MeetingShareTests.swift`.
+- **chore** Ověřeno: `tsc`, `npx vitest run` 2482 prošlo, nový test toku (konec → shrnutí samo → přiřazení → odeslání,
+  cizí zařízení 404), `make -C voice-mac test` 147, `swift build -c release`, `npm run build`. V okně Macu ani v adminu
+  za přihlášením neviděno, skutečný model a Resend nevolané.
+- **chore** **Na produkci** 2026-11-30: přeskládáno na `main` s KP22 a KP23 (DECISIONS přečíslované #069 → #071, při sloučení s KP24 → **#072**),
+  2595 testů a build prošly, push `3c811fc..cfc4b05`. Veřejně: `POST /api/public/voice/meetings/<id>/send` bez klíče 401,
+  s `Origin` 403, `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard/schuzky` 307. Aplikace na Macu
+  nainstalovaná (`make -C voice-mac run`, stejný certifikát) a běží.
 
 ### 2026-11-30 (nasazení KP22 a KP23 na produkci)
 - **db** Migrace 153 a 154 aplikované na produkční Neon (`Projectiq`, běhoun `apply-migration.js` s připojením vlastníka, evidence

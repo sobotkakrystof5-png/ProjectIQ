@@ -8,7 +8,18 @@ import { SummaryEditor } from './summary-editor'
  * Karta „Shrnutí pro klienta" u schůzky ve Voice (KP21). Bez migrace 152
  * a u schůzky bez kontaktu se chová jako vysvětlení, nikdy nespadne.
  */
-export async function MeetingClientSummary({ meetingId, contactId, hasTranscript }: { meetingId: string; contactId: string | null; hasTranscript: boolean }) {
+export async function MeetingClientSummary({
+  meetingId,
+  contactId,
+  hasTranscript,
+  pending = false,
+}: {
+  meetingId: string
+  contactId: string | null
+  hasTranscript: boolean
+  /** Shrnutí schůzky se právě připravuje samo; u klienta s jednou zakázkou v prostoru i tenhle návrh. */
+  pending?: boolean
+}) {
   const [summary, projects] = await Promise.all([
     loadSummaryForMeeting(meetingId).catch(() => null),
     contactId ? portalProjectsForContact(contactId).catch(() => []) : Promise.resolve([]),
@@ -23,6 +34,8 @@ export async function MeetingClientSummary({ meetingId, contactId, hasTranscript
         <p className="text-sm text-quiet">Nejdřív přiřaďte schůzku ke kontaktu, ať je jasné, komu shrnutí patří.</p>
       ) : !hasTranscript ? (
         <p className="text-sm text-quiet">Schůzka zatím nemá přepis, není z čeho shrnutí navrhnout.</p>
+      ) : pending && projects.length === 1 ? (
+        <p className="text-sm text-quiet">Návrh z přepisu se připravuje sám. Za chvilku se tu objeví.</p>
       ) : (
         <PrepareSummary meetingId={meetingId} projects={projects} aiReady={isAiConfigured()} />
       )}

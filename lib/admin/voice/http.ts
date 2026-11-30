@@ -15,13 +15,14 @@ import { isVoiceKeyConfigured, voiceBearerFrom } from './keys'
  * limit po zařízení až po ověření. Chyba neprozradí, jestli zařízení existuje.
  */
 
-export type VoiceScope = 'dictate' | 'config' | 'stats' | 'feedback' | 'write' | 'meeting' | 'summary'
+export type VoiceScope = 'dictate' | 'config' | 'stats' | 'feedback' | 'write' | 'meeting' | 'summary' | 'send'
 
 /** D-V11: 400 diktátů za hodinu na zařízení. */
 /** `feedback` = oprava po vložení (nejvýš jedna na diktát), `write` = slovník a nastavení z okna na Macu (VO08). */
 /**
  * `meeting` = schůzky (R-151): promluvy dvou stran po pauzách, hodina hovoru je
- * stovky promluv; `summary` = shrnutí modelem (placené, na kliknutí).
+ * stovky promluv; `summary` = shrnutí modelem (placené, na kliknutí);
+ * `send` = shrnutí schůzky klientovi e-mailem z krystof@vizeon.cz (na kliknutí, malý strop proti zneužití klíče).
  */
 export const PER_DEVICE_HOURLY: Record<VoiceScope, number> = {
   dictate: 400,
@@ -31,6 +32,7 @@ export const PER_DEVICE_HOURLY: Record<VoiceScope, number> = {
   write: 120,
   meeting: 1500,
   summary: 30,
+  send: 10,
 }
 const IP_ENDPOINT = 'voice_ip'
 export const IP_HOURLY = 1200

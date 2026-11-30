@@ -1820,6 +1820,14 @@ Tady jen to, co je v kódu.
   záznam `recordMeetingShare` do `voice_meetings.summary.shares` (bez migrace; nové shrnutí ho smaže) a e-mail do kontaktu
   bez e-mailu (`absorbIntoContact`). Stažení PDF `POST /api/voice/meetings/[id]/pdf`. Obě cesty mají Chromium v
   `next.config.mjs`. E-mail a telefon klienta bere `loadMeeting` z kořene sloučeného kontaktu (`contactEmail`, `contactPhone`).
+- **Shrnutí se připraví samo (R-169):** `autoPrepareMeeting` (`lib/admin/voice/meeting-auto.ts`) běží přes `after()`
+  po `finish` (Mac volá konec až po odeslání fronty promluv) a po přiřazení kontaktu (PATCH z Macu, `setVoiceMeetingContact`).
+  Udělá shrnutí (`saveMeetingSummaryIfMissing`, ruční „Shrnout znovu" má přednost) a u kontaktu s jedinou zakázkou
+  v prostoru návrh KP21 (`createSummary`). Pod `MIN_AUTO_SUMMARY_WORDS` (20) nic. `loadMeeting` vrací `summaryPending`
+  (10 min po konci, dokud shrnutí není) a `share` (předmět a text zprávy ze shrnutí) a `contactWhatsapp`; admin se
+  obnovuje (`components/admin/voice/auto-refresh.tsx`), Mac se ptá každých 8 s. Z Macu jde shrnutí poslat
+  `POST /api/public/voice/meetings/[id]/send` (klíč zařízení, rozsah `send` 10/h, Chromium v `next.config.mjs`),
+  WhatsApp skládá Mac (`MeetingShareText`, `voice-mac/…/Meeting/MeetingAPI.swift`). DECISIONS #072.
 - **Nabídka nahrát hovor (R-152, jen Mac):** `CallWatcher` (`voice-mac/…/Meeting/CallWatcher.swift`) každé 2 s
   zjistí přes `MicUsage` (Core Audio, seznam procesů s otevřeným vstupem, bez oprávnění), které aplikace na hovory
   nebo prohlížeče drží mikrofon; pomocné procesy převede na hlavní aplikaci (`com.google.Chrome.helper` → Chrome,
