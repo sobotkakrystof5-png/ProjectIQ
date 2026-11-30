@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { isApiRateLimited, recordApiRequest } from '@/lib/api-rate-limit'
 import { chatFail, sameOrigin } from '@/lib/chat/http'
-import { chatStorageConfigured, deleteStoredFiles, putObject, sniffMime } from '@/lib/chat/storage'
+import { chatStorageConfigured, deleteStoredFiles, putObject } from '@/lib/chat/storage'
+import { sniffDocumentMime } from '@/lib/project-documents/sniff'
 import { projectPath } from '@/lib/lead-origins'
 import { createNotification } from '@/lib/notifications'
 import { getPortalContext } from '@/lib/portal/context'
@@ -68,8 +69,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   for (const f of files) {
     if (f.size > DOCUMENT_MAX_BYTES) return chatFail(400, 'Soubor je moc velký. Největší může mít 4 MB.')
     const bytes = new Uint8Array(await f.arrayBuffer())
-    const mime = sniffMime(bytes)
-    if (!mime) return chatFail(400, 'Nahrát jde jen PDF nebo obrázek (PNG, JPG, WebP). Texty prosím uložte jako PDF.')
+    const mime = sniffDocumentMime(bytes)
+    if (!mime) return chatFail(400, 'Tenhle soubor neumím přijmout. Nahrát jde Word (DOCX), PDF, prostý text nebo obrázek (PNG, JPG, WebP).')
     prepared.push({ id: randomUUID(), mime, bytes, title: cleanTitle(f.name) })
   }
 

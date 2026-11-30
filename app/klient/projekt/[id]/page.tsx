@@ -97,7 +97,7 @@ export default async function KlientProjektPage({ params }: { params: Promise<{ 
 
       {(snapshots.pc || snapshots.tel) && (
         <div className="mt-5">
-          <LivePreview projectName={project.name} url={project.projectUrl} pc={snapshots.pc} tel={snapshots.tel} />
+          <LivePreview projectName={project.name} url={project.projectUrl} pc={snapshots.pc} tel={snapshots.tel} pins={pins} />
         </div>
       )}
 

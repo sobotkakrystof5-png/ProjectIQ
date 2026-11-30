@@ -13,6 +13,8 @@ import {
   formatSize,
   splitDocuments,
   type AdminDocumentKind,
+  DOCUMENT_ACCEPT,
+  isImageMime,
 } from '@/lib/project-documents/model'
 import type { AdminDocument, AdminDocumentsState } from '@/lib/admin/project-documents'
 
@@ -47,7 +49,7 @@ export function DocumentsPanel({ projectId, state }: { projectId: string; state:
       <section aria-labelledby="dokumenty-pro-klienta">
         <h3 id="dokumenty-pro-klienta" className="text-sm font-semibold text-ink">Pro klienta</h3>
         <p className="mt-1 text-sm text-quiet">
-          Smlouva nebo jiný dokument v PDF či jako obrázek. Nabídku, předávací dokument a faktury klient vidí sám. Hesla sem nepatří.
+          Smlouva nebo jiný dokument v PDF, ve Wordu (DOCX) či jako obrázek. Nabídku, předávací dokument a faktury klient vidí sám. Hesla sem nepatří.
         </p>
         <UploadForm projectId={projectId} disabled={!state.storageConfigured} />
         {documents.length > 0 && (
@@ -87,7 +89,7 @@ function DocumentRow({ projectId, doc }: { projectId: string; doc: AdminDocument
         router.refresh()
       } else toast.error(res.error ?? 'Nepovedlo se.')
     })
-  const Icon = doc.mime === 'application/pdf' ? FileText : ImageIcon
+  const Icon = isImageMime(doc.mime) ? ImageIcon : FileText
   const fromClient = doc.kind === 'podklad'
 
   return (
@@ -170,7 +172,7 @@ function UploadForm({ projectId, disabled }: { projectId: string; disabled: bool
   return (
     <form onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-start">
       <div className="flex min-w-0 flex-wrap gap-3">
-        <input ref={fileRef} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className={`${field} w-full min-w-0 py-2.5 sm:w-auto`} aria-label="Soubor" disabled={disabled || uploading} />
+        <input ref={fileRef} type="file" accept={DOCUMENT_ACCEPT} className={`${field} w-full min-w-0 py-2.5 sm:w-auto`} aria-label="Soubor" disabled={disabled || uploading} />
         <select value={kind} onChange={(e) => setKind(e.target.value as AdminDocumentKind)} className={field} aria-label="Druh dokumentu" disabled={disabled || uploading}>
           {ADMIN_DOCUMENT_KINDS.map((k) => (
             <option key={k} value={k}>{DOCUMENT_KIND_LABELS[k]}</option>

@@ -1,7 +1,8 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { adminDb } from '@/lib/admin/db'
-import { chatStorageConfigured, deleteStoredFiles, putObject, sniffMime } from '@/lib/chat/storage'
+import { chatStorageConfigured, deleteStoredFiles, putObject } from '@/lib/chat/storage'
+import { sniffDocumentMime } from '@/lib/project-documents/sniff'
 import {
   ADMIN_DOCUMENT_KINDS,
   cleanTitle,
@@ -86,14 +87,14 @@ export interface DocDeps {
   storageReady?: boolean
 }
 
-/** Nahraje smlouvu nebo dokument. Typ podle obsahu: PDF, PNG, JPEG, WebP. */
+/** Nahraje smlouvu nebo dokument. Typ podle obsahu: PDF, DOCX, text, PNG, JPEG, WebP. */
 export async function addAdminDocument(input: AdminDocumentUpload, deps: DocDeps = {}): Promise<DocResult<{ id: string }>> {
   if (!(ADMIN_DOCUMENT_KINDS as readonly string[]).includes(input.kind)) return { ok: false, error: 'Vyberte, jestli jde o smlouvu, nebo jiný dokument.' }
   if (!(deps.storageReady ?? chatStorageConfigured())) return { ok: false, error: 'Úložiště souborů není nastavené (SUPABASE_SERVICE_ROLE_KEY).' }
   if (input.bytes.length === 0) return { ok: false, error: 'Soubor je prázdný.' }
   if (input.bytes.length > DOCUMENT_MAX_BYTES) return { ok: false, error: 'Soubor je moc velký. Největší může mít 4 MB.' }
-  const mime = sniffMime(input.bytes)
-  if (!mime) return { ok: false, error: 'Nahrát jde jen PDF nebo obrázek (PNG, JPG, WebP).' }
+  const mime = sniffDocumentMime(input.bytes)
+  if (!mime) return { ok: false, error: 'Nahrát jde PDF, Word (DOCX), prostý text nebo obrázek (PNG, JPG, WebP).' }
   const title = cleanTitle(input.title.trim() || input.filename)
 
   const id = randomUUID()

@@ -106,3 +106,5 @@ GRANT EXECUTE ON FUNCTION portal.delete_upload(uuid, uuid) TO portal_app;
 GRANT EXECUTE ON FUNCTION portal.request_pin_work_item(uuid, uuid, real, real, text) TO portal_app;
 GRANT EXECUTE ON FUNCTION portal.project_extras(uuid, uuid) TO portal_app;
 GRANT EXECUTE ON FUNCTION portal.handover_for_member(uuid, uuid) TO portal_app;
+-- Fotka v kartě Kryštofa (KP24, migrace 155): cestu vydá jen funkce, portal.studio nese jen čas.
+GRANT EXECUTE ON FUNCTION portal.studio_photo() TO portal_app;

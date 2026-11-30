@@ -2751,6 +2751,17 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 
+### 2026-11-30 (KP24 přesně podle plánu — bez odchylek)
+- **feat** Na pokyn Kryštofa („dodržet přesně ten plán") zmizely tři odchylky: (1) komentovat jde každý obrázek včetně snímku
+  živé verze (tlačítko „Napsat, co změnit" pod snímkem); okomentovaný snímek obnova nesmaže (`public.media_has_pins`), admin ho
+  vidí jako „Starší snímky s komentáři klienta", špendlíky i na aktuálním snímku; (2) podklady a dokumenty i jako Word (DOCX bez
+  maker) a prostý text (`lib/project-documents/sniff.ts`); (3) fotka v kartě Kryštofa: Profil › Kontakt pro klienty › Nahrát fotku
+  (`/api/profil/foto`), klient `/api/klient/foto`, `portal.studio.photo_at`. Soubory: `lib/admin/project-media.ts`,
+  `components/portal/{gallery,live-preview,studio-avatar,dashboard,client-shell,documents}.tsx`, `components/admin/{client-photo-field,client-contact-card,media/media-panel,documents/documents-panel}.tsx`,
+  `lib/{client-contact/schema,portal/studio,admin/client-contact,project-documents/model}.ts`, migrace 155 (doplněná před aplikací).
+- **chore** Ověřeno: `npx tsc --noEmit`, `kp24-dokumenty.test.ts` 22 (nově Word a text, makra a ZIP odmítnuté, komentář do snímku
+  přežije obnovu, fotka: Origin, přihlášení, úklid staré), celá sada 2616 prošlo / 0 selhalo, `npm run build`. V prohlížeči neviděno.
+
 ### 2026-11-30 (klientský prostor KP24 — dokumenty, podklady a komentáře do obrázku, R-162, N2, N5, N8)
 - **feat** Klient: v detailu zakázky sekce **Dokumenty** (smlouvy, odkaz na odeslanou nabídku, předávací dokument jen vystavený
   ke stažení jako PDF, odkaz na Faktury, další soubory od Kryštofa; přístupy jen větou „jsou v předávacím dokumentu") a **Podklady

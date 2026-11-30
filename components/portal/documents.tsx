@@ -15,6 +15,8 @@ import {
   splitDocuments,
   UPLOAD_MAX_FILES,
   type DocumentItem,
+  DOCUMENT_ACCEPT,
+  isImageMime,
 } from '@/lib/project-documents/model'
 
 /**
@@ -108,7 +110,7 @@ export function ProjectDocuments(props: DocumentsProps) {
 
       <section id="podklady" className="mt-5 scroll-mt-4 rounded-box border border-navy-100 bg-surface p-5" aria-labelledby="podklady-nadpis">
         <h2 id="podklady-nadpis" className="text-base font-semibold text-ink">Podklady od vás</h2>
-        <p className="mt-1 text-sm text-quiet">Texty, logo, fotky. Obrázky nebo PDF, najednou do 4 MB. Kryštofovi přijde upozornění.</p>
+        <p className="mt-1 text-sm text-quiet">Texty, logo, fotky. Word, PDF, prostý text nebo obrázek, najednou do 4 MB. Kryštofovi přijde upozornění.</p>
         {props.uploadEnabled ? (
           <UploadForm projectId={props.projectId} />
         ) : (
@@ -131,7 +133,7 @@ function FileRow({ doc, canDelete = false }: { doc: DocumentItem; canDelete?: bo
   const [pending, startTransition] = useTransition()
   const [confirm, setConfirm] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const Icon = doc.mime === 'application/pdf' ? FileText : ImageIcon
+  const Icon = isImageMime(doc.mime) ? ImageIcon : FileText
   const who = doc.uploadedBy === 'client' ? doc.memberName : null
 
   return (
@@ -235,7 +237,7 @@ function UploadForm({ projectId }: { projectId: string }) {
           ref={fileRef}
           type="file"
           multiple
-          accept="image/png,image/jpeg,image/webp,application/pdf"
+          accept={DOCUMENT_ACCEPT}
           className="sr-only"
           onChange={(e) => void pick(e.target.files)}
           disabled={busy}

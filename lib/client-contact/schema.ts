@@ -41,6 +41,8 @@ export interface ClientContact {
   email: string | null
   whatsapp: boolean
   hours: HoursRow[]
+  /** Kdy Kryštof nahrál fotku do karty (KP24); bez fotky iniciály. Jen v prostoru (portal.studio). */
+  photoAt?: string | null
 }
 
 /** Čas z formuláře může přijít jako `9:00`; uloží se jako `09:00`. */
@@ -103,6 +105,8 @@ export function contactFromStored(raw: unknown): ClientContact | null {
     whatsapp: r.whatsapp === true && phone !== null,
     hours: hours.success ? [...hours.data].sort((a, b) => a.day - b.day) : [],
   }
+  const photoAt = typeof r.photo_at === 'string' && !Number.isNaN(Date.parse(r.photo_at)) ? new Date(r.photo_at).toISOString() : null
+  if (photoAt) contact.photoAt = photoAt
   return hasContact(contact) ? contact : null
 }
 
@@ -160,3 +164,8 @@ export function initials(name: string | null): string {
   if (parts.length === 0) return '?'
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
 }
+
+/** Adresa fotky v kartě Kryštofa pro klienta; `v` jen kvůli obnově mezipaměti po výměně. */
+export const studioPhotoUrl = (photoAt: string): string => `/api/klient/foto?v=${encodeURIComponent(photoAt)}`
+/** Adresa fotky pro admina v Profilu. */
+export const adminStudioPhotoUrl = (photoAt: string): string => `/api/profil/foto?v=${encodeURIComponent(photoAt)}`

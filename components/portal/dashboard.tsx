@@ -5,10 +5,11 @@ import { OverviewProjectCard, WaitingCard } from '@/components/portal/overview'
 import { currentPhase } from '@/lib/portal/phases'
 import { countLabel, formatMoney } from '@/lib/portal/format'
 import { deadlineWhen, type Countdown, type Deadline, type FeedItem, type StatusLine } from '@/lib/portal/dashboard'
-import { availability, formatHours, initials, pragueWeekTime, type ClientContact } from '@/lib/client-contact/schema'
+import { availability, formatHours, pragueWeekTime, type ClientContact } from '@/lib/client-contact/schema'
 import { formatPhone, mailtoHref, telHref, whatsappHref } from '@/lib/contacts/href'
 import { cn, formatDate } from '@/lib/utils'
 import { LivePreview } from '@/components/portal/live-preview'
+import { StudioAvatar } from '@/components/portal/studio-avatar'
 import type { MediaItem } from '@/lib/project-media/model'
 
 /**
@@ -105,9 +106,7 @@ export function StudioCard({ contact, chatHref, now = new Date() }: { contact: C
         <p className="mt-2 text-sm text-ink">Napište mi ve Zprávách, ozvu se co nejdřív.</p>
       ) : (
       <div className="mt-3 flex items-center gap-3">
-        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-navy-700 font-semibold text-white" aria-hidden="true">
-          {initials(contact.name)}
-        </span>
+        <StudioAvatar contact={contact} size="md" />
         <div className="min-w-0">
           <p className="truncate font-semibold text-ink">{contact.name ?? 'Váš kontakt'}</p>
           {contact.phone && <p className="font-num text-sm text-quiet">{formatPhone(contact.phone)}</p>}

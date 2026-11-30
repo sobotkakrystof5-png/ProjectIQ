@@ -50,6 +50,10 @@ import { POST as adminUploadPost } from '@/app/api/projects/[id]/documents/route
 import { GET as adminDocGet } from '@/app/api/projects/[id]/documents/[docId]/route'
 import { deleteDocumentAction, setDocumentVisibleAction } from '@/app/project-documents-actions'
 import { commentOnImage } from '@/app/klient/proces/actions'
+import { GET as clientPhotoGet } from '@/app/api/klient/foto/route'
+import { DELETE as adminPhotoDelete, POST as adminPhotoPost } from '@/app/api/profil/foto/route'
+import { captureLiveVersion } from '@/lib/admin/project-media'
+import { loadStudio } from '@/lib/portal/studio'
 import { deleteUpload } from '@/app/klient/projekt/[id]/actions'
 import { addAdminDocument, loadAdminDocuments, loadProjectPins } from '@/lib/admin/project-documents'
 import { loadClientDocuments, loadClientPins, loadProjectExtras } from '@/lib/portal/documents'
@@ -112,7 +116,17 @@ async function asClient<T = Record<string, unknown>>(clientId: string, sqlText: 
 const code = async (p: Promise<unknown>) => p.then(() => 'ok', (e: { code?: string }) => e.code ?? 'bez kódu')
 
 const PDF = new Uint8Array(Buffer.from('%PDF-1.4\n%podklad\n'))
-const TEXT = new Uint8Array(Buffer.from('jen obyčejný text'))
+const TEXT = new Uint8Array(Buffer.from('jen obyčejný text\nna dva řádky'))
+/** Nic, co bychom přijali: binární data (NUL, neplatné UTF-8). */
+const BINARY = new Uint8Array([0x00, 0x01, 0x02, 0xff, 0xfe, 0x7f])
+/** Kostra DOCX: ZIP hlavička a názvy částí, jak je ZIP ukládá nekomprimovaně. */
+const zipWith = (...names: string[]): Uint8Array<ArrayBuffer> =>
+  new Uint8Array(Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(26), ...names.map((n) => Buffer.from(n, 'latin1'))]))
+const DOCX = zipWith('[Content_Types].xml', '_rels/.rels', 'word/document.xml')
+const DOCM = zipWith('[Content_Types].xml', 'word/document.xml', 'word/vbaProject.bin')
+const ZIP = zipWith('foto.jpg', 'readme.txt')
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 async function addDoc(over: Partial<{ project: string; kind: string; visible: boolean; member: string | null; by: string; created: string }> = {}) {
   const id = crypto.randomUUID()
@@ -221,6 +235,7 @@ beforeEach(async () => {
   await db.exec(`
     DELETE FROM project_documents; DELETE FROM storage_deletions; DELETE FROM project_media;
     DELETE FROM portal.work_items; DELETE FROM offer_proposals;
+    UPDATE admin_settings SET client_contact = NULL, client_photo_path = NULL, client_photo_mime = NULL, client_photo_at = NULL;
     UPDATE projects SET handover = NULL, handover_issued_at = NULL, status = 'in_progress', updated_at = now();
   `)
 })
@@ -300,9 +315,16 @@ describe('KP24 — dokumenty od Kryštofa', () => {
     expect((await loadAdminDocuments(PA))?.items[0]).toMatchObject({ id: res.id, visible: false })
   })
 
-  it('jiný typ než PDF a obrázek se nenahraje', async () => {
-    const res = await addAdminDocument({ projectId: PA, kind: 'dokument', title: 'x', filename: 'x.txt', bytes: TEXT }, { storageReady: true })
-    expect(res).toMatchObject({ ok: false })
+  it('Word a prostý text projdou, binární soubor, Word s makry a jiný ZIP ne', async () => {
+    const add = (bytes: Uint8Array) => addAdminDocument({ projectId: PA, kind: 'dokument', title: 'x', filename: 'x.bin', bytes }, { storageReady: true })
+    expect(await add(BINARY)).toMatchObject({ ok: false })
+    expect(await add(DOCM)).toMatchObject({ ok: false })
+    expect(await add(ZIP)).toMatchObject({ ok: false })
+    expect(await add(DOCX)).toMatchObject({ ok: true })
+    expect(await add(TEXT)).toMatchObject({ ok: true })
+    const rows = (await db.query<{ mime: string; storage_path: string }>('SELECT mime, storage_path FROM project_documents ORDER BY storage_path')).rows
+    expect(rows.map((r) => [r.mime, r.storage_path.split('.').pop()]).sort()).toEqual([[DOCX_MIME, 'docx'], ['text/plain', 'txt']])
+    expect(downloadName('Texty na web', DOCX_MIME)).toBe('Texty na web.docx')
   })
 
   it('admin routy: přihlášení, Origin a správná zakázka', async () => {
@@ -363,10 +385,30 @@ describe('KP24 — podklady od klienta', () => {
     }
     expect((await clientUploadPost(uploadReq(make(PB, pdfFile())))).status).toBe(404)
     expect((await clientUploadPost(uploadReq(make(PA, pdfFile()), 'https://zly.example'))).status).toBe(403)
-    expect((await clientUploadPost(uploadReq(make(PA, new File([TEXT], 'texty.txt', { type: 'application/pdf' }))))).status).toBe(400)
+    expect((await clientUploadPost(uploadReq(make(PA, new File([BINARY], 'texty.pdf', { type: 'application/pdf' }))))).status).toBe(400)
+    expect((await clientUploadPost(uploadReq(make(PA, new File([DOCM], 'texty.docx', { type: DOCX_MIME }))))).status).toBe(400)
     expect(vi.mocked(putObject)).not.toHaveBeenCalled()
     portalCtx = null
     expect((await clientUploadPost(uploadReq(make(PA, pdfFile())))).status).toBe(401)
+  })
+
+  it('klient nahraje texty ve Wordu i jako prostý text', async () => {
+    portalCtx = { clientId: A, memberId: MA, clientName: 'Klient A' }
+    const form = new FormData()
+    form.set('projectId', PA)
+    form.append('files', new File([DOCX], 'Texty na web.docx', { type: DOCX_MIME }))
+    form.append('files', new File([TEXT], 'poznamky.txt', { type: 'text/plain' }))
+    const res = await clientUploadPost(uploadReq(form))
+    expect(res.status).toBe(200)
+    const rows = (await db.query<{ id: string; mime: string; storage_path: string }>('SELECT id::text, mime, storage_path FROM project_documents ORDER BY mime')).rows
+    expect(rows.map((r) => r.mime)).toEqual([DOCX_MIME, 'text/plain'])
+    expect(rows[0].storage_path).toBe(`projekty/${PA}/podklady/${rows[0].id}.docx`)
+    expect(rows[1].storage_path).toBe(`projekty/${PA}/podklady/${rows[1].id}.txt`)
+    // Stažení Wordu je vždy jako příloha, ne zobrazení v prohlížeči.
+    const get = await clientDocGet(new NextRequest('http://localhost/x'), { params: Promise.resolve({ id: rows[0].id }) })
+    expect(get.status).toBe(200)
+    expect(get.headers.get('content-disposition')).toMatch(/^attachment/)
+    expect(get.headers.get('content-type')).toBe(DOCX_MIME)
   })
 
   it('databáze složí cestu sama a pustí jen člena vlastní zakázky', async () => {
@@ -456,19 +498,97 @@ describe('KP24 — komentář do obrázku', () => {
     expect(await loadClientPins(B)).toEqual([])
   })
 
-  it('cizí obrázek, „Před" a bod mimo obrázek se odmítnou', async () => {
+  it('cizí obrázek, cizí člen a bod mimo obrázek se odmítnou; „Před" i snímek živé verze jde komentovat', async () => {
     const foreign = await addMedia(PB, 'navrh')
     const before = await addMedia(PA, 'pred')
     const own = await addMedia(PA, 'hotove')
     const pin = (client: string, member: string, media: string, x = 0.5) =>
       asClient(client, 'SELECT portal.request_pin_work_item($1, $2, $3::real, 0.5::real, $4)', [media, member, x, 'Jiná barva'])
     expect(await code(pin(A, MA, foreign))).toBe('P0002')
-    expect(await code(pin(A, MA, before))).toBe('P0002')
+    expect(await code(pin(A, MA, before))).toBe('ok')
+    expect(await code(pin(A, MA, await addMedia(PA, 'snimek_tel')))).toBe('ok')
     expect(await code(pin(A, MB, own))).toBe('P0002')
     expect(await code(pin(A, MA, own, 1.5))).toBe('P0001')
     expect(await code(pin(A, MA, own))).toBe('ok')
     portalCtx = { clientId: A, memberId: MA, clientName: 'Klient A' }
     expect((await commentOnImage({ mediaId: own, x: 2, y: 0, body: 'x' })).success).toBe(false)
+  })
+})
+
+describe('KP24 — okomentovaný snímek živé verze', () => {
+  const shot = (kind: 'snimek_pc' | 'snimek_tel') => ({ kind, bytes: Buffer.from('RIFF0000WEBPVP8 '), mime: 'image/webp' as const, width: 10, height: 10 })
+  const capture = () =>
+    captureLiveVersion(PA, { storageReady: true, take: async () => [shot('snimek_pc'), shot('snimek_tel')], upload: async () => undefined, remove: async () => undefined })
+
+  it('obnova snímku nesmaže snímek, do kterého klient napsal komentář', async () => {
+    await db.query("UPDATE projects SET project_url = 'https://kavarna.example', snapshot_requested_at = NULL WHERE id = $1", [PA])
+    expect(await capture()).toMatchObject({ ok: true })
+    const first = (await db.query<{ id: string; kind: string }>("SELECT id::text, kind FROM project_media WHERE project_id = $1", [PA])).rows
+    const pc = first.find((r) => r.kind === 'snimek_pc')!.id
+    const tel = first.find((r) => r.kind === 'snimek_tel')!.id
+
+    portalCtx = { clientId: A, memberId: MA, clientName: 'Klient A' }
+    expect(await commentOnImage({ mediaId: pc, x: 0.1, y: 0.2, body: 'Menší nadpis' })).toEqual({ success: true })
+
+    await db.query('UPDATE projects SET snapshot_requested_at = NULL WHERE id = $1', [PA])
+    expect(await capture()).toMatchObject({ ok: true })
+    const ids = (await db.query<{ id: string }>('SELECT id::text FROM project_media WHERE project_id = $1', [PA])).rows.map((r) => r.id)
+    expect(ids).toContain(pc) // okomentovaný zůstal
+    expect(ids).not.toContain(tel) // neokomentovaný se nahradil
+    expect(ids).toHaveLength(3)
+    // Špendlík pořád ukazuje na obrázek, který klient vidí.
+    const [pinned] = await asClient<{ media_id: string }>(A, 'SELECT p.media_id::text FROM portal.work_item_pins p JOIN portal.media m ON m.id = p.media_id')
+    expect(pinned.media_id).toBe(pc)
+    await db.query('UPDATE projects SET project_url = NULL WHERE id = $1', [PA])
+  })
+})
+
+/* ─── Fotka v kartě Kryštofa ──────────────────────────────────────────────── */
+
+describe('KP24 — fotka v kartě Kryštofa', () => {
+  const photoForm = (bytes: Uint8Array<ArrayBuffer>) => {
+    const form = new FormData()
+    form.set('file', new File([bytes], 'ja.png', { type: 'image/png' }))
+    return form
+  }
+  const post = (form: FormData, origin = 'http://localhost') =>
+    adminPhotoPost(new NextRequest('http://localhost/api/profil/foto', { method: 'POST', body: form, headers: { origin } }))
+
+  it('admin nahraje fotku, klient ji dostane jen přihlášený, výměna uklidí starou', async () => {
+    await db.query('INSERT INTO admin_settings (id) VALUES (true) ON CONFLICT (id) DO NOTHING')
+    await db.query(`UPDATE admin_settings SET client_contact = '{"name":"Kryštof","phone":"+420777123456"}'::jsonb`)
+
+    expect((await post(photoForm(PNG), 'https://zly.example')).status).toBe(403)
+    expect((await post(photoForm(PDF))).status).toBe(400)
+    adminSession = null
+    expect((await post(photoForm(PNG))).status).toBe(401)
+    adminSession = { email: 'admin@example.cz' }
+    expect((await post(photoForm(PNG))).status).toBe(200)
+    const [{ client_photo_path: first }] = (await db.query<{ client_photo_path: string }>('SELECT client_photo_path FROM admin_settings')).rows
+    expect(first).toMatch(/^studio\/foto-[0-9a-f-]+\.png$/)
+
+    // Klient: čas fotky v kartě, cesta jen přes funkci.
+    expect((await loadStudio(A))?.photoAt).toBeTruthy()
+    expect(await asClient(A, 'SELECT storage_path FROM portal.studio_photo()')).toEqual([{ storage_path: first }])
+    await db.exec('BEGIN')
+    await db.exec('SET LOCAL ROLE portal_app')
+    expect((await db.query('SELECT * FROM portal.studio_photo()')).rows).toEqual([])
+    await db.exec('ROLLBACK')
+    portalCtx = null
+    expect((await clientPhotoGet()).status).toBe(401)
+    portalCtx = { clientId: A, memberId: MA, clientName: 'Klient A' }
+    const got = await clientPhotoGet()
+    expect(got.status).toBe(200)
+    expect(got.headers.get('x-content-type-options')).toBe('nosniff')
+
+    // Výměna fotky zařadí starou do úklidu, odebrání taky.
+    expect((await post(photoForm(PNG))).status).toBe(200)
+    expect((await db.query('SELECT 1 FROM storage_deletions WHERE path = $1', [first])).rows).toHaveLength(1)
+    const del = await adminPhotoDelete(new NextRequest('http://localhost/api/profil/foto', { method: 'DELETE', headers: { origin: 'http://localhost' } }))
+    expect(del.status).toBe(200)
+    expect((await db.query("SELECT count(*)::int AS n FROM storage_deletions WHERE path LIKE 'studio/%'")).rows[0]).toEqual({ n: 2 })
+    expect((await loadStudio(A))?.photoAt).toBeUndefined()
+    expect((await clientPhotoGet()).status).toBe(404)
   })
 })
 

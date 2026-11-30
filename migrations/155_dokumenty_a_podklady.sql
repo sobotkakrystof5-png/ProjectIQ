@@ -1,8 +1,8 @@
 -- 155 · Dokumenty projektu, podklady od klienta a komentáře do obrázku (KP24, R-162, N2, N5, N8)
 --
---   1. public.project_documents — soubory zakázky (PDF, PNG, JPEG, WebP):
---      od Kryštofa smlouva nebo jiný dokument, od klienta podklad (texty v PDF,
---      logo, fotky). Leží v soukromém bucketu chat-prilohy pod
+--   1. public.project_documents — soubory zakázky (PDF, PNG, JPEG, WebP, Word
+--      DOCX, prostý text): od Kryštofa smlouva nebo jiný dokument, od klienta
+--      podklad (texty, logo, fotky). Leží v soukromém bucketu chat-prilohy pod
 --      projekty/<zakázka>/dokumenty/… a projekty/<zakázka>/podklady/….
 --      „Skrýt před klientem" (visible) platí jen pro dokumenty od Kryštofa.
 --   2. portal.documents — projekce pro klienta BEZ cesty v úložišti, jen
@@ -11,15 +11,18 @@
 --   3. portal.add_upload / portal.delete_upload — klient nahraje a smaže svůj
 --      podklad. Cestu skládá databáze sama z id a typu, ne z aplikace.
 --   4. portal.work_item_pins + portal.request_pin_work_item — klient klikne
---      do návrhu, napíše „tohle menší" a vznikne položka Procesu (čeká na
+--      do obrázku (návrh, hotové, Před i snímek živé verze), napíše „tohle menší" a vznikne položka Procesu (čeká na
 --      Kryštofa) se špendlíkem v obrázku (x, y v rozsahu 0–1).
 --   5. portal.project_extras / portal.handover_for_member — odkaz na nabídku
 --      a vystavený předávací dokument zakázky pro člena prostoru. Hesla ani
 --      přihlašovací údaje v předávacím dokumentu nejsou (AD16, R-102).
 --   6. GDPR a retence: export podkladů člena, výmaz jeho podkladů při výmazu
 --      člena (trigger), úklid podkladů dokončených zakázek po 3 letech.
+--   7. public.media_has_pins (okomentovaný snímek živé verze se při obnově
+--      nesmaže) a fotka v kartě Kryštofa: admin_settings.client_photo_*,
+--      portal.studio.photo_at a portal.studio_photo() pro routu s fotkou.
 --
--- Závisí na 095, 124 (storage_deletions, assert_member_project), 142
+-- Závisí na 095, 107 a 149 (admin_settings, portal.studio), 124 (storage_deletions, assert_member_project), 142
 -- (offer_proposals — chybí-li, project_extras vrátí bez nabídky), 150 (Proces)
 -- a 154 (portal.media). Idempotentní. Po ní scripts/portal-grants.sql
 -- a scripts/admin-grants.sql.
@@ -38,7 +41,8 @@ CREATE TABLE IF NOT EXISTS public.project_documents (
   kind          text NOT NULL CHECK (kind IN ('smlouva', 'dokument', 'podklad')),
   title         text NOT NULL CHECK (char_length(btrim(title)) BETWEEN 1 AND 120),
   storage_path  text NOT NULL CHECK (storage_path LIKE 'projekty/%' AND char_length(storage_path) <= 200),
-  mime          text NOT NULL CHECK (mime IN ('image/png', 'image/jpeg', 'image/webp', 'application/pdf')),
+  mime          text NOT NULL CHECK (mime IN ('image/png', 'image/jpeg', 'image/webp', 'application/pdf',
+                                         'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain')),
   size_bytes    integer NOT NULL CHECK (size_bytes BETWEEN 1 AND 5000000),
   note          text CHECK (note IS NULL OR char_length(note) <= 500),
   visible       boolean NOT NULL DEFAULT true,
@@ -206,7 +210,9 @@ BEGIN
   PERFORM portal.assert_member_project(p_project, p_member);
   v_ext := CASE p_mime
     WHEN 'image/png' THEN 'png' WHEN 'image/jpeg' THEN 'jpg'
-    WHEN 'image/webp' THEN 'webp' WHEN 'application/pdf' THEN 'pdf' END;
+    WHEN 'image/webp' THEN 'webp' WHEN 'application/pdf' THEN 'pdf'
+    WHEN 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' THEN 'docx'
+    WHEN 'text/plain' THEN 'txt' END;
   IF v_ext IS NULL OR p_id IS NULL OR p_size IS NULL OR p_size < 1 OR p_size > 5000000
      OR char_length(v_title) < 1 OR char_length(btrim(COALESCE(p_note, ''))) > 500 THEN
     RAISE EXCEPTION 'invalid' USING ERRCODE = 'P0001';
@@ -293,9 +299,10 @@ END
 $$;
 
 -- Klient klikne do obrázku a napíše, co změnit. Vznikne položka Procesu od
--- klienta (čeká na Kryštofa) se špendlíkem. Jen viditelný návrh nebo hotový
--- obrázek vlastní zakázky — ne „Před" (starý web) ani snímek živé verze
--- (ten se po každém hlášení nahradí novým a špendlík by ukazoval do prázdna). Limit 30 položek za hodinu jako ze zprávy.
+-- klienta (čeká na Kryštofa) se špendlíkem. Jakýkoli viditelný obrázek vlastní
+-- zakázky včetně snímku živé verze: okomentovaný snímek se při obnově nesmaže
+-- (public.media_has_pins níž), ať špendlík ukazuje pořád na ten obrázek, do
+-- kterého klient klikl. Limit 30 položek za hodinu jako ze zprávy.
 CREATE OR REPLACE FUNCTION portal.request_pin_work_item(
   p_media uuid, p_member uuid, p_x real, p_y real, p_body text
 ) RETURNS uuid
@@ -307,7 +314,7 @@ DECLARE
   v_id uuid;
 BEGIN
   SELECT m.project_id INTO v_project FROM portal.media m
-  WHERE m.id = p_media AND m.client_id = cid AND m.kind IN ('navrh', 'hotove');
+  WHERE m.id = p_media AND m.client_id = cid;
   IF v_project IS NULL THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
@@ -441,12 +448,111 @@ $$;
 REVOKE ALL ON FUNCTION public.portal_export_member_documents(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.purge_documents_retention(integer) FROM PUBLIC;
 
+-- ─── 7. Okomentovaný snímek a fotka v kartě Kryštofa ────────────────────────
+
+-- Má obrázek špendlík z komentáře klienta? Obnova snímku živé verze
+-- (lib/admin/project-media.ts) takový snímek nesmaže, jen ho přestane ukazovat
+-- jako aktuální.
+CREATE OR REPLACE FUNCTION public.media_has_pins(p_media uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, portal AS $$
+  SELECT EXISTS (SELECT 1 FROM portal.work_item_pins p WHERE p.media_id = p_media);
+$$;
+
+REVOKE ALL ON FUNCTION public.media_has_pins(uuid) FROM PUBLIC;
+
+-- Fotka do karty Kryštofa v prostoru (KP18 odkázalo sem). Soubor leží v bucketu
+-- chat-prilohy pod studio/…; do portal jde jen čas, cesta ne.
+ALTER TABLE public.admin_settings ADD COLUMN IF NOT EXISTS client_photo_path text
+  CHECK (client_photo_path IS NULL OR (client_photo_path LIKE 'studio/%' AND char_length(client_photo_path) <= 120));
+ALTER TABLE public.admin_settings ADD COLUMN IF NOT EXISTS client_photo_mime text
+  CHECK (client_photo_mime IS NULL OR client_photo_mime IN ('image/png', 'image/jpeg', 'image/webp'));
+ALTER TABLE public.admin_settings ADD COLUMN IF NOT EXISTS client_photo_at timestamptz;
+ALTER TABLE portal.studio ADD COLUMN IF NOT EXISTS photo_at timestamptz;
+
+-- Vyměněná nebo odebraná fotka jde do fronty na smazání (cron client-retention).
+CREATE OR REPLACE FUNCTION public.queue_client_photo_deletion() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF OLD.client_photo_path IS NOT NULL AND OLD.client_photo_path IS DISTINCT FROM NEW.client_photo_path THEN
+    INSERT INTO public.storage_deletions (path, bucket) VALUES (OLD.client_photo_path, 'chat-prilohy')
+    ON CONFLICT (path) DO NOTHING;
+  END IF;
+  RETURN NEW;
+END
+$$;
+
+REVOKE ALL ON FUNCTION public.queue_client_photo_deletion() FROM PUBLIC;
+
+DROP TRIGGER IF EXISTS queue_client_photo_deletion ON public.admin_settings;
+CREATE TRIGGER queue_client_photo_deletion
+  AFTER UPDATE OF client_photo_path ON public.admin_settings
+  FOR EACH ROW EXECUTE FUNCTION public.queue_client_photo_deletion();
+
+-- Kopie kontaktu do portal.studio z migrace 149, nově i s časem fotky.
+CREATE OR REPLACE FUNCTION portal.sync_studio() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, portal, public AS $$
+DECLARE
+  c jsonb := NEW.client_contact;
+BEGIN
+  IF c IS NULL OR jsonb_typeof(c) <> 'object' THEN
+    DELETE FROM portal.studio;
+    RETURN NEW;
+  END IF;
+  INSERT INTO portal.studio (id, name, phone, email, whatsapp, hours, photo_at, updated_at)
+  VALUES (
+    true,
+    left(nullif(btrim(c ->> 'name'), ''), 80),
+    left(nullif(btrim(c ->> 'phone'), ''), 20),
+    left(nullif(btrim(c ->> 'email'), ''), 160),
+    coalesce(c -> 'whatsapp' = 'true'::jsonb, false),
+    CASE WHEN jsonb_typeof(c -> 'hours') = 'array' THEN c -> 'hours' ELSE '[]'::jsonb END,
+    CASE WHEN NEW.client_photo_path IS NOT NULL THEN coalesce(NEW.client_photo_at, now()) END,
+    now()
+  )
+  ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    phone = EXCLUDED.phone,
+    email = EXCLUDED.email,
+    whatsapp = EXCLUDED.whatsapp,
+    hours = EXCLUDED.hours,
+    photo_at = EXCLUDED.photo_at,
+    updated_at = EXCLUDED.updated_at;
+  RETURN NEW;
+END
+$$;
+
+REVOKE ALL ON FUNCTION portal.sync_studio() FROM PUBLIC;
+
+DROP TRIGGER IF EXISTS portal_sync_studio ON public.admin_settings;
+CREATE TRIGGER portal_sync_studio
+  AFTER INSERT OR UPDATE OF client_contact, client_photo_path, client_photo_at ON public.admin_settings
+  FOR EACH ROW EXECUTE FUNCTION portal.sync_studio();
+
+-- Cesta k fotce pro routu /api/klient/foto: jen s nastaveným klientem a jen
+-- když je kontakt v prostoru zveřejněný.
+CREATE OR REPLACE FUNCTION portal.studio_photo()
+RETURNS TABLE (storage_path text, mime text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, portal, public AS $$
+BEGIN
+  IF portal.current_client() IS NULL OR NOT EXISTS (SELECT 1 FROM portal.studio s WHERE s.photo_at IS NOT NULL) THEN
+    RETURN;
+  END IF;
+  RETURN QUERY
+    SELECT a.client_photo_path, a.client_photo_mime FROM public.admin_settings a
+    WHERE a.client_photo_path IS NOT NULL AND a.client_photo_mime IS NOT NULL
+    LIMIT 1;
+END
+$$;
+
+REVOKE ALL ON FUNCTION portal.studio_photo() FROM PUBLIC;
+
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'admin_app') THEN
     GRANT SELECT, INSERT, UPDATE, DELETE ON public.project_documents, portal.documents, portal.work_item_pins TO admin_app;
     GRANT EXECUTE ON FUNCTION public.portal_export_member_documents(uuid) TO admin_app;
     GRANT EXECUTE ON FUNCTION public.purge_documents_retention(integer) TO admin_app;
+    GRANT EXECUTE ON FUNCTION public.media_has_pins(uuid) TO admin_app;
   END IF;
 END $$;
 

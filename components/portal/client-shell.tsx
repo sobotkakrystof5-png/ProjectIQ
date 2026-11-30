@@ -10,7 +10,7 @@ import { getPortalContext, type PortalContext } from '@/lib/portal/context'
 import { loadStudio } from '@/lib/portal/studio'
 import { loadClientWorkItems } from '@/lib/portal/process'
 import { countClientTurn } from '@/lib/process/model'
-import { initials } from '@/lib/client-contact/schema'
+import { StudioAvatar } from '@/components/portal/studio-avatar'
 import { telHref } from '@/lib/contacts/href'
 import type { ChatThreadSummary } from '@/lib/chat/types'
 import { cn } from '@/lib/utils'
@@ -105,9 +105,7 @@ export async function ClientShell({
         </div>
         {studio && (
           <div className="flex items-center gap-2 border-t border-navy-100 px-4 py-3">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-700 text-xs font-semibold text-white" aria-hidden="true">
-              {initials(studio.name)}
-            </span>
+            <StudioAvatar contact={studio} size="sm" />
             <div className="min-w-0 flex-1">
               <p className="text-xs text-quiet">Váš kontakt</p>
               <p className="truncate text-sm font-semibold text-ink">{studio.name ?? 'Napište mi'}</p>

@@ -44,6 +44,10 @@ export function MediaPanel({ projectId, state, pins = [] }: { projectId: string;
   const pc = newest(state.items, 'snimek_pc')
   const tel = newest(state.items, 'snimek_tel')
   const gallery = state.items.filter((i) => (GALLERY_KINDS as readonly string[]).includes(i.kind))
+  // Snímky, které obnova nesmazala, protože do nich klient napsal komentář (migrace 155).
+  const olderShots = state.items
+    .filter((i) => (i.kind === 'snimek_pc' || i.kind === 'snimek_tel') && i.id !== pc?.id && i.id !== tel?.id && pins.some((p) => p.mediaId === i.id))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
   async function snapshot() {
     setBusy('snapshot')
@@ -98,8 +102,26 @@ export function MediaPanel({ projectId, state, pins = [] }: { projectId: string;
 
         {(pc || tel) && (
           <div className="mt-4 grid items-start gap-4 sm:grid-cols-[2fr_1fr]">
-            {pc && <Snapshot projectId={projectId} media={pc} label="Počítač" />}
-            {tel && <Snapshot projectId={projectId} media={tel} label="Telefon" />}
+            {pc && <Snapshot projectId={projectId} media={pc} label="Počítač" pins={pins.filter((p) => p.mediaId === pc.id)} />}
+            {tel && <Snapshot projectId={projectId} media={tel} label="Telefon" pins={pins.filter((p) => p.mediaId === tel.id)} />}
+          </div>
+        )}
+
+        {olderShots.length > 0 && (
+          <div className="mt-5">
+            <h4 className="text-sm font-semibold text-ink">Starší snímky s komentáři klienta</h4>
+            <p className="mt-1 text-sm text-quiet">Klient je komentoval dřív, než se snímek obnovil. Zůstávají, ať komentáře ukazují na správné místo.</p>
+            <div className="mt-3 grid items-start gap-4 sm:grid-cols-2">
+              {olderShots.map((m) => (
+                <Snapshot
+                  key={m.id}
+                  projectId={projectId}
+                  media={m}
+                  label={m.kind === 'snimek_pc' ? 'Počítač' : 'Telefon'}
+                  pins={pins.filter((p) => p.mediaId === m.id)}
+                />
+              ))}
+            </div>
           </div>
         )}
 
@@ -139,20 +161,31 @@ export function MediaPanel({ projectId, state, pins = [] }: { projectId: string;
   )
 }
 
-function Snapshot({ projectId, media, label }: { projectId: string; media: AdminMedia; label: string }) {
+function Snapshot({ projectId, media, label, pins = [] }: { projectId: string; media: AdminMedia; label: string; pins?: AdminPin[] }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   return (
     <figure>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={adminMediaUrl(projectId, media.id)}
-        alt={`Snímek živé verze, ${label.toLowerCase()}`}
-        width={media.width ?? undefined}
-        height={media.height ?? undefined}
-        loading="lazy"
-        className={`h-auto w-full rounded-box border border-navy-100 ${media.visible ? '' : 'opacity-50'}`}
-      />
+      {pins.length > 0 ? (
+        <PinnedImage
+          src={adminMediaUrl(projectId, media.id)}
+          alt={`Snímek živé verze, ${label.toLowerCase()}`}
+          width={media.width}
+          height={media.height}
+          imgClassName={`rounded-box border border-navy-100 ${media.visible ? '' : 'opacity-50'}`}
+          pins={pins.map((p) => ({ key: p.workItemId, x: p.x, y: p.y, title: p.body }))}
+        />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={adminMediaUrl(projectId, media.id)}
+          alt={`Snímek živé verze, ${label.toLowerCase()}`}
+          width={media.width ?? undefined}
+          height={media.height ?? undefined}
+          loading="lazy"
+          className={`h-auto w-full rounded-box border border-navy-100 ${media.visible ? '' : 'opacity-50'}`}
+        />
+      )}
       <figcaption className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-quiet">
         <span>{label} · {dateTime(media.createdAt)}</span>
         <button
@@ -171,6 +204,11 @@ function Snapshot({ projectId, media, label }: { projectId: string; media: Admin
           {media.visible ? 'Skrýt před klientem' : 'Ukázat klientovi'}
         </button>
       </figcaption>
+      {pins.length > 0 && (
+        <div className="mt-2">
+          <PinComments pins={pins} />
+        </div>
+      )}
     </figure>
   )
 }
@@ -278,25 +316,7 @@ function GalleryRow({ projectId, item, first, last, pins }: { projectId: string;
         />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        {pins.length > 0 && (
-          <div>
-            <p className="text-xs font-semibold text-ink">Komentáře klienta ({pins.length})</p>
-            <ol className="mt-1 space-y-1">
-              {pins.map((p, i) => (
-                <li key={p.workItemId} className="flex gap-2 text-sm text-ink">
-                  <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-signal px-1 text-xs font-semibold text-signal-ink">{i + 1}</span>
-                  <span className="min-w-0 break-words">
-                    {p.body}
-                    {(p.status === 'done' || p.status === 'declined') && (
-                      <span className="text-quiet"> · {p.status === 'done' ? 'hotovo' : 'nebude'}</span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ol>
-            <a href="?zalozka=proces" className="inline-flex min-h-[44px] items-center text-sm font-semibold text-navy-700 hover:underline">Otevřít v Procesu</a>
-          </div>
-        )}
+        <PinComments pins={pins} />
         <div className="flex flex-wrap gap-2">
           <select
             value={item.kind}
@@ -348,5 +368,29 @@ function GalleryRow({ projectId, item, first, last, pins }: { projectId: string;
         </div>
       </div>
     </li>
+  )
+}
+
+/** Očíslované komentáře klienta k obrázku (KP24, N5) s odkazem do Procesu. */
+function PinComments({ pins }: { pins: AdminPin[] }) {
+  if (pins.length === 0) return null
+  return (
+    <div>
+      <p className="text-xs font-semibold text-ink">Komentáře klienta ({pins.length})</p>
+      <ol className="mt-1 space-y-1">
+        {pins.map((p, i) => (
+          <li key={p.workItemId} className="flex gap-2 text-sm text-ink">
+            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-signal px-1 text-xs font-semibold text-signal-ink">{i + 1}</span>
+            <span className="min-w-0 break-words">
+              {p.body}
+              {(p.status === 'done' || p.status === 'declined') && (
+                <span className="text-quiet"> · {p.status === 'done' ? 'hotovo' : 'nebude'}</span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <a href="?zalozka=proces" className="inline-flex min-h-[44px] items-center text-sm font-semibold text-navy-700 hover:underline">Otevřít v Procesu</a>
+    </div>
   )
 }

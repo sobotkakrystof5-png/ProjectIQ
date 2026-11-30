@@ -105,8 +105,7 @@ termín a jak Kryštofovi zavolat.
 pro `portal_app`.
 
 **Jak to dopadlo (2026-11-28):** Termíny se nakonec počítají v aplikaci z dat, která Přehled už načetl
-(`lib/portal/dashboard.ts`), pohled `portal.deadlines` nebyl potřeba. Fotka v kartě Kryštofa přijde až
-s úložištěm souborů (KP23), zatím iniciály. „Nahrát podklady" zatím vede do chatu zakázky.
+(`lib/portal/dashboard.ts`), pohled `portal.deadlines` nebyl potřeba. Fotka v kartě Kryštofa přišla s KP24. „Nahrát podklady" zatím vede do chatu zakázky.
 
 **Mimo:** kalendářní mřížka (F4), obrázky (F5), Proces (F2).
 
@@ -281,16 +280,17 @@ bez cesty, soubory v bucketu `chat-prilohy` pod `projekty/<zakázka>/dokumenty|p
 další soubory) a Podklady od vás s nahráním z telefonu (fotky zmenší prohlížeč) v detailu zakázky; „Nahrát podklady" na Přehledu vede
 na `#podklady`, když je zakázka jedna. Komentář do obrázku: v lupě galerie klik (nebo šipky) do návrhu a text → položka Procesu od
 klienta se špendlíkem (`portal.work_item_pins`); Kryštof vidí očíslované špendlíky v kartě Obrázky a výřez u položky v Procesu, klient
-výřez ve svém Procesu. Admin: karta Dokumenty a podklady (nahrát, skrýt před klientem, smazat), zvonek `client_upload`. Odchylky:
-(1) komentovat jde návrh a hotový obrázek, ne snímek živé verze (po každém hlášení se nahradí a špendlík by ukazoval do prázdna) ani
-„Před"; (2) podklady jen PDF a obrázky, texty jako PDF (DOCX ani ZIP ne, DECISIONS #071); (3) fotka v kartě Kryštofa (KP18) pořád
-jen iniciály; (4) přístupy se do prostoru nepíšou, jen věta odkazující na předávací dokument.
+výřez ve svém Procesu; komentovat jde každý obrázek včetně snímku živé verze (u něj tlačítko „Napsat, co změnit"), okomentovaný snímek se při
+obnově nesmaže a admin ho vidí jako „Starší snímky s komentáři klienta". Admin: karta Dokumenty a podklady (nahrát, skrýt před klientem,
+smazat), zvonek `client_upload`. Podklady i dokumenty: Word (DOCX bez maker), PDF, prostý text a obrázky. Fotka v kartě Kryštofa: Profil ›
+Kontakt pro klienty › Nahrát fotku, klient ji vidí na Přehledu i v levém sloupci (bez fotky iniciály). Odchylka jen jedna: přístupy se do
+prostoru nepíšou, jen věta odkazující na předávací dokument (tak to chce i plán).
 
 **Jak je KP23 v kódu (2026-11-30):** migrace 154, `public.project_media` + projekce `portal.media` bez cesty a adresy webu, soubory
 v bucketu `chat-prilohy` pod `projekty/<zakázka>/…`, klient je dostane jen přes `/api/klient/media/<id>`. Snímek: Chromium za sdíleným
 semaforem PDF, ochrana SSRF v `lib/project-media/url-guard.ts` (DECISIONS #070), 1× za minutu na zakázku. Odchylky: (1) pořadí
 v galerii tlačítky Výš / Níž, ne přetažením; (2) „jedno úložiště" je stávající bucket chat-prilohy, ne nový; (3) Před / Po se páruje
-podle pořadí (první „Před" s prvním „Hotové"); (4) fotka v kartě Kryštofa (KP18) dál jen iniciály, patří až ke KP24; (5) snímek je
+podle pořadí (první „Před" s prvním „Hotové"); (4) fotka v kartě Kryštofa (KP18) přišla s KP24; (5) snímek je
 jen viditelná část stránky (1440 × 900 a 390 × 844), ne celá stránka.
 
 **Jak je KP22 v kódu (2026-11-30):** migrace 153, `portal.events` jen z událostí s „Vidí klient" a zakázkou v prostoru (text pro klienta

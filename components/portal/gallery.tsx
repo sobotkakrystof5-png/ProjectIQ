@@ -87,7 +87,7 @@ export function Gallery({ items, pins = [] }: { items: MediaItem[]; pins?: Image
   return (
     <section className="mt-5 rounded-box border border-navy-100 bg-surface p-5" aria-labelledby="galerie">
       <h2 id="galerie" className="mb-1 text-base font-semibold text-ink">Návrhy a obrázky</h2>
-      {rest.some((i) => i.kind === 'navrh' || i.kind === 'hotove') && (
+      {rest.length > 0 && (
         <p className="mb-3 text-sm text-quiet">Chcete něco změnit? Otevřete obrázek a klikněte na místo, kterého se to týká.</p>
       )}
       {pairs.length > 0 && (
@@ -116,10 +116,9 @@ export function Gallery({ items, pins = [] }: { items: MediaItem[]; pins?: Image
   )
 }
 
-/** Lupa s komentářem do obrázku (KP24, N5): klik do návrhu, text, položka v Procesu. */
-function ImageWithComments({ item, pins }: { item: MediaItem; pins: ImagePin[] }) {
+/** Lupa s komentářem do obrázku (KP24, N5): klik do obrázku, text, položka v Procesu. */
+export function ImageWithComments({ item, pins }: { item: MediaItem; pins: ImagePin[] }) {
   const router = useRouter()
-  const commentable = item.kind === 'navrh' || item.kind === 'hotove'
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null)
   const [body, setBody] = useState('')
   const [pending, startTransition] = useTransition()
@@ -165,13 +164,6 @@ function ImageWithComments({ item, pins }: { item: MediaItem; pins: ImagePin[] }
       setMessage({ tone: 'ok', text: 'Komentář je v Procesu. Kryštof ho uvidí přímo v obrázku.' })
       router.refresh()
     })
-  }
-
-  if (!commentable) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={clientMediaUrl(item.id)} alt={alt} width={item.width ?? undefined} height={item.height ?? undefined} className="h-auto max-h-[75dvh] w-full rounded-chip object-contain" />
-    )
   }
 
   return (

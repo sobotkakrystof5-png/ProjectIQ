@@ -13,9 +13,10 @@ const TOLERATED = new Set(['42P01', '42501'])
 export const loadStudio = cache(async (clientId: string): Promise<ClientContact | null> => {
   try {
     const [rows] = await portalDb({ clientId }).batch([
-      pq`SELECT name, phone, email, whatsapp, hours FROM portal.studio WHERE id = true`,
+      // to_jsonb(řádek): sloupec photo_at (migrace 155) chybět smí, karta se ukáže s iniciálami.
+      pq`SELECT to_jsonb(s) AS row FROM portal.studio s WHERE s.id = true`,
     ])
-    return contactFromStored(rows[0])
+    return contactFromStored((rows[0] as { row?: unknown } | undefined)?.row)
   } catch (err) {
     const code = (err as { code?: string })?.code ?? ''
     if (code === '42501') console.error('[klient] kontakt: portal_app nemá práva, pusťte scripts/portal-create-role.js')

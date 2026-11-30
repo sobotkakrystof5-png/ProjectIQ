@@ -19,7 +19,7 @@ import { GoogleReviewCard } from '@/components/admin/google-review-card'
 import { getGoogleReviewUrl } from '@/lib/admin/survey-answers'
 import { googleStatus } from '@/lib/admin/google/oauth'
 import { ClientContactCard } from '@/components/admin/client-contact-card'
-import { loadClientContact } from '@/lib/admin/client-contact'
+import { loadClientContact, loadClientPhotoAt } from '@/lib/admin/client-contact'
 
 async function loadStats() {
   const [
@@ -185,7 +185,7 @@ export default async function ProfilPage(props: {
 
   const searchParams = await props.searchParams
   const googleResult = typeof searchParams.google === 'string' ? searchParams.google : null
-  const [totp, google, googleReviewUrl, clientContact] = await Promise.all([totpState(), googleStatus(), getGoogleReviewUrl(), loadClientContact()])
+  const [totp, google, googleReviewUrl, clientContact, clientPhotoAt] = await Promise.all([totpState(), googleStatus(), getGoogleReviewUrl(), loadClientContact(), loadClientPhotoAt()])
 
   // Dvě nezávislá čtení — souhrn profilu a podklady pro přehled výkonnosti.
   const [stats, performance] = await Promise.all([loadStats(), loadPerformanceScreen()])
@@ -476,7 +476,7 @@ export default async function ProfilPage(props: {
       )}
 
       {/* Kontakt pro klienty v klientském prostoru (KP18, R-162) */}
-      <ClientContactCard contact={clientContact} />
+      <ClientContactCard contact={clientContact} photoAt={clientPhotoAt} />
 
       {/* Odkaz na recenzi na Googlu pro spokojené klienty (R-119) */}
       <GoogleReviewCard url={googleReviewUrl} />

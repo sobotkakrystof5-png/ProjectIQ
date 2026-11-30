@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toast'
 import { saveClientContactAction } from '@/app/client-contact-actions'
+import { ClientPhotoField } from '@/components/admin/client-photo-field'
 import { WEEKDAYS, formatHours, type ClientContact } from '@/lib/client-contact/schema'
 import { formatPhone } from '@/lib/contacts/href'
 
@@ -32,7 +33,7 @@ function initialRows(contact: ClientContact | null): Row[] {
   })
 }
 
-export function ClientContactCard({ contact }: { contact: ClientContact | null }) {
+export function ClientContactCard({ contact, photoAt = null }: { contact: ClientContact | null; photoAt?: string | null }) {
   const router = useRouter()
   const [name, setName] = useState(contact?.name ?? '')
   const [phone, setPhone] = useState(contact?.phone ? (formatPhone(contact.phone) ?? contact.phone) : '')
@@ -69,6 +70,9 @@ export function ClientContactCard({ contact }: { contact: ClientContact | null }
         title="Kontakt pro klienty"
         hint="Tohle uvidí klienti v klientském prostoru: tlačítka Zavolat, WhatsApp a E-mail. Mimo hodiny, kdy jste k zastižení, k tlačítku Zavolat přibude věta, že nejspíš nezvednete."
       />
+      <div className="mb-5">
+        <ClientPhotoField photoAt={photoAt} name={name} />
+      </div>
       <form onSubmit={save} className="space-y-5" noValidate>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>

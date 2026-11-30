@@ -21,7 +21,10 @@ export const DOCUMENT_MAX_BYTES = 4 * 1024 * 1024
 /** Kolik souborů jde nahrát najednou. */
 export const UPLOAD_MAX_FILES = 5
 
-export const DOCUMENT_MIMES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] as const
+export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' as const
+
+/** Co jde nahrát: obrázky, PDF, Word (DOCX) a prostý text. Typ se pozná podle obsahu. */
+export const DOCUMENT_MIMES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf', DOCX_MIME, 'text/plain'] as const
 export type DocumentMime = (typeof DOCUMENT_MIMES)[number]
 
 export const DOCUMENT_EXT: Record<DocumentMime, string> = {
@@ -29,7 +32,15 @@ export const DOCUMENT_EXT: Record<DocumentMime, string> = {
   'image/jpeg': 'jpg',
   'image/webp': 'webp',
   'application/pdf': 'pdf',
+  [DOCX_MIME]: 'docx',
+  'text/plain': 'txt',
 }
+
+/** Hodnota `accept` pro výběr souboru (s příponami, ať telefon nabídne i Word). */
+export const DOCUMENT_ACCEPT = 'image/png,image/jpeg,image/webp,application/pdf,.docx,' + DOCX_MIME + ',.txt,text/plain'
+
+/** Je to obrázek (ikona v seznamu)? */
+export const isImageMime = (mime: string): boolean => mime.startsWith('image/')
 
 export const clientDocumentUrl = (id: string): string => `/api/klient/dokumenty/${id}`
 export const adminDocumentUrl = (projectId: string, id: string): string => `/api/projects/${projectId}/documents/${id}`

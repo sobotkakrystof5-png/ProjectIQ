@@ -169,19 +169,43 @@ export async function captureLiveVersion(projectId: string, deps: CaptureDeps = 
     const a = row(pc)
     const b = row(tel)
     // Nové snímky se vloží a staré ve stejném příkazu odstraní; viditelnost zůstane, jak ji Kryštof nastavil.
-    await adminDb`
-      WITH ins AS (
-        INSERT INTO project_media (id, project_id, kind, storage_path, mime, size_bytes, width, height, source_url, visible, sort_order)
-        VALUES
-          (${a[0]}::uuid, ${projectId}::uuid, ${a[1]}, ${a[2]}, 'image/webp', ${a[3]}::int, ${a[4]}::int, ${a[5]}::int, ${url.slice(0, 500)},
-           COALESCE((SELECT visible FROM project_media WHERE project_id = ${projectId}::uuid AND kind = 'snimek_pc' ORDER BY created_at DESC LIMIT 1), true), 0),
-          (${b[0]}::uuid, ${projectId}::uuid, ${b[1]}, ${b[2]}, 'image/webp', ${b[3]}::int, ${b[4]}::int, ${b[5]}::int, ${url.slice(0, 500)},
-           COALESCE((SELECT visible FROM project_media WHERE project_id = ${projectId}::uuid AND kind = 'snimek_tel' ORDER BY created_at DESC LIMIT 1), true), 0)
-        RETURNING id
-      )
-      DELETE FROM project_media
-      WHERE project_id = ${projectId}::uuid AND kind IN ('snimek_pc', 'snimek_tel') AND id NOT IN (SELECT id FROM ins)
-    `
+    // Snímek, do kterého klient napsal komentář (migrace 155), zůstane, ať špendlík v Procesu ukazuje
+    // pořád na obrázek, do kterého klient klikl. Bez migrace 155 se smaže jako dřív.
+    const swap = (keepPinned: boolean) =>
+      keepPinned
+        ? adminDb`
+            WITH ins AS (
+              INSERT INTO project_media (id, project_id, kind, storage_path, mime, size_bytes, width, height, source_url, visible, sort_order)
+              VALUES
+                (${a[0]}::uuid, ${projectId}::uuid, ${a[1]}, ${a[2]}, 'image/webp', ${a[3]}::int, ${a[4]}::int, ${a[5]}::int, ${url.slice(0, 500)},
+                 COALESCE((SELECT visible FROM project_media WHERE project_id = ${projectId}::uuid AND kind = 'snimek_pc' ORDER BY created_at DESC LIMIT 1), true), 0),
+                (${b[0]}::uuid, ${projectId}::uuid, ${b[1]}, ${b[2]}, 'image/webp', ${b[3]}::int, ${b[4]}::int, ${b[5]}::int, ${url.slice(0, 500)},
+                 COALESCE((SELECT visible FROM project_media WHERE project_id = ${projectId}::uuid AND kind = 'snimek_tel' ORDER BY created_at DESC LIMIT 1), true), 0)
+              RETURNING id
+            )
+            DELETE FROM project_media
+            WHERE project_id = ${projectId}::uuid AND kind IN ('snimek_pc', 'snimek_tel') AND id NOT IN (SELECT id FROM ins)
+              AND NOT public.media_has_pins(id)
+          `
+        : adminDb`
+            WITH ins AS (
+              INSERT INTO project_media (id, project_id, kind, storage_path, mime, size_bytes, width, height, source_url, visible, sort_order)
+              VALUES
+                (${a[0]}::uuid, ${projectId}::uuid, ${a[1]}, ${a[2]}, 'image/webp', ${a[3]}::int, ${a[4]}::int, ${a[5]}::int, ${url.slice(0, 500)},
+                 COALESCE((SELECT visible FROM project_media WHERE project_id = ${projectId}::uuid AND kind = 'snimek_pc' ORDER BY created_at DESC LIMIT 1), true), 0),
+                (${b[0]}::uuid, ${projectId}::uuid, ${b[1]}, ${b[2]}, 'image/webp', ${b[3]}::int, ${b[4]}::int, ${b[5]}::int, ${url.slice(0, 500)},
+                 COALESCE((SELECT visible FROM project_media WHERE project_id = ${projectId}::uuid AND kind = 'snimek_tel' ORDER BY created_at DESC LIMIT 1), true), 0)
+              RETURNING id
+            )
+            DELETE FROM project_media
+            WHERE project_id = ${projectId}::uuid AND kind IN ('snimek_pc', 'snimek_tel') AND id NOT IN (SELECT id FROM ins)
+          `
+    try {
+      await swap(true)
+    } catch (err) {
+      if (!TOLERATED.has(pgCode(err) ?? '')) throw err
+      await swap(false)
+    }
   } catch (err) {
     await remove(stored.map((s) => s.path)).catch(() => {})
     console.error('[snímek] uložení selhalo:', err instanceof Error ? err.name : 'unknown')
