@@ -23,6 +23,8 @@
 
 ## Rozhodnutí, která potřebujeme (od Kryštofa)
 
+> **Rozhodnuto 2026-11-30:** všechna doporučení přijatá (R-171 v `memory/memory.md`).
+
 | # | Otázka | Týká se | Doporučení |
 |---|---|---|---|
 | R1 | Má rychlá změna stavu na „Zaplaceno" nastavit i „Peníze dorazily" a zapsat doplatek? A má odškrtnutí „Peníze dorazily" doplatek z ledgeru smazat? | C1, C2 | Ano na obojí, aby stav a peníze neříkaly dvě různé věci |

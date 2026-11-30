@@ -61,7 +61,9 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId}:{slu
   }])
   const [dueDays,setDueDays]=useState(14)
   const [vat,setVat]=useState(options.profile.vatPayer)
-  const profileReady=Boolean(options.profile.name.trim()&&options.profile.address.trim()&&/^\d{8}$/.test(options.profile.ico)&&(!options.profile.vatPayer||options.profile.dic.trim()))
+  const profileReady=Boolean(options.profile.name.trim()&&options.profile.address.trim()&&/^\d{8}$/.test(options.profile.ico)&&(!options.profile.vatPayer||options.profile.dic.trim())&&options.profile.registry.trim())
+  // Plátce DPH fakturuje jen v korunách (R-172). Zakázka nebo služba v eurech měnu přepne, proto hláška a tlačítko.
+  const eurBlocked=options.profile.vatPayer&&currency==='EUR'
   const customerOptions=useMemo(()=>options.customers.map(item=>({
     value:item.name+' — '+(item.email||'bez e-mailu'),customer:item,
   })),[options.customers])
@@ -119,7 +121,9 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId}:{slu
 
   return <form ref={formRef} className="flex flex-col gap-5" onSubmit={event=>{event.preventDefault();void issue(options.emailReady?'send':'download')}}>
     {!profileReady&&<div className="rounded-box border border-navy-100 bg-navy-50 p-4 text-sm text-ink">
-      <p>Doplňte nejdřív údaje dodavatele.</p>
+      <p>{options.profile.name.trim()&&!options.profile.registry.trim()
+        ?'Doplňte nejdřív, kde jste zapsaní. Zákon chce tenhle údaj na každé faktuře.'
+        :'Doplňte nejdřív údaje dodavatele.'}</p>
       <Link className="mt-2 inline-flex min-h-11 items-center font-semibold text-navy-700 underline dark:text-navy-200" href={'/w/'+slug+'/nastaveni/firma'}>Upravit dodavatele</Link>
     </div>}
     {profileReady&&<p className="text-sm text-quiet">Dodavatel: {options.profile.name} · <Link className="underline" href={'/w/'+slug+'/nastaveni/firma'}>Upravit dodavatele</Link></p>}
@@ -162,6 +166,10 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId}:{slu
       {items.some(row=>row.description.trim()!==''&&row.unitPrice===0)&&<p role="status" className="text-sm text-quiet">U některé položky je cena 0. Doplňte ji, než fakturu vystavíte.</p>}
       {items.length<50&&<Button type="button" variant="outline" onClick={()=>setItems(current=>[...current,{description:'',quantity:1,unitPrice:0,vatRate:0}])}>Přidat vlastní položku</Button>}
     </fieldset>
+    {eurBlocked&&<div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-box border p-4 text-sm text-ink">
+      <p>Plátce DPH vystavuje faktury jen v korunách. Ceny přepište na koruny.</p>
+      <Button type="button" variant="outline" onClick={()=>setCurrency('CZK')}>Přepnout na CZK</Button>
+    </div>}
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-box bg-navy-50 p-4 dark:bg-navy-800">
       <span className="text-sm text-quiet">Celkem k úhradě</span>
       <strong className="font-num text-xl">{total===null?'Zkontrolujte částky':formatMoney(total,{currency})}</strong>
@@ -179,7 +187,7 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId}:{slu
       <div className="mt-3 grid grid-cols-2 gap-3">
         <Field label="Vystaveno"><Input type="date" name="issuedOn" defaultValue={today} required/></Field>
         <Field label="Datum plnění"><Input type="date" name="suppliedOn" defaultValue={today} required/></Field>
-        <Field label="Měna"><select className={selectClass} value={currency} onChange={event=>setCurrency(event.target.value as 'CZK'|'EUR')}><option value="CZK">CZK</option><option value="EUR">EUR</option></select></Field>
+        <Field label="Měna"><select className={selectClass} value={currency} onChange={event=>setCurrency(event.target.value as 'CZK'|'EUR')}><option value="CZK">CZK</option><option value="EUR" disabled={options.profile.vatPayer}>EUR</option></select></Field>
         {options.profile.vatPayer&&<label className="col-span-2 flex min-h-11 items-center gap-3 text-sm text-ink">
           <input type="checkbox" checked={vat} onChange={event=>{
             setVat(event.target.checked)
@@ -192,8 +200,8 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId}:{slu
     </details>
 
     <div className="flex flex-wrap items-center gap-3">
-      <Button type="submit" disabled={pending||total===null||!profileReady}>{options.emailReady?'Vystavit a poslat':'Vystavit a stáhnout PDF'}</Button>
-      <Button type="button" variant="outline" disabled={pending||total===null||!profileReady} onClick={()=>void issue('only')}>Jen vystavit</Button>
+      <Button type="submit" disabled={pending||total===null||!profileReady||eurBlocked}>{options.emailReady?'Vystavit a poslat':'Vystavit a stáhnout PDF'}</Button>
+      <Button type="button" variant="outline" disabled={pending||total===null||!profileReady||eurBlocked} onClick={()=>void issue('only')}>Jen vystavit</Button>
       <Link href={closeHref} className="inline-flex min-h-11 items-center text-sm text-quiet">Zpět</Link>
     </div>
   </form>

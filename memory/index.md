@@ -58,6 +58,7 @@
 | [`../new - area of zakaziq/prompty/redesign/00-README.md`](<../new - area of zakaziq/prompty/redesign/00-README.md>) | Prompty sezení RD00–RD16 pro redesign aplikace (jedno sezení = jedna konverzace), pořadí, společná pravidla | Na začátku každého sezení redesignu | Když se mění rozfázování |
 | [`../plans/README.md`](../plans/README.md) | Audit skillem `improve` (2026-11-24, commit `04941fe`): nálezy podle priority, směr, zamítnuté body; plány pro jiné agenty jako `plans/NNN-*.md` | Před opravou nálezu z auditu, `/improve reconcile` | Po každém běhu `/improve` a dokončeném plánu |
 | [`../plans/ukoly-z-auditu.md`](../plans/ukoly-z-auditu.md) | Pracovní seznam oprav z auditu: balíky A–K (CI, TOTP, peníze, asistent, kalendář, bezpečnost, výkon, čas, dokumentace, závislosti, dluh), rozhodnutí R1–R7 pro Kryštofa, tabulka stavu | Každé sezení, které opravuje nález z auditu | Po každém dokončeném balíku (sloupec Stav) |
+| [`../plans/zbyvajici-funkce.md`](../plans/zbyvajici-funkce.md) | Plán dokončení zbývajících funkcí a nedostatků: sezení Z0–Z11 (rozhodnutí R1–R7 a D-Z1–D-Z8, faktury Workspace, limity a víc prostorů v `/klient`, GDPR kontaktu v adminu, zbytek auditu, odklad se zápisem, potvrzení účasti, KP25, Growth OS, RD15 a landing, uzavření KP08), pořadí a tabulka stavu | Každé sezení Z | Po každém dokončeném sezení (oddíl 5) |
 | `../graphify-out/` | Znalostní graf kódu (gitignored, lokální) — `/graphify` | Při orientaci v architektuře | Přegenerováním |
 
 ## Kde co najít podle úlohy

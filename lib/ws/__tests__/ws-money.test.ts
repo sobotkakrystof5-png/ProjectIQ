@@ -6,7 +6,7 @@ import type { WsContext } from '../context'
 import { getFinance,getInvoice,getInvoiceOptions,getIssuerProfile,getTaxSettings,issueInvoice,payInvoice,saveIssuerProfile,undoInvoicePayment,type Invoice } from '../money/data'
 import { currencyTotals,estimateTax,invoiceTotal,monthSeries } from '../money/calculations'
 import { DEFAULT_TAX } from '../money/defaults'
-import { issueSchema,type IssueInput } from '../money/schema'
+import { issueSchema,REGISTRY_MISSING,EUR_VAT_PAYER,type IssueInput } from '../money/schema'
 import { readPdf,isPublicV4,invoiceHtml,renderInvoicePdf,spaydPaymentString } from '../money/pdf'
 import { moneyDeadlines,taxCalendar } from '../money/reminders'
 
@@ -17,7 +17,7 @@ const ctx:WsContext={accountId:A.account,userId:'user_a',role:'owner'}
 const ctxB:WsContext={accountId:B.account,userId:'user_b',role:'owner'}
 const biz={id:A.business}
 const party={name:'Firma s háčky',address:'Ulice 1, Praha',ico:'12345678',dic:'',bank:'123/0800',email:'test@example.cz'}
-const input=(patch:Partial<IssueInput>={}):IssueInput=>({slug:'byznys-a',issuer:{...party,vatPayer:false},counterparty:party,jobId:null,customerId:A.customer,
+const input=(patch:Partial<IssueInput>={}):IssueInput=>({slug:'byznys-a',issuer:{...party,vatPayer:false,registry:'Zapsán v živnostenském rejstříku, Magistrát města Testov'},counterparty:party,jobId:null,customerId:A.customer,
  issuedOn:'2026-10-10',suppliedOn:'2026-10-10',dueOn:'2026-10-24',currency:'CZK',items:[{description:'Služba',quantity:1,unitPrice:1000,vatRate:0}],note:'',...patch})
 beforeAll(async()=>{({db}=await createWsTestDb());setWsDriverForTests(pgliteDriver(db))},60000)
 afterAll(async()=>{setWsDriverForTests(null);await db?.close()})
@@ -39,6 +39,22 @@ describe('Peníze: částky a sazby',()=>{
   expect(issueSchema.safeParse(input({issuedOn:'2026-02-30'})).success).toBe(false)
   expect(issueSchema.safeParse(input({note:'a'.repeat(2001)})).success).toBe(false)
   expect(issueSchema.safeParse(input({items:[{description:'x',unitPrice:1,quantity:1,vatRate:21}]})).success).toBe(false)
+ })
+ it('faktura bez údaje o zápisu neprojde a řekne proč (§ 435 OZ, Z1)',()=>{
+  const r=issueSchema.safeParse(input({issuer:{...party,vatPayer:false,registry:'  '}}))
+  expect(r.success).toBe(false)
+  expect(r.error?.issues.map(i=>i.message)).toContain(REGISTRY_MISSING)
+  // Profil uložený před Z1 údaj nemá: chybějící klíč = prázdný, ne pád.
+  const {registry:_,...old}={...party,vatPayer:false,registry:'x'}
+  expect(issueSchema.safeParse(input({issuer:old as IssueInput['issuer']})).success).toBe(false)
+ })
+ it('plátce DPH nevystaví fakturu v eurech, neplátce ano (R-172)',()=>{
+  const payer={...party,dic:'CZ12345678',vatPayer:true,registry:'Zapsán v ŽR'}
+  const r=issueSchema.safeParse(input({issuer:payer,currency:'EUR'}))
+  expect(r.success).toBe(false)
+  expect(r.error?.issues.map(i=>i.message)).toContain(EUR_VAT_PAYER)
+  expect(issueSchema.safeParse(input({issuer:payer,currency:'CZK'})).success).toBe(true)
+  expect(issueSchema.safeParse(input({currency:'EUR'})).success).toBe(true)
  })
 })
 describe('Peníze: transakce pod RLS',()=>{
@@ -144,9 +160,9 @@ describe('Peníze: transakce pod RLS',()=>{
   expect((await getTaxSettings(ctx)).mode).toBe('flat_expenses')
  })
  it('profil dodavatele zůstává oddělený podle účtu a služby jsou dostupné pro fakturu',async()=>{
-  await saveIssuerProfile(ctx,{name:'Firma A',address:'Ulice 1',ico:'12345678',dic:'',bank:'CZ6508000000192000145399',vatPayer:false})
-  await saveIssuerProfile(ctxB,{name:'Firma B',address:'Ulice 2',ico:'87654321',dic:'',bank:'',vatPayer:false})
-  expect(await getIssuerProfile(ctx)).toMatchObject({name:'Firma A',ico:'12345678'})
+  await saveIssuerProfile(ctx,{name:'Firma A',address:'Ulice 1',ico:'12345678',dic:'',bank:'CZ6508000000192000145399',vatPayer:false,registry:'Zapsán v ŽR'})
+  await saveIssuerProfile(ctxB,{name:'Firma B',address:'Ulice 2',ico:'87654321',dic:'',bank:'',vatPayer:false,registry:''})
+  expect(await getIssuerProfile(ctx)).toMatchObject({name:'Firma A',ico:'12345678',registry:'Zapsán v ŽR'})
   expect(await getIssuerProfile(ctxB)).toMatchObject({name:'Firma B',ico:'87654321'})
   const [service]=await wsDb(ctx)`SELECT id FROM ws.services WHERE account_id=${ctx.accountId} AND business_id=${A.business}`
   await wsDb(ctx)`UPDATE ws.services SET price=450,currency='CZK' WHERE account_id=${ctx.accountId} AND id=${service.id}`
@@ -186,6 +202,11 @@ describe('PDF a síť',()=>{
   await expect(readPdf(new File([new Uint8Array(4*1024*1024+1)],'x.pdf'))).rejects.toThrow('money_pdf_size')
  })
  it('logo nesmí mířit do privátní sítě',()=>{for(const ip of ['127.0.0.1','10.0.0.1','172.16.1.1','169.254.169.254','192.168.0.1','::1'])expect(isPublicV4(ip)).toBe(false);expect(isPublicV4('1.1.1.1')).toBe(true)})
+ it('údaj o zápisu se uloží s fakturou a je v PDF',async()=>{
+  const id=await issueInvoice(ctx,biz,input()),invoice=(await getInvoice(ctx,biz,id))!
+  expect(invoice.issuer.registry).toBe('Zapsán v živnostenském rejstříku, Magistrát města Testov')
+  expect(await invoiceHtml(invoice,{name:'Test',logo:null})).toContain('Zapsán v živnostenském rejstříku, Magistrát města Testov')
+ })
  it('HTML escapuje názvy a poznámky',async()=>{
   const id=await issueInvoice(ctx,biz,input({note:'<script>alert(1)</script>'})),invoice=(await getInvoice(ctx,biz,id))!
   const html=await invoiceHtml(invoice,{name:'Test',logo:null})

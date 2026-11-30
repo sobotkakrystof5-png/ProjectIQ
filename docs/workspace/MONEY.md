@@ -8,7 +8,7 @@ Vystavení ručně nebo z hotové/zaplacené zakázky. Položky, CZK/EUR, údaje
 
 Řada YYYY-NNNNNN je společná účtu. Funkce ws.money_issue zamkne účet a ve stejné transakci přidělí číslo a vloží fakturu; chyba vrátí i počítadlo. Jedna nestornovaná vystavená faktura za zakázku. Existující čísla zůstávají.
 
-Profil dodavatele je uložený jednou v `ws.accounts.invoice_profile` a upravuje ho pouze vlastník v Nastavení › Firma a fakturace. Při vystavení se údaje zkopírují do faktury; pozdější úprava profilu starší doklady nemění. Nová faktura nabízí zákazníka nebo hotovou zakázku, předvyplní známé údaje, dovolí vložit službu z ceníku jedním klikem a má výchozí splatnost 14 dní. Datum plnění, měna, DPH a poznámka jsou pod „Další údaje“.
+Profil dodavatele je uložený jednou v `ws.accounts.invoice_profile` a upravuje ho pouze vlastník v Nastavení › Firma a fakturace. Při vystavení se údaje zkopírují do faktury; pozdější úprava profilu starší doklady nemění. Profil nese i údaj o zápisu do rejstříku nebo evidence (`registry`, § 435 OZ); uložit jde i bez něj, vystavit fakturu ne. Plátce DPH (podle uloženého profilu) vystavuje jen v CZK, eura má jen neplátce (R-172, plán Z1). Nová faktura nabízí zákazníka nebo hotovou zakázku, předvyplní známé údaje, dovolí vložit službu z ceníku jedním klikem a má výchozí splatnost 14 dní. Datum plnění, měna, DPH a poznámka jsou pod „Další údaje“.
 
 Funkce ws.money_pay zamkne fakturu a zapíše příjem/výdaj právě jednou. Nezaplacená faktura příjem nevytváří. Stejnou již evidovanou platbu zakázky převezme; odlišné či částečné platby vyžadují ruční kontrolu. Trigger money_adopt_visit hlídá také opačné pořadí: faktura zaplacena před návštěvou.
 

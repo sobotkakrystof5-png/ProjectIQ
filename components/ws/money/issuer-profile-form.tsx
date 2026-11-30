@@ -28,6 +28,11 @@ export function IssuerProfileForm({slug,profile,readOnly}:{slug:string;profile:I
       <Field label="IČO"><Input required inputMode="numeric" maxLength={8} value={draft.ico} onChange={event=>set('ico',event.target.value)}/></Field>
       <Field label="DIČ"><Input required={draft.vatPayer} maxLength={20} value={draft.dic} onChange={event=>set('dic',event.target.value)}/></Field>
     </div>
+    <Field label="Kde jste zapsaní">
+      <Input maxLength={300} value={draft.registry} onChange={event=>set('registry',event.target.value)}
+        placeholder="Zapsán v živnostenském rejstříku, Magistrát města …"/>
+      <span className="text-xs text-quiet">Zákon chce tenhle údaj na každé faktuře. Najdete ho ve výpisu z živnostenského nebo obchodního rejstříku.</span>
+    </Field>
     <Field label="Bankovní účet nebo IBAN"><Input maxLength={80} value={draft.bank} onChange={event=>set('bank',event.target.value)} placeholder="CZ… nebo číslo účtu"/></Field>
     <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
       <input type="checkbox" checked={draft.vatPayer} onChange={event=>set('vatPayer',event.target.checked)}/>

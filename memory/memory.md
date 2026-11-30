@@ -2184,6 +2184,27 @@ Procesu), jednou na schůzku. Konzultace bez nahrávky a ruční shrnutí v zál
 bere text ze shrnutí schůzky, ne vlastní. Bez migrace. Upřesňuje R-167 a R-169, mění R-162 (D-K26) v tom, odkud se bere
 návrh pro schůzku z Voice. DECISIONS #072 doplnění.
 
+### R-171 · Rozhodnutí z auditu R1–R7 podle doporučení (2026-11-30)
+**Rozhodnutí:** Kryštof přijal všechna doporučení z `plans/ukoly-z-auditu.md`: (R1) rychlé „Zaplaceno" nastaví i „Peníze
+dorazily" a zapíše doplatek, odškrtnutí doplatek z ledgeru smaže; (R2) asistent mění e-mail nebo telefon kontaktu
+a „zapamatuj si" až po klepnutí; (R3) konzultace se v Hovorech nepřesouvá (hláška), zpráva o změně schůzky jde jako
+z kalendáře; (R4) připomínky konzultací a hovorů přes minutovou frontu `meeting_reminders`; (R5) hesla databází
+waitlistu otočí Kryštof; (R6) rozhodnutí z `memory.md` do `memory/rozhodnuti.md` mimo import, v paměti rejstřík;
+(R7) Gmail SMTP záloha a `nodemailer` pryč až po prvním ověřeném odeslání přes Resend.
+**Proč:** Kryštof 2026-11-30 („Ano, všechna") při startu plánu `plans/zbyvajici-funkce.md` (Z0).
+**Důsledek:** mění R-111 a R-113 (R2), R-042 a pravidla §4 (R6), R-116 (R7). Provádí sezení Z5.
+
+### R-172 · Rozhodnutí D-Z1–D-Z8 k plánu zbývajících funkcí (2026-11-30)
+**Rozhodnutí:** (D-Z1) plátce DPH ve Workspace nevystaví fakturu v eurech, kurz ČNB se nedělá; (D-Z2) výmaz kontaktu
+v adminu zakázky anonymizuje (částky zůstanou), faktury nechá; (D-Z3) `outreach_leads` a kontakty od Growth OS bez
+zakázky se mažou 12 měsíců od posledního snímku; (D-Z4) výmaz a export kontaktu tlačítkem v kartě kontaktu;
+(D-Z5) potvrzení účasti na schůzce odkazem v pozvánce, zprávě o přesunu a připomínce den předem; (D-Z6) upozornění
+v telefonu (KP25) vlastním podpisem VAPID bez nové závislosti; (D-Z7) PageSpeed s klíčem `PAGESPEED_API_KEY`;
+(D-Z8) klient může mít víc prostorů a přepíná mezi nimi.
+**Proč:** Kryštof 2026-11-30 („Ano, všechna"). Cílovka Workspace jsou salony (R-168), eura u plátce skoro nikdo nepotřebuje.
+**Důsledek:** sezení Z1–Z3, Z7, Z8 v `plans/zbyvajici-funkce.md`. D-Z8 mění R-161 v tom, že stejný e-mail už není
+držen v jednom prostoru.
+
 ---
 
 ## 3. Otevřené problémy
@@ -2372,12 +2393,6 @@ návrh pro schůzku z Voice. DECISIONS #072 doplnění.
   Projít za přihlášením: Údaje dodavatele (doplnit IBAN), zakázka s cenou → Zálohová 30 % → zaplatit →
   Částečná → Finální, PDF všech tří, karta Platby za zakázku, koncept po přepnutí zakázky na Hotovo
   · od 2026-11-24
-- [ ] **Workspace: údaj o zápisu na faktuře chybí:** profil Workspace (`ws.accounts.invoice_profile`, Nastavení ›
-  Firma a fakturace) pole `registry` nemá, faktury firem z Workspace proto § 435 OZ nesplní. Doplnit pole
-  a povinnost jako v adminu · `lib/ws/money/{schema,data}.ts` · od 2026-11-24
-- [ ] **Plátce DPH a faktura v eurech:** zákon o DPH chce daň na dokladu v Kč; renderer ji u EUR faktury tiskne
-  v eurech a kurz neukládáme. Admin (Kryštof je neplátce) se netýká, Workspace ano — zakázat EUR plátci, nebo
-  ukládat kurz ČNB · od 2026-11-24
 
 - [ ] **Jeden klient, jedny údaje (R-141) — projít naživo:** kód i migrace 130 jsou na produkci od 2026-11-24.
   Projít: firma od asistenta se souhlasem má v detailu
@@ -2775,6 +2790,22 @@ návrh pro schůzku z Voice. DECISIONS #072 doplnění.
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-11-30 (Z1 — faktury Workspace: údaj o zápisu a koruny u plátce)
+- **feat** Profil dodavatele Workspace má pole „Kde jste zapsaní" (`registry`, § 435 OZ); bez něj faktura nejde vystavit
+  (formulář i server, hláška říká co doplnit), údaj se uloží se snímkem faktury a je v PDF. Plátce DPH nevystaví fakturu
+  v eurech: EUR v nabídce vypnuté, u zakázky v eurech hláška s „Přepnout na CZK", server to ověří podle uloženého profilu
+  (R-172). `issueInvoiceAction` vrací vlastní hlášky schématu místo obecné. Soubory: `lib/ws/money/{schema,data}.ts`,
+  `app/w/[business]/faktury/actions.ts`, `components/ws/money/{issuer-profile-form,invoice-form}.tsx`, test
+  `lib/ws/__tests__/ws-money.test.ts` (+3). Bez migrace. Checklist na Dnes profil dodavatele nehlídá, krok plánu odpadl.
+- **chore** Ověřeno: `npx tsc --noEmit`, celá sada 2621 prošlo / 0 selhalo, `npm run build`, oba formuláře na dočasné
+  stránce s vymyšlenými daty na 390 a 1280 px (bez přetečení, konzole bez chyb; stránka smazaná). Za přihlášením
+  a PDF v Chromu neověřeno.
+
+### 2026-11-30 (plán zbývajících funkcí)
+- **docs** Plán `plans/zbyvajici-funkce.md`: zbývající funkce a nedostatky rozdělené do sezení Z0–Z11 s pořadím,
+  místy v kódu, testy a podmínkou hotovo; nová rozhodnutí D-Z1–D-Z8 k R1–R7 z auditu čekají na Kryštofa.
+  Zjištěno při čtení: KP08 je pokryté KP15 a KP24 (Z11 ho jen uzavře). Řádek v `memory/index.md`. Kód beze změny.
 
 ### 2026-11-30 (KP24 na produkci)
 - **chore** Sloučeno s `main` (R-169; DECISIONS R-169 přečíslované #071 → **#072**, #071 zůstává KP24), 2617 testů prošlo,

@@ -8,8 +8,8 @@ import { assertWritable } from '@/lib/ws/billing'
 import { wsDb, pgErrorCode } from '@/lib/ws/db'
 import { fail, ok, type Result } from '@/lib/ws/result'
 import { getEnabledModules } from '@/lib/ws/today'
-import { getInvoice, issueInvoice, payInvoice, saveIssuerProfile, saveTaxSettings, undoInvoicePayment } from '@/lib/ws/money/data'
-import { amountSchema,currencySchema,dateSchema,invoicePaymentUndoSchema,issueSchema,paymentSchema,saveIssuerProfileSchema,taxSchema,transactionSchema } from '@/lib/ws/money/schema'
+import { getInvoice, getIssuerProfile, issueInvoice, payInvoice, saveIssuerProfile, saveTaxSettings, undoInvoicePayment } from '@/lib/ws/money/data'
+import { amountSchema,currencySchema,dateSchema,invoicePaymentUndoSchema,issueSchema,paymentSchema,saveIssuerProfileSchema,taxSchema,transactionSchema,EUR_VAT_PAYER } from '@/lib/ws/money/schema'
 import { readPdf } from '@/lib/ws/money/pdf'
 import { extractReceivedPdf } from '@/lib/ws/money/ai'
 import { hitLimit } from '@/lib/ws/intake/rate-limit'
@@ -32,9 +32,13 @@ function failure(e:unknown,accountId:string):Result<never> {
 }
 export async function issueInvoiceAction(raw:unknown):Promise<Result<{id:string}>> {
  const ctx=await requireWorkspace()
- const parsed=issueSchema.safeParse(raw);if(!parsed.success)return fail('Zkontrolujte údaje faktury, částky a data.')
+ const parsed=issueSchema.safeParse(raw)
+ // Vlastní hlášky schématu (údaj o zápisu, měna u plátce) jsou česky a říkají, co opravit.
+ if(!parsed.success)return fail(parsed.error.issues.find(issue=>issue.code==='custom')?.message??'Zkontrolujte údaje faktury, částky a data.')
  const business=await requireBusiness(ctx,parsed.data.slug)
  const blocked=await writable(ctx,business,'invoices');if(blocked)return blocked
+ // Plátce podle uloženého profilu, ne podle zaškrtnutí na faktuře: daň musí být v Kč (zákon o DPH, R-172).
+ if(parsed.data.currency==='EUR'&&(await getIssuerProfile(ctx)).vatPayer)return fail(EUR_VAT_PAYER)
  try {
   const id=await issueInvoice(ctx,business,parsed.data)
   revalidatePath('/w');return ok({id})

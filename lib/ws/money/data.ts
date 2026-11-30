@@ -5,16 +5,17 @@ import { invoiceTotal, type MoneyEntry } from './calculations'
 import { DEFAULT_TAX, issuerProfileSchema, taxSchema, type IssueInput, type Party, type TaxSettings, type InvoiceItem } from './schema'
 
 type Biz = Pick<WsBusiness,'id'>
-export type IssuerProfile = { name:string; address:string; ico:string; dic:string; bank:string; vatPayer:boolean }
+export type IssuerProfile = { name:string; address:string; ico:string; dic:string; bank:string; vatPayer:boolean; registry:string }
 function issuerProfileFrom(account:WsRow|undefined):IssuerProfile {
  const saved=account?.invoice_profile&&typeof account.invoice_profile==='object'&&!Array.isArray(account.invoice_profile)
    ?account.invoice_profile as Record<string,unknown>:{}
  const stringValue=(key:string,fallback:unknown)=>typeof saved[key]==='string'?String(saved[key]):String(fallback??'')
  return {name:stringValue('name',account?.name),address:stringValue('address',''),ico:stringValue('ico',account?.ico),
-  dic:stringValue('dic',''),bank:stringValue('bank',''),vatPayer:typeof saved.vatPayer==='boolean'?saved.vatPayer:false}
+  dic:stringValue('dic',''),bank:stringValue('bank',''),vatPayer:typeof saved.vatPayer==='boolean'?saved.vatPayer:false,
+  registry:stringValue('registry','')}
 }
 export type Invoice = { id:string; businessId:string; businessSlug:string; direction:'issued'|'received'; number:string; customerId:string|null; jobId:string|null;
- counterparty:Party; issuer:Party & {vatPayer:boolean}; issuedOn:string; suppliedOn:string; dueOn:string; paidOn:string|null;
+ counterparty:Party; issuer:Party & {vatPayer:boolean; registry?:string}; issuedOn:string; suppliedOn:string; dueOn:string; paidOn:string|null;
  amount:number; currency:'CZK'|'EUR'; items:InvoiceItem[]; status:string; note:string; hasPdf:boolean }
 function invoiceRow(r:WsRow):Invoice {
  return {id:String(r.id),businessId:String(r.business_id),businessSlug:String(r.business_slug??''),direction:r.direction as Invoice['direction'],number:String(r.number??''),
