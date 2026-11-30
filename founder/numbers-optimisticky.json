@@ -1,0 +1,59 @@
+{
+ "business": "ZakazIQ Workspace (SaaS, jeden tarif)",
+ "unit": "zákazník-měsíc (1 platící firma za 1 měsíc)",
+ "price": 249,
+ "variable": [
+  {
+   "label": "Stripe kartový poplatek 1,5 % + 6,50 Kč (standardní karta EHP)",
+   "cost": 10.24
+  },
+  {
+   "label": "Stripe Billing 0,7 % z opakované platby (odhad)",
+   "cost": 1.74
+  },
+  {
+   "label": "E-maily zákazníkům firmy, ~100/měsíc (odhad)",
+   "cost": 1.0
+  }
+ ],
+ "fixed_monthly": [
+  {
+   "label": "Resend Pro (free tarif má strop 100 e-mailů denně), ~20 USD (odhad)",
+   "cost": 460
+  },
+  {
+   "label": "Cloudflare Workers Paid po přesunu z Vercel Hobby, 5 USD",
+   "cost": 115
+  },
+  {
+   "label": "AI volání (přepis PDF faktur), rezerva (odhad)",
+   "cost": 50
+  },
+  {
+   "label": "Doména zakaziq.cz, ~250 Kč ročně (odhad)",
+   "cost": 21
+  }
+ ],
+ "startup": [
+  {
+   "label": "Zbývající jednorázové náklady před prodejem (kód hotový, Stripe a Cloudflare dělá zakladatel sám)",
+   "cost": 0
+  }
+ ],
+ "days_per_month": 1,
+ "plan_per_day": 40,
+ "ramp_per_day": [
+  0,
+  1,
+  3,
+  5,
+  8,
+  12,
+  16,
+  20,
+  25,
+  30,
+  35,
+  40
+ ]
+}

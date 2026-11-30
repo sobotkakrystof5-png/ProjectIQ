@@ -1,0 +1,13 @@
+{
+  "id": "P009",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "Je za tím jeden člověk a já bych tam dal zákaznice a celou knihu objednávek. Když to za rok zavře, jsem bez dat. Zatím si vystačím s telefonem a sešitem, to mi nic nestojí.",
+  "objection": "Jeden člověk za tím, co když to skončí a moje data jsou pryč? A ještě mi chtějí kartu předem, to se mi nelíbí.",
+  "would_change_my_mind": "Aby šlo kdykoli jedním kliknutím vyexportovat všechny zákazníky a objednávky, a aby mi to někdo, koho znám, ukázal, že mu to funguje. Nebo zkušební doba bez karty.",
+  "price_too_cheap": 79,
+  "price_cheap": 149,
+  "price_expensive": 349,
+  "price_too_expensive": 599
+}

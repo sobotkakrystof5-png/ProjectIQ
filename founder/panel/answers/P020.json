@@ -1,0 +1,13 @@
+{
+  "id": "P020",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Mám papírový diář a telefon, zákazníci volají nebo píšou a to mi funguje. Za žádný program jsem nikdy neplatil a nechce se mi učit něco nového, když jsem celý den mezi zákazníky.",
+  "objection": "Další měsíční poplatek, který platím za něco, co už řeším diářem. A k tomu karta hned při registraci, to mě odrazuje, zapomenu to zrušit a platím dál.",
+  "would_change_my_mind": "Kdyby mi někdo, komu věřím, ukázal na telefonu, že mi to ušetří hodinu týdně, a mohl bych to zkusit bez zadávání karty.",
+  "price_too_cheap": 49,
+  "price_cheap": 129,
+  "price_expensive": 299,
+  "price_too_expensive": 499
+}

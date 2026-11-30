@@ -1,0 +1,13 @@
+{
+  "id": "P001",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Už platím za rezervační systém a faktury si dělám v aplikaci, kterou znám, takže přecházet jinam by mi sebralo večery, které stejně nemám. Nic z toho, co tu stojí, mi nepřijde jako problém, který bych teď řešila, a diář s telefonem mi zatím stačí.",
+  "objection": "Musela bych přenést zákazníky i termíny, naučit se nové věci a ještě dát kartu předem. Nevím, jestli to opravdu ušetří čas, nebo jen přidá další práci.",
+  "would_change_my_mind": "Kdyby mi někdo zdarma převedl moje zákazníky a termíny ze současného systému a ukázal, že tím odpadne jedna konkrétní věc, kterou dnes dělám ručně večer, třeba psaní faktur. Nebo kdyby zkušební doba šla bez karty.",
+  "price_too_cheap": 79,
+  "price_cheap": 149,
+  "price_expensive": 349,
+  "price_too_expensive": 599
+}

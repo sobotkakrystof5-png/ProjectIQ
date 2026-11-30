@@ -1,0 +1,151 @@
+{
+ "business": "ZakazIQ Workspace (Czech app for small service businesses, 249 Kč/month)",
+ "seed": 89810,
+ "dealt": 20,
+ "answered": 20,
+ "skipped": [],
+ "buys": 2,
+ "passes": 18,
+ "buy_rate": 0.1,
+ "by_segment": [
+  [
+   "Tradesman working on jobs (locksmith, plumber, well driller, asbestos removal), alone or with 1-2 helpers",
+   7,
+   0.2857142857142857
+  ],
+  [
+   "Owner of a salon on appointments (hairdresser, beautician, massage), alone or with 1-3 staff",
+   8,
+   0.0
+  ],
+  [
+   "Owner of a small team business (car service, cleaning company) with 3-10 people",
+   5,
+   0.0
+  ]
+ ],
+ "by_behaviour": [
+  [
+   "Wants to grow",
+   2,
+   0.5
+  ],
+  [
+   "Web client of the founder's studio",
+   3,
+   0.3333333333333333
+  ],
+  [
+   "Already pays for a booking or invoicing tool",
+   4,
+   0.0
+  ],
+  [
+   "Avoids technology",
+   2,
+   0.0
+  ],
+  [
+   "Paper diary and phone",
+   5,
+   0.0
+  ],
+  [
+   "Counts every crown",
+   3,
+   0.0
+  ],
+  [
+   "Asks other owners first",
+   1,
+   0.0
+  ]
+ ],
+ "by_income": [
+  [
+   "$33,000 and up",
+   7,
+   0.14285714285714285
+  ],
+  [
+   "$22,000 to $33,000",
+   10,
+   0.1
+  ],
+  [
+   "under $22,000",
+   3,
+   0.0
+  ]
+ ],
+ "why_not": [
+  [
+   "habit",
+   14,
+   [
+    "Už platím za rezervační systém a faktury si dělám v aplikaci, kterou znám, takže přecházet jinam by mi sebralo večery, které stejně nemám. Nic z toho, co tu stojí, mi nepřijde jako problém, který bych teď řešila, a diář s telefonem mi zatím stačí.",
+    "Moji zakaznici mi volaji, nikdo si u me nic nebuka pres web. Zapisuju si to do sesitu a manzelka mi dela papiry, nemam duvod to menit kvuli dalsi aplikaci."
+   ],
+   [
+    "P001",
+    "P004"
+   ]
+  ],
+  [
+   "trust",
+   4,
+   [
+    "Já si věci píšu do sešitu a zákazníci mi volají, to mi stačí. Nějaká aplikace od neznámého člověka, kde mám zadat kartu, to ne, to bych se v tom ztratil a pak bych musel volat dceru, ať mi to pomůže.",
+    "I write everything in a paper diary and customers just call or text me, and it works. I'm not going to put my whole business into an app from some small unknown company and give them my card just to try it."
+   ],
+   [
+    "P002",
+    "P007"
+   ]
+  ]
+ ],
+ "why_yes": [
+  [
+   "trust",
+   1,
+   [
+    "Znám toho, kdo mi dělá web, a věřím mu, že mi to nastaví a ukáže. Za 249 Kč mě to nezruinuje a faktury s QR kódem a poptávky v kalendáři by mi ušetřily psaní večer doma, tak to zkusím."
+   ],
+   [
+    "P003"
+   ]
+  ],
+  [
+   "need",
+   1,
+   [
+    "I really do lose requests in my phone and spend every evening on invoices, so one place with a QR payment code is exactly my problem. 249 a month is less than one hour of my work, so I'd put the card in and try the 14 days, and keep it if the invoices work without much fiddling."
+   ],
+   [
+    "P012"
+   ]
+  ]
+ ],
+ "flip": [
+  "Kdyby mi někdo zdarma převedl moje zákazníky a termíny ze současného systému a ukázal, že tím odpadne jedna konkrétní věc, kterou dnes dělám ručně večer, třeba psaní faktur. Nebo kdyby zkušební doba šla bez karty.",
+  "Kdyby mi to někdo, koho znám, nastavil a ukázal u nás v dílně, a kdyby šlo bez karty vyzkoušet a data si kdykoli vytáhnout.",
+  "Kdyby mi nekdo ukazal na mem telefonu, ze si z hovoru zapisu zakazku za par vterin a ze mi to samo pripomene, komu se mam ozvat zpet, a zkusil bych to bez zadavani karty.",
+  "Kdyby to šlo vyzkoušet bez karty a kdyby mi ten kamarád web s rezervacemi rovnou napojil a převedl zákaznice z mého diáře, takže bych nemusela nic dělat sama.",
+  "Kdyby mi to on sám nastavil, přenesl zákazníky z mýho sešitu a manžel řekl, že mu to ušetří práci s fakturama, tak bych to těch 14 dní zkusila, i kdyby bez karty.",
+  "A mate with a similar business who has used it for a year and says it's solid, plus an easy way to export all my data to Excel any time.",
+  "Kdyby mi to někdo, koho znám, přišel nastavit a ukázal, že si můžu data kdykoli stáhnout, a nemusel bych zadávat kartu hned.",
+  "Aby šlo kdykoli jedním kliknutím vyexportovat všechny zákazníky a objednávky, a aby mi to někdo, koho znám, ukázal, že mu to funguje. Nebo zkušební doba bez karty.",
+  "Zkouska bez karty a hotovy import zakazniku a faktur z meho nastroje, aby prechod zabral hodinu, ne vecer.",
+  "Zkouška úplně bez karty a někdo, kdo mi data z mého dosavadního systému převede, nebo doporučení od kolegyně z oboru, která to používá.",
+  "Kdyby mi to někdo v salonu nastavil a přenesl zákazníky za mě, a mohl jsem to zkusit bez zadávání karty.",
+  "Kdyby mi to někdo z oboru, koho znám, ukázal naživo a pomohl mi to nastavit a převést diář, a bez nutnosti zadávat kartu předem.",
+  "Zkouška bez zadávání karty a někdo, kdo by mi to jednou zapsal a nastavil, abych s tím nemusel sám bojovat. Nebo důkaz od kadeřnice, co to používá, že jí to ušetřilo čas nebo přineslo nové zákaznice.",
+  "Kdyby mi někdo, komu věřím, všechno nastavil a převedl moje zákaznice, a kdyby to bylo zdarma bez karty, nebo kdyby to nahradilo moji dnešní placenou aplikaci a bylo to levnější.",
+  "Another car service or cleaning company owner I know personally says they use it and it saved them work, plus an easy way to import my customers.",
+  "Aby mi někdo zdarma přenesl zákaznice z mého stávajícího systému a ukázal mi to osobně, a aby šlo vyzkoušet bez zadání karty.",
+  "Kdyby mi kamarád, co dělá to samé, ukázal, že mu to ušetří práci, a zadarmo bez karty bych si to týden zkusil.",
+  "Kdyby mi někdo, komu věřím, ukázal na telefonu, že mi to ušetří hodinu týdně, a mohl bych to zkusit bez zadávání karty."
+ ],
+ "purchases_first_month_per_buyer": 1.0,
+ "price_answers": 20
+}

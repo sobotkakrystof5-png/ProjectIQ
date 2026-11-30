@@ -1,0 +1,222 @@
+[
+ {
+  "id": "P001",
+  "name": "Clara",
+  "age": 38,
+  "segment": "Owner of a salon on appointments (hairdresser, beautician, massage), alone or with 1-3 staff",
+  "income": 17000,
+  "behaviour": "Already pays for a booking or invoicing tool",
+  "behaviour_how": "Uses a booking system or an invoicing app today and would have to switch.",
+  "objection": "My diary and phone work fine",
+  "habit": "your evenings go on invoices and messages"
+ },
+ {
+  "id": "P002",
+  "name": "Jade",
+  "age": 44,
+  "segment": "Tradesman working on jobs (locksmith, plumber, well driller, asbestos removal), alone or with 1-2 helpers",
+  "income": 27000,
+  "behaviour": "Avoids technology",
+  "behaviour_how": "Uses the phone for calls and WhatsApp, gets lost in apps, asks family for help.",
+  "objection": "It's one person behind it, what if it shuts down and my data is gone?",
+  "habit": "you answer customer calls between jobs or appointments"
+ },
+ {
+  "id": "P003",
+  "name": "Poppy",
+  "age": 41,
+  "segment": "Tradesman working on jobs (locksmith, plumber, well driller, asbestos removal), alone or with 1-2 helpers",
+  "income": 33000,
+  "behaviour": "Web client of the founder's studio",
+  "behaviour_how": "The person offering this is building your new website right now; you know and trust him.",
+  "objection": "Why do they want my card for a free trial?",
+  "habit": "you answer customer calls between jobs or appointments"
+ },
+ {
+  "id": "P004",
+  "name": "Oscar",
+  "age": 52,
+  "segment": "Tradesman working on jobs (locksmith, plumber, well driller, asbestos removal), alone or with 1-2 helpers",
+  "income": 22000,
+  "behaviour": "Wants to grow",
+  "behaviour_how": "Busy, losing track of requests, looking for something to get organised and bring customers back.",
+  "objection": "My customers call me, they don't book on a website",
+  "habit": "your partner or a family member helps with paperwork"
+ },
+ {
+  "id": "P005",
+  "name": "Mira",
+  "age": 32,
+  "segment": "Owner of a salon on appointments (hairdresser, beautician, massage), alone or with 1-3 staff",
+  "income": 19000,
+  "behaviour": "Web client of the founder's studio",
+  "behaviour_how": "The person offering this is building your new website right now; you know and trust him.",
+  "objection": "Another monthly fee, I already pay for enough",
+  "habit": "you answer customer calls between jobs or appointments"
+ },
+ {
+  "id": "P006",
+  "name": "Hana",
+  "age": 49,
+  "segment": "Tradesman working on jobs (locksmith, plumber, well driller, asbestos removal), alone or with 1-2 helpers",
+  "income": 38000,
+  "behaviour": "Web client of the founder's studio",
+  "behaviour_how": "The person offering this is building your new website right now; you know and trust him.",
+  "objection": "My diary and phone work fine",
+  "habit": "your partner or a family member helps with paperwork"
+ },
+ {
+  "id": "P007",
+  "name": "Theo",
+  "age": 26,
+  "segment": "Owner of a small team business (car service, cleaning company) with 3-10 people",
+  "income": 55000,
+  "behaviour": "Paper diary and phone",
+  "behaviour_how": "Writes appointments in a paper diary, customers call or text, never paid for business software.",
+  "objection": "It's one person behind it, what if it shuts down and my data is gone?",
+  "habit": "you answer customer calls between jobs or appointments"
+ },
+ {
+  "id": "P008",
+  "name": "Tariq",
+  "age": 29,
+  "segment": "Owner of a small team business (car service, cleaning company) with 3-10 people",
+  "income": 29000,
+  "behaviour": "Avoids technology",
+  "behaviour_how": "Uses the phone for calls and WhatsApp, gets lost in apps, asks family for help.",
+  "objection": "It's one person behind it, what if it shuts down and my data is gone?",
+  "habit": "most of your customers are regulars from the area"
+ },
+ {
+  "id": "P009",
+  "name": "Hamza",
+  "age": 53,
+  "segment": "Owner of a salon on appointments (hairdresser, beautician, massage), alone or with 1-3 staff",
+  "income": 22000,
+  "behaviour": "Counts every crown",
+  "behaviour_how": "Cancels subscriptions that are not obviously paying for themselves.",
+  "objection": "It's one person behind it, what if it shuts down and my data is gone?",
+  "habit": "you check your phone on the way between customers"
+ },
+ {
+  "id": "P010",
+  "name": "Aria",
+  "age": 29,
+  "segment": "Tradesman working on jobs (locksmith, plumber, well driller, asbestos removal), alone or with 1-2 helpers",
+  "income": 30000,
+  "behaviour": "Already pays for a booking or invoicing tool",
+  "behaviour_how": "Uses a booking system or an invoicing app today and would have to switch.",
+  "objection": "Why do they want my card for a free trial?",
+  "habit": "you answer customer calls between jobs or appointments"
+ },
+ {
+  "id": "P011",
+  "name": "Ivy",
+  "age": 61,
+  "segment": "Owner of a salon on appointments (hairdresser, beautician, massage), alone or with 1-3 staff",
+  "income": 16000,
+  "behaviour": "Already pays for a booking or invoicing tool",
+  "behaviour_how": "Uses a booking system or an invoicing app today and would have to switch.",
+  "objection": "Why do they want my card for a free trial?",
+  "habit": "your partner or a family member helps with paperwork"
+ },
+ {
+  "id": "P012",
+  "name": "Grace",
+  "age": 43,
+  "segment": "Tradesman working on jobs (locksmith, plumber, well driller, asbestos removal), alone or with 1-2 helpers",
+  "income": 29000,
+  "behaviour": "Wants to grow",
+  "behaviour_how": "Busy, losing track of requests, looking for something to get organised and bring customers back.",
+  "objection": "It's one person behind it, what if it shuts down and my data is gone?",
+  "habit": "your evenings go on invoices and messages"
+ },
+ {
+  "id": "P013",
+  "name": "Luis",
+  "age": 37,
+  "segment": "Owner of a salon on appointments (hairdresser, beautician, massage), alone or with 1-3 staff",
+  "income": 22000,
+  "behaviour": "Paper diary and phone",
+  "behaviour_how": "Writes appointments in a paper diary, customers call or text, never paid for business software.",
+  "objection": "I already use a booking system or an invoicing app",
+  "habit": "your partner or a family member helps with paperwork"
+ },
+ {
+  "id": "P014",
+  "name": "Esme",
+  "age": 48,
+  "segment": "Owner of a small team business (car service, cleaning company) with 3-10 people",
+  "income": 51000,
+  "behaviour": "Paper diary and phone",
+  "behaviour_how": "Writes appointments in a paper diary, customers call or text, never paid for business software.",
+  "objection": "My diary and phone work fine",
+  "habit": "most of your customers are regulars from the area"
+ },
+ {
+  "id": "P015",
+  "name": "Caleb",
+  "age": 57,
+  "segment": "Owner of a salon on appointments (hairdresser, beautician, massage), alone or with 1-3 staff",
+  "income": 24000,
+  "behaviour": "Counts every crown",
+  "behaviour_how": "Cancels subscriptions that are not obviously paying for themselves.",
+  "objection": "Another monthly fee, I already pay for enough",
+  "habit": "you check your phone on the way between customers"
+ },
+ {
+  "id": "P016",
+  "name": "Anya",
+  "age": 60,
+  "segment": "Owner of a salon on appointments (hairdresser, beautician, massage), alone or with 1-3 staff",
+  "income": 23000,
+  "behaviour": "Counts every crown",
+  "behaviour_how": "Cancels subscriptions that are not obviously paying for themselves.",
+  "objection": "I already use a booking system or an invoicing app",
+  "habit": "most of your customers are regulars from the area"
+ },
+ {
+  "id": "P017",
+  "name": "Beatriz",
+  "age": 33,
+  "segment": "Owner of a small team business (car service, cleaning company) with 3-10 people",
+  "income": 59000,
+  "behaviour": "Asks other owners first",
+  "behaviour_how": "Only buys what a colleague in the same trade already uses.",
+  "objection": "I already use a booking system or an invoicing app",
+  "habit": "your partner or a family member helps with paperwork"
+ },
+ {
+  "id": "P018",
+  "name": "Nora",
+  "age": 61,
+  "segment": "Owner of a salon on appointments (hairdresser, beautician, massage), alone or with 1-3 staff",
+  "income": 22000,
+  "behaviour": "Already pays for a booking or invoicing tool",
+  "behaviour_how": "Uses a booking system or an invoicing app today and would have to switch.",
+  "objection": "I already use a booking system or an invoicing app",
+  "habit": "most of your customers are regulars from the area"
+ },
+ {
+  "id": "P019",
+  "name": "Kofi",
+  "age": 33,
+  "segment": "Tradesman working on jobs (locksmith, plumber, well driller, asbestos removal), alone or with 1-2 helpers",
+  "income": 43000,
+  "behaviour": "Paper diary and phone",
+  "behaviour_how": "Writes appointments in a paper diary, customers call or text, never paid for business software.",
+  "objection": "Another monthly fee, I already pay for enough",
+  "habit": "you check your phone on the way between customers"
+ },
+ {
+  "id": "P020",
+  "name": "Sol",
+  "age": 25,
+  "segment": "Owner of a small team business (car service, cleaning company) with 3-10 people",
+  "income": 46000,
+  "behaviour": "Paper diary and phone",
+  "behaviour_how": "Writes appointments in a paper diary, customers call or text, never paid for business software.",
+  "objection": "Another monthly fee, I already pay for enough",
+  "habit": "you check your phone on the way between customers"
+ }
+]

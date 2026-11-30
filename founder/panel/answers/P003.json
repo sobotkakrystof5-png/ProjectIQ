@@ -1,0 +1,13 @@
+{
+  "id": "P003",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "trust",
+  "reason": "Znám toho, kdo mi dělá web, a věřím mu, že mi to nastaví a ukáže. Za 249 Kč mě to nezruinuje a faktury s QR kódem a poptávky v kalendáři by mi ušetřily psaní večer doma, tak to zkusím.",
+  "objection": "Proč chtějí kartu u zkoušky zdarma? Bojím se, že zapomenu zrušit a bude se mi to strhávat, i když to nebudu používat. A jestli to nebude další věc, kterou si zapnu a pak na ni na zakázkách nemám čas.",
+  "would_change_my_mind": "Kdyby se u zkoušky nemusela dávat karta, nebo kdyby mi to před prvním stržením poslali upozornění e-mailem.",
+  "price_too_cheap": 79,
+  "price_cheap": 149,
+  "price_expensive": 349,
+  "price_too_expensive": 599
+}

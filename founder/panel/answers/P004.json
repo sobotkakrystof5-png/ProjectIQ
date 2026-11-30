@@ -1,0 +1,13 @@
+{
+  "id": "P004",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Moji zakaznici mi volaji, nikdo si u me nic nebuka pres web. Zapisuju si to do sesitu a manzelka mi dela papiry, nemam duvod to menit kvuli dalsi aplikaci.",
+  "objection": "Kdyz mi lidi volaji, tak mi z webu zadne pozadavky nepridou a budu to jen nekde ručně přepisovat. A nechci davat cislo karty za neco, co jsem jeste nevidel fungovat u me.",
+  "would_change_my_mind": "Kdyby mi nekdo ukazal na mem telefonu, ze si z hovoru zapisu zakazku za par vterin a ze mi to samo pripomene, komu se mam ozvat zpet, a zkusil bych to bez zadavani karty.",
+  "price_too_cheap": 79,
+  "price_cheap": 149,
+  "price_expensive": 349,
+  "price_too_expensive": 699
+}

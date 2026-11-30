@@ -58,7 +58,7 @@ Před pilotem nic: Vercel Hobby (R-133) a Neon Free zůstávají. Přesun na Clo
 - [x] **blokuje P** [C] SP02: zdroj účtu, 30 dní pro klienty webu, pilot 30 dní (R-163), volba v „Pozvat klienta"; nová migrace (zdroj účtu) na produkci — na produkci 2026-11-28 (`b9d3c75`, migrace 147); vzhled za přihlášením neověřen
 - [ ] **blokuje P** [C] SP03: 6 scénářů plateb ze `SETUP.md` § 6 prošlo v sandboxu — 2026-11-28 odloženo: chybí přihlášené Stripe CLI do sandboxu (omezený klíč nesmí Test clocks)
 - [ ] **blokuje P** [C] SP04: denní souhrn provozu chodí e-mailem; hlášení porušení CSP — na produkci 2026-11-28 (migrace 148, CSP hlášení ověřené); první souhrn dorazí 29. 11. v 8:00
-- [ ] **blokuje P** [C] SP05: role `admin_app`, `web-security-review` bez otevřeného vážného nálezu — role na produkci založená 2026-11-28 (DECISIONS #064), zbývá výměna `DATABASE_URL` ve Vercelu (Kryštof); review SP02 bez nálezu
+- [x] **blokuje P** [C] SP05: role `admin_app`, `web-security-review` bez otevřeného vážného nálezu — admin na produkci běží rolí `admin_app` od 2026-11-28 (DECISIONS #064; čtení a zápisy ověřené dotazy a logy, za přihlášením zatím ne); review SP02 bez nálezu
 - [ ] [K] SP05: pravidla Vercel WAF nastavená (nejdřív `log`) — 3 pravidla pro Hobby připravená v `.claude/security/STATE.md`
 - [x] **blokuje P** [K+C] SP05: test obnovy Neonu do dočasné větve, postup a výsledek v `AUDIT-LOG.md` (2026-11-28: větev k 17:20 UTC, počty sedí, vrátila smazaný účet, smazaná; `SETUP.md` → Obnova ze zálohy)
 - [ ] [C] SP07: tmavý režim, přístupnost, šířky 390–1440 px

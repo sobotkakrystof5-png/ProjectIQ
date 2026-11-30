@@ -1,0 +1,13 @@
+{
+  "id": "P012",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "I really do lose requests in my phone and spend every evening on invoices, so one place with a QR payment code is exactly my problem. 249 a month is less than one hour of my work, so I'd put the card in and try the 14 days, and keep it if the invoices work without much fiddling.",
+  "objection": "It's one person behind it. If he shuts it down or loses interest, all my customers and invoices are gone and I'm back to square one.",
+  "would_change_my_mind": "Being able to export all my customers and invoices at any time (Excel/PDF) and a clear promise of what happens to my data if the service ends. Also seeing a few real tradesmen already using it.",
+  "price_too_cheap": 79,
+  "price_cheap": 199,
+  "price_expensive": 449,
+  "price_too_expensive": 799
+}
