@@ -2171,6 +2171,19 @@ ZakazIQ Voice".
 `POST /api/public/voice/meetings/[id]/send` (klíč zařízení, 10/h), Mac dostává e-mail a telefon kontaktu schůzky.
 Upřesňuje R-151 (shrnutí už ne jen na kliknutí) a R-167. Bez migrace. DECISIONS #072.
 
+### R-170 · U schůzky je jedno shrnutí, posílá se třemi cestami (2026-11-30)
+**Rozhodnutí:** (1) Schůzka ve Voice má jediné shrnutí (`voice_meetings.summary`): předmět, úvod, dohody, co udělám já,
+co od klienta, co zůstalo otevřené, jen pro mě. Kryštof ho upraví na stránce Schůzky a z něj jde e-mail s PDF, zpráva do
+WhatsAppu i shrnutí do klientského prostoru. (2) Shrnutí dělá jedno volání modelu a každý bod pro klienta má citaci
+z přepisu; body bez opory server vyřadí (kontrola z KP21). (3) Samostatný návrh „Shrnutí pro klienta" ze schůzky
+(KP21 draft z přepisu) zanikl; do prostoru jde přes frontu KP21 tentýž text (15 s Zpět, chat, e-mail členům, položky
+Procesu), jednou na schůzku. Konzultace bez nahrávky a ruční shrnutí v záložce Proces zůstávají.
+**Proč:** Kryštof 2026-11-30: „sjednoť ty dvě shrnutí do jednoho".
+**Důsledek:** `app/meeting-summary-actions.ts`, `components/admin/voice/meeting-summary-editor.tsx`, `saveMeetingSummaryEdits`,
+`lib/admin/client-summary/draft-ai.ts` a `components/admin/client-summary/meeting-panel.tsx` smazané. Nový kanál ke klientovi
+bere text ze shrnutí schůzky, ne vlastní. Bez migrace. Upřesňuje R-167 a R-169, mění R-162 (D-K26) v tom, odkud se bere
+návrh pro schůzku z Voice. DECISIONS #072 doplnění.
+
 ---
 
 ## 3. Otevřené problémy
@@ -2195,11 +2208,7 @@ Upřesňuje R-151 (shrnutí už ne jen na kliknutí) a R-167. Bez migrace. DECIS
 - [ ] **Cílovka péče o tělo (R-168) — co dál:** (1) landing mluví obecně o „poptávkách" a „zakázkách"; přepsat hero a sekce na rezervace pro salony (vlastní sezení, `humanize-text-cs`), (2) rozhodnout kolonky o zdraví a souhlas před ošetřením (masáže, fyzio, tetování, čl. 9 GDPR), (3) ukázková data `scripts/ws-seed.mjs` jsou kadeřnictví, další obory nemají, (4) Zakázky jsou pro salony skoro zbytečné, zvážit je u nových oborů úplně schovat · od 2026-11-30
 - [ ] **Shrnutí samo a odeslání z Macu (R-169) — projít naostro:** na produkci od 2026-11-30 (`cfc4b05`). Zkušební schůzka
   aspoň 20 slov s přiřazeným kontaktem → do pár minut shrnutí a předvyplněná zpráva na Macu i v adminu → Poslat e-mailem
-  na vlastní adresu z Macu, Zkopírovat pro WhatsApp, Otevřít WhatsApp; u klienta s jednou zakázkou v prostoru návrh KP21
-  sám. Hlídat, jestli `after()` stihne obě volání modelu do 300 s · od 2026-11-30
-- [ ] **Schůzky: dvě shrnutí u jedné schůzky (R-167 × KP21):** karta „Poslat e-mailem nebo přes WhatsApp" bere AI shrnutí
-  schůzky, karta KP21 „Shrnutí pro klienta" má vlastní návrh s citacemi a posílá do klientského prostoru. Rozhodnout,
-  jestli je sjednotit (jeden text, kanály e-mail + PDF, WhatsApp, prostor) · `app/dashboard/schuzky/page.tsx` · od 2026-11-30
+  na vlastní adresu z Macu, Zkopírovat pro WhatsApp, Otevřít WhatsApp. Od R-170 jedno shrnutí: úprava v adminu, Poslat do klientského prostoru u schůzky · od 2026-11-30
 - [ ] **KP21 shrnutí po schůzce (R-162) — migrace 152, nasazení a průchod:** na produkci od 2026-11-30 (`35cdbdf`, migrace 152
   aplikovaná). Projít: schůzka ve Voice s kontaktem, který má zakázku v prostoru → Připravit shrnutí
   pro klienta (skutečný model, zkontrolovat citace a vyřazené body) → úprava → Poslat na vlastní e-mail člena → Zpět během
@@ -2815,6 +2824,16 @@ Upřesňuje R-151 (shrnutí už ne jen na kliknutí) a R-167. Bez migrace. DECIS
   klientů, skutečné routy a akce), celá sada 2613 prošlo / 0 selhalo, `npm run build`, vzhled na dočasné stránce na 390 a 1280 px
   (bez přetečení, plochy ≥ 44 px, konzole čistá; opraveno přetečení admin formuláře na telefonu), stránka smazaná. Hlídací test SQL
   zachytil jméno člena jako parametr, opraveno. Bezpečnostní review AUDIT-LOG, DECISIONS #071. Za přihlášením neověřeno.
+
+### 2026-11-30 (schůzky: jedno shrnutí místo dvou, R-170)
+- **refactor** Shrnutí schůzky je jedno: model vrací body s citací z přepisu, server neopřené body vyřadí (`checkDraft`),
+  Kryštof ho upraví v kartě „Shrnutí pro klienta" a pošle e-mailem s PDF, přes WhatsApp nebo do klientského prostoru
+  (fronta KP21, 15 s Zpět). Soubory: `lib/admin/voice/{meeting-summary,meetings,meeting-auto}.ts`, `app/meeting-summary-actions.ts`,
+  `components/admin/voice/{meeting-summary-editor,meetings}.tsx`, `app/dashboard/schuzky/page.tsx`, `app/client-summary-actions.ts`,
+  `components/admin/client-summary/{prepare-button,project-summaries,today-card}.tsx`, `lib/admin/client-summary/store.ts`
+  (karta na Dnes vede na Schůzky a schůzku poslanou e-mailem už nehlásí). Smazané `draft-ai.ts` a `meeting-panel.tsx`. Bez migrace.
+- **chore** Ověřeno: `tsc`, `npx vitest run` 2618 prošlo (nové testy úpravy a odeslání do prostoru ze schůzky), `npm run build`,
+  karta na dočasné stránce s vymyšlenými daty na 390 a 1280 px (stránka smazaná). Skutečný model a odeslání neověřené.
 
 ### 2026-11-30 (schůzky: shrnutí samo a odeslání z Macu, R-169)
 - **feat** Po konci schůzky se shrnutí, zpráva klientovi a u klienta s jednou zakázkou v prostoru i návrh KP21 připraví

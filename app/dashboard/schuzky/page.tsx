@@ -2,9 +2,10 @@ import type { Metadata } from 'next'
 import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { Card } from '@/components/admin/card'
 import { VoiceMeetingDetail, VoiceMeetingsList } from '@/components/admin/voice/meetings'
-import { MeetingClientSummary } from '@/components/admin/client-summary/meeting-panel'
 import { isMissingVoiceSchema } from '@/lib/admin/voice/devices'
-import { listMeetings, loadMeeting } from '@/lib/admin/voice/meetings'
+import { listMeetings, loadMeeting, type MeetingDetail } from '@/lib/admin/voice/meetings'
+import { loadSummaryForMeeting, portalProjectsForContact } from '@/lib/admin/client-summary/store'
+import type { PortalState } from '@/components/admin/voice/meeting-summary-editor'
 import { isAiConfigured } from '@/lib/ai/models'
 import { requireAdminPage } from '@/lib/auth'
 
@@ -18,6 +19,38 @@ export const dynamic = 'force-dynamic'
  */
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Klientský prostor kontaktu schůzky (KP21): zakázky, kam jde shrnutí poslat,
+ * a shrnutí, které už do prostoru odešlo. Bez migrace 152 nebo bez zakázky
+ * v prostoru `null`, sekce se pak neukáže.
+ */
+async function loadPortal(meeting: MeetingDetail): Promise<PortalState | null> {
+  if (!meeting.contactId) return null
+  const [projects, existing] = await Promise.all([
+    portalProjectsForContact(meeting.contactId).catch(() => []),
+    loadSummaryForMeeting(meeting.id).catch(() => null),
+  ])
+  if (projects.length === 0 && !existing) return null
+  return {
+    projects,
+    existing: existing
+      ? {
+          id: existing.id,
+          projectId: existing.projectId,
+          projectName: existing.projectName,
+          status: existing.status,
+          sendAt: existing.sendAt,
+          sentAt: existing.sentAt,
+          hasMessage: existing.hasMessage,
+          emailsSent: existing.emailsSent,
+          recipients: existing.recipients,
+          itemCount: existing.itemCount,
+          sendError: existing.sendError,
+        }
+      : null,
+  }
+}
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
 
@@ -35,14 +68,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
         <VoiceMeetingsList meetings={meetings} activeId={active?.id ?? null} />
         {active && (
           <div className="flex min-w-0 flex-col gap-4">
-            <VoiceMeetingDetail meeting={active} aiReady={isAiConfigured()} />
-            {/* Shrnutí do klientského prostoru (KP21): chat zakázky, e-mail členům, položky Procesu. */}
-            <MeetingClientSummary
-              meetingId={active.id}
-              contactId={active.contactId}
-              hasTranscript={active.blocks.length > 0}
-              pending={active.summaryPending}
-            />
+            <VoiceMeetingDetail meeting={active} aiReady={isAiConfigured()} portal={await loadPortal(active)} />
           </div>
         )}
       </div>

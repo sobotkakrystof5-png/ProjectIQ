@@ -419,7 +419,7 @@ export async function setVoiceMeetingContact(rawId: unknown, rawContactId: unkno
   if (!id.success || !contact.success) return { ok: false, error: 'Schůzka nebo kontakt nenalezen.' }
   try {
     if (!(await setMeetingContact(id.data, contact.data))) return { ok: false, error: 'Schůzka nenalezena.' }
-    // Kontakt s jednou zakázkou v prostoru: návrh „Shrnutí pro klienta" se připraví sám.
+    // Shrnutí se připraví samo, když ho schůzka ještě nemá (R-169, R-170).
     if (contact.data) after(() => autoPrepareMeeting(id.data).then(() => undefined))
     revalidatePath(PAGE)
     return { ok: true }

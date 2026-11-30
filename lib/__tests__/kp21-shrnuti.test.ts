@@ -20,17 +20,15 @@ vi.mock('@/lib/db', () => ({
 vi.mock('@/lib/auth', () => ({ requireAuth: async () => undefined, getAdminSession: async () => ({ email: 'admin@example.cz' }) }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('next/server', async (orig) => ({ ...(await orig<typeof import('next/server')>()), after: (fn: () => unknown) => void afterFns.push(fn) }))
-vi.mock('@/lib/admin/client-summary/draft-ai', () => ({ draftSummaryFromTranscript: vi.fn() }))
 
 import {
   createManualSummary,
   deleteSummaryDraft,
-  prepareMeetingSummary,
   saveSummary,
   sendSummary,
   undoSendSummary,
 } from '@/app/client-summary-actions'
-import { draftSummaryFromTranscript } from '@/lib/admin/client-summary/draft-ai'
+import { saveMeetingSummary, sendMeetingToPortal } from '@/app/meeting-summary-actions'
 import { amountsIn, checkDraft, checkIntro } from '@/lib/admin/client-summary/check'
 import { summaryEmail } from '@/lib/admin/client-summary/email'
 import {
@@ -72,6 +70,26 @@ const TRANSCRIPT = [
   '[0:40] Kryštof: Návrh vám pošlu do středy.',
   '[1:10] Klient: A fotky produktů pošlu zítra.',
 ].join('\n')
+
+const VOICE_SUMMARY = {
+  title: 'Schůzka o e-shopu',
+  summary: 'Probírali jsme nový e-shop.',
+  agreements: ['Rozpočet je do 30 tisíc.'],
+  mySteps: ['Pošlu návrh do středy.'],
+  clientSteps: ['Pošlete fotky produktů.'],
+  openQuestions: [],
+  internalNotes: ['Klient je opatrný na cenu.'],
+}
+
+const FIELDS = {
+  subject: 'Shrnutí schůzky z 3. prosince',
+  intro: 'Probírali jsme nový e-shop.',
+  agreements: ['Rozpočet je do 30 tisíc.'],
+  mySteps: ['Pošlu návrh do středy.'],
+  clientSteps: ['Pošlete fotky produktů.'],
+  openQuestions: [] as string[],
+  internalNotes: ['Klient je opatrný na cenu.'],
+}
 
 const content = (over: Partial<SummaryContent> = {}): SummaryContent =>
   normalizeContent({
@@ -142,7 +160,6 @@ afterAll(async () => {
 
 beforeEach(async () => {
   afterFns.length = 0
-  vi.mocked(draftSummaryFromTranscript).mockReset()
   await db.exec('DELETE FROM meeting_summaries; DELETE FROM voice_meeting_turns; DELETE FROM voice_meetings; DELETE FROM portal.work_items; DELETE FROM portal.messages;')
 })
 
@@ -355,34 +372,61 @@ describe('KP21 — databáze (migrace 152)', () => {
     await createSummary({ projectId: PA, source: 'voice', voiceMeetingId: M1, meetingAt: null, content: content() })
     expect((await loadSummaryTodos()).map((t) => t.kind)).toEqual(['draft'])
   })
+
+  it('schůzka, jejíž shrnutí už odešlo e-mailem, na klienta nečeká', async () => {
+    await meeting()
+    await db.query(`UPDATE voice_meetings SET summary = $2::jsonb WHERE id = $1`, [
+      M1,
+      JSON.stringify({ ...VOICE_SUMMARY, shares: [{ at: new Date().toISOString(), to: 'jana@example.cz', pdf: true }] }),
+    ])
+    expect(await loadSummaryTodos()).toEqual([])
+  })
 })
 
 describe('KP21 — akce', () => {
-  it('návrh ze schůzky: jen zakázka kontaktu v prostoru, jeden koncept', async () => {
+  it('jedno shrnutí schůzky (R-170): úprava zůstane u schůzky i se záznamy o odeslání', async () => {
     await meeting()
-    vi.mocked(draftSummaryFromTranscript).mockResolvedValue({
-      ok: true,
-      model: 'm',
-      costUsd: 0.01,
-      dropped: 2,
-      content: content({ internalNotes: [] }),
-    })
-    expect(await prepareMeetingSummary({ meetingId: M1, projectId: PX })).toMatchObject({ success: false })
-    const first = await prepareMeetingSummary({ meetingId: M1, projectId: PA })
-    expect(first.success).toBe(true)
-    const second = await prepareMeetingSummary({ meetingId: M1, projectId: PA })
-    expect(second.success && first.success && second.id === first.id).toBe(true)
-    expect((await db.query('SELECT 1 FROM meeting_summaries')).rows).toHaveLength(1)
-    const cost = (await db.query<{ cost_usd: string }>('SELECT cost_usd FROM voice_meetings WHERE id = $1', [M1])).rows[0]
-    expect(Number(cost.cost_usd)).toBeCloseTo(0.01, 6)
+    await db.query(`UPDATE voice_meetings SET summary = $2::jsonb WHERE id = $1`, [
+      M1,
+      JSON.stringify({ ...VOICE_SUMMARY, shares: [{ at: '2026-11-30T10:00:00.000Z', to: 'jana@example.cz', pdf: true }] }),
+    ])
+    const res = await saveMeetingSummary({ meetingId: M1, fields: { ...FIELDS, intro: 'Upravený úvod.' } })
+    expect(res).toEqual({ success: true })
+    const stored = (await db.query<{ summary: Record<string, unknown> }>('SELECT summary FROM voice_meetings WHERE id = $1', [M1])).rows[0].summary
+    expect(stored.summary).toBe('Upravený úvod.')
+    expect(stored.edited).toBe(true)
+    expect(stored.title).toBe('Schůzka o e-shopu')
+    expect(stored.shares).toHaveLength(1)
+    expect(await saveMeetingSummary({ meetingId: M1, fields: { ...FIELDS, subject: '' } })).toMatchObject({ success: false })
   })
 
-  it('model nedostupný: srozumitelná hláška a žádný koncept', async () => {
+  it('do prostoru ze schůzky: jen zakázka kontaktu, stejný text, jedno shrnutí, Zpět', async () => {
     await meeting()
-    vi.mocked(draftSummaryFromTranscript).mockResolvedValue({ ok: false, code: 'NOT_CONFIGURED' })
-    const res = await prepareMeetingSummary({ meetingId: M1, projectId: PA })
-    expect(res).toMatchObject({ success: false })
+    await db.query(`UPDATE voice_meetings SET summary = $2::jsonb WHERE id = $1`, [M1, JSON.stringify(VOICE_SUMMARY)])
+    const send = (over: Partial<typeof FIELDS> = {}, projectId = PA) =>
+      sendMeetingToPortal({ meetingId: M1, projectId, fields: { ...FIELDS, ...over }, itemPicks: [0] })
+
+    expect(await send({}, PX)).toMatchObject({ success: false })
+    expect(await send({ intro: '', agreements: [], mySteps: [], clientSteps: [], openQuestions: [] })).toMatchObject({ success: false })
     expect((await db.query('SELECT 1 FROM meeting_summaries')).rows).toHaveLength(0)
+
+    const first = await send({ intro: 'Probírali jsme e-shop, upraveno.' })
+    expect(first.success).toBe(true)
+    if (!first.success) return
+    const s = await loadSummary(first.summaryId)
+    expect(s?.status).toBe('sending')
+    expect(s?.content.intro).toBe('Probírali jsme e-shop, upraveno.')
+    expect(s?.content.itemPicks).toEqual([0])
+    expect(s?.content.internalNotes).toEqual(['Klient je opatrný na cenu.'])
+    // Text v prostoru je tentýž jako u schůzky.
+    const stored = (await db.query<{ summary: Record<string, unknown> }>('SELECT summary FROM voice_meetings WHERE id = $1', [M1])).rows[0].summary
+    expect(stored.summary).toBe('Probírali jsme e-shop, upraveno.')
+
+    expect(await send()).toMatchObject({ success: false }) // právě se odesílá
+    expect(await undoSendSummary(first.summaryId)).toEqual({ success: true })
+    const again = await send({ intro: 'Třetí verze.' })
+    expect(again.success && again.summaryId === first.summaryId).toBe(true)
+    expect((await db.query('SELECT 1 FROM meeting_summaries')).rows).toHaveLength(1)
   })
 
   it('ručně: zakázka mimo prostor ne; poslat s prázdným textem ne; poslat a vzít zpět ano', async () => {

@@ -224,7 +224,7 @@ export async function loadMeeting(id: string, deviceId: string | null): Promise<
     costUsd: Number(r.cost_usd),
     failedTurns: turns.filter((t) => t.status === 'error').length,
     check: transcriptCheck(turns),
-    share: summary ? { subject: shareSubject(iso(r.started_at) ?? ''), body: shareMessage(summary) } : null,
+    share: summary ? { subject: summary.subject || shareSubject(iso(r.started_at) ?? ''), body: shareMessage(summary) } : null,
     summaryPending:
       !summary &&
       r.status === 'done' &&
@@ -257,6 +257,24 @@ export async function saveMeetingSummaryIfMissing(id: string, summary: MeetingSu
         title = COALESCE(title, ${summary.title.slice(0, 160)}),
         cost_usd = cost_usd + ${Number(costUsd.toFixed(6))}, updated_at = now()
     WHERE id = ${id} AND summary IS NULL
+    RETURNING id
+  `
+  return rows.length > 0
+}
+
+/**
+ * Ruční úprava shrnutí (R-170). Přepíše jen obsah, název schůzky a záznamy
+ * o odeslání (`shares`) zůstanou. Shrnutí, které ještě není, nevznikne.
+ */
+export async function saveMeetingSummaryEdits(
+  id: string,
+  edits: Pick<MeetingSummary, 'subject' | 'summary' | 'agreements' | 'mySteps' | 'clientSteps' | 'openQuestions' | 'internalNotes'>,
+): Promise<boolean> {
+  const patch = { ...edits, edited: true }
+  const rows = await adminDb<{ id: string }>`
+    UPDATE voice_meetings
+    SET summary = summary || ${JSON.stringify(patch)}::jsonb, updated_at = now()
+    WHERE id = ${id} AND summary IS NOT NULL
     RETURNING id
   `
   return rows.length > 0

@@ -60,9 +60,9 @@ let claudeBody = ''
 const SUMMARY = {
   title: 'Nový web pro Ateliér Horák',
   summary: 'Domluvili jsme nový web.',
-  agreements: ['Cena 40 000 Kč.'],
-  my_steps: ['Pošlu návrh do pátku.'],
-  client_steps: ['Pošlete fotky.'],
+  agreements: [{ text: 'Cena bude čtyřicet tisíc.', quote: 'čtyřicet tisíc' }],
+  my_steps: [{ text: 'Pošlu návrh do pátku.', quote: 'Dobrý den' }],
+  client_steps: [{ text: 'Pošlete fotky.', quote: 'Dobrý den' }],
   open_questions: [],
   internal_notes: [],
 }
@@ -191,7 +191,7 @@ describe('schůzky přes /api/public/voice/meetings', () => {
     const sum = await SUMMARIZE(json(`http://localhost/api/public/voice/meetings/${id}/summary`, {}), ctx(id))
     expect(sum.status).toBe(200)
     const summarized = (await body(sum)).meeting
-    expect(summarized.summary.agreements).toEqual(['Cena 40 000 Kč.'])
+    expect(summarized.summary.agreements).toEqual(['Cena bude čtyřicet tisíc.'])
     expect(summarized.title).toBe('Nový web pro Ateliér Horák')
     expect(summarized.summaryText).toContain('Co udělám já\n- Pošlu návrh do pátku.')
     expect(claudeBody).toContain('<prepis>')
@@ -231,9 +231,9 @@ describe('schůzky přes /api/public/voice/meetings', () => {
     await runAfter()
     const detail = (await body(await DETAIL(new NextRequest(`http://localhost/x/${id}`, { headers: headers() }), ctx(id)))).meeting
     expect(detail.summaryPending).toBe(false)
-    expect(detail.summary.agreements).toEqual(['Cena 40 000 Kč.'])
-    expect(detail.share.subject).toMatch(/^Shrnutí naší schůzky /)
-    expect(detail.share.body).toContain('Na čem jsme se domluvili:\n- Cena 40 000 Kč.')
+    expect(detail.summary.agreements).toEqual(['Cena bude čtyřicet tisíc.'])
+    expect(detail.share.subject).toMatch(/^Shrnutí schůzky z /)
+    expect(detail.share.body).toContain('Na čem jsme se domluvili:\n- Cena bude čtyřicet tisíc.')
     expect(detail.share.body).toContain('Co prosím udělejte vy:\n- Pošlete fotky.')
 
     // Druhé spuštění (např. po přiřazení kontaktu) hotové shrnutí nepřepíše ani nezaplatí znovu.
@@ -260,7 +260,7 @@ describe('schůzky přes /api/public/voice/meetings', () => {
     expect(mailMock).toHaveBeenCalledTimes(1)
     const mail = mailMock.mock.calls[0][0] as { to: string; text: string; attachments: unknown[] }
     expect(mail.to).toBe('jan@horak.example')
-    expect(mail.text).toContain('Cena 40 000 Kč.')
+    expect(mail.text).toContain('Cena bude čtyřicet tisíc.')
     expect(mail.text).not.toContain('přepis')
     expect(mail.attachments).toEqual([])
     expect((await body(sent)).meeting.shares[0]).toMatchObject({ to: 'jan@horak.example', pdf: false })

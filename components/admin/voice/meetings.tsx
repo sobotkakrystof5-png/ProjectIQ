@@ -7,7 +7,7 @@ import { formatOffset } from '@/lib/admin/voice/meeting-transcript'
 import { MIN_AUTO_SUMMARY_WORDS } from '@/lib/admin/voice/meeting-share'
 import { formatDateTime } from '@/lib/utils'
 import { MeetingActions, MeetingContact, MeetingCopyButton, MeetingSummarizeButton } from './meeting-controls'
-import { MeetingShareCard } from './meeting-share'
+import { MeetingSummaryEditor, type PortalState } from './meeting-summary-editor'
 import { MeetingAutoRefresh } from './auto-refresh'
 
 /**
@@ -57,7 +57,16 @@ export function VoiceMeetingsList({ meetings, activeId }: { meetings: MeetingLis
   )
 }
 
-export function VoiceMeetingDetail({ meeting, aiReady }: { meeting: MeetingDetail; aiReady: boolean }) {
+export function VoiceMeetingDetail({
+  meeting,
+  aiReady,
+  portal = null,
+}: {
+  meeting: MeetingDetail
+  aiReady: boolean
+  /** Klientský prostor kontaktu (KP21): zakázky a dřív odeslané shrnutí. */
+  portal?: PortalState | null
+}) {
   const s = meeting.summary
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -86,7 +95,7 @@ export function VoiceMeetingDetail({ meeting, aiReady }: { meeting: MeetingDetai
       </Card>
 
       <Card>
-        <CardHead title="Shrnutí" />
+        <CardHead title="Shrnutí pro klienta" hint="Jedno shrnutí: upravíte ho tady a pošlete e-mailem, přes WhatsApp nebo do klientského prostoru." />
         {meeting.blocks.length > 0 && (
           <div className="mb-4 flex flex-wrap gap-2">
             <MeetingSummarizeButton id={meeting.id} again={s !== null} disabled={!aiReady} />
@@ -100,15 +109,18 @@ export function VoiceMeetingDetail({ meeting, aiReady }: { meeting: MeetingDetai
             <MeetingAutoRefresh />
           </div>
         )}
-        {s ? (
-          <div className="flex flex-col gap-4 text-sm text-ink">
-            <p className="whitespace-pre-line">{s.summary}</p>
-            <SummaryList title="Na čem jsme se domluvili" items={s.agreements} />
-            <SummaryList title="Co udělám já" items={s.mySteps} />
-            <SummaryList title="Co udělá klient" items={s.clientSteps} />
-            <SummaryList title="Otevřené otázky" items={s.openQuestions} />
-            <SummaryList title="Jen pro mě" items={s.internalNotes} />
-          </div>
+        {s && meeting.share ? (
+          <MeetingSummaryEditor
+            key={`${meeting.id}-${meeting.summaryAt ?? ''}`}
+            meetingId={meeting.id}
+            summary={s}
+            defaultSubject={meeting.share.subject}
+            contactName={meeting.contactName}
+            contactEmail={meeting.contactEmail}
+            contactPhone={meeting.contactPhone}
+            shares={meeting.shares}
+            portal={portal}
+          />
         ) : meeting.summaryPending ? null : meeting.status === 'done' && meeting.words < MIN_AUTO_SUMMARY_WORDS ? (
           <p className="text-sm text-quiet">
             Přepis má jen {meeting.words} slov, schůzka se nejspíš nenahrála celá. Shrnutí z něj udělat nejde. Podívejte se na
@@ -122,25 +134,6 @@ export function VoiceMeetingDetail({ meeting, aiReady }: { meeting: MeetingDetai
           </p>
         )}
       </Card>
-
-      {s && meeting.share && (
-        <Card>
-          <CardHead
-            title="Poslat e-mailem nebo přes WhatsApp"
-            hint={meeting.shares.length ? `Naposledy odesláno ${formatDateTime(meeting.shares[0].at)}` : undefined}
-          />
-          <MeetingShareCard
-            key={`${meeting.id}-${meeting.summaryAt ?? ''}-${meeting.contactEmail ?? ''}`}
-            meetingId={meeting.id}
-            contactName={meeting.contactName}
-            defaultTo={meeting.contactEmail ?? ''}
-            phone={meeting.contactPhone}
-            defaultSubject={meeting.share.subject}
-            defaultBody={meeting.share.body}
-            shares={meeting.shares}
-          />
-        </Card>
-      )}
 
       <Card>
         <CardHead title="Přepis" />
@@ -168,20 +161,6 @@ export function VoiceMeetingDetail({ meeting, aiReady }: { meeting: MeetingDetai
           </ol>
         )}
       </Card>
-    </div>
-  )
-}
-
-function SummaryList({ title, items }: { title: string; items: string[] }) {
-  if (!items.length) return null
-  return (
-    <div>
-      <p className="mb-1 font-semibold">{title}</p>
-      <ul className="list-disc space-y-1 pl-5">
-        {items.map((item, i) => (
-          <li key={i}>{item}</li>
-        ))}
-      </ul>
     </div>
   )
 }

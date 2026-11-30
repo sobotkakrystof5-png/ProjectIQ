@@ -6,8 +6,6 @@ import { z } from 'zod'
 import { requireAuth } from '@/lib/auth'
 import { adminDb } from '@/lib/admin/db'
 import { projectPath } from '@/lib/lead-origins'
-import { loadMeeting } from '@/lib/admin/voice/meetings'
-import { draftSummaryFromTranscript } from '@/lib/admin/client-summary/draft-ai'
 import {
   cancelSend,
   createSummary,
@@ -15,7 +13,6 @@ import {
   deliverAfterDelay,
   loadSummary,
   missingSummaries,
-  portalProjectsForContact,
   saveSummaryContent,
   scheduleSend,
 } from '@/lib/admin/client-summary/store'
@@ -40,14 +37,6 @@ const contentSchema = z.object({
   itemPicks: z.array(z.number().int().min(0).max(100)).max(40),
 })
 
-const AI_ERRORS: Record<string, string> = {
-  NOT_CONFIGURED: 'Návrh od AI teď není k dispozici. Shrnutí si můžete napsat ručně.',
-  EMPTY: 'Schůzka nemá žádný přepis, není z čeho shrnutí navrhnout.',
-  REFUSED: 'Model shrnutí odmítl. Napište ho prosím ručně.',
-  TRUNCATED: 'Přepis je moc dlouhý na jedno shrnutí. Napište ho prosím ručně.',
-  FAILED: 'Návrh se nepovedl. Zkuste to znovu, nebo shrnutí napište ručně.',
-}
-
 function refresh(projectId: string) {
   revalidatePath(projectPath(projectId))
   revalidatePath('/dashboard/voice')
@@ -67,45 +56,6 @@ function fail(err: unknown, where: string): { success: false; error: string } {
   if (missingSummaries(err)) return { success: false, error: 'Shrnutí pro klienta zatím nejsou v databázi (chybí migrace 152).' }
   console.error(`[shrnuti-klientovi] ${where} selhalo:`, err instanceof Error ? err.name : 'unknown')
   return { success: false, error: 'Něco se nepovedlo. Zkuste to prosím znovu.' }
-}
-
-const prepareSchema = z.object({ meetingId: idSchema, projectId: idSchema })
-
-/** Návrh shrnutí ze schůzky ve Voice (AI projde přepis, každý bod s citací). */
-export async function prepareMeetingSummary(raw: { meetingId: string; projectId: string }): Promise<Result<{ id: string }>> {
-  await requireAuth()
-  const parsed = prepareSchema.safeParse(raw)
-  if (!parsed.success) return { success: false, error: 'Vyberte schůzku a zakázku.' }
-  try {
-    const meeting = await loadMeeting(parsed.data.meetingId, null)
-    if (!meeting) return { success: false, error: 'Schůzku jsme nenašli.' }
-    if (!meeting.contactId) return { success: false, error: 'Schůzka nemá přiřazený kontakt. Nejdřív ho vyberte.' }
-    const projects = await portalProjectsForContact(meeting.contactId)
-    if (!projects.some((p) => p.id === parsed.data.projectId)) {
-      return { success: false, error: 'Tahle zakázka není v klientském prostoru tohoto kontaktu.' }
-    }
-    const ai = await draftSummaryFromTranscript(meeting.transcript, meeting.startedAt)
-    if (!ai.ok) return { success: false, error: AI_ERRORS[ai.code] ?? AI_ERRORS.FAILED }
-    const created = await createSummary({
-      projectId: parsed.data.projectId,
-      source: 'voice',
-      voiceMeetingId: meeting.id,
-      meetingAt: meeting.startedAt,
-      content: ai.content,
-      dropped: ai.dropped,
-      model: ai.model,
-      costUsd: ai.costUsd,
-    })
-    if (created.created) {
-      await adminDb`UPDATE voice_meetings SET cost_usd = cost_usd + ${Number(ai.costUsd.toFixed(6))}, updated_at = now() WHERE id = ${meeting.id}`.catch(
-        () => undefined,
-      )
-    }
-    refresh(parsed.data.projectId)
-    return { success: true, id: created.id }
-  } catch (err) {
-    return fail(err, 'návrh ze schůzky')
-  }
 }
 
 const manualSchema = z.object({ projectId: idSchema, consultationId: idSchema.optional() })

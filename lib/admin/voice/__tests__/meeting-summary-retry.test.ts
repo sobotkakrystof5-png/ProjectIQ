@@ -14,7 +14,7 @@ const usage = { input_tokens: 1000, output_tokens: 200 }
 const parsed = {
   title: 'Web pro Ateliér',
   summary: 'Domluvili jsme web.',
-  agreements: ['Cena 20 000 Kč.'],
+  agreements: [{ text: 'Domluvili jsme web.', quote: 'Dobrý den' }],
   my_steps: [],
   client_steps: [],
   open_questions: [],

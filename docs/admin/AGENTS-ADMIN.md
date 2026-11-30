@@ -1828,6 +1828,11 @@ Tady jen to, co je v kódu.
   obnovuje (`components/admin/voice/auto-refresh.tsx`), Mac se ptá každých 8 s. Z Macu jde shrnutí poslat
   `POST /api/public/voice/meetings/[id]/send` (klíč zařízení, rozsah `send` 10/h, Chromium v `next.config.mjs`),
   WhatsApp skládá Mac (`MeetingShareText`, `voice-mac/…/Meeting/MeetingAPI.swift`). DECISIONS #072.
+- **Jedno shrnutí schůzky (R-170):** `voice_meetings.summary` je jediný text pro klienta (předmět, úvod, čtyři seznamy,
+  „Jen pro mě", `dropped`, `edited`). `summarizeMeeting` vrací body s citací a prověří je `checkDraft` (KP21). Karta
+  `MeetingSummaryEditor` ukládá úpravy (`saveMeetingSummary` → `saveMeetingSummaryEdits`, `shares` zůstanou), e-mail
+  a WhatsApp skládá `shareMessage` z polí, do prostoru `sendMeetingToPortal` (upsert `meeting_summaries` se `source = 'voice'`,
+  `scheduleSend`, `deliverAfterDelay`; „Zpět" `undoSendSummary`). Koncept KP21 ze schůzky v záložce Proces odkazuje na Schůzky.
 - **Nabídka nahrát hovor (R-152, jen Mac):** `CallWatcher` (`voice-mac/…/Meeting/CallWatcher.swift`) každé 2 s
   zjistí přes `MicUsage` (Core Audio, seznam procesů s otevřeným vstupem, bez oprávnění), které aplikace na hovory
   nebo prohlížeče drží mikrofon; pomocné procesy převede na hlavní aplikaci (`com.google.Chrome.helper` → Chrome,

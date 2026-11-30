@@ -415,7 +415,7 @@ export async function flushDueSummaries(deps: Deps = {}): Promise<number> {
 // ─── Co čeká na Kryštofa (karta na Dnes) ─────────────────────────────────────
 
 export type SummaryTodo =
-  | { kind: 'draft'; id: string; projectId: string; label: string; sending: boolean }
+  | { kind: 'draft'; id: string; projectId: string; voiceMeetingId: string | null; label: string; sending: boolean }
   | { kind: 'meeting'; id: string; label: string; at: string }
   | { kind: 'consultation'; id: string; projectId: string; label: string; at: string }
 
@@ -423,7 +423,7 @@ export async function loadSummaryTodos(): Promise<SummaryTodo[]> {
   try {
     const [drafts, meetings, consultations] = await adminDb.batch([
       {
-        text: `SELECT s.id::text, s.project_id::text, s.status, p.client_name
+        text: `SELECT s.id::text, s.project_id::text, s.voice_meeting_id::text, s.status, p.client_name
                  FROM meeting_summaries s JOIN projects p ON p.id = s.project_id
                 WHERE s.status <> 'sent' ORDER BY s.created_at DESC LIMIT 5`,
         params: [],
@@ -433,6 +433,7 @@ export async function loadSummaryTodos(): Promise<SummaryTodo[]> {
                  FROM voice_meetings m JOIN contacts c ON c.id = m.contact_id
                 WHERE m.status = 'done' AND m.started_at > now() - interval '7 days'
                   AND NOT EXISTS (SELECT 1 FROM meeting_summaries s WHERE s.voice_meeting_id = m.id)
+                  AND coalesce(jsonb_array_length(m.summary->'shares'), 0) = 0
                   AND EXISTS (SELECT 1 FROM voice_meeting_turns t WHERE t.meeting_id = m.id AND t.status = 'ok')
                   AND EXISTS (SELECT 1 FROM projects p JOIN portal.projects pp ON pp.id = p.id
                                WHERE p.contact_id IN (SELECT x.id FROM contacts x WHERE coalesce(x.merged_into, x.id) = coalesce(c.merged_into, c.id)))
@@ -454,6 +455,7 @@ export async function loadSummaryTodos(): Promise<SummaryTodo[]> {
         kind: 'draft' as const,
         id: String(r.id),
         projectId: String(r.project_id),
+        voiceMeetingId: r.voice_meeting_id ? String(r.voice_meeting_id) : null,
         label: String(r.client_name),
         sending: r.status === 'sending',
       })),

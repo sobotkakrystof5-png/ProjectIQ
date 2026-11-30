@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Card, CardHead } from '@/components/admin/card'
 import { loadSummariesForProject } from '@/lib/admin/client-summary/store'
 import { adminDb } from '@/lib/admin/db'
@@ -36,20 +37,27 @@ export async function ProjectSummaries({ projectId }: { projectId: string }) {
               <span className="text-xs font-normal text-quiet">{STATUS[s.status]}</span>
             </summary>
             <div className="mt-3">
-              <SummaryEditor summary={s} recipients={null} />
+              {s.source === 'voice' && s.voiceMeetingId && s.status === 'draft' ? (
+                // Shrnutí schůzky z Voice se upravuje a posílá u schůzky (R-170), ať je jen jedno.
+                <Link href={`/dashboard/schuzky?schuzka=${s.voiceMeetingId}`} className="inline-flex min-h-11 items-center text-sm font-medium text-navy-700 underline-offset-2 hover:underline">
+                  Upravit a poslat u schůzky
+                </Link>
+              ) : (
+                <SummaryEditor summary={s} recipients={null} />
+              )}
             </div>
           </details>
         ))}
         {consultations.map((c) => (
           <div key={String(c.id)} className="rounded-box border border-navy-100 p-3">
             <p className="mb-3 text-sm text-ink">Konzultace {formatDateTime(new Date(c.scheduled_at as string).toISOString())} bez shrnutí</p>
-            <PrepareSummary consultationId={String(c.id)} projects={[{ id: projectId, name: 'Tahle zakázka' }]} aiReady={false} />
+            <PrepareSummary consultationId={String(c.id)} projects={[{ id: projectId, name: 'Tahle zakázka' }]} />
           </div>
         ))}
         {open.length === 0 && consultations.length === 0 && (
           <div className="rounded-box border border-navy-100 p-3">
             <p className="mb-3 text-sm text-ink">Shrnutí jiné schůzky</p>
-            <PrepareSummary projects={[{ id: projectId, name: 'Tahle zakázka' }]} aiReady={false} />
+            <PrepareSummary projects={[{ id: projectId, name: 'Tahle zakázka' }]} />
           </div>
         )}
         {sent.length > 0 && (
