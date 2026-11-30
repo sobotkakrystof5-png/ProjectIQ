@@ -2699,6 +2699,8 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
 - **decision** **R-168**: Workspace jen pro kadeřnictví, barbery, kosmetiku, nehty, řasy a obočí, masáže, tetování a piercing, fyzioterapii a chiropraxi; řemeslníci pryč.
 - **feat** Šablony oborů: 9 nových v `lib/ws/templates/pece.ts`, řemeslné smazané, starý klíč `kadernictvi-kosmetika` → `kadernictvi` (`LEGACY_KEYS` v `index.ts`), ikony v průvodci `components/ws/onboarding/new-business-wizard.tsx`. Landing: pás oborů, ukázkové poptávky bez zámku a střechy, popis pro vyhledávače (`components/marketing/{content,seo}.ts`). Bez migrace.
 - **docs** `PRODUCT.md`, `CLAUDE.md`, `docs/AGENTS-REFERENCE.md`, `docs/landing/PROJECT-BRIEF.md`, skill `zakaziq-ux-texty-cs` (+ `.agents/`).
+- **chore** **Na produkci** od 2026-11-30 (`f2ced43`): www.zakaziq.cz ukazuje nové obory, „Zámečnictví", „Výměna zámku" ani „řemeslníky" na stránce nejsou; `/`, `/w/prihlaseni` 200, `/dashboard` 307. Průvodce Nový byznys za přihlášením neviděný.
+
 ### 2026-11-30 (Schůzky: shrnutí klientovi e-mailem s PDF a přes WhatsApp, R-167)
 - **feat** Karta „Poslat e-mailem nebo přes WhatsApp" u schůzky se shrnutím: komu (e-mail z kontaktu), předmět,
   upravitelná zpráva, „Přiložit PDF", Poslat e-mailem, Zkopírovat pro WhatsApp, Otevřít WhatsApp, Stáhnout PDF a seznam
