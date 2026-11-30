@@ -2834,6 +2834,9 @@ návrh pro schůzku z Voice. DECISIONS #072 doplnění.
   (karta na Dnes vede na Schůzky a schůzku poslanou e-mailem už nehlásí). Smazané `draft-ai.ts` a `meeting-panel.tsx`. Bez migrace.
 - **chore** Ověřeno: `tsc`, `npx vitest run` 2618 prošlo (nové testy úpravy a odeslání do prostoru ze schůzky), `npm run build`,
   karta na dočasné stránce s vymyšlenými daty na 390 a 1280 px (stránka smazaná). Skutečný model a odeslání neověřené.
+- **chore** **Na produkci** 2026-11-30: push `8216772..51abc16`, nasazení `dpl_3j6w…` Ready. Veřejně: `/`, `/login`,
+  `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard/schuzky` 307, `POST …/voice/meetings/<id>/send` bez klíče 401,
+  s `Origin` 403; bez běhových chyb. Za přihlášením a naostro neověřeno.
 
 ### 2026-11-30 (schůzky: shrnutí samo a odeslání z Macu, R-169)
 - **feat** Po konci schůzky se shrnutí, zpráva klientovi a u klienta s jednou zakázkou v prostoru i návrh KP21 připraví
