@@ -320,7 +320,7 @@ z telefonu i Word v Dokumentech (KP24). Zbývá jen:
 | Z0 | HOTOVO | | všechna doporučení přijatá 2026-11-30 (R-171, R-172) |
 | Z1 | HOTOVO | `ace8f68` | větev `ws/faktury-zapis`, na produkci ne; checklist na Dnes odpadl (profil nehlídá) |
 | Z2 | TODO | | |
-| Z3 | HOTOVO | (tento commit) | migrace 156 čeká na produkci; JSON místo ZIP, bez „Zpět" |
+| Z3 | HOTOVO | `633cd07` | na produkci i s migrací 156; JSON místo ZIP, bez „Zpět" |
 | Z4 | TODO | | |
 | Z5 | TODO | | |
 | Z6 | TODO | | |

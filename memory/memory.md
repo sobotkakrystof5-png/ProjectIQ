@@ -2226,10 +2226,9 @@ držen v jednom prostoru.
   kalendáře (změna události se tam do několika hodin přepíše), Vypnout → starý odkaz vrací 404; 390 a 1280 px. Okno události
   v adminu („Ukázat klientovi") okem neověřené (potřebuje přihlášení) · od 2026-11-30
 
-- [ ] **GDPR kontaktu (Z3) — migrace 156 a průchod:** kód na větvi `admin/gdpr-kontakt`, migrace 156 zatím neaplikovaná
-  (bez ní „Smazat na žádost" hlásí chybějící migraci a export běží). Po aplikaci projít na zkušebním kontaktu se zakázkou,
-  schůzkou s Meetem a fakturou: Stáhnout údaje (JSON), Smazat na žádost → zakázka „Smazaný klient", částky a faktura
-  beze změny, schůzka zmizí z Google Kalendáře · od 2026-11-30
+- [ ] **GDPR kontaktu (Z3) — průchod naživo:** na produkci od 2026-11-30 (`633cd07`) i s migrací 156. Projít na zkušebním
+  kontaktu se zakázkou, schůzkou s Meetem a fakturou: Stáhnout údaje (JSON), Smazat na žádost → zakázka „Smazaný klient",
+  částky a faktura beze změny, schůzka zmizí z Google Kalendáře; první běh retence v cronu `client-retention` · od 2026-11-30
 - [ ] **Cílovka péče o tělo (R-168) — co dál:** (1) landing mluví obecně o „poptávkách" a „zakázkách"; přepsat hero a sekce na rezervace pro salony (vlastní sezení, `humanize-text-cs`), (2) rozhodnout kolonky o zdraví a souhlas před ošetřením (masáže, fyzio, tetování, čl. 9 GDPR), (3) ukázková data `scripts/ws-seed.mjs` jsou kadeřnictví, další obory nemají, (4) Zakázky jsou pro salony skoro zbytečné, zvážit je u nových oborů úplně schovat · od 2026-11-30
 - [ ] **Shrnutí samo a odeslání z Macu (R-169) — projít naostro:** na produkci od 2026-11-30 (`cfc4b05`). Zkušební schůzka
   aspoň 20 slov s přiřazeným kontaktem → do pár minut shrnutí a předvyplněná zpráva na Macu i v adminu → Poslat e-mailem
@@ -2790,7 +2789,8 @@ držen v jednom prostoru.
   není. Denní retence: firmy od Growth OS 12 měsíců, jejich kontakty bez zakázky, předávací dokument po 3 letech.
   Soubory: `lib/admin/contact-gdpr.ts`, `app/contacts-actions.ts`, `app/api/kontakty/[id]/export/route.ts`,
   `components/admin/contacts/gdpr-card.tsx`, `app/dashboard/kontakty/[id]/page.tsx`, cron `client-retention`,
-  migrace 156 (aplikována: ne). DECISIONS #073. Odchylky od plánu: export jako JSON místo ZIP (stejně strojově čitelný,
+  migrace 156 (aplikována: produkce 2026-11-30 běhounem `apply-migration.js` s připojením vlastníka, v `schema_migrations`;
+  ověřeno: obě funkce, `admin_app` je smí spustit, veřejnost ne; testovací Neon ne). DECISIONS #073. Na produkci od 2026-11-30 (`633cd07`). Odchylky od plánu: export jako JSON místo ZIP (stejně strojově čitelný,
   bez kopie `lib/ws/zip`), bez „Zpět" (výmaz s kopií není výmaz), právní texty webu beze změny (týkají se uživatelů
   ZakazIQ, ne firem oslovených pro VIZEON).
 - **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/admin-gdpr-kontakt.test.ts` (7 testů nad PGlite: výmaz rodiny,
