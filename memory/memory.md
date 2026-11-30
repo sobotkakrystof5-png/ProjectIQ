@@ -2163,6 +2163,11 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
 
 ## 3. Otevřené problémy
 
+- [ ] **KP24 dokumenty a podklady (R-162) — migrace 155, nasazení a průchod:** migrace 155 na produkci (pak `scripts/portal-grants.sql`
+  a `scripts/admin-grants.sql` bez změny hesel, jako u 153 a 154), nasazení, pak projít: admin nahraje smlouvu → klient ji vidí
+  a stáhne, Skrýt před klientem → zmizí; klient z telefonu vyfotí podklad → zvonek, soubor v kartě Dokumenty a podklady; vystavit
+  předávací dokument → klient ho stáhne; klient klikne do návrhu a napíše komentář → položka v Procesu s výřezem, špendlík v kartě
+  Obrázky; 390 a 1280 px. Lupa galerie s komentářem okem neověřená (na dočasné stránce nebyly skutečné obrázky) · od 2026-11-30
 - [ ] **KP23 obrázky projektu (R-162) — průchod:** na produkci od 2026-11-30, migrace 154 (a 153) aplikované a práva `portal_app`
   i `admin_app` doplněná (bucket `chat-prilohy` a `SUPABASE_SERVICE_ROLE_KEY` už jsou). Projít: zakázka s odkazem na živou verzi (https) → Obrázky › Vyfotit živou verzi (do ~20 s; na Vercelu Chromium naostro dosud
   neběžel, jen lokálně) → klient ho vidí na Přehledu s přepínačem Počítač / Telefon; adresa na `localhost` se odmítne; galerie:
@@ -2745,6 +2750,30 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-11-30 (klientský prostor KP24 — dokumenty, podklady a komentáře do obrázku, R-162, N2, N5, N8)
+- **feat** Klient: v detailu zakázky sekce **Dokumenty** (smlouvy, odkaz na odeslanou nabídku, předávací dokument jen vystavený
+  ke stažení jako PDF, odkaz na Faktury, další soubory od Kryštofa; přístupy jen větou „jsou v předávacím dokumentu") a **Podklady
+  od vás** (nahrání až 5 souborů PDF/PNG/JPG/WebP do 4 MB z telefonu, fotky zmenší prohlížeč, poznámka, smazání vlastního
+  podkladu). „Nahrát podklady" na Přehledu vede na `#podklady`. Soubory: `components/portal/documents.tsx`,
+  `app/api/klient/{podklady,dokumenty/[id],predani/[projectId]}/route.ts`, `lib/portal/documents.ts`, `app/klient/projekt/[id]/{page,actions}.ts*`,
+  `components/portal/dashboard.tsx`, `app/klient/page.tsx`, sdílené `lib/client-files/shrink-image.ts` (vytaženo z chatu).
+- **feat** Komentář do obrázku: v lupě galerie klik (nebo šipky) do návrhu nebo hotového obrázku a text → položka Procesu od klienta
+  se špendlíkem; výřez se špendlíkem u položky v Procesu (klient i admin), očíslované špendlíky v kartě Obrázky. Soubory:
+  `components/portal/gallery.tsx`, `app/klient/proces/{actions,page}.ts*`, `components/project-media/pinned-image.tsx`,
+  `components/process/{pin-crop,work-items}.tsx`, `components/admin/media/media-panel.tsx`, `lib/project-documents/model.ts`.
+- **feat** Admin: karta **Dokumenty a podklady** v Přehledu zakázky (nahrát smlouvu nebo dokument, skrýt před klientem, smazat,
+  podklady od klienta ke stažení), zvonek `client_upload`. Soubory: `components/admin/documents/documents-panel.tsx`,
+  `lib/admin/project-documents.ts`, `app/project-documents-actions.ts`, `app/api/projects/[id]/documents/**`,
+  `components/admin/project-detail-view.tsx`, `lib/notifications.ts`, `components/NotificationList.tsx`.
+- **db** Migrace 155 `dokumenty_a_podklady`: `public.project_documents`, projekce `portal.documents`, `portal.work_item_pins`,
+  funkce `document_file`, `add_upload`, `delete_upload`, `request_pin_work_item`, `project_extras`, `handover_for_member`,
+  výmaz podkladů s členem, `portal_export_member_documents`, `purge_documents_retention` (aplikována: ne, nikde mimo PGlite).
+  Práva v `scripts/portal-grants.sql`; retence v `lib/client-retention.ts`, export v `scripts/portal-gdpr.mjs`. Bez nové env.
+- **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/kp24-dokumenty.test.ts` (19, PGlite: migrace 155 třikrát, oddělení
+  klientů, skutečné routy a akce), celá sada 2613 prošlo / 0 selhalo, `npm run build`, vzhled na dočasné stránce na 390 a 1280 px
+  (bez přetečení, plochy ≥ 44 px, konzole čistá; opraveno přetečení admin formuláře na telefonu), stránka smazaná. Hlídací test SQL
+  zachytil jméno člena jako parametr, opraveno. Bezpečnostní review AUDIT-LOG, DECISIONS #071. Za přihlášením neověřeno.
 
 ### 2026-11-30 (nasazení KP22 a KP23 na produkci)
 - **db** Migrace 153 a 154 aplikované na produkční Neon (`Projectiq`, běhoun `apply-migration.js` s připojením vlastníka, evidence

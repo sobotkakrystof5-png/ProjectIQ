@@ -14,6 +14,8 @@ import {
 import { adminMediaUrl, GALLERY_KINDS, KIND_LABELS, MEDIA_MAX_BYTES, type GalleryKind } from '@/lib/project-media/model'
 import { safeHttpUrl } from '@/lib/security/html'
 import type { AdminMedia, AdminMediaState } from '@/lib/admin/project-media'
+import type { AdminPin } from '@/lib/admin/project-documents'
+import { PinnedImage } from '@/components/project-media/pinned-image'
 
 /**
  * Karta Obrázky u zakázky (KP23, R-162, D-K24): vyfotit živou verzi, nahrát
@@ -33,7 +35,7 @@ function newest(items: AdminMedia[], kind: AdminMedia['kind']): AdminMedia | nul
   return items.filter((i) => i.kind === kind).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
 }
 
-export function MediaPanel({ projectId, state }: { projectId: string; state: AdminMediaState }) {
+export function MediaPanel({ projectId, state, pins = [] }: { projectId: string; state: AdminMediaState; pins?: AdminPin[] }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [busy, setBusy] = useState<'snapshot' | 'upload' | null>(null)
@@ -127,7 +129,7 @@ export function MediaPanel({ projectId, state }: { projectId: string; state: Adm
             {GALLERY_KINDS.flatMap((kind) => {
               const group = gallery.filter((g) => g.kind === kind).sort((a, b) => a.sortOrder - b.sortOrder)
               return group.map((item, index) => (
-                <GalleryRow key={item.id} projectId={projectId} item={item} first={index === 0} last={index === group.length - 1} />
+                <GalleryRow key={item.id} projectId={projectId} item={item} first={index === 0} last={index === group.length - 1} pins={pins.filter((p) => p.mediaId === item.id)} />
               ))
             })}
           </ul>
@@ -238,7 +240,7 @@ function UploadForm({ projectId, disabled, onBusy }: { projectId: string; disabl
   )
 }
 
-function GalleryRow({ projectId, item, first, last }: { projectId: string; item: AdminMedia; first: boolean; last: boolean }) {
+function GalleryRow({ projectId, item, first, last, pins }: { projectId: string; item: AdminMedia; first: boolean; last: boolean; pins: AdminPin[] }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [caption, setCaption] = useState(item.caption ?? '')
@@ -253,16 +255,48 @@ function GalleryRow({ projectId, item, first, last }: { projectId: string; item:
 
   return (
     <li className={`flex flex-col gap-3 rounded-box border border-navy-100 p-3 sm:flex-row ${item.visible ? '' : 'bg-navy-50'}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={adminMediaUrl(projectId, item.id)}
-        alt={item.caption ?? KIND_LABELS[item.kind]}
-        width={item.width ?? undefined}
-        height={item.height ?? undefined}
-        loading="lazy"
-        className="h-28 w-full rounded-chip border border-navy-100 object-cover sm:w-44"
-      />
+      {pins.length > 0 ? (
+        <a href={adminMediaUrl(projectId, item.id)} target="_blank" rel="noopener noreferrer" className="block w-full shrink-0 sm:w-56" aria-label="Otevřít obrázek v plné velikosti">
+          <PinnedImage
+            src={adminMediaUrl(projectId, item.id)}
+            alt={item.caption ?? KIND_LABELS[item.kind]}
+            width={item.width}
+            height={item.height}
+            imgClassName="rounded-chip border border-navy-100"
+            pins={pins.map((p) => ({ key: p.workItemId, x: p.x, y: p.y, title: p.body }))}
+          />
+        </a>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={adminMediaUrl(projectId, item.id)}
+          alt={item.caption ?? KIND_LABELS[item.kind]}
+          width={item.width ?? undefined}
+          height={item.height ?? undefined}
+          loading="lazy"
+          className="h-28 w-full rounded-chip border border-navy-100 object-cover sm:w-44"
+        />
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-2">
+        {pins.length > 0 && (
+          <div>
+            <p className="text-xs font-semibold text-ink">Komentáře klienta ({pins.length})</p>
+            <ol className="mt-1 space-y-1">
+              {pins.map((p, i) => (
+                <li key={p.workItemId} className="flex gap-2 text-sm text-ink">
+                  <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-signal px-1 text-xs font-semibold text-signal-ink">{i + 1}</span>
+                  <span className="min-w-0 break-words">
+                    {p.body}
+                    {(p.status === 'done' || p.status === 'declined') && (
+                      <span className="text-quiet"> · {p.status === 'done' ? 'hotovo' : 'nebude'}</span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <a href="?zalozka=proces" className="inline-flex min-h-[44px] items-center text-sm font-semibold text-navy-700 hover:underline">Otevřít v Procesu</a>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <select
             value={item.kind}

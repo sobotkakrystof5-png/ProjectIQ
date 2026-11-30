@@ -330,3 +330,24 @@ export async function cancelConsultation(consultationId: string): Promise<Action
   revalidatePath(`/klient/projekt/${before.projectId}`)
   return { success: true }
 }
+
+// ─── Podklady (KP24) ─────────────────────────────────────────────────────────
+
+/** Klient smaže podklad, který sám nahrál. Soubor odstraní denní úklid. */
+export async function deleteUpload(documentId: string): Promise<ActionResult> {
+  const ctx = await getPortalContext()
+  if (!ctx) return { success: false, error: 'Přihlaste se prosím znovu.' }
+  const id = z.string().uuid().safeParse(documentId)
+  if (!id.success) return { success: false, error: 'Soubor jsme nenašli.' }
+  try {
+    const rows = await portalDb({ clientId: ctx.clientId })<{ project_id: string }>`
+      SELECT portal.delete_upload(${id.data}, ${ctx.memberId})::text AS project_id
+    `
+    revalidatePath(`/klient/projekt/${rows[0].project_id}`)
+    return { success: true }
+  } catch (err) {
+    if (pgErrorCode(err) === 'P0002') return { success: false, error: 'Soubor jsme nenašli, nebo ho nahrál někdo jiný.' }
+    console.error('[podklady] smazání selhalo:', err instanceof Error ? err.name : 'unknown')
+    return { success: false, error: GENERIC }
+  }
+}

@@ -265,7 +265,7 @@ výřezem; dokumenty respektují „skrýt před klientem".
 | F3 | **KP21** | Shrnutí po schůzce: návrh od AI, úprava, e-mail a zpráva v chatu, dohody do Procesu | M | 152 | **na produkci od 2026-11-30** (`35cdbdf`, migrace 152 aplikovaná); za přihlášením a s opravdovým modelem neověřeno |
 | F4 | **KP22** | Kalendář: zakázka a „Vidí klient“ v adminu, mřížka v prostoru, rezervace kliknutím, `.ics`, odběr | L | 153 | **na produkci 2026-11-30**, migrace 153 aplikovaná; za přihlášením neověřeno |
 | F5 | **KP23** | Úložiště souborů, snímky živé verze se SSRF ochranou, obnova po hlášení, galerie, Před / Po | L | 154 | **na produkci 2026-11-30**, migrace 154 aplikovaná; za přihlášením neověřeno |
-| F5 | **KP24** | Dokumenty projektu, podklady od klienta, komentáře do obrázku | M | 1 | nezačato |
+| F5 | **KP24** | Dokumenty projektu, podklady od klienta, komentáře do obrázku | M | 155 | v kódu 2026-11-30 (větev `klient/treti-vlna`), migrace 155 neaplikovaná; za přihlášením neověřeno |
 | F6 | **KP25** | Web je venku, rychlost a dostupnost, upozornění v telefonu | M | 1 | nezačato |
 
 Po F1 a po F2 je dobré pustit prostor jednomu klientovi (pilot, `PILOT.md`) a podle jeho zkušenosti
@@ -274,6 +274,17 @@ upravit pořadí dalších fází.
 **Jak je KP21 v kódu (2026-11-30):** migrace 152, shrnutí je koncept, který Kryštof upraví a pošle (e-mail, zpráva v chatu,
 zaškrtnuté položky Procesu); návrh od AI jen s ověřenými citacemi. Odchylka: „co uděláte vy" je jen v textu, ne jako
 samostatný úkol klienta (Proces takový druh položky nemá). Karta u schůzky ve Voice, v záložce Proces a na Dnes.
+
+**Jak je KP24 v kódu (2026-11-30):** migrace 155, `public.project_documents` (smlouva, dokument, podklad) + projekce `portal.documents`
+bez cesty, soubory v bucketu `chat-prilohy` pod `projekty/<zakázka>/dokumenty|podklady/…`; cestu podkladu skládá databáze
+(`portal.add_upload`). Klient: sekce Dokumenty (smlouvy, nabídka `/nabidka/<token>`, předávací dokument jen vystavený, odkaz na Faktury,
+další soubory) a Podklady od vás s nahráním z telefonu (fotky zmenší prohlížeč) v detailu zakázky; „Nahrát podklady" na Přehledu vede
+na `#podklady`, když je zakázka jedna. Komentář do obrázku: v lupě galerie klik (nebo šipky) do návrhu a text → položka Procesu od
+klienta se špendlíkem (`portal.work_item_pins`); Kryštof vidí očíslované špendlíky v kartě Obrázky a výřez u položky v Procesu, klient
+výřez ve svém Procesu. Admin: karta Dokumenty a podklady (nahrát, skrýt před klientem, smazat), zvonek `client_upload`. Odchylky:
+(1) komentovat jde návrh a hotový obrázek, ne snímek živé verze (po každém hlášení se nahradí a špendlík by ukazoval do prázdna) ani
+„Před"; (2) podklady jen PDF a obrázky, texty jako PDF (DOCX ani ZIP ne, DECISIONS #071); (3) fotka v kartě Kryštofa (KP18) pořád
+jen iniciály; (4) přístupy se do prostoru nepíšou, jen věta odkazující na předávací dokument.
 
 **Jak je KP23 v kódu (2026-11-30):** migrace 154, `public.project_media` + projekce `portal.media` bez cesty a adresy webu, soubory
 v bucketu `chat-prilohy` pod `projekty/<zakázka>/…`, klient je dostane jen přes `/api/klient/media/<id>`. Snímek: Chromium za sdíleným

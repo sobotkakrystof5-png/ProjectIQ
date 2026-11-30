@@ -95,3 +95,14 @@ GRANT EXECUTE ON FUNCTION portal.calendar_feed_lookup(text) TO portal_app;
 -- portal.media_file po kontrole klienta a člena.
 GRANT SELECT ON portal.media TO portal_app;
 GRANT EXECUTE ON FUNCTION portal.media_file(uuid, uuid) TO portal_app;
+
+-- Dokumenty, podklady a komentáře do obrázku (KP24, migrace 155). Projekce
+-- portal.documents nemá cestu v úložišti; soubor vydá jen portal.document_file.
+-- Podklad klient přidá a smaže jen funkcemi, cestu skládá databáze.
+GRANT SELECT ON portal.documents, portal.work_item_pins TO portal_app;
+GRANT EXECUTE ON FUNCTION portal.document_file(uuid, uuid) TO portal_app;
+GRANT EXECUTE ON FUNCTION portal.add_upload(uuid, uuid, uuid, text, integer, text, text) TO portal_app;
+GRANT EXECUTE ON FUNCTION portal.delete_upload(uuid, uuid) TO portal_app;
+GRANT EXECUTE ON FUNCTION portal.request_pin_work_item(uuid, uuid, real, real, text) TO portal_app;
+GRANT EXECUTE ON FUNCTION portal.project_extras(uuid, uuid) TO portal_app;
+GRANT EXECUTE ON FUNCTION portal.handover_for_member(uuid, uuid) TO portal_app;

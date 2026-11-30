@@ -76,6 +76,7 @@ export default async function KlientPage({ searchParams }: { searchParams: Promi
               countdown={countdown}
               chatHref={chatHref}
               consultHref={consultHref}
+              uploadHref={single ? `/klient/projekt/${single}#podklady` : undefined}
               waiting={waiting}
               active={active}
               finished={finished}

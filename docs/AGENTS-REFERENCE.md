@@ -418,6 +418,22 @@ nedoběhlo (`flushDueSummaries`); retence 3 roky v `client-retention`. UI: karta
 `app/client-summary-actions.ts`. „Co uděláte vy" jde jen do textu e-mailu a chatu (samostatný úkol klienta v Procesu
 zatím není, odchylka od plánu).
 
+**Dokumenty, podklady a komentáře do obrázku (KP24, migrace 155, R-162).** `public.project_documents` (druh `smlouva`,
+`dokument` od Kryštofa, `podklad` od klienta; `visible` jen pro dokumenty) → projekce `portal.documents` bez cesty
+(`portal.put_document`, trigger). Soubory v bucketu `chat-prilohy` pod `projekty/<zakázka>/dokumenty|podklady/<id>.<přípona>`,
+typ podle bajtů (`sniffMime`: PDF, PNG, JPEG, WebP), 4 MB. Admin: `lib/admin/project-documents.ts`, nahrání
+`POST /api/projects/[id]/documents`, stažení `GET /api/projects/[id]/documents/[docId]`, akce `app/project-documents-actions.ts`,
+karta `components/admin/documents/documents-panel.tsx` v Přehledu zakázky. Klient: `lib/portal/documents.ts`, sekce
+`components/portal/documents.tsx` v detailu zakázky (`#dokumenty`, `#podklady`), nahrání `POST /api/klient/podklady`
+(cestu vrací `portal.add_upload`, při chybě nahrání se řádek smaže `portal.delete_upload`), stažení
+`GET /api/klient/dokumenty/[id]` (`portal.document_file`), předávací dokument `GET /api/klient/predani/[projectId]`
+(`portal.handover_for_member`, jen vystavený), odkaz na nabídku z `portal.project_extras`. Zvonek `client_upload`.
+Komentář do obrázku: `portal.request_pin_work_item` založí položku Procesu od klienta a řádek `portal.work_item_pins`
+(bod 0–1); akce `commentOnImage` v `app/klient/proces/actions.ts`, lupa v `components/portal/gallery.tsx`, špendlíky
+`components/project-media/pinned-image.tsx`, výřez u položky `components/process/pin-crop.tsx` (`pinCrop`, `pinPreviews`
+v `lib/project-documents/model.ts`). Výmaz člena maže jeho podklady (trigger), retence `purge_documents_retention`
+(cron `client-retention`), export `portal_export_member_documents` (`scripts/portal-gdpr.mjs`). Bezpečnost DECISIONS #071.
+
 **Poptávky z webu klienta (KP17, migrace 126, R-129, R-130).** Server webu, který Kryštof klientovi
 postavil, po odeslání formuláře volá `POST /api/public/web-udalost` (`app/api/public/web-udalost/route.ts`)
 s `Authorization: Bearer zk_web_…` a tělem `{ "druh": "poptavka" | "objednavka", "test"?: true }`.

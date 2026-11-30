@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-11-30 — review: klientský prostor KP24, dokumenty, podklady a komentáře do obrázku (R-162)
+Spouštěč: před commitem (`web-security-review`)
+Rozsah: migrace 155 (`public.project_documents`, `portal.documents`, `portal.work_item_pins`, funkce `put_document`, `sync_document`, `backfill_documents`, `document_file`, `add_upload`, `delete_upload`, `request_pin_work_item`, `project_extras`, `handover_for_member`, `forget_member_uploads`, `queue_document_deletion`, `portal_export_member_documents`, `purge_documents_retention`), routy `app/api/klient/{podklady,dokumenty/[id],predani/[projectId]}` a `app/api/projects/[id]/documents/**`, akce `app/project-documents-actions.ts`, `deleteUpload`, `commentOnImage`, komponenty `components/portal/{documents,gallery}.tsx`, `components/admin/documents/`, `components/process/pin-crop.tsx`.
+Výsledek: 0 chyb. Všechny nové funkce `SECURITY DEFINER` mají pevný `search_path` a odebrané `PUBLIC`. Klient nečte cestu (test `42703`) ani `public.project_documents` (test `42501`), cizí a skrytý soubor je 404 i se znalostí id, cizí zakázka u nahrání 404 dřív, než se cokoli nahraje (test: `putObject` se nezavolá), cizí `Origin` 403, text místo PDF 400. `add_upload` odmítne cizího člena i jiný typ, cestu skládá sama. Komentář do obrázku jen na vlastní viditelný návrh, ne na „Před" ani cizí obrázek. Předávací dokument jen vystavený a jen vlastní zakázky. Žádné `dangerouslySetInnerHTML`, texty se vykreslují jako text. Hlídací test SQL hned zachytil výraz v textu dotazu (jméno člena šlo jako parametr), opraveno přímo v SQL.
+Opraveno: viz výše (jméno člena v `lib/portal/documents.ts` a `lib/admin/project-documents.ts`).
+Zůstává: viz DECISIONS #071 (a)–(d). Bez nové závislosti, bez nové env, CSP beze změny.
+
 ## 2026-11-30 — review: klientský prostor KP23, obrázky projektu a snímky živé verze (R-162, D-K24, D-K27)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: migrace 154 (`public.project_media`, `portal.media`, `put_media`, `sync_media`, `backfill_media`, `media_file`, `queue_media_deletion`), `lib/project-media/{url-guard,snapshot,model,image-size}.ts`, `lib/admin/project-media.ts`, `app/project-media-actions.ts`, routy `app/api/projects/[id]/media/**` a `app/api/klient/media/[id]`, napojení po schválení hlášení, komponenty `components/portal/{live-preview,gallery}.tsx` a `components/admin/media/`.

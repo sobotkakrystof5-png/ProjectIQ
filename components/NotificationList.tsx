@@ -4,7 +4,7 @@ import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Calendar, Star, ClipboardList, Inbox, ArrowRightLeft, Bell,
-  CheckCheck, ExternalLink, Sparkles, FileText, MessageSquarePlus, PhoneCall, MailWarning, ListChecks, Mic, Search, SearchX, Eye, Tag, BarChart3, Timer,
+  CheckCheck, ExternalLink, Sparkles, FileText, MessageSquarePlus, PhoneCall, MailWarning, ListChecks, Mic, Search, SearchX, Eye, Tag, BarChart3, Timer, Paperclip,
 } from 'lucide-react'
 import { markNotificationRead, markAllNotificationsRead } from '@/app/notification-actions'
 import { cn } from '@/lib/utils'
@@ -38,6 +38,7 @@ const TYPE_META: Record<NotificationType, { icon: React.ElementType; color: stri
   client_message:        { icon: MessageSquarePlus, color: ICON, label: 'Zpráva od klienta' },
   work_item:             { icon: ListChecks, color: ICON, label: 'Proces' },
   work_timer:            { icon: Timer,             color: ICON, label: 'Stopky běží' },
+  client_upload:         { icon: Paperclip,         color: ICON, label: 'Podklady od klienta' },
   meeting_reminder_failed: { icon: Calendar,       color: ICON, label: 'Připomínka schůzky' },
   voice_cost_cap:        { icon: Mic,               color: ICON, label: 'Diktování' },
   meeting_invite_undelivered: { icon: MailWarning, color: ICON, label: 'Pozvánka nedorazila' },

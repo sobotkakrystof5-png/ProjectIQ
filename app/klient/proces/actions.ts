@@ -130,3 +130,47 @@ export async function reviewWorkItem(itemId: string, raw: { decision: 'ok' | 'ch
   }
   return { success: true }
 }
+
+const pinSchema = z.object({
+  mediaId: z.string().uuid(),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  body: z.string().trim().min(3, 'Napište prosím, co změnit (aspoň pár slov).').max(2000, 'Komentář může mít nejvýše 2000 znaků.'),
+})
+
+/**
+ * Komentář do obrázku (KP24, N5): klient klikne do návrhu a napíše, co změnit.
+ * Vznikne položka Procesu se špendlíkem; čeká, až ji Kryštof přijme.
+ */
+export async function commentOnImage(raw: { mediaId: string; x: number; y: number; body: string }): Promise<ActionResult> {
+  const ctx = await getPortalContext()
+  if (!ctx) return { success: false, error: 'Přihlaste se prosím znovu.' }
+  const parsed = pinSchema.safeParse(raw)
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Zkontrolujte prosím komentář.' }
+
+  let head: Awaited<ReturnType<typeof itemHead>>
+  try {
+    const [row] = await portalDb({ clientId: ctx.clientId })<{ id: string }>`
+      SELECT portal.request_pin_work_item(${parsed.data.mediaId}, ${ctx.memberId}, ${parsed.data.x}::real, ${parsed.data.y}::real, ${parsed.data.body})::text AS id
+    `
+    head = await itemHead(ctx.clientId, row.id)
+  } catch (err) {
+    const code = pgErrorCode(err)
+    if (code === 'P0002') return { success: false, error: 'Tenhle obrázek už není k dispozici. Obnovte prosím stránku.' }
+    return fail(err, 'komentář do obrázku')
+  }
+  if (!head) return { success: false, error: 'Položku jsme nenašli.' }
+
+  const h = head
+  after(() =>
+    createNotification({
+      type: 'work_item',
+      title: `Komentář do obrázku — ${ctx.clientName} · ${h.project_name}`,
+      body: shortText(h.body),
+      link: `${projectPath(h.project_id)}?zalozka=proces`,
+    }),
+  )
+  refresh(h.project_id)
+  revalidatePath(`/klient/projekt/${h.project_id}`)
+  return { success: true }
+}

@@ -74,7 +74,9 @@ function missingProcess(err) {
 }
 async function processExport(memberId) {
   const rows = await sql.query('SELECT public.portal_export_member_work_items($1) AS e', [memberId]).catch(missingProcess)
-  return rows[0]?.e ?? {}
+  // Podklady od klienta (migrace 155, KP24): seznam souborů, ne jejich obsah.
+  const docs = await sql.query('SELECT public.portal_export_member_documents($1) AS e', [memberId]).catch(missingProcess)
+  return { ...(rows[0]?.e ?? {}), ...(docs[0]?.e ?? {}) }
 }
 
 if (mode === 'export') {

@@ -38,11 +38,14 @@ export function StatusHero({
   countdown,
   chatHref,
   consultHref,
+  uploadHref,
 }: {
   status: StatusLine
   countdown: Countdown | null
   chatHref: string
   consultHref: string | null
+  /** Podklady k zakázce (KP24); bez jedné vybrané zakázky do zpráv. */
+  uploadHref?: string
 }) {
   const tone = TONE[status.tone]
   return (
@@ -72,7 +75,7 @@ export function StatusHero({
           <MessagesSquare size={16} strokeWidth={1.5} aria-hidden="true" />
           Mám dotaz
         </Link>
-        <Link href={chatHref} className={ACTION}>
+        <Link href={uploadHref ?? chatHref} className={ACTION}>
           <Paperclip size={16} strokeWidth={1.5} aria-hidden="true" />
           Nahrát podklady
         </Link>
@@ -401,6 +404,7 @@ export function OverviewBody({
   countdown,
   chatHref,
   consultHref,
+  uploadHref,
   waiting,
   active,
   finished,
@@ -417,6 +421,7 @@ export function OverviewBody({
   countdown: Countdown | null
   chatHref: string
   consultHref: string | null
+  uploadHref?: string
   waiting: WaitingItem[]
   active: OverviewProject[]
   finished: OverviewProject[]
@@ -438,7 +443,7 @@ export function OverviewBody({
         </div>
       )}
       <div className="mt-5">
-        <StatusHero status={status} countdown={countdown} chatHref={chatHref} consultHref={consultHref} />
+        <StatusHero status={status} countdown={countdown} chatHref={chatHref} consultHref={consultHref} uploadHref={uploadHref} />
       </div>
 
       {/* Na telefonu sloupce zmizí (`contents`) a karty seřadí `order`. */}

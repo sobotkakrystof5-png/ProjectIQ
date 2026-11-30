@@ -12,6 +12,9 @@ import { loadClientMedia } from '@/lib/portal/media'
 import { latestSnapshots } from '@/lib/project-media/model'
 import { LivePreview } from '@/components/portal/live-preview'
 import { Gallery } from '@/components/portal/gallery'
+import { ProjectDocuments } from '@/components/portal/documents'
+import { loadClientDocuments, loadClientPins, loadProjectExtras } from '@/lib/portal/documents'
+import { chatStorageConfigured } from '@/lib/chat/storage'
 import { WebLeadsChart } from '@/components/client-web/web-leads-chart'
 import { PhaseTimeline } from '@/components/portal/phase-timeline'
 import { loadClientPhases } from '@/lib/portal/phases'
@@ -34,13 +37,17 @@ export default async function KlientProjektPage({ params }: { params: Promise<{ 
   const data = await loadClientProject(ctx.clientId, id)
   if (!data) notFound()
   const { project, activity } = data
-  const [survey, phases, { money, invoices }, consultations, webLeads, media] = await Promise.all([
+  const [survey, phases, { money, invoices }, consultations, webLeads, media, documents, extras, pins] = await Promise.all([
     loadClientSurvey(ctx.clientId, ctx.memberId, id),
     loadClientPhases(ctx.clientId, id),
     loadClientMoney(ctx.clientId, id),
     loadClientConsultations(ctx.clientId, id),
     loadProjectWebLeads(ctx.clientId, ctx.memberId, id),
     loadClientMedia(ctx.clientId, id),
+    // Dokumenty, podklady a komentáře do obrázku (KP24, migrace 155).
+    loadClientDocuments(ctx.clientId, id),
+    loadProjectExtras(ctx.clientId, ctx.memberId, id),
+    loadClientPins(ctx.clientId, id),
   ])
   const snapshots = latestSnapshots(media)
 
@@ -114,7 +121,19 @@ export default async function KlientProjektPage({ params }: { params: Promise<{ 
         </section>
       )}
 
-      <Gallery items={media} />
+      <Gallery items={media} pins={pins} />
+
+      {extras && (
+        <ProjectDocuments
+          projectId={project.id}
+          memberId={ctx.memberId}
+          items={documents}
+          offerToken={extras.offerToken}
+          handoverIssuedAt={extras.handoverIssuedAt}
+          hasInvoices={invoices.length > 0}
+          uploadEnabled={chatStorageConfigured()}
+        />
+      )}
 
       {survey && <SurveyCard survey={survey} />}
 

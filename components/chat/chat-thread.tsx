@@ -11,6 +11,7 @@ import { pragueDayOf } from '@/lib/prague-time'
 import { CHAT_MAX_BODY, CHAT_MAX_FILES, CHAT_MAX_TOTAL_BYTES, REQUEST_STATUS_CHAT, type ChatMessage, type ChatReads } from '@/lib/chat/types'
 import { useVoice } from '@/components/chat/use-voice'
 import { splitLinks } from '@/lib/security/html'
+import { shrinkImage } from '@/lib/client-files/shrink-image'
 
 /**
  * Vlákno chatu u zakázky (KP15, R-122, R-123) — stejné pro klienta
@@ -401,29 +402,6 @@ function MakeRequestBar({
       {error && <p role="alert" className="w-full text-xs text-danger">{error}</p>}
     </div>
   )
-}
-
-/**
- * Fotka z telefonu bývá větší než limit odeslání (4 MB). Obrázek nad 1,5 MB
- * se v prohlížeči zmenší na nejvýš 2560 px a uloží jako JPEG — do chatu stačí.
- * PDF se nemění.
- */
-async function shrinkImage(file: File): Promise<File> {
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size <= 1.5 * 1024 * 1024) return file
-  try {
-    const bitmap = await createImageBitmap(file)
-    const scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.round(bitmap.width * scale)
-    canvas.height = Math.round(bitmap.height * scale)
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    bitmap.close()
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
-    if (!blob || blob.size >= file.size) return file
-    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' })
-  } catch {
-    return file
-  }
 }
 
 function Composer({

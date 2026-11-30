@@ -22,6 +22,7 @@ import {
   type WorkItemStatus,
 } from '@/lib/process/model'
 import { dayLabel } from '@/lib/process/time'
+import { PinCrop, type PinPreview } from '@/components/process/pin-crop'
 
 /**
  * Položky Procesu (KP19, R-162) — stejné pro klientský prostor i detail
@@ -44,6 +45,8 @@ export type WorkItemsProps = {
   onSetStatus?: (itemId: string, raw: { status: WorkItemStatus; reason: string }) => Promise<Result>
   /** Admin: pod položkou stopky a záznamy práce (KP20), vykreslené na serveru. */
   itemExtras?: Record<string, React.ReactNode>
+  /** Komentáře do obrázku (KP24): výřez se špendlíkem podle id položky. */
+  pins?: Record<string, PinPreview>
   empty: React.ReactNode
 }
 
@@ -68,7 +71,7 @@ export function WorkItems(props: WorkItemsProps) {
   )
 }
 
-function WorkItemCard({ item, viewer, showProject, chatHref, onConfirm, onReview, onSetStatus, itemExtras }: WorkItemsProps & { item: WorkItem }) {
+function WorkItemCard({ item, viewer, showProject, chatHref, onConfirm, onReview, onSetStatus, itemExtras, pins }: WorkItemsProps & { item: WorkItem }) {
   const turn = viewer === 'client' ? clientOnTurn(item) !== null : adminOnTurn(item)
   const proposer = item.proposedBy === viewer ? 'vy' : item.proposedBy === 'admin' ? 'Kryštof' : item.proposedByName ?? 'klient'
   const confirmer =
@@ -90,6 +93,7 @@ function WorkItemCard({ item, viewer, showProject, chatHref, onConfirm, onReview
       </div>
 
       <p className="mt-2 whitespace-pre-line break-words text-sm text-ink">{item.body}</p>
+      {pins?.[item.id] && <PinCrop pin={pins[item.id]} label={viewer === 'client' ? 'Místo v obrázku, ke kterému jste psali' : undefined} />}
       {item.reason && (item.status === 'postponed' || item.status === 'declined') && (
         <p className="mt-1 text-sm text-quiet">Důvod: {item.reason}</p>
       )}

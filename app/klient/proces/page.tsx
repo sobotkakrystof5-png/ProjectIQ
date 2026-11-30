@@ -9,6 +9,10 @@ import { isAgreement } from '@/lib/process/model'
 import { ClientPageHeader, ClientShell } from '@/components/portal/client-shell'
 import { WorkItems } from '@/components/process/work-items'
 import { cn } from '@/lib/utils'
+import { loadClientPins } from '@/lib/portal/documents'
+import { loadClientMedia } from '@/lib/portal/media'
+import { clientMediaUrl } from '@/lib/project-media/model'
+import { pinPreviews } from '@/lib/project-documents/model'
 import { confirmWorkItem, reviewWorkItem } from './actions'
 
 export const metadata: Metadata = { title: 'Proces' }
@@ -30,7 +34,14 @@ export default async function KlientProcesPage({
   searchParams: Promise<{ zakazka?: string; pohled?: string }>
 }) {
   const ctx = await requireClient()
-  const [threads, items] = await Promise.all([listClientThreads(ctx.clientId).catch(() => []), loadClientWorkItems(ctx.clientId)])
+  const [threads, items, pinRows, media] = await Promise.all([
+    listClientThreads(ctx.clientId).catch(() => []),
+    loadClientWorkItems(ctx.clientId),
+    // Komentáře do obrázku (KP24): výřez se špendlíkem u položky.
+    loadClientPins(ctx.clientId),
+    loadClientMedia(ctx.clientId),
+  ])
+  const pins = pinPreviews(pinRows, media, clientMediaUrl)
   const sp = await searchParams
   const wanted = z.string().uuid().safeParse(sp.zakazka)
   const projectFilter = wanted.success && threads.some((t) => t.projectId === wanted.data) ? wanted.data : null
@@ -115,6 +126,7 @@ export default async function KlientProcesPage({
               chatHref="/klient/zpravy"
               onConfirm={confirmWorkItem}
               onReview={reviewWorkItem}
+              pins={pins}
               empty={
                 agreements
                   ? 'Zatím tu nic potvrzeného není. Dohoda vznikne, když jednu věc potvrdíme oba.'

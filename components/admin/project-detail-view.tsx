@@ -41,6 +41,10 @@ import { PortalAccessCard } from '@/components/admin/portal-access-card'
 import { WebKeyPanel } from '@/components/admin/web-key-panel'
 import { MediaPanel } from '@/components/admin/media/media-panel'
 import { loadAdminMedia } from '@/lib/admin/project-media'
+import { DocumentsPanel } from '@/components/admin/documents/documents-panel'
+import { loadAdminDocuments, loadProjectPins } from '@/lib/admin/project-documents'
+import { adminMediaUrl } from '@/lib/project-media/model'
+import { pinPreviews } from '@/lib/project-documents/model'
 import { WebLeadsChart } from '@/components/client-web/web-leads-chart'
 import { loadProjectWebLeads } from '@/lib/client-web/keys'
 import { buildWebEnvBlock, buildWebSnippet, buildWebTestCommand } from '@/lib/client-web/setup'
@@ -291,7 +295,7 @@ async function OverviewTab({ project }: { project: Project }) {
   const publicUrl = getPublicUrl(project.public_token)
   // Klientský prostor (KP11): kdo v něm je a kdo čeká na pozvánku. Vlastní projekt nemá koho zvát.
   const personal = project.project_type === 'personal'
-  const [portalAccess, phases, services, webLeads, media] = await Promise.all([
+  const [portalAccess, phases, services, webLeads, media, documents, mediaPins] = await Promise.all([
     personal ? null : loadProjectPortalAccess(project.id),
     // Etapy (KP12). `null` = migrace 121 ještě neběžela — karta se neukáže.
     loadProjectPhases(project.id),
@@ -300,6 +304,9 @@ async function OverviewTab({ project }: { project: Project }) {
     personal ? null : loadProjectWebLeads(project.id),
     // Obrázky projektu (KP23). `null` = migrace 154 ještě neběžela — karta se neukáže.
     personal ? null : loadAdminMedia(project.id),
+    // Dokumenty a podklady (KP24). `null` = migrace 155 ještě neběžela.
+    personal ? null : loadAdminDocuments(project.id),
+    personal ? [] : loadProjectPins(project.id),
   ])
 
   return (
@@ -364,7 +371,14 @@ async function OverviewTab({ project }: { project: Project }) {
       {media && (
         <Card id="obrazky">
           <CardHead title="Obrázky" hint="Živá verze webu a galerie návrhů. Klient je vidí ve svém prostoru." />
-          <MediaPanel projectId={project.id} state={media} />
+          <MediaPanel projectId={project.id} state={media} pins={mediaPins} />
+        </Card>
+      )}
+
+      {documents && (
+        <Card id="dokumenty">
+          <CardHead title="Dokumenty a podklady" hint="Smlouvy a dokumenty pro klienta. Podklady sem nahrává klient ze svého prostoru." />
+          <DocumentsPanel projectId={project.id} state={documents} />
         </Card>
       )}
 
@@ -488,7 +502,15 @@ async function ActivityTab({ project }: { project: Project }) {
  * Jen u zakázky propojené s klientským prostorem.
  */
 async function ProcessTab({ project }: { project: Project }) {
-  const [process, time] = await Promise.all([loadAdminProjectProcess(project.id), loadProjectTime(project.id)])
+  const [process, time, pinRows, mediaState] = await Promise.all([
+    loadAdminProjectProcess(project.id),
+    loadProjectTime(project.id),
+    // Komentáře klienta do obrázků (KP24): výřez se špendlíkem u položky.
+    loadProjectPins(project.id),
+    loadAdminMedia(project.id),
+  ])
+  const pins = pinPreviews(pinRows, mediaState?.items ?? [], (mediaId) => adminMediaUrl(project.id, mediaId))
+  for (const p of Object.values(pins)) p.href = p.src
   if (!process.linked) {
     return (
       <Card>
@@ -551,6 +573,7 @@ async function ProcessTab({ project }: { project: Project }) {
           chatHref="/dashboard/zpravy"
           onSetStatus={setWorkItemStatus}
           itemExtras={extras}
+          pins={pins}
           empty="Zatím tu nic není. Klient přidá položku u své zprávy tlačítkem „Chci tohle udělat“, vy ji založíte výš nebo ve Zprávách."
         />
       </Card>
