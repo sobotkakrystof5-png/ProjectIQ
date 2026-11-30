@@ -55,11 +55,11 @@ export function PortalAccessCard({
   const hasPeople = access.members.length > 0 || access.pending.length > 0
   const showForm = !hasPeople || formOpen
 
-  function invite(target: string, confirmClientId?: string) {
+  function invite(target: string, choice?: { confirmClientId?: string; newSpace?: boolean }) {
     setError(null)
     setConfirm(null)
     start(async () => {
-      const res = await inviteToClientSpace(projectId, { company, email: target, confirmClientId })
+      const res = await inviteToClientSpace(projectId, { company, email: target, ...choice })
       if (!res.success) {
         if (res.confirmClient) {
           setConfirm({ ...res.confirmClient, email: target })
@@ -187,9 +187,15 @@ export function PortalAccessCard({
             <span className="font-medium">{confirm.name}</span>. Když zakázku přidáte tam, uvidí ji všichni lidé
             z toho prostoru.
           </p>
+          <p className="mt-1 text-sm text-quiet">
+            Pracuje pro jinou firmu? Založte jí vlastní prostor. Klient si pak mezi firmami přepíná v menu.
+          </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button disabled={busy} onClick={() => invite(confirm.email, confirm.id)}>
+            <Button disabled={busy} onClick={() => invite(confirm.email, { confirmClientId: confirm.id })}>
               Přidat do tohoto prostoru
+            </Button>
+            <Button variant="outline" disabled={busy} onClick={() => invite(confirm.email, { newSpace: true })}>
+              Je to jiná firma, nový prostor
             </Button>
             <Button variant="ghost" disabled={busy} onClick={() => setConfirm(null)}>
               Nepřidávat

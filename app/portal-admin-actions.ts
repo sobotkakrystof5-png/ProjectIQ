@@ -120,7 +120,7 @@ export type { ClientSpaceInviteResult }
  */
 export async function inviteToClientSpace(
   projectId: string,
-  input: { company?: string; email: string; confirmClientId?: string },
+  input: { company?: string; email: string; confirmClientId?: string; newSpace?: boolean },
 ): Promise<ClientSpaceInviteResult> {
   await requireAuth()
   return inviteProjectToClientSpace(projectId, input)

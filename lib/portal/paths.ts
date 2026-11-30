@@ -13,6 +13,8 @@ export const PORTAL_FORGOT_PATH = '/klient/zapomenute-heslo'
 export const PORTAL_AUTH_CALLBACK_PATH = '/klient/auth/potvrzeni'
 /** Nastavení nového hesla — chce session z odkazu, proto není veřejné. */
 export const PORTAL_NEW_PASSWORD_PATH = '/klient/nove-heslo'
+/** Výběr firmy pro člověka, který je ve víc prostorech (Z2). */
+export const PORTAL_SPACES_PATH = '/klient/prostor'
 
 /** Stránky /klient dostupné bez přihlášení (pozvánka si přihlášení řeší sama). */
 export const PORTAL_PUBLIC_PATHS = [

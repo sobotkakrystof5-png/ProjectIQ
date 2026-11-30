@@ -320,6 +320,7 @@ Plán a rozhodnutí: `docs/klientsky-prostor/PLAN.md` (R-070 a dál v `memory/me
 - **Předání do Claude Code, úroveň 2** (KP09): `lib/claude-code-handoff.ts` (příkaz pro terminál s textem klienta v souboru přes heredoc, ne v `$(…)`), tlačítko na kartě požadavku.
 - **Pozvání z detailu zakázky** (KP11, R-121): `inviteToClientSpace` / `undoClientSpaceInvite` (`app/portal-admin-actions.ts`), `lib/portal/{project-access,invite-email,invite-delay}.ts`, karta `components/admin/portal-access-card.tsx`, test `lib/__tests__/portal-pozvani-zakazka.test.ts`. Heslo si klient nastaví sám z pozvánky (D-K12); do cizího prostoru jen s potvrzením (DECISIONS #040). Podrobnosti `docs/admin/AGENTS-ADMIN.md` → detail zakázky.
 - **Kostra administrace** (KP01/KP02): viz `docs/admin/AGENTS-ADMIN.md` → Kostra administrace.
+- **Limit pokusů a víc firem** (Z2, R-173): přihlášení, odkaz na nové heslo a založení přístupu počítá `lib/portal/auth-limits.ts` (IP i e-mail jako HMAC, `api_requests`, fail-open). Člověk ve víc prostorech: `getPortalContext` bere firmu z cookie `zk_klient_prostor` (jen vlastní členství, jinak nejstarší), `ctx.spaceCount`; výběr `/klient/prostor` (`switchClientSpace`), `/klient/start` tam pošle, když si ještě nevybral; zakázka z jiné vlastní firmy přes `GET /klient/prostor/zakazka/[id]` (`otherSpaceOfProject` pod RLS) — nová stránka zakázky v `/klient` volá `notFoundOrOtherSpace`. Admin: `inviteToClientSpace(..., { newSpace: true })` založí nový prostor i pro známý e-mail. DECISIONS #074.
 
 ## B4. Přihlášení a role
 

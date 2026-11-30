@@ -31,6 +31,8 @@ vi.mock('@/lib/auth', () => ({
   requireAuth: async () => ({ user: { email: 'admin@example.cz' } }),
 }))
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
+// Výběr prostoru (Z2) čte cookie; tady žádná není.
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }))
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }))
 vi.mock('next/server', () => ({ after: (fn: () => Promise<void>) => afterQueue.push(fn) }))
 vi.mock('@/lib/db', () => ({

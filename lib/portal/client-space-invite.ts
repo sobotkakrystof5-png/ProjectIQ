@@ -86,7 +86,7 @@ export type ClientSpaceInviteOptions = {
  */
 export async function inviteProjectToClientSpace(
   projectId: string,
-  input: { company?: string; email: string; confirmClientId?: string },
+  input: { company?: string; email: string; confirmClientId?: string; newSpace?: boolean },
   options: ClientSpaceInviteOptions = {},
 ): Promise<ClientSpaceInviteResult> {
   const p = idSchema.safeParse(projectId)
@@ -115,27 +115,30 @@ export async function inviteProjectToClientSpace(
     let newClient: { id: string; name: string } | null = null
 
     if (!clientId) {
-      // Stejný člověk = stejný klient, ať se jedna firma nerozpadne na víc prostorů.
-      const known = await sql`
-        SELECT client_id FROM (
-          SELECT m.client_id, m.created_at FROM portal.members m
-          JOIN portal.clients c ON c.id = m.client_id AND c.archived_at IS NULL
-          WHERE lower(m.email) = ${email} AND m.removed_at IS NULL
-          UNION ALL
-          SELECT i.client_id, i.created_at FROM portal.invites i
-          JOIN portal.clients c ON c.id = i.client_id AND c.archived_at IS NULL
-          WHERE lower(i.email) = ${email} AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()
-        ) k ORDER BY created_at DESC LIMIT 1
-      `
-      clientId = (known[0] as { client_id: string } | undefined)?.client_id ?? null
-      // Nikdy potichu: zakázka v cizím prostoru = uvidí ji lidé z jiné firmy.
-      if (clientId && input?.confirmClientId !== clientId) {
-        const named = await sql`SELECT name FROM portal.clients WHERE id = ${clientId}`
-        const name = String((named[0] as { name: string } | undefined)?.name ?? '')
-        return {
-          success: false,
-          error: `Tenhle e-mail už má prostor firmy ${withPeriod(name)} Zakázku tam uvidí všichni lidé z toho prostoru.`,
-          confirmClient: { id: clientId, name },
+      if (!input?.newSpace) {
+        // Stejný člověk = stejný klient, ať se jedna firma nerozpadne na víc prostorů.
+        // Výjimka je jen výslovná volba „Nový prostor" (člověk pracuje pro dvě firmy, Z2).
+        const known = await sql`
+          SELECT client_id FROM (
+            SELECT m.client_id, m.created_at FROM portal.members m
+            JOIN portal.clients c ON c.id = m.client_id AND c.archived_at IS NULL
+            WHERE lower(m.email) = ${email} AND m.removed_at IS NULL
+            UNION ALL
+            SELECT i.client_id, i.created_at FROM portal.invites i
+            JOIN portal.clients c ON c.id = i.client_id AND c.archived_at IS NULL
+            WHERE lower(i.email) = ${email} AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()
+          ) k ORDER BY created_at DESC LIMIT 1
+        `
+        clientId = (known[0] as { client_id: string } | undefined)?.client_id ?? null
+        // Nikdy potichu: zakázka v cizím prostoru = uvidí ji lidé z jiné firmy.
+        if (clientId && input?.confirmClientId !== clientId) {
+          const named = await sql`SELECT name FROM portal.clients WHERE id = ${clientId}`
+          const name = String((named[0] as { name: string } | undefined)?.name ?? '')
+          return {
+            success: false,
+            error: `Tenhle e-mail už má prostor firmy ${withPeriod(name)} Zakázku tam uvidí všichni lidé z toho prostoru.`,
+            confirmClient: { id: clientId, name },
+          }
         }
       }
       if (!clientId) {

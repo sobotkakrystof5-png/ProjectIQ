@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-11-30 — review: klientský prostor Z2, limit pokusů o přihlášení a víc firem
+Spouštěč: před commitem (`web-security-review`)
+Rozsah: `lib/portal/auth-limits.ts`, `app/klient/actions.ts` (`signInClient`, `createAccountFromInvite`, `requestPasswordReset`, `switchClientSpace`, `signOutClient`), `lib/portal/context.ts` (výběr prostoru, `otherSpaceOfProject`), `app/klient/prostor/**`, `lib/portal/client-space-invite.ts` (`newSpace`), `components/admin/portal-access-card.tsx`.
+Výsledek: 0 chyb. Cookie s cizím id prostoru nic neotevře (test), přepnutí uloží jen vlastní prostor (test), zakázka z cizí firmy se přes přepínací route nenajde (dotaz pod RLS jako `portal_app`, test), `next=//zlo.cz` se zahodí (ověřeno `curl` na `next start`). Přes limit na IP i na e-mail se Supabase nevolá (test). E-mail v počítadle jen jako HMAC.
+Opraveno: zavřený otevřený problém z 2026-11-27 (klientský prostor bez vlastního limitu pokusů).
+Zůstává: DECISIONS #074 (a)–(c). Bez migrace, bez nové env, CSP beze změny.
+
 ## 2026-11-30 — review: klientský prostor KP24, dokumenty, podklady a komentáře do obrázku (R-162)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: migrace 155 (`public.project_documents`, `portal.documents`, `portal.work_item_pins`, funkce `put_document`, `sync_document`, `backfill_documents`, `document_file`, `add_upload`, `delete_upload`, `request_pin_work_item`, `project_extras`, `handover_for_member`, `forget_member_uploads`, `queue_document_deletion`, `portal_export_member_documents`, `purge_documents_retention`), routy `app/api/klient/{podklady,dokumenty/[id],predani/[projectId]}` a `app/api/projects/[id]/documents/**`, akce `app/project-documents-actions.ts`, `deleteUpload`, `commentOnImage`, komponenty `components/portal/{documents,gallery}.tsx`, `components/admin/documents/`, `components/process/pin-crop.tsx`.

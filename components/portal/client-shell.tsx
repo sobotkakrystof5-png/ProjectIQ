@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CalendarDays, LayoutGrid, ListChecks, MessagesSquare, Phone, Receipt } from 'lucide-react'
+import { ArrowLeftRight, CalendarDays, LayoutGrid, ListChecks, MessagesSquare, Phone, Receipt } from 'lucide-react'
 import { signOutClient } from '@/app/klient/actions'
 import { touchThread } from '@/app/klient/zpravy/actions'
 import { Logo } from '@/components/ws/brand'
@@ -12,6 +12,7 @@ import { loadClientWorkItems } from '@/lib/portal/process'
 import { countClientTurn } from '@/lib/process/model'
 import { StudioAvatar } from '@/components/portal/studio-avatar'
 import { telHref } from '@/lib/contacts/href'
+import { PORTAL_SPACES_PATH } from '@/lib/portal/paths'
 import type { ChatThreadSummary } from '@/lib/chat/types'
 import { cn } from '@/lib/utils'
 
@@ -76,6 +77,12 @@ export async function ClientShell({
             <Logo size={26} wordmark />
           </Link>
           <p className="truncate text-sm font-semibold text-ink">{ctx.clientName}</p>
+          {ctx.spaceCount > 1 && (
+            <Link href={PORTAL_SPACES_PATH} prefetch={false} className="-mx-1 inline-flex min-h-11 items-center gap-1.5 rounded-chip px-1 text-xs text-quiet hover:text-ink">
+              <ArrowLeftRight size={14} strokeWidth={1.5} aria-hidden="true" />
+              Přepnout firmu
+            </Link>
+          )}
         </div>
         <nav className="px-2 py-2" aria-label="Klientský prostor">
           {NAV.filter((n) => n.section !== 'zpravy').map((n) => (
@@ -172,7 +179,15 @@ export async function ClientPageHeader({ title, clientName }: { title: string; c
   return (
     <header className="flex items-center justify-between gap-3 border-b border-navy-100 bg-surface px-4 py-3 md:px-6">
       <div className="min-w-0">
-        <p className="truncate text-xs text-quiet md:hidden">{clientName}</p>
+        {ctx && ctx.spaceCount > 1 ? (
+          <Link href={PORTAL_SPACES_PATH} prefetch={false} className="inline-flex max-w-full items-center gap-1 truncate text-xs text-quiet underline-offset-2 hover:underline md:hidden">
+            {clientName}
+            <span className="sr-only">, přepnout firmu</span>
+            <ArrowLeftRight size={12} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+          </Link>
+        ) : (
+          <p className="truncate text-xs text-quiet md:hidden">{clientName}</p>
+        )}
         <h1 className="truncate text-lg font-semibold text-ink md:text-xl">{title}</h1>
       </div>
       <div className="flex shrink-0 items-center gap-1 md:hidden">

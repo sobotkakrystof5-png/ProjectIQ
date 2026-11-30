@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { z } from 'zod'
-import { requireClient } from '@/lib/portal/context'
+import { notFoundOrOtherSpace, requireClient } from '@/lib/portal/context'
 import { loadClientProject } from '@/lib/portal/projects'
 import { loadClientThread } from '@/lib/portal/chat'
 import { currentPhase, loadClientPhases } from '@/lib/portal/phases'
@@ -29,7 +29,7 @@ export default async function KlientChatPage({ params }: { params: Promise<{ id:
   if (!z.string().uuid().safeParse(id).success) notFound()
   const ctx = await requireClient()
   const data = await loadClientProject(ctx.clientId, id)
-  if (!data) notFound()
+  if (!data) notFoundOrOtherSpace(ctx, id, `/klient/zpravy/${id}`)
   const [thread, phases, { money, invoices }, consultations, webLeads, workItems] = await Promise.all([
     loadClientThread(ctx.clientId, id),
     loadClientPhases(ctx.clientId, id),

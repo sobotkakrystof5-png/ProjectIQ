@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ExternalLink, MessagesSquare } from 'lucide-react'
 import { z } from 'zod'
-import { requireClient } from '@/lib/portal/context'
+import { notFoundOrOtherSpace, requireClient } from '@/lib/portal/context'
 import { loadClientProject } from '@/lib/portal/projects'
 import { loadClientSurvey } from '@/lib/portal/survey'
 import { SurveyCard } from '@/components/portal/survey-card'
@@ -35,7 +35,7 @@ export default async function KlientProjektPage({ params }: { params: Promise<{ 
   if (!z.string().uuid().safeParse(id).success) notFound()
   const ctx = await requireClient()
   const data = await loadClientProject(ctx.clientId, id)
-  if (!data) notFound()
+  if (!data) notFoundOrOtherSpace(ctx, id, `/klient/projekt/${id}`)
   const { project, activity } = data
   const [survey, phases, { money, invoices }, consultations, webLeads, media, documents, extras, pins] = await Promise.all([
     loadClientSurvey(ctx.clientId, ctx.memberId, id),

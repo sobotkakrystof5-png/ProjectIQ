@@ -1,10 +1,12 @@
 'use server'
 
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { hashInviteCode, isInviteCodeShape, InviteConfigError } from '@/lib/portal/invite'
 import { portalSystem } from '@/lib/portal/db'
-import { getPortalIdentity } from '@/lib/portal/context'
+import { getPortalIdentity, isOwnSpace, PORTAL_SPACE_COOKIE, rememberPortalSpace } from '@/lib/portal/context'
+import { AUTH_LIMITS, tooManyAuthAttempts } from '@/lib/portal/auth-limits'
 import {
   PORTAL_AUTH_CALLBACK_PATH,
   PORTAL_HOME_PATH,
@@ -46,6 +48,7 @@ export async function signInClient(email: string, password: string): Promise<Aut
   if (!e.success || typeof password !== 'string' || password.length === 0 || password.length > 200) {
     return { ok: false, error: WRONG }
   }
+  if (await tooManyAuthAttempts(AUTH_LIMITS.passwordPerIp, e.data)) return { ok: false, error: SLOW_DOWN }
   const supabase = await createSupabaseServerClient()
   const { error } = await supabase.auth.signInWithPassword({ email: e.data, password })
   if (error) return { ok: false, error: error.status === 429 ? SLOW_DOWN : WRONG }
@@ -77,6 +80,7 @@ export async function createAccountFromInvite(code: string, name: string, passwo
     return { ok: false, error: BROKEN }
   }
   if (!email) return { ok: false, error: INVALID_INVITE }
+  if (await tooManyAuthAttempts(AUTH_LIMITS.signupPerIp, email)) return { ok: false, error: SLOW_DOWN }
 
   const supabase = await createSupabaseServerClient()
   const { data, error } = await supabase.auth.signUp({
@@ -103,6 +107,7 @@ export async function createAccountFromInvite(code: string, name: string, passwo
   // Otisk pozvánky už k ničemu není; ať v profilu nezůstává.
   await supabase.auth.updateUser({ data: { [INVITE_METADATA_KEY]: null } }).catch(() => undefined)
   if (!clientId) return { ok: false, error: INVALID_INVITE }
+  await rememberPortalSpace(clientId)
   redirect(PORTAL_HOME_PATH)
 }
 
@@ -120,7 +125,19 @@ export async function acceptInvite(code: string): Promise<never> {
       console.error('[klient] uplatnění pozvánky selhalo:', err instanceof Error ? err.name : 'unknown')
     }
   }
+  // Kdo už je v jiném prostoru, po přijetí pozvánky skončí rovnou v tom novém (Z2).
+  if (clientId) await rememberPortalSpace(clientId)
   redirect(clientId ? PORTAL_HOME_PATH : `${PORTAL_INVITE_PATH}/neplatna`)
+}
+
+/**
+ * Přepnutí na jinou firmu, když je člověk členem víc prostorů (Z2). Id z
+ * formuláře se jen porovná se členstvími z databáze; cizí prostor nevybere.
+ */
+export async function switchClientSpace(formData: FormData): Promise<never> {
+  const id = String(formData.get('clientId') ?? '')
+  if (await isOwnSpace(id)) await rememberPortalSpace(id)
+  redirect(PORTAL_HOME_PATH)
 }
 
 async function redeem(hash: string, userId: string, email: string, name: string | null): Promise<string | null> {
@@ -140,6 +157,7 @@ export async function signOutClient(): Promise<never> {
     const supabase = await createSupabaseServerClient()
     await supabase.auth.signOut({ scope: 'local' })
   }
+  ;(await cookies()).delete(PORTAL_SPACE_COOKIE)
   redirect(PORTAL_SIGN_IN_PATH)
 }
 
@@ -153,6 +171,7 @@ export async function requestPasswordReset(email: string): Promise<AuthOutcome> 
   if (!supabaseConfigured()) return { ok: false, error: BROKEN }
   const e = emailSchema.safeParse(email)
   if (!e.success) return { ok: false, error: 'Zadejte prosím platný e-mail.' }
+  if (await tooManyAuthAttempts(AUTH_LIMITS.resetPerIp, e.data)) return { ok: false, error: SLOW_DOWN }
   if (!isAdminEmail(e.data)) {
     const supabase = await createSupabaseServerClient()
     const redirectTo = `${appUrl()}${PORTAL_AUTH_CALLBACK_PATH}?next=${encodeURIComponent(PORTAL_NEW_PASSWORD_PATH)}`

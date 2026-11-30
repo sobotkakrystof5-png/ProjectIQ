@@ -2,7 +2,7 @@
 
 > Co se děje, proč je to takhle a co se stalo. Formát a pravidla zápisu: [`pravidla.md`](pravidla.md). Stručné instrukce: [`../AGENTS.md`](../AGENTS.md); technická fakta: [`../docs/AGENTS-REFERENCE.md`](../docs/AGENTS-REFERENCE.md).
 >
-> **Poslední aktualizace:** 2026-11-30 · **Shrnutí schůzky se připraví samo a jde poslat i z Macu** (R-169). Předchozí: 2026-11-28 · **Pozvánka do prostoru už při potvrzení poptávky** (R-161): „Potvrdit jako
+> **Poslední aktualizace:** 2026-11-30 · **Klientský prostor: limit pokusů o přihlášení a víc firem pro jednoho člověka** (R-173). Předchozí: 2026-11-30 · **Shrnutí schůzky se připraví samo a jde poslat i z Macu** (R-169). Předchozí: 2026-11-28 · **Pozvánka do prostoru už při potvrzení poptávky** (R-161): „Potvrdit jako
 > zakázku" založí klientovi prostor a pošle pozvánku vázanou na e-mail z poptávky; přístup si vytvoří jen s tím e-mailem
 > a přihlásí se jen s ním (migrace 146). Na produkci od 2026-11-28 (`bb40df2`) i s migrací 146; naostro potvrzení poptávky nikdo nezkusil.
 >
@@ -2205,6 +2205,11 @@ v telefonu (KP25) vlastním podpisem VAPID bez nové závislosti; (D-Z7) PageSpe
 **Důsledek:** sezení Z1–Z3, Z7, Z8 v `plans/zbyvajici-funkce.md`. D-Z8 mění R-161 v tom, že stejný e-mail už není
 držen v jednom prostoru.
 
+### R-173 · Klientský prostor: vlastní limit pokusů o přihlášení, víc firem pro jednoho člověka (2026-11-30)
+**Rozhodnutí:** (1) Přihlášení, odkaz na nové heslo a založení přístupu v `/klient` počítají pokusy samy, na IP i na e-mail, stejně jako Workspace (R-154). (2) Kdo je členem víc prostorů, vybere si firmu po přihlášení (`/klient/prostor`) a přepíná v menu („Přepnout firmu"); výběr si pamatuje cookie a platí jen pro vlastní prostor. Odkaz na zakázku z jiné firmy přepne sám. (3) Admin při pozvání e-mailu, který už prostor má, nově volí „Přidat do tohoto prostoru", „Je to jiná firma, nový prostor", nebo „Nepřidávat"; výchozí zůstává zeptat se.
+**Proč:** zadání Kryštofa 2026-11-30 („Z2 — začni") a D-Z8 z R-172; otevřené problémy z 2026-11-18 a 2026-11-27. Supabase vidí jen IP Vercelu; člověk ve dvou firmách viděl jen tu první. Výklad (cookie, ne firma v adrese; nový prostor jen výslovnou volbou) zvolil agent, jde vrátit.
+**Důsledek:** `lib/portal/auth-limits.ts`, `lib/portal/context.ts` (`spaceCount`, `listPortalSpaces`, `otherSpaceOfProject`, `notFoundOrOtherSpace`), `app/klient/prostor/`, volba `newSpace` v `lib/portal/client-space-invite.ts`. Nová stránka zakázky v `/klient` při nenalezení volá `notFoundOrOtherSpace`, ne `notFound`. Bez migrace. Bezpečnost DECISIONS #074.
+
 ---
 
 ## 3. Otevřené problémy
@@ -2540,9 +2545,6 @@ držen v jednom prostoru.
 - [x] ~~**Admin v Supabase nemá druhý faktor:** účet adminu má 0 ověřených TOTP faktorů (zjištěno
   2026-11-18), přihlášení do adminu tedy stojí jen na hesle. Zapnout v `/dashboard/profil` →
   Přihlášení · Kryštof · od 2026-11-18~~ — zapnuto 2026-11-21 (viz changelog).
-- [ ] **Člověk ve dvou prostorech vidí jen ten první:** `portal.member_lookup` vrací členství podle data
-  vzniku a `/klient` bere první. Pozvání proto stejný e-mail drží v jednom prostoru (s potvrzením); kdyby
-  měl někdo pracovat pro dvě firmy, chce to výběr prostoru v `/klient` · `lib/portal/context.ts` · od 2026-11-18
 - [ ] **Workspace na Supabase (R-154) — dokončit nastavení a projít:** ~~(1) migrace 141 na produkci~~
   (2026-11-27), (2) v Supabase (Authentication → URL Configuration) Redirect URL
   `https://www.zakaziq.cz/w/auth/potvrzeni?**` a (Emails → Templates → Magic Link) česká šablona
@@ -2552,9 +2554,6 @@ držen v jednom prostoru.
   krok 2 (předplatné); přihlášení heslem i kódem; zapomenuté heslo; účet z `/klient` přijme pozvánku;
   odhlášení všude; 390 a 1280 px, (5) ~~`CLERK_*` z Vercelu~~ (2026-11-28) i z `.env.local`; zbývá smazat aplikaci v Clerku a CNAME Clerku u WEDOS.
   Free plán Supabase pro placený Workspace je přijaté riziko (DECISIONS #059 b) · od 2026-11-27
-- [ ] **Klientský prostor bez vlastního limitu pokusů o heslo:** `signInClient` (`app/klient/actions.ts`) jde do
-  Supabase z našeho serveru, limity Supabase vidí jen IP Vercelu. Workspace to od R-154 má (heslo i kód na IP
-  i na e-mail), sjednotit · AUDIT-LOG 2026-11-27 · od 2026-11-27
 - [ ] **Pošta adminu přes Resend (R-116) naživo neověřená:** Gmail SMTP odmítal heslo
   (535 BadCredentials, od 2026-08-18 do 2026-11-17 neodešlo z adminu nic — připomínky, zprávy
   klientům, faktury, dotazníky). Od R-116 jde všechno přes Resend z vizeon.cz. Ověřit první
@@ -2812,6 +2811,10 @@ držen v jednom prostoru.
 - **docs** Plán `plans/zbyvajici-funkce.md`: zbývající funkce a nedostatky rozdělené do sezení Z0–Z11 s pořadím,
   místy v kódu, testy a podmínkou hotovo; nová rozhodnutí D-Z1–D-Z8 k R1–R7 z auditu čekají na Kryštofa.
   Zjištěno při čtení: KP08 je pokryté KP15 a KP24 (Z11 ho jen uzavře). Řádek v `memory/index.md`. Kód beze změny.
+### 2026-11-30 (klientský prostor Z2 — limit pokusů a víc firem, R-173)
+- **fix** `/klient` počítá pokusy o přihlášení, odkaz na nové heslo a založení přístupu na IP i na e-mail (HMAC) v `api_requests`; přes limit se Supabase nevolá, výpadek počítadla nic neblokuje. Soubory: `lib/portal/auth-limits.ts`, `app/klient/actions.ts`.
+- **feat** Víc firem pro jednoho člověka: výběr `/klient/prostor` (po přihlášení, když si ještě nevybral), „Přepnout firmu" v menu i v hlavičce na telefonu, přepnutí podle zakázky `/klient/prostor/zakazka/[id]` (odkaz z e-mailu do jiné firmy), cookie `zk_klient_prostor` jen pro vlastní členství, po přijetí pozvánky se otevře nová firma. Admin: u známého e-mailu volba „Je to jiná firma, nový prostor". Soubory: `lib/portal/{context,paths,client-space-invite}.ts`, `app/klient/{prostor,start,projekt/[id],zpravy/[id]}`, `components/portal/client-shell.tsx`, `components/admin/portal-access-card.tsx`, `app/portal-admin-actions.ts`. Bez migrace.
+- **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/klient-z2.test.ts` (12, PGlite jako `portal_app`), celá sada 2630 prošlo / 0 selhalo, `npm run build`, `next start`: `/klient/prostor` i přepínací route bez přihlášení 307 na přihlášení, `next=//zlo.cz` se zahodí. **Vzhled výběru firmy a tlačítka v adminu v prohlížeči neviděný, nic nenasazeno.** Bezpečnost DECISIONS #074, AUDIT-LOG.
 
 ### 2026-11-30 (KP24 na produkci)
 - **chore** Sloučeno s `main` (R-169; DECISIONS R-169 přečíslované #071 → **#072**, #071 zůstává KP24), 2617 testů prošlo,
