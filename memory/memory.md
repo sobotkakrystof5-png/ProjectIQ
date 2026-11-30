@@ -2105,6 +2105,13 @@ klientovi po každé schůzce, ne v pátek), D-K27 (snímek se po hlášení obn
 interní popis události a cesty k souborům do `portal` nikdy. D-K19 platí: Proces ukazuje, co a kdy se
 udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka Procesu potvrzená oběma stranami + PDF.
 
+### R-166 · Po diktátu se text vždy vloží, karta ke zkopírování je navíc (2026-11-30)
+**Rozhodnutí:** ZakazIQ Voice vkládá přepis automaticky tam, kde se píše (chat, e-mail, pole), a nad lištou nechá kartu
+se Zkopírovat; schůzku jde začít kdykoli, i během dokončování předchozí.
+**Proč:** Kryštof 2026-11-30: kopírovat ručně z karty je zdlouhavé, chce Wispr Flow (vložit sám, kopírovat jen navíc).
+**Důsledek:** výchozí volba `pasteAndShow`; změna proti 2026-11-27 („jen ukázat"). Vše se dál ukládá do Historie na Macu
+(90 dní) a na server (admin `/dashboard/voice`, natrvalo), schůzky v záložce Schůzky.
+
 ---
 
 ## 3. Otevřené problémy
@@ -2658,6 +2665,29 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-11-30 (ZakazIQ Voice — vkládání diktátu, nabídka schůzky, shrnutí AI, R-166)
+- **feat** Diktát se po přepisu **vždy vloží** tam, kde se píše (⌘V), a nad lištou na 12 s zůstane karta s přepisem
+  a tlačítkem Zkopírovat. Volba Nastavení › Diktování má tři hodnoty (Vložit a ukázat přepis = výchozí, Jen vložit,
+  Jen ukázat přepis); nový klíč `afterDictationMode`, takže starý výchozí „jen ukázat" z 2026-11-27 se zahodí.
+  Soubory: `voice-mac/Sources/ZakazIQVoiceCore/Dictation/AfterDictation.swift`, `Settings/Preferences.swift`,
+  `ZakazIQVoice/Dictation/DictationController.swift`, `Transcript/TranscriptModel.swift`.
+- **fix** Nabídka „Nahrát schůzku" se po „Teď ne" a po konci nahrávání už neztratí natrvalo: prohlížeč s Meetem drží
+  mikrofon i mezi hovory, takže se hovor, který se jednou nabídl, nenabídl nikdy víc. Teď se znovu nabídne po 10 min
+  po „Teď ne" a po 3 min po ukončení nahrávání, dokud aplikace mikrofon drží. `CallDetection.swift`, testy.
+- **fix** Schůzku jde začít i v době, kdy se dokončuje přepis předchozí (dřív tlačítko i menu mlčky nic neudělaly až
+  2 minuty). Dokončení běží na pozadí, odeslání promluv se hlídá po schůzkách. `MeetingController.swift`,
+  `MeetingUploader.swift`, `AppDelegate.swift`, `MeetingsView.swift`.
+- **fix** Shrnutí schůzky od AI: server při selhání (`TRUNCATED`, neplatný výstup, výjimka) zkusí ještě jednou
+  s lehčím přemýšlením a větším místem na výstup (`lib/admin/voice/meeting-summary.ts`); Mac při výpadku spojení
+  nejdřív zkontroluje, jestli se shrnutí na serveru neuložilo, pak zkusí znovu, dřívější shrnutí nechá vidět
+  a výsledek nepřipíše jiné schůzce, než o kterou se žádalo (`MeetingsModel.swift`).
+- **chore** Ověřeno: `swift test` 143 prošlo (nové testy opakované nabídky a voleb po diktátu), release bez varování,
+  `tsc` čisté, testy Voice na serveru. **Naostro neověřeno** (aplikace se nenainstalovala, shrnutí se skutečným modelem
+  nespustilo). Produkční DB agent číst nesměl, příčina selhání shrnutí tak není potvrzená z dat, jen z kódu.
+- **decision** **R-166**: po diktátu se text vkládá vždy, karta ke zkopírování je navíc (Kryštof 2026-11-30); upřesňuje
+  R-150 a mění výchozí z 2026-11-27.
+
 
 ### 2026-11-30 (klientský prostor KP21 — shrnutí po schůzce, R-162, D-K26)
 - **feat** Po schůzce ve Voice nebo po konzultaci si Kryštof připraví shrnutí pro klienta: návrh od AI z přepisu (model `smart`,
