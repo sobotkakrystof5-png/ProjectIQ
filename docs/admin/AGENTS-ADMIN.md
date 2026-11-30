@@ -619,6 +619,28 @@ kostry 200, stejně jako u ostatních detailů adminu — viz otevřené problé
 Souhrn čísel kontaktu (příjem, zisk, nezaplacené faktury) sem přijde až
 s pohledy z AD13 — do té doby karta nic nepočítá a jen poctivě odkazuje.
 
+**GDPR kontaktu (plán Z3, R-172, migrace 156).** Karta „Žádost o údaje nebo výmaz"
+(`components/admin/contacts/gdpr-card.tsx`) je u nesloučeného kontaktu. **Stáhnout
+údaje** = `GET /api/kontakty/[id]/export` (JSON, `exportContactData` v
+`lib/admin/contact-gdpr.ts`, jedna dávka `batchTolerant`). **Smazat na žádost**
+potvrzuje napsané jméno (ověří ho i server) a volá `admin_erase_contact(id)`:
+celá rodina sloučených kontaktů, k ní řádky podle vazby **nebo** stejného e-mailu
+či telefonu. Maže Hovory s poznámkami, AI leady, firmy od Growth OS s hovory
+a e-maily, schůzky ve Voice, kontakt (kaskádou rozbory, nabídky, přepisy z Wispr
+Flow, triggerem paměť), požadavky, zprávy o práci, shrnutí schůzek, koncepty
+a pravidelné faktury, podklady od klienta (soubor do `storage_deletions`),
+upozornění s odkazem na ně a členy klientského prostoru se stejným e-mailem
+(`portal_erase_member`). **Anonymizuje** zakázky (jméno „Smazaný klient", bez
+kontaktů, poznámek, popisu a předávacího dokumentu, nový `public_token`),
+konzultace, události v kalendáři (čas zůstane obsazený) a slovní části dotazníku.
+**Nemění** vystavené faktury ani příjmy. Schůzky v Google Kalendáři maže
+aplikace po návratu z funkce. „Zpět" není — výmaz, který drží kopii, by nebyl
+výmazem. Nová tabulka s údaji klienta = doplnit do `admin_erase_contact`
+i `exportContactData`. Denní `purge_contact_retention()` (cron
+`client-retention`) maže firmy od Growth OS 12 měsíců od posledního snímku,
+kontakty `source = 'growth-os'` bez zakázky, Hovorů a pohybu po stejné době
+a předávací dokument hotové zakázky po 3 letech bez pohybu.
+
 ### Kontakt jedním klikem (AD10)
 
 `components/admin/contact-actions.tsx` je **jediné místo**, odkud se v adminu volá a píše:

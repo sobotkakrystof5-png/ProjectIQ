@@ -1,0 +1,147 @@
+import 'server-only'
+import { adminDb, batchTolerant, q, type AdminRow } from '@/lib/admin/db'
+import { deleteGoogleEvent } from '@/lib/admin/google/calendar'
+
+/**
+ * GDPR kontaktu v adminu (plán Z3, R-172 D-Z2–D-Z4).
+ *
+ * Výmaz dělá jediná funkce v databázi `admin_erase_contact` (migrace 156):
+ * kontakt i se sloučenými, Hovory, AI asistent, Voice a údaje klienta
+ * v zakázkách a kalendáři. Zakázky se anonymizují (peníze zůstanou),
+ * vystavené faktury se nemění. Tady jen zbývá smazat schůzky v Googlu,
+ * na které databáze nedosáhne.
+ *
+ * Export čte tytéž tabulky. Každá skupina je samostatný dotaz v jedné dávce,
+ * a když tabulka na databázi chybí, skupina je prázdná a zbytek projde.
+ */
+
+export type EraseResult =
+  | { ok: true; counts: Record<string, number>; googleFailed: number }
+  | { ok: false; error: string }
+
+export type EraseDeps = { deleteGoogle?: (id: string) => Promise<void> }
+
+export async function eraseContact(contactId: string, deps: EraseDeps = {}): Promise<EraseResult> {
+  let raw: Record<string, unknown>
+  try {
+    const rows = await adminDb<{ r: Record<string, unknown> }>`SELECT admin_erase_contact(${contactId}::uuid) AS r`
+    raw = rows[0]?.r ?? {}
+  } catch (err) {
+    const code = (err as { code?: string })?.code
+    if (code === 'P0002') return { ok: false, error: 'Kontakt už neexistuje.' }
+    if (code === '42883') return { ok: false, error: 'Výmaz zatím nejde: v databázi chybí migrace 156.' }
+    console.error('[gdpr] výmaz kontaktu selhal', { code: code ?? 'unknown' })
+    return { ok: false, error: 'Výmaz se nepovedl, nic se nesmazalo. Zkuste to znovu.' }
+  }
+
+  // Google: best effort. Schůzka v kalendáři Kryštofa nese jméno a e-mail klienta.
+  const google = Array.isArray(raw.google_event_ids) ? (raw.google_event_ids as unknown[]).map(String) : []
+  const del = deps.deleteGoogle ?? ((id: string) => deleteGoogleEvent(id))
+  let googleFailed = 0
+  for (const id of google) {
+    await del(id).catch(() => {
+      googleFailed += 1
+    })
+  }
+  if (googleFailed > 0) console.error('[gdpr] smazání v Google Kalendáři selhalo', { count: googleFailed })
+
+  const counts: Record<string, number> = {}
+  for (const [key, value] of Object.entries(raw)) if (typeof value === 'number') counts[key] = value
+  counts.google_events = google.length - googleFailed
+  return { ok: true, counts, googleFailed }
+}
+
+export type ContactExport = {
+  exportedAt: string
+  note: string
+  contacts: AdminRow[]
+  sections: Record<string, AdminRow[]>
+}
+
+/** Všechno, co o člověku admin drží, jako jeden JSON (právo na přístup a přenositelnost, čl. 15 a 20). */
+export async function exportContactData(contactId: string): Promise<ContactExport | null> {
+  const [family] = await adminDb.batch([
+    q`SELECT to_jsonb(c) AS row, c.id, lower(c.email) AS email, c.phone
+        FROM contacts c
+       WHERE c.id = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid)
+          OR c.merged_into = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid)`,
+  ])
+  if (family.length === 0) return null
+  const ids = family.map((r) => String(r.id))
+  const emails = family.map((r) => r.email).filter((v): v is string => typeof v === 'string' && v !== '')
+  const phones = family.map((r) => r.phone).filter((v): v is string => typeof v === 'string' && v !== '')
+
+  const names = [
+    'hovory', 'poznamky_k_hovorum', 'zakazky', 'konzultace', 'kalendar', 'dotazniky',
+    'pozadavky', 'zpravy_o_praci', 'faktury', 'od_ai_asistenta', 'hovory_ai_asistenta',
+    'ai_leady', 'schuzky_voice', 'rozbory_firmy', 'nabidky', 'pamet',
+  ] as const
+  const results = await batchTolerant([
+    q`SELECT to_jsonb(l) AS row FROM client_leads l
+       WHERE l.contact_id = ANY(${ids}::uuid[]) OR lower(l.email) = ANY(${emails}::text[]) OR l.phone = ANY(${phones}::text[])`,
+    q`SELECT to_jsonb(n) AS row FROM lead_notes n JOIN client_leads l ON l.id = n.lead_id
+       WHERE l.contact_id = ANY(${ids}::uuid[]) OR lower(l.email) = ANY(${emails}::text[]) OR l.phone = ANY(${phones}::text[])`,
+    q`SELECT to_jsonb(p) - 'public_token' - 'survey_token' AS row FROM projects p
+       WHERE p.contact_id = ANY(${ids}::uuid[]) OR lower(p.client_email) = ANY(${emails}::text[]) OR p.client_phone = ANY(${phones}::text[])`,
+    q`SELECT to_jsonb(s) AS row FROM consultation_slots s
+       WHERE s.contact_id = ANY(${ids}::uuid[]) OR lower(s.client_email) = ANY(${emails}::text[])
+          OR s.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))`,
+    q`SELECT jsonb_build_object('title', e.title, 'starts_at', e.starts_at, 'ends_at', e.ends_at, 'meet_url', e.meet_url,
+            'invite_to', e.invite_to, 'invite_sent_at', e.invite_sent_at, 'meeting_phone', e.meeting_phone, 'client_note', e.client_note) AS row
+        FROM calendar_events e
+       WHERE lower(e.invite_to) = ANY(${emails}::text[]) OR e.meeting_phone = ANY(${phones}::text[])
+          OR e.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))
+          OR e.lead_id IN (SELECT id FROM client_leads WHERE contact_id = ANY(${ids}::uuid[]) OR lower(email) = ANY(${emails}::text[]) OR phone = ANY(${phones}::text[]))`,
+    q`SELECT to_jsonb(s) - 'id' AS row FROM project_surveys s
+       WHERE s.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))`,
+    q`SELECT jsonb_build_object('created_at', r.created_at, 'source', r.source, 'text', r.raw_text, 'status', r.status) AS row FROM client_requests r
+       WHERE r.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))`,
+    q`SELECT jsonb_build_object('created_at', a.created_at, 'title', a.title, 'body', a.body) AS row FROM project_activity a
+       WHERE a.status = 'published' AND a.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))`,
+    q`SELECT jsonb_build_object('number', i.number, 'issued_on', i.issued_on, 'amount', i.amount, 'currency', i.currency,
+            'client_name', i.client_name, 'client_email', i.client_email, 'status', i.status) AS row FROM invoices i
+       WHERE i.contact_id = ANY(${ids}::uuid[])
+          OR i.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))`,
+    q`SELECT to_jsonb(o) - 'research' AS row FROM outreach_leads o
+       WHERE o.contact_id = ANY(${ids}::uuid[]) OR lower(o.email) = ANY(${emails}::text[]) OR o.phone = ANY(${phones}::text[])`,
+    q`SELECT jsonb_build_object('called_at', c.called_at, 'result', c.result, 'summary', c.summary, 'transcript', c.transcript) AS row FROM outreach_calls c
+       WHERE c.lead_external_id IN (SELECT external_id FROM outreach_leads
+              WHERE contact_id = ANY(${ids}::uuid[]) OR lower(email) = ANY(${emails}::text[]) OR phone = ANY(${phones}::text[]))`,
+    q`SELECT to_jsonb(a) - 'score_breakdown' - 'communication_strategy' AS row FROM agent_leads a
+       WHERE a.contact_id = ANY(${ids}::uuid[]) OR lower(a.client_email) = ANY(${emails}::text[]) OR a.client_phone = ANY(${phones}::text[])`,
+    q`SELECT jsonb_build_object('title', m.title, 'started_at', m.started_at, 'summary', m.summary,
+            'transcript', (SELECT jsonb_agg(jsonb_build_object('strana', t.track, 'text', t.text) ORDER BY t.start_ms)
+                             FROM voice_meeting_turns t WHERE t.meeting_id = m.id AND t.text IS NOT NULL)) AS row
+        FROM voice_meetings m WHERE m.contact_id = ANY(${ids}::uuid[])`,
+    q`SELECT jsonb_build_object('created_at', r.created_at, 'status', r.status, 'result', r.result) AS row FROM offer_research r
+       WHERE r.contact_id = ANY(${ids}::uuid[])`,
+    q`SELECT jsonb_build_object('created_at', o.created_at, 'status', o.status, 'company', o.company, 'variants', o.variants, 'sent_at', o.sent_at) AS row
+        FROM offer_proposals o WHERE o.contact_id = ANY(${ids}::uuid[])`,
+    q`SELECT jsonb_build_object('created_at', m.created_at, 'kind', m.kind, 'text', m.text) AS row FROM project_memory m
+       WHERE (m.scope = 'contact' AND m.ref_id = ANY(${ids}::uuid[]))
+          OR (m.scope = 'project' AND m.ref_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[])))`,
+  ])
+
+  const sections: Record<string, AdminRow[]> = {}
+  names.forEach((name, i) => {
+    sections[name] = (results[i] ?? []).map((r) => r.row as AdminRow)
+  })
+  return {
+    exportedAt: new Date().toISOString(),
+    note: 'Údaje, které o vás vede Kryštof Sobotka (VIZEON) ve svém systému ZakazIQ. Údaje z klientského prostoru se exportují zvlášť.',
+    contacts: family.map((r) => r.row as AdminRow),
+    sections,
+  }
+}
+
+/** Denní úklid (cron client-retention): firmy od Growth OS, jejich kontakty, předávací dokumenty. */
+export async function purgeContactRetention(): Promise<Record<string, number> | null> {
+  try {
+    const rows = await adminDb<{ r: Record<string, number> }>`SELECT purge_contact_retention() AS r`
+    return rows[0]?.r ?? null
+  } catch (err) {
+    const code = (err as { code?: string })?.code
+    if (code === '42883' || code === '42P01') return null
+    throw err
+  }
+}

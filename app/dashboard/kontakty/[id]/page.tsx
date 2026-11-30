@@ -10,6 +10,7 @@ import { loadMailReadiness } from '@/lib/admin/mail-readiness'
 import { ContactForm } from '@/components/admin/contacts/contact-form'
 import { MergeButton, UnmergeButton } from '@/components/admin/contacts/merge-actions'
 import { MemoryCard } from '@/components/admin/memory/memory-card'
+import { GdprCard } from '@/components/admin/contacts/gdpr-card'
 import { ResearchSection } from '@/components/admin/offers/research-section'
 import { ProposalSection } from '@/components/admin/offers/proposal-section'
 import { loadContactDetail, type ContactOccurrence } from '@/lib/admin/contacts'
@@ -278,6 +279,9 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
               </ul>
             </Section>
           )}
+
+          {/* GDPR (plán Z3): sloučený kontakt patří kořeni, výmaz i export jdou přes něj. */}
+          {contact.merged_into === null && <GdprCard contactId={contact.id} name={contact.display_name} />}
         </div>
       </div>
     </PageShell>

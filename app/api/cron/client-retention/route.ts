@@ -12,6 +12,7 @@ import { chatStorageConfigured, deleteStoredFiles } from '@/lib/chat/storage'
 import { maintainOfferResearch } from '@/lib/admin/offers/research'
 import { purgeOfferProposals } from '@/lib/admin/offers/proposals'
 import { purgeSummaries } from '@/lib/admin/client-summary/store'
+import { purgeContactRetention } from '@/lib/admin/contact-gdpr'
 
 // Denní úklid dat klientů po dokončených zakázkách (D-K10, R-076, vercel.json).
 //
@@ -51,7 +52,9 @@ export async function GET(req: NextRequest) {
     const offerProposals = await purgeOfferProposals().catch(() => null)
     // Shrnutí schůzek pro klienta po 3 letech (KP21, migrace 152).
     const clientSummaries = await purgeSummaries().catch(() => null)
-    return NextResponse.json({ success: true, ...result, memory, outreach, outreachEmails, attachments, voice, meetingNotes, offerResearch, offerProposals, clientSummaries })
+    // Firmy od Growth OS a jejich kontakty bez zakázky po 12 měsících, předávací dokument po 3 letech (Z3, migrace 156).
+    const contacts = await purgeContactRetention().catch(() => null)
+    return NextResponse.json({ success: true, ...result, memory, outreach, outreachEmails, attachments, voice, meetingNotes, offerResearch, offerProposals, clientSummaries, contacts })
   } catch (e) {
     console.error('cron.client-retention: úklid selhal', { error: e instanceof Error ? e.message : 'unknown' })
     return NextResponse.json({ success: false, error: 'Retention failed' }, { status: 500 })

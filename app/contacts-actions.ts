@@ -13,6 +13,8 @@ import {
   type MergeResult,
 } from '@/lib/admin/contacts'
 import { propagateContact } from '@/lib/admin/contact-sync'
+import { eraseContact, type EraseResult } from '@/lib/admin/contact-gdpr'
+import { adminDb } from '@/lib/admin/db'
 
 /**
  * Kontakty (AD09): úprava údajů a sloučení duplicit.
@@ -106,4 +108,31 @@ export async function findContacts(raw: unknown): Promise<ContactSuggestion[]> {
   const query = z.string().trim().min(2).max(80).safeParse(raw)
   if (!query.success) return []
   return suggestContacts(query.data)
+}
+
+/**
+ * Výmaz kontaktu na žádost (GDPR čl. 17, plán Z3). Nevratné: kopie se
+ * nedrží, jinak by výmaz nebyl výmazem. Proto bez „Zpět“, ale s potvrzením
+ * v kartě a s jménem napsaným znovu.
+ */
+export async function eraseContactOnRequest(id: string, confirmName: string): Promise<EraseResult> {
+  await requireAuth()
+  const contactId = uuid.safeParse(id)
+  if (!contactId.success) return { ok: false, error: 'Kontakt neexistuje.' }
+  if (typeof confirmName !== 'string' || confirmName.trim().length === 0 || confirmName.length > 200) {
+    return { ok: false, error: 'Pro potvrzení napište jméno kontaktu.' }
+  }
+  // Jméno se ověří i na serveru: potvrzení nesmí jít obejít voláním akce napřímo.
+  const [row] = await adminDb<{ display_name: string }>`SELECT display_name FROM contacts WHERE id = ${contactId.data}::uuid`
+  if (!row) return { ok: false, error: 'Kontakt už neexistuje.' }
+  const norm = (value: string) => value.trim().toLocaleLowerCase('cs')
+  if (norm(row.display_name) !== norm(confirmName)) return { ok: false, error: 'Jméno nesedí. Napište ho přesně tak, jak je u kontaktu.' }
+  const result = await eraseContact(contactId.data)
+  if (result.ok) {
+    refresh(contactId.data)
+    for (const path of ['/dashboard', '/dashboard/calls', '/dashboard/calendar', '/dashboard/zakazky', '/dashboard/ai-asistent', '/dashboard/schuzky']) {
+      revalidatePath(path)
+    }
+  }
+  return result
 }

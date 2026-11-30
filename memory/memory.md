@@ -2226,6 +2226,10 @@ držen v jednom prostoru.
   kalendáře (změna události se tam do několika hodin přepíše), Vypnout → starý odkaz vrací 404; 390 a 1280 px. Okno události
   v adminu („Ukázat klientovi") okem neověřené (potřebuje přihlášení) · od 2026-11-30
 
+- [ ] **GDPR kontaktu (Z3) — migrace 156 a průchod:** kód na větvi `admin/gdpr-kontakt`, migrace 156 zatím neaplikovaná
+  (bez ní „Smazat na žádost" hlásí chybějící migraci a export běží). Po aplikaci projít na zkušebním kontaktu se zakázkou,
+  schůzkou s Meetem a fakturou: Stáhnout údaje (JSON), Smazat na žádost → zakázka „Smazaný klient", částky a faktura
+  beze změny, schůzka zmizí z Google Kalendáře · od 2026-11-30
 - [ ] **Cílovka péče o tělo (R-168) — co dál:** (1) landing mluví obecně o „poptávkách" a „zakázkách"; přepsat hero a sekce na rezervace pro salony (vlastní sezení, `humanize-text-cs`), (2) rozhodnout kolonky o zdraví a souhlas před ošetřením (masáže, fyzio, tetování, čl. 9 GDPR), (3) ukázková data `scripts/ws-seed.mjs` jsou kadeřnictví, další obory nemají, (4) Zakázky jsou pro salony skoro zbytečné, zvážit je u nových oborů úplně schovat · od 2026-11-30
 - [ ] **Shrnutí samo a odeslání z Macu (R-169) — projít naostro:** na produkci od 2026-11-30 (`cfc4b05`). Zkušební schůzka
   aspoň 20 slov s přiřazeným kontaktem → do pár minut shrnutí a předvyplněná zpráva na Macu i v adminu → Poslat e-mailem
@@ -2402,9 +2406,6 @@ držen v jednom prostoru.
 - [ ] **Growth OS neposílá e-mail nadiktovaný v hovoru:** `email_jiny` jde do e-mailu s ukázkou, ale ne do
   `leads.email`, a v datech z hovoru je zakrytý. Zadání pro autopilota
   `new - area of zakaziq/prompty/admin/growth-os-email-z-hovoru.md` · od 2026-11-24
-- [ ] **Kontakty z Growth OS bez retence:** firma, která řekla ano, má od R-141 kontakt (`source = 'growth-os'`);
-  `contacts` žádnou retenci nemá (viz výmaz kontaktu níž). Rozhodnout spolu s retencí `outreach_leads` · DECISIONS #051 · od 2026-11-24
-
 - [ ] **Text e-mailu s fakturou (R-139) — projít naživo:** migrace 129 je na produkci od 2026-11-23. Projít Faktury › Údaje dodavatele (uložit, náhled,
   překlep v proměnné) a odeslat fakturu na vlastní e-mail. **Uložení ani odeslání přes Resend naživo neověřené** · od 2026-11-23
 
@@ -2483,8 +2484,6 @@ držen v jednom prostoru.
   a 1280 px: Kontakty → Poslat pozvánku (termín a úvod s dnem hovoru), Reporty a detail dne,
   Analýza a zkopírování promptu. Bez migrace 116 endpoint vrací 503 a autopilot po každém reportu
   pošle notifikaci · Kryštof · od 2026-11-17
-- [ ] **`outreach_leads` bez retence:** drží jména a telefony lidí, kterým se volalo nevyžádaně,
-  i když zájem nemají. Návrh 12 měsíců od posledního snímku · DECISIONS #033 · od 2026-11-17
 - [ ] **Growth OS neeviduje otevření ukázky ani e-mailu:** `demos.views` a `emails.opened_at`
   v D1 nikdo neplní, takže fronta „otevřel ukázku" zatím nenastane · práce v autopilotu
   (plán krok 7) · od 2026-11-17
@@ -2591,9 +2590,6 @@ držen v jednom prostoru.
   Neonu prázdná a na produkci do ní posílá `vizeon-lead-agent`. Až se větev nasadí, zkontrolovat,
   jestli se pruh naplní a jestli `communication_strategy` ze skutečného payloadu sedí na schéma
   (tón, styl, focus, avoid) · od 2026-11-13
-- [ ] **Předávací dokument nemá vlastní retenci (AD16):** `projects.handover` drží jména
-  a adresy administrací, dokud existuje zakázka — `purge_client_retention` (R-076) o něm neví.
-  Doplnit spolu s výmazem a exportem údajů kontaktu · DECISIONS #027 · od 2026-11-13
 - [ ] **AD15 v prohlížeči neověřený:** 111 je od 2026-11-14 na produkci (na testu ne), takže paměť nikdo neviděl.
   Projít na 390 / 768 / 1280 / 1440 px: karta kontaktu (blok „Co víme z historie", Uložit do
   paměti, odmítnutí textu s klíčem), detail zakázky (sekce Paměť, „O klientovi", Potvrdit
@@ -2601,10 +2597,6 @@ držen v jednom prostoru.
   a cena) a **nová faktura ze zakázky** (předvyplněný **popis položky** z minula). Naživo nikdo
   nezkusil ani návrhy paměti z denního cronu (`lib/admin/memory/drafts.ts`) — ty chtějí klíč
   k modelu, zprávy o práci u otevřené zakázky a běh `send-reminders` · od 2026-11-13
-- [ ] **Řádky paměti nejsou v žádném exportu údajů (AD15):** admin export údajů kontaktu vůbec
-  nemá (všechen kód GDPR exportu je ve Workspace, `lib/ws/gdpr.ts`). Výmaz pokrytý je — triggery
-  `trg_projects_forget_memory` a `trg_contacts_forget_memory` plus denní úklid. Doplnit spolu
-  s výmazem kontaktu na žádost (AD16/KP10) · DECISIONS #026 · od 2026-11-13
 - [ ] **Doprovodné kroky po migracích nikdo neodškrtl (nasazení 2026-11-13):** (1) po 102
   kontrola `SELECT … WHERE lead_pending` z hlavičky migrace — stará nikdy nepotvrzená poptávka
   se má potvrdit nebo smazat, (2) u 109 `WARNING` o nevytvořeném indexu
@@ -2673,7 +2665,6 @@ držen v jednom prostoru.
   105 i na testovacím Neonu bylo 2026-11-12 zamítnuté, pouští ji Kryštof. Co ověřené je: nový
   build **nespadne** na databázi bez 105 — portál i `updateLead` odchytí `42883` a uloží aspoň
   svoje (test „uložení hovoru přežije databázi bez migrace 105") · od 2026-11-12
-- [ ] **Výmaz kontaktu na žádost GDPR neexistuje (AD09):** `contacts` drží jméno, telefon, e-mail a poznámku, ale `public.purge_client_retention` (R-076) o tabulce neví a admin žádnou cestu výmazu nemá. Při žádosti je od teď potřeba smazat i kontakt. Není to nová kategorie údajů (kontakt je odvozený z leadů a zakázek), ale patří to k AD16/KP10. **Od AD15 platí:** smazání kontaktu si paměť uklidí samo (trigger z migrace 111), chybí dál jen samotná cesta k výmazu a export · `.claude/security/AUDIT-LOG.md` 2026-11-12 · od 2026-11-12
 - [ ] **AD09 v prohlížeči neověřený:** projít na 390 / 768 / 1280 / 1440 px `/dashboard/kontakty` — tři pohledy (Kontakty, Možné duplicity, Sloučené), hledání podle telefonu zapsaného jinak, **karty místo tabulky pod 640 px** — a kartu kontaktu: uložení údajů (hlavně hláška u telefonu, kterému nejde rozumět, a kolize e-mailu), **Sloučit sem** a jeho „Zpět" v toastu, „Rozdělit zpět" u sloučeného kontaktu. Dál převod kontaktu na zakázku z Hovorů: musí skončit na nové zakázce, mít v ní poznámky z hovorů a navázaný termín v kalendáři · od 2026-11-12
 - [ ] **`notFound()` v adminu vrací 200, ne 404 (zjištěno 2026-11-12):** `/dashboard/<neexistující id>`, `/dashboard/faktury/<id>`, `/dashboard/kontakty/<id>` i neexistující stránka **vykreslí 404 obrazovku, ale se stavem 200**. Je to důsledek streamování kostry (AD06): hlavička odejde dřív, než stránka zjistí, že záznam není. Pro uživatele je to v pořádku (vidí „nenalezeno"), pro monitoring a roboty ne — `/dashboard` je sice `noindex`. Platí pro celý admin, ne jen pro nové obrazovky; opravit s AD18 (přístupnost a kvalita) · od 2026-11-12
 - [ ] **`npm run build:check` při běžícím `next dev` není neškodný (zjištěno 2026-11-12):** `scripts/build-check.sh` tvrdí, že od Next 16 má dev vlastní výstup a `next build` mu ho nepřepíše. V AD08 se ukázalo, že build **přepíše `.next/static`** pod už běžícím `next start` — ten pak servíroval chunky, které na disku nejsou (HTML na ně odkazuje, server vrací 500), a měření balíčku kvůli tomu jednou vyšlo falešně o 18–27 % lépe. Pro měření proto platí: po buildu server **restartovat** a zkontrolovat, že žádný skript z HTML na disku nechybí. `next dev` build **přežije** (ověřeno v AD09: po `build:check` vracel dev server dál 200 na 15 adresách); zbývá tedy jen případ `next start` · `scripts/build-check.sh` · od 2026-11-12
@@ -2790,6 +2781,21 @@ držen v jednom prostoru.
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-11-30 (Z3 — GDPR kontaktu v adminu)
+- **feat** Karta kontaktu má „Žádost o údaje nebo výmaz": **Stáhnout údaje** (JSON se vším, co admin o člověku drží:
+  kontakt i sloučené, Hovory, zakázky, konzultace, kalendář, dotazníky, požadavky, faktury, AI asistent s přepisy,
+  AI leady, Voice, rozbory, nabídky, paměť) a **Smazat na žádost** s potvrzením napsaným jménem (ověřené i na serveru).
+  Výmaz zakázky anonymizuje a peníze i vystavené faktury nechá (R-172 D-Z2), schůzky smaže i v Googlu, „Zpět" záměrně
+  není. Denní retence: firmy od Growth OS 12 měsíců, jejich kontakty bez zakázky, předávací dokument po 3 letech.
+  Soubory: `lib/admin/contact-gdpr.ts`, `app/contacts-actions.ts`, `app/api/kontakty/[id]/export/route.ts`,
+  `components/admin/contacts/gdpr-card.tsx`, `app/dashboard/kontakty/[id]/page.tsx`, cron `client-retention`,
+  migrace 156 (aplikována: ne). DECISIONS #073. Odchylky od plánu: export jako JSON místo ZIP (stejně strojově čitelný,
+  bez kopie `lib/ws/zip`), bez „Zpět" (výmaz s kopií není výmaz), právní texty webu beze změny (týkají se uživatelů
+  ZakazIQ, ne firem oslovených pro VIZEON).
+- **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/admin-gdpr-kontakt.test.ts` (7 testů nad PGlite: výmaz rodiny,
+  peníze a faktura beze změny, v žádné tabulce kromě faktur nezůstane jméno ani telefon, cizí kontakt nedotčen, chyba
+  Googlu, export, retence, migrace dvakrát), celá sada 2628 prošlo / 0 selhalo, karta na dočasné stránce 390 a 1280 px.
 
 ### 2026-11-30 (Z1 — faktury Workspace: údaj o zápisu a koruny u plátce)
 - **feat** Profil dodavatele Workspace má pole „Kde jste zapsaní" (`registry`, § 435 OZ); bez něj faktura nejde vystavit

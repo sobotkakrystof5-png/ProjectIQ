@@ -626,3 +626,15 @@ Zvažované alternativy: **odeslat klientovi rovnou bez kliknutí** (R-084, R-11
 Přijaté riziko: (a) Ukradený klíč zařízení umí poslat nejvýš 10 e-mailů za hodinu z krystof@vizeon.cz s vlastním textem na libovolnou adresu (jen u schůzky se shrnutím, kterou si přes klíč založí a nechá shrnout); obrana = zneplatnit klíč v `/dashboard/voice`. (b) Mac dostává e-mail a telefon kontaktu schůzky (dřív jen jméno a firma při hledání, #058 (9)); leží jen v paměti aplikace. (c) Shrnutí stojí peníze i u schůzky, kterou Kryštof posílat nechce (jednotky Kč); pod 20 slov se nevolá. (d) `after()` má na Vercelu strop 300 s; když model nestihne, zůstane tlačítko ručně.
 Revize: 2027-05-30.
 Doplnění 2026-11-30 (R-170): u schůzky je jedno shrnutí. Model ke každému bodu pro klienta opíše citaci a server body bez opory v přepisu nebo s nezaznělou částkou vyřadí (`checkDraft`, stejně jako KP21, #068); samostatný návrh KP21 z přepisu zanikl. Ruční úprava (`saveMeetingSummary`, server action za `requireAuth`, Zod s délkami) přepíše jen obsah ve `voice_meetings.summary`, ne `shares`. Odeslání do prostoru (`sendMeetingToPortal`) ověří, že zakázka patří kontaktu schůzky a je v prostoru, a jde frontou KP21 se 15 s Zpět. Mac shrnutí neupravuje, posílá ho jako dřív.
+
+## 073 — Výmaz kontaktu v adminu: jedna funkce v databázi, bez kopie a bez „Zpět" (Z3, R-172)
+
+**Datum:** 2026-11-30 · **Revize:** při každé nové tabulce s údaji klienta.
+
+- **Rozhodnutí:** výmaz na žádost dělá `admin_erase_contact` (migrace 156) v jedné transakci; zakázky anonymizuje,
+  vystavené faktury nechá (čl. 17 odst. 3 písm. b, zákon o účetnictví § 31). Potvrzení napsaným jménem, ověřené i na
+  serveru. Export jen přihlášenému adminovi (`getAdminSession`, `Cache-Control: no-store`, `attachment`).
+- **Přijatá rizika:** (a) řádky se párují i podle stejného e-mailu nebo telefonu — kdyby dva lidé sdíleli firemní adresu,
+  smaže se i druhý; karta to v potvrzení neříká jmenovitě. (b) Google Kalendář je best effort, chyba se ukáže v toastu.
+  (c) Soubory podkladů mizí až denním úklidem `storage_deletions`. (d) Kopie v zálohách Neonu zmizí do 6 hodin (Free, R-165).
+
