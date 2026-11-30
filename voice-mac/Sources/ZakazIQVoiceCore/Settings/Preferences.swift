@@ -64,12 +64,14 @@ public struct Preferences: @unchecked Sendable {
     nonmutating set { defaults.set(min(365, max(7, newValue)), forKey: Self.historyDaysKey) }
   }
 
-  static let afterDictationKey = "afterDictation"
+  /// Nový klíč (2026-11-30): starý výchozí „jen ukázat" se tím zahodí a všichni dostanou
+  /// vložení s kartou ke zkopírování.
+  static let afterDictationKey = "afterDictationMode"
 
-  /// Co udělat s přepisem. Výchozí je ukázat ho ke zkopírování (Kryštof 2026-11-27: přepis
-  /// si zkontroluje a vloží do Claude Code sám).
+  /// Co udělat s přepisem. Výchozí je vložit text tam, kde se píše, a nechat kartu
+  /// s tlačítkem Zkopírovat (Kryštof 2026-11-30).
   public var afterDictation: AfterDictation {
-    get { defaults.string(forKey: Self.afterDictationKey).flatMap(AfterDictation.init(rawValue:)) ?? .showText }
+    get { defaults.string(forKey: Self.afterDictationKey).flatMap(AfterDictation.init(rawValue:)) ?? .pasteAndShow }
     nonmutating set { defaults.set(newValue.rawValue, forKey: Self.afterDictationKey) }
   }
 

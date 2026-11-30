@@ -30,13 +30,21 @@ final class TranscriptModel: ObservableObject {
 
   var isVisible: Bool { item != nil }
 
-  func show(_ item: Item) {
+  /// `hideAfter`: karta po vložení textu sama zmizí (text je už v aplikaci), jinak zůstane.
+  func show(_ item: Item, hideAfter: TimeInterval? = nil) {
     cancelHide()
     let measured = Self.measure(item.text)
     textHeight = TranscriptLayout.textHeight(measured: measured)
     scrollable = TranscriptLayout.isScrollable(measured: measured)
     copied = false
     self.item = item
+    if let hideAfter {
+      hideTask = Task { [weak self] in
+        try? await Task.sleep(for: .seconds(hideAfter))
+        guard !Task.isCancelled else { return }
+        self?.hide()
+      }
+    }
   }
 
   func copy() {

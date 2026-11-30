@@ -129,6 +129,11 @@ public struct CallDetector: Sendable {
   public static let withdrawAfter: TimeInterval = 6
   /// Za jak dlouho po puštění mikrofonu hovor skončil.
   public static let endAfter: TimeInterval = 15
+  /// „Teď ne" (nebo vypršená nabídka) platí do konce hovoru, nejdéle tak dlouho: prohlížeč
+  /// s Meetem drží mikrofon i mezi hovory, takže by se nabídka jinak už nikdy neukázala.
+  public static let reofferAfterDismiss: TimeInterval = 10 * 60
+  /// Po ukončení nahrávání se tentýž hovor znovu nenabízí aspoň tuhle dobu.
+  public static let reofferAfterRecording: TimeInterval = 3 * 60
 
   enum Prompt: Equatable {
     case start(String)
@@ -140,6 +145,8 @@ public struct CallDetector: Sendable {
     var since: Date
     var lastSeen: Date
     var offered: Bool
+    /// Kdy se hovor, který už se nabízel, smí nabídnout znovu (i když pořád drží mikrofon).
+    var retryAt: Date?
   }
 
   struct Recording: Equatable {
@@ -167,7 +174,7 @@ public struct CallDetector: Sendable {
         if let service = call.service { track.call.service = service }
         tracks[key] = track
       } else {
-        tracks[key] = Track(call: call, since: now, lastSeen: now, offered: false)
+        tracks[key] = Track(call: call, since: now, lastSeen: now, offered: false, retryAt: nil)
       }
     }
 
@@ -199,6 +206,17 @@ public struct CallDetector: Sendable {
     // Hovory, které skončily.
     for (key, track) in tracks where !activeKeys.contains(key) && now.timeIntervalSince(track.lastSeen) >= Self.endAfter {
       tracks[key] = nil
+    }
+
+    // Hovor, který se nabízel dřív a pořád drží mikrofon, se po čase smí nabídnout znovu.
+    if recording == nil {
+      for key in activeKeys {
+        if let track = tracks[key], track.offered, let retry = track.retryAt, now >= retry {
+          tracks[key]?.offered = false
+          tracks[key]?.retryAt = nil
+          tracks[key]?.since = now
+        }
+      }
     }
 
     // Nabídka nahrání.
@@ -240,14 +258,23 @@ public struct CallDetector: Sendable {
     let running = call.flatMap { tracks[$0.app.bundleId]?.call }
       ?? call
       ?? tracks.values.filter { now.timeIntervalSince($0.lastSeen) < Self.withdrawAfter }.max { $0.since < $1.since }?.call
-    if let key = running?.app.bundleId { tracks[key]?.offered = true }
+    if let key = running?.app.bundleId {
+      tracks[key]?.offered = true
+      tracks[key]?.retryAt = nil
+    }
     recording = Recording(call: running, endAsked: false)
     return events
   }
 
   /// Nahrávání skončilo (jakkoli).
-  public mutating func recordingStopped() -> [Event] {
+  public mutating func recordingStopped(now: Date = Date()) -> [Event] {
     recording = nil
+    // Hovor, který ještě běží, se znovu nabídne, až uplyne `reofferAfterRecording`
+    // (nahrávání mohlo skončit omylem nebo uprostřed hovoru).
+    for key in tracks.keys {
+      tracks[key]?.offered = true
+      tracks[key]?.retryAt = now.addingTimeInterval(Self.reofferAfterRecording)
+    }
     if case .end = prompt {
       prompt = nil
       return [.withdraw]
@@ -256,8 +283,11 @@ public struct CallDetector: Sendable {
   }
 
   /// „Teď ne" (nebo nabídka vypršela): tenhle hovor už nenabízet.
-  public mutating func dismissOffer() {
-    if case .start = prompt { prompt = nil }
+  public mutating func dismissOffer(now: Date = Date()) {
+    if case .start(let key) = prompt {
+      prompt = nil
+      tracks[key]?.retryAt = now.addingTimeInterval(Self.reofferAfterDismiss)
+    }
   }
 
   /// „Nahrávat dál": na konec se znovu zeptá, až hovor zase začne a skončí.

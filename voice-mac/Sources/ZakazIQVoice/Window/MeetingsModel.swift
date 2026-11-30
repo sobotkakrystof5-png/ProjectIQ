@@ -207,19 +207,37 @@ final class MeetingsModel: ObservableObject {
   }
 
   func summarize() async {
-    guard let id = selectedId, let api = api() else { return }
+    guard let id = selectedId, let api = api(), !summarizing else { return }
     summarizing = true
+    error = nil
     defer { summarizing = false }
-    switch await api.summarizeMeeting(id: id) {
-    case .success(let detail):
-      selected = detail
-      error = nil
-      if let index = list.firstIndex(where: { $0.id == id }) {
-        Task { await refreshListOnly(keep: index) }
+    var result = await api.summarizeMeeting(id: id)
+    // Výpadek spojení nebo časový limit: server shrnutí mohl dodělat a uložit, jen odpověď
+    // nedorazila. Napřed se podívat, jestli už není hotové, pak jednou zkusit znovu.
+    if case .failure(let err) = result, Self.shouldRecheckSummary(err) {
+      if case .success(let detail) = await api.meeting(id: id), detail.summary != nil, detail.summary != selected?.summary {
+        result = .success(detail)
+      } else {
+        result = await api.summarizeMeeting(id: id)
       }
-    case .failure(let err):
-      error = Self.summaryError(err)
     }
+    switch result {
+    case .success(let detail):
+      // Mezitím se mohla vybrat jiná schůzka: shrnutí patří té, o kterou se žádalo.
+      if selectedId == id { selected = detail }
+      error = nil
+      Task { await refreshListOnly(keep: 0) }
+    case .failure(let err):
+      // Dřívější shrnutí zůstává vidět, jen přibude věta, co se nepovedlo.
+      if selectedId == id { error = Self.summaryError(err) }
+    }
+  }
+
+  /// Chyby spojení, po kterých má smysl zkontrolovat server a zkusit znovu. Selhání modelu
+  /// (`SUMMARY_*`) server už zkusil dvakrát, třetí a čtvrtý pokus by jen stál peníze.
+  static func shouldRecheckSummary(_ error: VoiceError) -> Bool {
+    if case .server(let code, _) = error, code.hasPrefix("SUMMARY_") { return false }
+    return error.isRetryable
   }
 
   private func refreshListOnly(keep _: Int) async {
