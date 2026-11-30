@@ -42,7 +42,7 @@ describe('createAccountWithBusiness', () => {
   it('rezervovaný slug (pevná cesta pod /w) dostane koncovku', async () => {
     const { accountId } = await createAccountWithBusiness({
       name: 'Nový',
-      industry: 'uklid',
+      industry: 'nehty',
       owner: owner('user_rez'),
     })
     const [biz] = await wsDb({ accountId })`SELECT slug FROM ws.businesses WHERE account_id = ${accountId}`
@@ -53,7 +53,7 @@ describe('createAccountWithBusiness', () => {
   it('založí účet, vlastníka, byznys a šablonu oboru v jedné transakci', async () => {
     const { accountId, created } = await createAccountWithBusiness({
       name: 'Kadeřnictví U Lenky',
-      industry: 'kadernictvi-kosmetika',
+      industry: 'kadernictvi',
       owner: owner('user_n1'),
     })
     expect(created).toBe(true)
@@ -61,7 +61,7 @@ describe('createAccountWithBusiness', () => {
 
     const ws = wsDb({ accountId })
     const [biz] = await ws`SELECT id, slug, industry FROM ws.businesses WHERE account_id = ${accountId}`
-    expect(biz).toMatchObject({ slug: 'kadernictvi-u-lenky', industry: 'kadernictvi-kosmetika' })
+    expect(biz).toMatchObject({ slug: 'kadernictvi-u-lenky', industry: 'kadernictvi' })
     const [member] = await ws`SELECT role, clerk_user_id FROM ws.members WHERE account_id = ${accountId}`
     expect(member).toEqual({ role: 'owner', clerk_user_id: 'user_n1' })
     const [counts] = await ws<{ services: number; stages: number; fields: number }>`
@@ -79,7 +79,7 @@ describe('createAccountWithBusiness', () => {
     const first = await ownedAccountId('user_n1')
     const { accountId: second } = await createAccountWithBusiness({
       name: 'Kadeřnictví U Lenky',
-      industry: 'zamecnictvi',
+      industry: 'masaze',
       owner: owner('user_n2'),
     })
     expect(second).not.toBe(first)
@@ -107,7 +107,7 @@ describe('createAccountWithBusiness', () => {
     const before = await ownedAccountId('user_n1')
     const again = await createAccountWithBusiness({
       name: 'Jiný název',
-      industry: 'uklid',
+      industry: 'nehty',
       owner: owner('user_n1'),
     })
     expect(again).toEqual({ accountId: before, created: false })
@@ -124,7 +124,7 @@ describe('createAccountWithBusiness', () => {
 
 describe('účet bez vlastníka (pozvání z adminu)', () => {
   it('vznikne bez člena a bez organizace Clerku; nikdo do něj nesmí, dokud pozvánku nepřijme', async () => {
-    const { accountId } = await createAccountWithBusiness({ name: 'Studna Pozvaná', industry: 'uklid', owner: null })
+    const { accountId } = await createAccountWithBusiness({ name: 'Studna Pozvaná', industry: 'nehty', owner: null })
     const [acc] = await db.query<{ clerk_org_id: string | null }>('SELECT clerk_org_id FROM ws.accounts WHERE id = $1', [accountId]).then((r) => r.rows)
     expect(acc.clerk_org_id).toBeNull()
     expect((await db.query('SELECT 1 FROM ws.members WHERE account_id = $1', [accountId])).rows).toHaveLength(0)

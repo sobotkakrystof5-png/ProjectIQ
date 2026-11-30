@@ -26,13 +26,15 @@ export type FieldType = 'text' | 'choice' | 'select' | 'number' | 'date' | 'slot
 export type StageType = 'new' | 'in_progress' | 'done' | 'paid' | 'cancelled'
 
 export type IndustryKey =
-  | 'kadernictvi-kosmetika'
-  | 'zamecnictvi'
-  | 'studnarstvi'
-  | 'azbest'
-  | 'autoservis'
-  | 'uklid'
-  | 'stavba'
+  | 'kadernictvi'
+  | 'barber'
+  | 'kosmetika'
+  | 'nehty'
+  | 'rasy-oboci'
+  | 'masaze'
+  | 'tetovani'
+  | 'fyzioterapie'
+  | 'chiropraxe'
   | 'vlastni'
 
 export type TemplateService = {

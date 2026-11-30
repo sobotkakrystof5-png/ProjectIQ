@@ -92,15 +92,17 @@ export const NAV = [
   { id: 'cenik', label: 'Ceník' },
 ] as const
 
+/** Obory péče o tělo (R-168). Řemesla od 2026-11-30 necílíme. */
 export const OBORY = [
   'Kadeřnictví',
+  'Barber',
   'Kosmetika',
-  'Zámečnictví',
-  'Studnařství',
-  'Likvidace azbestu',
-  'Autoservis',
-  'Úklid',
-  'Stavba a řemesla',
+  'Nehty',
+  'Řasy a obočí',
+  'Masáže',
+  'Tetování a piercing',
+  'Fyzioterapie',
+  'Chiropraxe',
 ] as const
 
 // --- Živá ukázka v hero ---------------------------------------------------
@@ -133,8 +135,8 @@ export const DEMO_REQUESTS: readonly DemoRequest[] = [
   { name: 'Marek Dušek', service: 'Pánský střih', when: 'čt 16:00', source: 'e-shop', day: 3, row: 3 },
   { name: 'Jana Horáková', service: 'Dámský střih', when: 'út 10:30', source: 'web', day: 1, row: 1 },
   { name: 'Eva Krausová', service: 'Melír', when: 'po 10:30', source: 'QR kód', day: 0, row: 1 },
-  { name: 'Petr Novák', service: 'Výměna zámku', when: 'st 9:00', source: 'web', day: 2, row: 0 },
-  { name: 'SVJ Lípa', service: 'Prohlídka střechy', when: 'pá 16:00', source: 'web', day: 4, row: 3 },
+  { name: 'Petr Novák', service: 'Úprava vousů', when: 'st 9:00', source: 'web', day: 2, row: 0 },
+  { name: 'Lucie Veselá', service: 'Foukaná', when: 'pá 16:00', source: 'web', day: 4, row: 3 },
 ]
 
 // --- Sekce -----------------------------------------------------------------

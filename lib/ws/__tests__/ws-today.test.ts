@@ -78,7 +78,7 @@ describe('getTodayData', () => {
   it('nový účet bez dat je prázdný (jeden úkol místo tří sloupců)', async () => {
     const { accountId } = await createAccountWithBusiness({
       name: 'Zámečnictví Prázdné',
-      industry: 'zamecnictvi',
+      industry: 'masaze',
       owner: { userId: 'user_p', name: null, email: null },
     })
     const ctx: WsContext = { userId: 'user_p', accountId, role: 'owner' }
@@ -121,7 +121,7 @@ describe('hlavní věc v datech Dnes', () => {
   it('bez poptávky je to nejbližší dnešní termín, který ještě neskončil', async () => {
     const { accountId } = await createAccountWithBusiness({
       name: 'Zámečnictví Termín',
-      industry: 'zamecnictvi',
+      industry: 'masaze',
       owner: { userId: 'user_t', name: null, email: null },
     })
     const ctx: WsContext = { userId: 'user_t', accountId, role: 'owner' }

@@ -1,7 +1,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { setWsDriverForTests, wsDb } from '../db'
-import { getIndustryTemplate, INDUSTRY_TEMPLATES, templateSeedQueries, WS_MODULES } from '../templates'
+import { getIndustryTemplate, INDUSTRY_TEMPLATES, isIndustryKey, templateSeedQueries, WS_MODULES } from '../templates'
 import { createWsTestDb, ids, pgliteDriver, u } from './helpers/ws-pglite'
 
 // Šablony oborů: každá se musí dát vložit do DB (sedí na CHECK omezení)
@@ -21,18 +21,35 @@ afterAll(async () => {
 })
 
 describe('šablony oborů', () => {
-  it('jsou všechny obory ze zadání S06 a klíče jsou unikátní', () => {
+  it('jsou obory péče o tělo (R-168) a klíče jsou unikátní', () => {
     expect(INDUSTRY_TEMPLATES.map((t) => t.key)).toEqual([
-      'kadernictvi-kosmetika',
-      'zamecnictvi',
-      'studnarstvi',
-      'azbest',
-      'autoservis',
-      'uklid',
-      'stavba',
+      'kadernictvi',
+      'barber',
+      'kosmetika',
+      'nehty',
+      'rasy-oboci',
+      'masaze',
+      'tetovani',
+      'fyzioterapie',
+      'chiropraxe',
       'vlastni',
     ])
     expect(getIndustryTemplate('neznamy').key).toBe('vlastni')
+  })
+
+  it('starý klíč kadeřnictví najde nový obor, řemesla spadnou na Jiný obor', () => {
+    expect(getIndustryTemplate('kadernictvi-kosmetika').key).toBe('kadernictvi')
+    expect(getIndustryTemplate('zamecnictvi').key).toBe('vlastni')
+    expect(isIndustryKey('zamecnictvi')).toBe(false)
+    expect(isIndustryKey('kadernictvi-kosmetika')).toBe(false)
+  })
+
+  it('obory péče mají kalendář, připomínky a délku u každé služby', () => {
+    for (const t of INDUSTRY_TEMPLATES.filter((x) => x.key !== 'vlastni')) {
+      expect(t.modules).toEqual(expect.arrayContaining(['calendar', 'reminders']))
+      expect(t.services.length).toBeGreaterThan(0)
+      expect(t.services.every((s) => s.durationMin >= 15 && s.durationMin <= 240)).toBe(true)
+    }
   })
 
   for (const t of INDUSTRY_TEMPLATES) {

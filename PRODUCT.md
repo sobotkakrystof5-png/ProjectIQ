@@ -4,7 +4,7 @@ This file gives design and writing tools a short, factual picture of ZakazIQ. De
 
 ## What it is
 
-ZakazIQ is a Czech-language workspace for small service businesses. It keeps customer requests, appointments, customer history and business money together in one daily tool that works on a phone and a computer.
+ZakazIQ is a Czech-language workspace for small body-care businesses that work on appointments: hairdressers, barbers, beauticians, nail, lash and brow studios, massage, tattoo and piercing studios, physiotherapists and chiropractors. They all work directly on the customer, in time blocks, with customers who come back. Tradespeople are not a target group (decision R-168, 2026-11-30). It keeps customer requests, appointments, customer history and business money together in one daily tool that works on a phone and a computer.
 
 The product is used by a business owner and their staff. A business can connect its own website, use a ZakazIQ booking page, or share a booking link or QR code.
 

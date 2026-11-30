@@ -1,6 +1,6 @@
 import type { TemplateField, TemplateStage } from './types'
 
-// Stavy pro obory, kde se chodí na termín (kadeřnictví, autoservis, úklid).
+// Stavy pro obory, kde se chodí na termín (všechny obory péče o tělo, R-168).
 export const VISIT_STAGES: TemplateStage[] = [
   { name: 'Nová', type: 'new' },
   { name: 'Objednáno', type: 'in_progress' },
@@ -8,14 +8,6 @@ export const VISIT_STAGES: TemplateStage[] = [
   { name: 'Zaplaceno', type: 'paid' },
   { name: 'Zrušeno', type: 'cancelled' },
 ]
-
-export const ADDRESS_FIELD: TemplateField = {
-  key: 'adresa',
-  label: 'Adresa',
-  type: 'address',
-  required: true,
-  showOnWeb: true,
-}
 
 export const PHOTOS_FIELD: TemplateField = {
   key: 'fotky',

@@ -103,12 +103,12 @@ beforeAll(async () => {
   const owner = (userId: string) => ({ userId, name: null, email: `${userId}@example.cz` })
   ;({ accountId: A } = await createAccountWithBusiness({
     name: 'Zámečnictví Novák',
-    industry: 'zamecnictvi',
+    industry: 'masaze',
     owner: owner('user_bill_a'),
   }))
   ;({ accountId: B } = await createAccountWithBusiness({
     name: 'Úklid Svoboda',
-    industry: 'uklid',
+    industry: 'nehty',
     owner: owner('user_bill_b'),
   }))
 }, 60_000)
@@ -300,7 +300,7 @@ describe('createCheckoutSession', () => {
     process.env.NEXT_PUBLIC_APP_URL = 'https://zakaziq.test/'
     ;({ accountId: C } = await createAccountWithBusiness({
       name: 'Autoservis Dvořák',
-      industry: 'autoservis',
+      industry: 'barber',
       owner: { userId: 'user_bill_c', name: null, email: 'user_bill_c@example.cz' },
     }))
   })
@@ -389,7 +389,7 @@ describe('zdroj účtu a délka zkušební doby (SP02, migrace 147)', () => {
     for (const c of cases) {
       const { accountId } = await createAccountWithBusiness({
         name: `Zdroj ${c.user}`,
-        industry: 'uklid',
+        industry: 'nehty',
         owner: { userId: c.user, name: null, email: `${c.user}@example.cz` },
         ...(c.origin ? { origin: c.origin } : {}),
       })
@@ -409,7 +409,7 @@ describe('zdroj účtu a délka zkušební doby (SP02, migrace 147)', () => {
     const user = 'user_origin_pilot_again'
     const { accountId } = await createAccountWithBusiness({
       name: 'Pilot podruhé',
-      industry: 'uklid',
+      industry: 'nehty',
       owner: { userId: user, name: null, email: `${user}@example.cz` },
       origin: 'pilot',
     })

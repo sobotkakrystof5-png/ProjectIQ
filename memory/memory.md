@@ -2112,10 +2112,16 @@ se Zkopírovat; schůzku jde začít kdykoli, i během dokončování předchoz�
 **Důsledek:** výchozí volba `pasteAndShow`; změna proti 2026-11-27 („jen ukázat"). Vše se dál ukládá do Historie na Macu
 (90 dní) a na server (admin `/dashboard/voice`, natrvalo), schůzky v záložce Schůzky.
 
+### R-168 · Workspace jen pro obory péče o tělo, řemeslníci pryč (2026-11-30)
+**Rozhodnutí:** cílovka Workspace jsou obory, které pracují přímo na těle zákazníka, na objednávku, v časových blocích a s opakovanými návštěvami: kadeřnictví, barber, kosmetika, nehty (manikúra, pedikúra), řasy a obočí, masáže, tetování a piercing, fyzioterapie a rehabilitace, chiropraxe. Řemeslníci (zámečnictví, studnařství, azbest, autoservis, úklid, stavba) už cílovka nejsou: zmizely jejich šablony, pás oborů na landing i ukázky.
+**Proč:** Kryštof 2026-11-30: „na řemeslníky od teď kašlem a zaměříme se pouze na toto".
+**Důsledek:** šablony v `lib/ws/templates/pece.ts` (všude kalendář, připomínky, stavy návštěvy, ceny prázdné). Starý klíč `kadernictvi-kosmetika` se čte jako `kadernictvi`, řemeslné klíče jako Jiný obor (sloupec `ws.businesses.industry` nemá CHECK, bez migrace). Kolonky o zdraví (masáže, fyzio, chiro) záměrně nejsou: zvláštní kategorie údajů (čl. 9 GDPR), chce samostatné rozhodnutí. Přebíjí seznam oborů v `docs/workspace/PLAN.md`. Týká se jen Workspace, ne VIZEONu a Growth OS (weby dál pro kohokoli).
+
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Cílovka péče o tělo (R-168) — co dál:** (1) landing mluví obecně o „poptávkách" a „zakázkách"; přepsat hero a sekce na rezervace pro salony (vlastní sezení, `humanize-text-cs`), (2) rozhodnout kolonky o zdraví a souhlas před ošetřením (masáže, fyzio, tetování, čl. 9 GDPR), (3) ukázková data `scripts/ws-seed.mjs` jsou kadeřnictví, další obory nemají, (4) Zakázky jsou pro salony skoro zbytečné, zvážit je u nových oborů úplně schovat · od 2026-11-30
 - [ ] **KP21 shrnutí po schůzce (R-162) — migrace 152, nasazení a průchod:** na produkci od 2026-11-30 (`35cdbdf`, migrace 152
   aplikovaná). Projít: schůzka ve Voice s kontaktem, který má zakázku v prostoru → Připravit shrnutí
   pro klienta (skutečný model, zkontrolovat citace a vyřazené body) → úprava → Poslat na vlastní e-mail člena → Zpět během
@@ -2665,6 +2671,11 @@ se Zkopírovat; schůzku jde začít kdykoli, i během dokončování předchoz�
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-11-30 (cílovka Workspace: péče o tělo, R-168)
+- **decision** **R-168**: Workspace jen pro kadeřnictví, barbery, kosmetiku, nehty, řasy a obočí, masáže, tetování a piercing, fyzioterapii a chiropraxi; řemeslníci pryč.
+- **feat** Šablony oborů: 9 nových v `lib/ws/templates/pece.ts`, řemeslné smazané, starý klíč `kadernictvi-kosmetika` → `kadernictvi` (`LEGACY_KEYS` v `index.ts`), ikony v průvodci `components/ws/onboarding/new-business-wizard.tsx`. Landing: pás oborů, ukázkové poptávky bez zámku a střechy, popis pro vyhledávače (`components/marketing/{content,seo}.ts`). Bez migrace.
+- **docs** `PRODUCT.md`, `CLAUDE.md`, `docs/AGENTS-REFERENCE.md`, `docs/landing/PROJECT-BRIEF.md`, skill `zakaziq-ux-texty-cs` (+ `.agents/`).
 
 ### 2026-11-30 (navrhovač nabídek — nové pokyny rozboru firmy)
 - **fix** Rozbory firem končily „nic nenalezeno": ze 7 na produkci 2× `gave_up`, ostatní s weby nenačtenými z cloudu
