@@ -89,3 +89,9 @@ GRANT SELECT (id, client_id, member_id, created_at, last_read_at) ON portal.cale
 GRANT EXECUTE ON FUNCTION portal.create_calendar_feed(uuid, text) TO portal_app;
 GRANT EXECUTE ON FUNCTION portal.revoke_calendar_feed(uuid) TO portal_app;
 GRANT EXECUTE ON FUNCTION portal.calendar_feed_lookup(text) TO portal_app;
+
+-- Obrázky projektu a snímky živé verze (KP23, migrace 154). Projekce portal.media
+-- nemá cestu v úložišti ani adresu snímaného webu; soubor vydá jen funkce
+-- portal.media_file po kontrole klienta a člena.
+GRANT SELECT ON portal.media TO portal_app;
+GRANT EXECUTE ON FUNCTION portal.media_file(uuid, uuid) TO portal_app;

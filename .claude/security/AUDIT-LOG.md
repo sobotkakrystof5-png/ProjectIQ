@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-11-30 — review: klientský prostor KP23, obrázky projektu a snímky živé verze (R-162, D-K24, D-K27)
+Spouštěč: před commitem (`web-security-review`)
+Rozsah: migrace 154 (`public.project_media`, `portal.media`, `put_media`, `sync_media`, `backfill_media`, `media_file`, `queue_media_deletion`), `lib/project-media/{url-guard,snapshot,model,image-size}.ts`, `lib/admin/project-media.ts`, `app/project-media-actions.ts`, routy `app/api/projects/[id]/media/**` a `app/api/klient/media/[id]`, napojení po schválení hlášení, komponenty `components/portal/{live-preview,gallery}.tsx` a `components/admin/media/`.
+Výsledek: 0 chyb. SSRF: test odmítá 17 tvarů adresy (soukromé a místní IPv4 i IPv6, zabalené IPv4, desítkový a šestnáctkový zápis, `localhost`, `.local`, porty, přihlašovací údaje), název s jednou soukromou adresou, požadavky stránky bez https; Chromium naostro (`SNAPSHOT_SMOKE=1`): snímek v obou šířkách, přesměrování na zakázanou adresu se zruší, odpověď 500 se neuloží. Všech 5 nových funkcí `SECURITY DEFINER` má pevný `search_path` a odebrané `PUBLIC`. Klient čte jen projekci bez cesty (test `42703` na `storage_path`, `42501` na `public.project_media`), cizí a skrytý obrázek je 404 i se znalostí id. Typ nahraného souboru podle obsahu (SVG, HTML, PDF, GIF neprojdou), 4 MB, `Origin` a přihlášení u nahrání.
+Opraveno: —
+Zůstává: viz DECISIONS #070 (a)–(e). Bez nové závislosti a bez změny CSP (`img-src 'self'`).
+
 ## 2026-11-30 — review: klientský prostor KP22, společný kalendář (R-162, D-K21)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: migrace 153 (`calendar_events.client_*`, `portal.events`, `portal.calendar_feeds`, funkce `put_event`, `sync_event`, `backfill_events`, `create_calendar_feed`, `revoke_calendar_feed`, `calendar_feed_lookup`), veřejný vstup `app/api/public/klient-kalendar/[token]`, stažení události `app/api/klient/kalendar/[typ]/[id]`, akce odběru `app/klient/konzultace/actions.ts`, admin akce `app/calendar-client-actions.ts`, `lib/client-calendar/{model,ics}.ts`, `lib/portal/{calendar,calendar-feed}.ts`.

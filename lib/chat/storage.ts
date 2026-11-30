@@ -105,6 +105,16 @@ export async function uploadFiles(files: PreparedFile[]): Promise<void> {
   }
 }
 
+/** Nahraje jeden soubor do bucketu pod danou cestou (obrázky projektu, KP23). Existující cesta se nepřepisuje. */
+export async function putObject(path: string, mime: string, bytes: Uint8Array): Promise<void> {
+  const res = await storageFetch(`/object/${CHAT_BUCKET}/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': mime, 'x-upsert': 'false' },
+    body: Buffer.from(bytes),
+  })
+  if (!res.ok) throw new Error(`Úložiště ${res.status}`)
+}
+
 export async function downloadFile(path: string): Promise<Uint8Array | null> {
   const res = await storageFetch(`/object/authenticated/${CHAT_BUCKET}/${path}`, { method: 'GET' })
   if (res.status === 404 || res.status === 400) return null

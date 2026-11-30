@@ -8,6 +8,8 @@ import { deadlineWhen, type Countdown, type Deadline, type FeedItem, type Status
 import { availability, formatHours, initials, pragueWeekTime, type ClientContact } from '@/lib/client-contact/schema'
 import { formatPhone, mailtoHref, telHref, whatsappHref } from '@/lib/contacts/href'
 import { cn, formatDate } from '@/lib/utils'
+import { LivePreview } from '@/components/portal/live-preview'
+import type { MediaItem } from '@/lib/project-media/model'
 
 /**
  * Nový Přehled klienta (KP18, R-162). Stavový řádek s rychlými akcemi, karta
@@ -407,6 +409,7 @@ export function OverviewBody({
   studio,
   deadlines,
   today,
+  live,
 }: {
   switchProjects: { id: string; name: string }[] | null
   focus: string | null
@@ -422,6 +425,8 @@ export function OverviewBody({
   studio: ClientContact | null
   deadlines: Deadline[]
   today: string
+  /** Snímky živé verze zakázek (KP23). */
+  live: { projectId: string; name: string; url: string | null; pc: MediaItem | null; tel: MediaItem | null }[]
 }) {
   // Název zakázky u řádků jen tam, kde běží víc zakázek naráz.
   const many = active.length > 1
@@ -444,6 +449,11 @@ export function OverviewBody({
               <WaitingCard items={waiting} />
             </div>
           )}
+          {live.map((l) => (
+            <div key={l.projectId} className="order-2 lg:order-none">
+              <LivePreview projectName={l.name} url={l.url} pc={l.pc} tel={l.tel} showName={live.length > 1} />
+            </div>
+          ))}
           {active.length > 0 && (
             <div className="order-3 lg:order-none">
               <ProgressCard projects={active} />

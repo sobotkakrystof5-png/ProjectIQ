@@ -39,6 +39,8 @@ import { loadProjectTime } from '@/lib/admin/work-time'
 import { effectiveRate, formatHours, formatRate, sumMinutes } from '@/lib/process/time'
 import { PortalAccessCard } from '@/components/admin/portal-access-card'
 import { WebKeyPanel } from '@/components/admin/web-key-panel'
+import { MediaPanel } from '@/components/admin/media/media-panel'
+import { loadAdminMedia } from '@/lib/admin/project-media'
 import { WebLeadsChart } from '@/components/client-web/web-leads-chart'
 import { loadProjectWebLeads } from '@/lib/client-web/keys'
 import { buildWebEnvBlock, buildWebSnippet, buildWebTestCommand } from '@/lib/client-web/setup'
@@ -289,13 +291,15 @@ async function OverviewTab({ project }: { project: Project }) {
   const publicUrl = getPublicUrl(project.public_token)
   // Klientský prostor (KP11): kdo v něm je a kdo čeká na pozvánku. Vlastní projekt nemá koho zvát.
   const personal = project.project_type === 'personal'
-  const [portalAccess, phases, services, webLeads] = await Promise.all([
+  const [portalAccess, phases, services, webLeads, media] = await Promise.all([
     personal ? null : loadProjectPortalAccess(project.id),
     // Etapy (KP12). `null` = migrace 121 ještě neběžela — karta se neukáže.
     loadProjectPhases(project.id),
     loadServices(),
     // Poptávky z webu klienta (KP17). `null` = migrace 126 ještě neběžela.
     personal ? null : loadProjectWebLeads(project.id),
+    // Obrázky projektu (KP23). `null` = migrace 154 ještě neběžela — karta se neukáže.
+    personal ? null : loadAdminMedia(project.id),
   ])
 
   return (
@@ -355,6 +359,13 @@ async function OverviewTab({ project }: { project: Project }) {
           access={portalAccess}
           defaults={{ company: project.company?.trim() || project.client_name, email: project.client_email ?? '' }}
         />
+      )}
+
+      {media && (
+        <Card id="obrazky">
+          <CardHead title="Obrázky" hint="Živá verze webu a galerie návrhů. Klient je vidí ve svém prostoru." />
+          <MediaPanel projectId={project.id} state={media} />
+        </Card>
       )}
 
       {webLeads && <WebLeadsBlock projectId={project.id} data={webLeads} />}

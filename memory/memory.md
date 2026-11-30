@@ -2109,6 +2109,13 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
 
 ## 3. Otevřené problémy
 
+- [ ] **KP23 obrázky projektu (R-162) — migrace 154, nasazení a průchod:** v kódu na větvi `klient/treti-vlna`, **nenasazené,
+  migrace 154 neaplikovaná nikde mimo PGlite** (jde po 153). Před nasazením: migrace 154 na produkci (Kryštof), po ní
+  `node scripts/portal-create-role.js` a `node scripts/admin-create-role.js`; bucket `chat-prilohy` a `SUPABASE_SERVICE_ROLE_KEY` už jsou.
+  Projít: zakázka s odkazem na živou verzi (https) → Obrázky › Vyfotit živou verzi (do ~20 s; na Vercelu Chromium naostro dosud
+  neběžel, jen lokálně) → klient ho vidí na Přehledu s přepínačem Počítač / Telefon; adresa na `localhost` se odmítne; galerie:
+  nahrát návrh, Před + Hotové (posuvník), skrýt před klientem, pořadí, smazat; schválit hlášení z Claude Code → snímek se obnoví
+  sám (vypínač u zakázky); klient cizí obrázek nestáhne; 390 a 1280 px. Karta Obrázky v adminu okem neověřená (potřebuje přihlášení) · od 2026-11-30
 - [ ] **KP22 společný kalendář (R-162) — migrace 153, nasazení a průchod:** v kódu na větvi `klient/treti-vlna`, **nenasazené,
   migrace 153 neaplikovaná nikde mimo PGlite**. Před nasazením: migrace 153 na produkci (Kryštof), po ní `node scripts/portal-create-role.js`
   (práva `portal_app`) a `node scripts/admin-create-role.js` (nové tabulky pro `admin_app`). Projít: Kalendář › událost v adminu s „Ukázat
@@ -2665,6 +2672,24 @@ udělalo, ne „Kryštof právě pracuje". D-K25 (2026-11-28): dohoda = položka
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-11-30 (klientský prostor KP23 — obrázky projektu a snímky živé verze, R-162, D-K24, D-K27)
+- **feat** Admin: u zakázky karta **Obrázky** — „Vyfotit živou verzi" (Chromium, počítač 1440 × 900 a telefon 390 × 844, WebP, nejvýš
+  1× za minutu na zakázku), vypínač „obnovit sám po schváleném hlášení" (D-K27, výchozí zapnuto), galerie (nahrání PNG/JPEG/WebP do 4 MB,
+  popisek, druh Návrh / Hotové / Před, pořadí tlačítky, skrýt před klientem, smazat). Soubory: `lib/admin/project-media.ts`,
+  `app/project-media-actions.ts`, `app/api/projects/[id]/media/**`, `components/admin/media/media-panel.tsx`, `lib/project-media/`.
+- **feat** Klient: velký náhled živé verze na Přehledu a v detailu zakázky (Počítač / Telefon, datum snímku, Otevřít web), galerie
+  s lupou a posuvník Před / Po, když existuje „Před" i „Hotové". Obrázky vydává `GET /api/klient/media/<id>` po kontrole členství.
+  Soubory: `components/portal/{live-preview,gallery}.tsx`, `lib/portal/media.ts`, `app/api/klient/media/[id]/`.
+- **feat** Schválené hlášení z Claude Code obnoví snímek sám (`after()` v `approveActivity` a `approveAllDrafts`), chyba snímku
+  schválení nerozbije. Sdílený semafor Chromia s PDF (`runInChromiumSlot`).
+- **db** Migrace 154 `obrazky_projektu`: `public.project_media`, `projects.snapshot_auto|snapshot_requested_at`, projekce `portal.media`
+  (bez cesty a adresy webu), `portal.media_file`, fronta mazání souborů (`storage_deletions`) (aplikována: ne, nikde mimo PGlite).
+  Práva v `scripts/portal-grants.sql`. Bez nové env.
+- **chore** Ověřeno: `npx tsc --noEmit`, nový `lib/__tests__/kp23-obrazky.test.ts` (65 + 3 s Chromiem: `SNAPSHOT_SMOKE=1` snímek obou
+  šířek, přesměrování na zakázanou adresu zrušeno, odpověď 500 se neuloží; migrace 154 třikrát, SSRF 17 tvarů adres, oddělení klientů,
+  routy), související testy prostoru a bezpečnosti (325), vzhled na dočasné stránce na 390 a 1280 px (bez přetečení, plochy ≥ 44 px,
+  konzole čistá). Za přihlášením, na Vercelu a s opravdovým webem naostro neověřeno. Bezpečnostní review (AUDIT-LOG, DECISIONS #070).
 
 ### 2026-11-30 (klientský prostor KP22 — společný kalendář, R-162, D-K21)
 - **feat** Klient v Kalendáři (`/klient/konzultace`) má měsíc, týden a seznam (na telefonu výchozí seznam) s konzultacemi, termíny

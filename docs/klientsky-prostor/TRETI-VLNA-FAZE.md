@@ -264,7 +264,7 @@ výřezem; dokumenty respektují „skrýt před klientem".
 | F2 | **KP20** | Záznam práce: stopky, ruční zápis, hlášení s položkou, výkaz a hodinová sazba, Práce › Proces, karta na Dnes | M | 151 | **na produkci 2026-11-28** (`0dcc713`, migrace 151); za přihlášením neověřeno |
 | F3 | **KP21** | Shrnutí po schůzce: návrh od AI, úprava, e-mail a zpráva v chatu, dohody do Procesu | M | 152 | **na produkci od 2026-11-30** (`35cdbdf`, migrace 152 aplikovaná); za přihlášením a s opravdovým modelem neověřeno |
 | F4 | **KP22** | Kalendář: zakázka a „Vidí klient“ v adminu, mřížka v prostoru, rezervace kliknutím, `.ics`, odběr | L | 153 | **v kódu 2026-11-30** (větev `klient/treti-vlna`), nenasazeno; za přihlášením neověřeno |
-| F5 | **KP23** | Úložiště souborů, snímky živé verze se SSRF ochranou, obnova po hlášení, galerie, Před / Po | L | 1 | nezačato |
+| F5 | **KP23** | Úložiště souborů, snímky živé verze se SSRF ochranou, obnova po hlášení, galerie, Před / Po | L | 154 | **v kódu 2026-11-30** (větev `klient/treti-vlna`), nenasazeno; za přihlášením neověřeno |
 | F5 | **KP24** | Dokumenty projektu, podklady od klienta, komentáře do obrázku | M | 1 | nezačato |
 | F6 | **KP25** | Web je venku, rychlost a dostupnost, upozornění v telefonu | M | 1 | nezačato |
 
@@ -274,6 +274,13 @@ upravit pořadí dalších fází.
 **Jak je KP21 v kódu (2026-11-30):** migrace 152, shrnutí je koncept, který Kryštof upraví a pošle (e-mail, zpráva v chatu,
 zaškrtnuté položky Procesu); návrh od AI jen s ověřenými citacemi. Odchylka: „co uděláte vy" je jen v textu, ne jako
 samostatný úkol klienta (Proces takový druh položky nemá). Karta u schůzky ve Voice, v záložce Proces a na Dnes.
+
+**Jak je KP23 v kódu (2026-11-30):** migrace 154, `public.project_media` + projekce `portal.media` bez cesty a adresy webu, soubory
+v bucketu `chat-prilohy` pod `projekty/<zakázka>/…`, klient je dostane jen přes `/api/klient/media/<id>`. Snímek: Chromium za sdíleným
+semaforem PDF, ochrana SSRF v `lib/project-media/url-guard.ts` (DECISIONS #070), 1× za minutu na zakázku. Odchylky: (1) pořadí
+v galerii tlačítky Výš / Níž, ne přetažením; (2) „jedno úložiště" je stávající bucket chat-prilohy, ne nový; (3) Před / Po se páruje
+podle pořadí (první „Před" s prvním „Hotové"); (4) fotka v kartě Kryštofa (KP18) dál jen iniciály, patří až ke KP24; (5) snímek je
+jen viditelná část stránky (1440 × 900 a 390 × 844), ne celá stránka.
 
 **Jak je KP22 v kódu (2026-11-30):** migrace 153, `portal.events` jen z událostí s „Vidí klient" a zakázkou v prostoru (text pro klienta
 zvlášť od interního), odběr přes tajný odkaz `zkal_…` (otisk, jeden na člena), `.ics` jedné události pro přihlášeného člena. Odchylky:

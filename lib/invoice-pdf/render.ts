@@ -199,6 +199,14 @@ export function renderPdf(html: string): Promise<Buffer> {
 const PDF_CONCURRENCY = 2
 const pdfSlots = createSemaphore(PDF_CONCURRENCY, 25_000)
 
+/**
+ * Stejný strop souběžných Chromií i pro snímky živé verze (KP23): PDF a snímky
+ * na jedné instanci dohromady nesmí překročit {@link PDF_CONCURRENCY}.
+ */
+export function runInChromiumSlot<T>(task: () => Promise<T>): Promise<T> {
+  return pdfSlots.run(task)
+}
+
 async function renderPdfNow(html: string): Promise<Buffer> {
   const puppeteer = (await import('puppeteer-core')).default
   const chromium = process.env.VERCEL ? (await import('@sparticuz/chromium')).default : null

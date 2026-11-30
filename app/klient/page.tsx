@@ -5,6 +5,8 @@ import { requireClient } from '@/lib/portal/context'
 import { listClientThreads } from '@/lib/portal/chat'
 import { loadClientOverview } from '@/lib/portal/overview'
 import { loadStudio } from '@/lib/portal/studio'
+import { loadClientMedia } from '@/lib/portal/media'
+import { latestSnapshots } from '@/lib/project-media/model'
 import { buildDeadlines, handoverCountdown, isDoneStatus, newsFeed, statusLine } from '@/lib/portal/dashboard'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { ClientPageHeader, ClientShell } from '@/components/portal/client-shell'
@@ -22,9 +24,10 @@ export const metadata: Metadata = { title: 'Přehled' }
 export default async function KlientPage({ searchParams }: { searchParams: Promise<{ zakazka?: string }> }) {
   const ctx = await requireClient()
   const threads = await listClientThreads(ctx.clientId).catch(() => [])
-  const [overview, studio] = await Promise.all([
+  const [overview, studio, media] = await Promise.all([
     loadClientOverview(ctx.clientId, ctx.memberId, threads),
     loadStudio(ctx.clientId),
+    loadClientMedia(ctx.clientId),
   ])
   const today = getPragueTodayISO()
 
@@ -35,6 +38,12 @@ export default async function KlientPage({ searchParams }: { searchParams: Promi
   const active = projects.filter((p) => !isDoneStatus(p.project.status))
   const finished = projects.filter((p) => isDoneStatus(p.project.status))
   const waiting = focus ? overview.waiting.filter((w) => w.projectId === focus) : overview.waiting
+
+  // Živá verze (KP23): jen zakázky, které mají aspoň jeden snímek.
+  const live = active.flatMap((p) => {
+    const shots = latestSnapshots(media.filter((m) => m.projectId === p.project.id))
+    return shots.pc || shots.tel ? [{ projectId: p.project.id, name: p.project.name, url: p.project.projectUrl, ...shots }] : []
+  })
 
   const deadlines = buildDeadlines(projects, today)
   const status = statusLine(projects, deadlines, waiting, today)
@@ -75,6 +84,7 @@ export default async function KlientPage({ searchParams }: { searchParams: Promi
               studio={studio}
               deadlines={deadlines}
               today={today}
+              live={live}
             />
           )}
           {/* Na telefonu levý sloupec chybí — odkaz na údaje je tady. */}

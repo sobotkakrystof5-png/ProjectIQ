@@ -7,6 +7,9 @@ const sendDigestMock = vi.fn()
 vi.mock('@/lib/db', () => ({ sql: (...args: unknown[]) => sqlMock(...args) }))
 vi.mock('@/lib/auth', () => ({ getAdminSession: async () => ({ email: 'admin@example.cz' }), adminActorEmail: async () => 'admin@example.cz', requireAuth: () => requireAuthMock() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+// Snímek živé verze po schválení hlášení (KP23) se tu nezkouší — `after()` běží jen v požadavku.
+vi.mock('next/server', () => ({ after: vi.fn() }))
+vi.mock('@/lib/admin/project-media', () => ({ autoSnapshotAfterReport: vi.fn(async () => 'skipped') }))
 vi.mock('@/lib/email', () => ({ sendActivityDigestEmail: (...a: unknown[]) => sendDigestMock(...a) }))
 vi.mock('@/lib/utils', () => ({ getPublicUrl: (t: string) => `https://app.example.cz/p/${t}` }))
 

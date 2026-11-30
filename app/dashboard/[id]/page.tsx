@@ -6,6 +6,9 @@ interface PageProps {
   searchParams: Promise<{ zalozka?: string }>
 }
 
+// Snímek živé verze (KP23) se dělá ze server action na téhle stránce: Chromium + dvě načtení webu.
+export const maxDuration = 60
+
 // Detail zakázky VIZEON (KP02): záložky Přehled · Aktivita · Požadavky · Zprávy · Fakturace.
 export default async function ProjectDetailPage(props: PageProps) {
   await requireAdminPage()

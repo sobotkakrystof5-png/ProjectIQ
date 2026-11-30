@@ -1,11 +1,13 @@
 'use server'
 
+import { after } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { sql } from '@/lib/db'
 import { getAdminSession, requireAuth } from '@/lib/auth'
 import { projectPath } from '@/lib/lead-origins'
 import { sendActivityDigestEmail } from '@/lib/email'
+import { autoSnapshotAfterReport } from '@/lib/admin/project-media'
 import { getPublicUrl } from '@/lib/utils'
 import {
   ACTIVITY_KIND_LABELS,
@@ -167,6 +169,8 @@ export async function approveActivity(activityId: string): Promise<Result> {
   if (project) {
     revalidateProject(project)
     await sendDigestIfDue(project)
+    // D-K27: schválené hlášení obnoví snímek živé verze (vypnutelné u zakázky).
+    after(() => autoSnapshotAfterReport(project.id))
   }
   return { success: true }
 }
@@ -191,7 +195,10 @@ export async function approveAllDrafts(projectId: string): Promise<Result<{ appr
     WHERE project_id = ${project.id} AND status = 'draft'
   `
   revalidateProject(project)
-  if (published.length) await sendDigestIfDue(project)
+  if (published.length) {
+    await sendDigestIfDue(project)
+    after(() => autoSnapshotAfterReport(project.id))
+  }
   return { success: true, approved: published.length, skipped: (left[0] as { count: number }).count }
 }
 

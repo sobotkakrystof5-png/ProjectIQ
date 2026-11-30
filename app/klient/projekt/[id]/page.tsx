@@ -8,6 +8,10 @@ import { loadClientProject } from '@/lib/portal/projects'
 import { loadClientSurvey } from '@/lib/portal/survey'
 import { SurveyCard } from '@/components/portal/survey-card'
 import { loadProjectWebLeads } from '@/lib/portal/web-leads'
+import { loadClientMedia } from '@/lib/portal/media'
+import { latestSnapshots } from '@/lib/project-media/model'
+import { LivePreview } from '@/components/portal/live-preview'
+import { Gallery } from '@/components/portal/gallery'
 import { WebLeadsChart } from '@/components/client-web/web-leads-chart'
 import { PhaseTimeline } from '@/components/portal/phase-timeline'
 import { loadClientPhases } from '@/lib/portal/phases'
@@ -30,13 +34,15 @@ export default async function KlientProjektPage({ params }: { params: Promise<{ 
   const data = await loadClientProject(ctx.clientId, id)
   if (!data) notFound()
   const { project, activity } = data
-  const [survey, phases, { money, invoices }, consultations, webLeads] = await Promise.all([
+  const [survey, phases, { money, invoices }, consultations, webLeads, media] = await Promise.all([
     loadClientSurvey(ctx.clientId, ctx.memberId, id),
     loadClientPhases(ctx.clientId, id),
     loadClientMoney(ctx.clientId, id),
     loadClientConsultations(ctx.clientId, id),
     loadProjectWebLeads(ctx.clientId, ctx.memberId, id),
+    loadClientMedia(ctx.clientId, id),
   ])
+  const snapshots = latestSnapshots(media)
 
   return (
     <ClientShell ctx={ctx} section="prehled" activeProjectId={null}>
@@ -82,6 +88,12 @@ export default async function KlientProjektPage({ params }: { params: Promise<{ 
         )}
       </section>
 
+      {(snapshots.pc || snapshots.tel) && (
+        <div className="mt-5">
+          <LivePreview projectName={project.name} url={project.projectUrl} pc={snapshots.pc} tel={snapshots.tel} />
+        </div>
+      )}
+
       {phases.length > 0 && <PhaseTimeline projectId={project.id} phases={phases} />}
 
       <ProjectMoney money={money} invoices={invoices} />
@@ -101,6 +113,8 @@ export default async function KlientProjektPage({ params }: { params: Promise<{ 
           <WebLeadsChart stats={webLeads} />
         </section>
       )}
+
+      <Gallery items={media} />
 
       {survey && <SurveyCard survey={survey} />}
 

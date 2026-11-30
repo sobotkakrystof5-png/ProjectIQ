@@ -20,6 +20,9 @@ vi.mock('@/lib/db', () => ({
 }))
 vi.mock('@/lib/auth', () => ({ requireAuth: async () => undefined, getAdminSession: async () => ({ email: 'admin@example.cz' }) }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+// Snímek živé verze po schválení hlášení (KP23) se tu nezkouší — `after()` běží jen v požadavku.
+vi.mock('next/server', () => ({ after: vi.fn() }))
+vi.mock('@/lib/admin/project-media', () => ({ autoSnapshotAfterReport: vi.fn(async () => 'skipped') }))
 vi.mock('@/lib/notifications', () => ({ createNotification: (...args: unknown[]) => notify(...(args as [])) }))
 vi.mock('@/lib/email', () => ({ sendActivityDigestEmail: async () => true }))
 
