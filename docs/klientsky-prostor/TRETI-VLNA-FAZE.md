@@ -264,7 +264,7 @@ výřezem; dokumenty respektují „skrýt před klientem".
 | F3 | **KP21** | Shrnutí po schůzce: návrh od AI, úprava, e-mail a zpráva v chatu, dohody do Procesu | M | 152 | **na produkci od 2026-11-30** (`35cdbdf`, migrace 152 aplikovaná); za přihlášením a s opravdovým modelem neověřeno |
 | F4 | **KP22** | Kalendář: zakázka a „Vidí klient“ v adminu, mřížka v prostoru, rezervace kliknutím, `.ics`, odběr | L | 153 | **na produkci 2026-11-30**, migrace 153 aplikovaná; za přihlášením neověřeno |
 | F5 | **KP23** | Úložiště souborů, snímky živé verze se SSRF ochranou, obnova po hlášení, galerie, Před / Po | L | 154 | **na produkci 2026-11-30**, migrace 154 aplikovaná; za přihlášením neověřeno |
-| F5 | **KP24** | Dokumenty projektu, podklady od klienta, komentáře do obrázku | M | 155 | v kódu 2026-11-30 (větev `klient/treti-vlna`), **migrace 155 na produkci 2026-11-30**, kód zatím ne; za přihlášením neověřeno |
+| F5 | **KP24** | Dokumenty projektu, podklady od klienta, komentáře do obrázku | M | 155 | **na produkci 2026-11-30** (`6f08db8`, migrace 155 aplikovaná); za přihlášením neověřeno |
 | F6 | **KP25** | Web je venku, rychlost a dostupnost, upozornění v telefonu | M | 1 | nezačato |
 
 Po F1 a po F2 je dobré pustit prostor jednomu klientovi (pilot, `PILOT.md`) a podle jeho zkušenosti

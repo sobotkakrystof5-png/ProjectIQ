@@ -2175,8 +2175,7 @@ Upřesňuje R-151 (shrnutí už ne jen na kliknutí) a R-167. Bez migrace. DECIS
 
 ## 3. Otevřené problémy
 
-- [ ] **KP24 dokumenty a podklady (R-162) — nasazení a průchod:** ~~migrace 155 a práva~~ (produkce 2026-11-30). Zbývá push
-  `klient/treti-vlna` na `main` (souhlas Kryštofa) a projít: admin nahraje smlouvu (PDF i Word) → klient ji vidí a stáhne, Skrýt před
+- [ ] **KP24 dokumenty a podklady (R-162) — průchod:** ~~migrace 155 a práva~~, ~~nasazení~~ (produkce 2026-11-30, `6f08db8`). Projít: admin nahraje smlouvu (PDF i Word) → klient ji vidí a stáhne, Skrýt před
   klientem → zmizí; klient z telefonu vyfotí podklad a nahraje Word → zvonek; vystavit předávací dokument → klient ho stáhne; klient
   klikne do návrhu i do snímku živé verze a napíše komentář → položka v Procesu s výřezem, špendlík v kartě Obrázky, po novém snímku
   ten okomentovaný zůstane ve „Starších snímcích"; Profil › Nahrát fotku → klient ji vidí v kartě; 390 a 1280 px. Lupa s komentářem
@@ -2768,13 +2767,19 @@ Upřesňuje R-151 (shrnutí už ne jen na kliknutí) a R-167. Bez migrace. DECIS
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 
+### 2026-11-30 (KP24 na produkci)
+- **chore** Sloučeno s `main` (R-169; DECISIONS R-169 přečíslované #071 → **#072**, #071 zůstává KP24), 2617 testů prošlo,
+  `npm run build` prošel, push `4183d4a..6f08db8`. Veřejně po nasazení: `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200,
+  `/klient`, `/dashboard`, `/dashboard/profil` 307, `/api/klient/foto`, `/api/profil/foto`, `/api/klient/dokumenty/<id>` bez přihlášení
+  401, `POST /api/klient/podklady` s cizím `Origin` 401. Běhové logy Vercelu neviděné (MCP ani CLI nevrátily). Za přihlášením nikdo neviděl.
+
 ### 2026-11-30 (migrace 155 na produkci)
 - **db** Migrace 155 aplikovaná na produkční Neon na souhlas Kryštofa (`apply-migration.js` s připojením vlastníka, 65 příkazů,
   evidence v `public.schema_migrations`, otisk sedí na soubor), pak `scripts/portal-grants.sql` (50 příkazů) a `scripts/admin-grants.sql`
   (18) přímo, bez výměny hesel rolí. Ověřeno čtením: tabulky a sloupce fotky, RLS na `portal.documents` a `portal.work_item_pins`,
   `portal_app` čte `portal.documents` a spouští `add_upload`, `request_pin_work_item`, `studio_photo`, `public.project_documents`
   nečte, bez BYPASSRLS; `admin_app` zapisuje dokumenty a fotku, spouští `media_has_pins`; triggery fotky i studia jsou. Kód KP24
-  na produkci zatím není (větev `klient/treti-vlna`, push na `main` čeká na souhlas).
+  šel na produkci týž den (viz výš).
 
 ### 2026-11-30 (KP24 přesně podle plánu — bez odchylek)
 - **feat** Na pokyn Kryštofa („dodržet přesně ten plán") zmizely tři odchylky: (1) komentovat jde každý obrázek včetně snímku
