@@ -2141,16 +2141,13 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
 
 ## 3. Otevřené problémy
 
-- [ ] **KP23 obrázky projektu (R-162) — migrace 154, nasazení a průchod:** v kódu na větvi `klient/treti-vlna`, **nenasazené,
-  migrace 154 neaplikovaná nikde mimo PGlite** (jde po 153). Před nasazením: migrace 154 na produkci (Kryštof), po ní
-  `node scripts/portal-create-role.js` a `node scripts/admin-create-role.js`; bucket `chat-prilohy` a `SUPABASE_SERVICE_ROLE_KEY` už jsou.
-  Projít: zakázka s odkazem na živou verzi (https) → Obrázky › Vyfotit živou verzi (do ~20 s; na Vercelu Chromium naostro dosud
+- [ ] **KP23 obrázky projektu (R-162) — průchod:** na produkci od 2026-11-30, migrace 154 (a 153) aplikované a práva `portal_app`
+  i `admin_app` doplněná (bucket `chat-prilohy` a `SUPABASE_SERVICE_ROLE_KEY` už jsou). Projít: zakázka s odkazem na živou verzi (https) → Obrázky › Vyfotit živou verzi (do ~20 s; na Vercelu Chromium naostro dosud
   neběžel, jen lokálně) → klient ho vidí na Přehledu s přepínačem Počítač / Telefon; adresa na `localhost` se odmítne; galerie:
   nahrát návrh, Před + Hotové (posuvník), skrýt před klientem, pořadí, smazat; schválit hlášení z Claude Code → snímek se obnoví
   sám (vypínač u zakázky); klient cizí obrázek nestáhne; 390 a 1280 px. Karta Obrázky v adminu okem neověřená (potřebuje přihlášení) · od 2026-11-30
-- [ ] **KP22 společný kalendář (R-162) — migrace 153, nasazení a průchod:** v kódu na větvi `klient/treti-vlna`, **nenasazené,
-  migrace 153 neaplikovaná nikde mimo PGlite**. Před nasazením: migrace 153 na produkci (Kryštof), po ní `node scripts/portal-create-role.js`
-  (práva `portal_app`) a `node scripts/admin-create-role.js` (nové tabulky pro `admin_app`). Projít: Kalendář › událost v adminu s „Ukázat
+- [ ] **KP22 společný kalendář (R-162) — průchod:** na produkci od 2026-11-30 (migrace 153 aplikovaná, práva `portal_app` a `admin_app`
+  doplněná). Projít: Kalendář › událost v adminu s „Ukázat
   klientovi" → v `/klient/konzultace` se objeví jen název a poznámka pro klienta, ne interní popis; klik do volného času otevře rezervaci
   s předvybraným časem; Přesunout a Zrušit z mřížky; „Přidat do kalendáře" stáhne `.ics`; Zapnout odběr → odkaz do Google a Apple
   kalendáře (změna události se tam do několika hodin přepíše), Vypnout → starý odkaz vrací 404; 390 a 1280 px. Okno události
@@ -2709,6 +2706,13 @@ nahrával… ve stylu ZakazIQ, je to zároveň i reklama pro mě". Text zprávy 
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-11-30 (nasazení KP22 a KP23 na produkci)
+- **db** Migrace 153 a 154 aplikované na produkční Neon (`Projectiq`, běhoun `apply-migration.js` s připojením vlastníka, evidence
+  v `public.schema_migrations`); práva `scripts/portal-grants.sql` a `scripts/admin-grants.sql` pustěná přímo bez změny hesel rolí
+  (skripty `*-create-role.js` by u existující role bez `DATABASE_URL_PORTAL` chtěly `--rotate`, tedy nové heslo). Ověřeno čtením: sloupce,
+  `portal_app` čte `portal.events` a `portal.media` a spouští `media_file`, nečte `public.project_media` ani `token_hash`, bez BYPASSRLS.
+- **chore** `klient/treti-vlna` sloučená s `main` (R-166–R-168, Schůzky), 2594 testů prošlo, push na `main`.
 
 ### 2026-11-30 (klientský prostor KP23 — obrázky projektu a snímky živé verze, R-162, D-K24, D-K27)
 - **feat** Admin: u zakázky karta **Obrázky** — „Vyfotit živou verzi" (Chromium, počítač 1440 × 900 a telefon 390 × 844, WebP, nejvýš

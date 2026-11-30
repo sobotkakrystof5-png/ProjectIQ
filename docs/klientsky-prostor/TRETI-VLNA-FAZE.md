@@ -263,8 +263,8 @@ výřezem; dokumenty respektují „skrýt před klientem".
 | F2 | **KP19** | Proces: položky, stavy, časová osa, potvrzení, Sedí / Ještě upravit, Dohody a PDF | L | 150 | **na produkci 2026-11-28** (migrace 150); za přihlášením neověřeno |
 | F2 | **KP20** | Záznam práce: stopky, ruční zápis, hlášení s položkou, výkaz a hodinová sazba, Práce › Proces, karta na Dnes | M | 151 | **na produkci 2026-11-28** (`0dcc713`, migrace 151); za přihlášením neověřeno |
 | F3 | **KP21** | Shrnutí po schůzce: návrh od AI, úprava, e-mail a zpráva v chatu, dohody do Procesu | M | 152 | **na produkci od 2026-11-30** (`35cdbdf`, migrace 152 aplikovaná); za přihlášením a s opravdovým modelem neověřeno |
-| F4 | **KP22** | Kalendář: zakázka a „Vidí klient“ v adminu, mřížka v prostoru, rezervace kliknutím, `.ics`, odběr | L | 153 | **v kódu 2026-11-30** (větev `klient/treti-vlna`), nenasazeno; za přihlášením neověřeno |
-| F5 | **KP23** | Úložiště souborů, snímky živé verze se SSRF ochranou, obnova po hlášení, galerie, Před / Po | L | 154 | **v kódu 2026-11-30** (větev `klient/treti-vlna`), nenasazeno; za přihlášením neověřeno |
+| F4 | **KP22** | Kalendář: zakázka a „Vidí klient“ v adminu, mřížka v prostoru, rezervace kliknutím, `.ics`, odběr | L | 153 | **na produkci 2026-11-30**, migrace 153 aplikovaná; za přihlášením neověřeno |
+| F5 | **KP23** | Úložiště souborů, snímky živé verze se SSRF ochranou, obnova po hlášení, galerie, Před / Po | L | 154 | **na produkci 2026-11-30**, migrace 154 aplikovaná; za přihlášením neověřeno |
 | F5 | **KP24** | Dokumenty projektu, podklady od klienta, komentáře do obrázku | M | 1 | nezačato |
 | F6 | **KP25** | Web je venku, rychlost a dostupnost, upozornění v telefonu | M | 1 | nezačato |
 
