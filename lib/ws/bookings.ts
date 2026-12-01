@@ -465,11 +465,17 @@ export async function reopenRequest(ctx: WsContext, business: Biz, requestId: st
 
 // --- Zákazník pro ruční rezervaci ------------------------------------------
 
-/** Telefon do E.164 (+420…). Devět číslic = české číslo. Neplatný = null. */
+/**
+ * Telefon do E.164 (+420…). Devět číslic = české číslo, deset s nulou na
+ * začátku („0777 123 456") taky — stejné pravidlo jako admin
+ * (`lib/contacts/normalize.ts`, Z4 H2); Workspace má vlastní kopii, ne import.
+ * Neplatný = null.
+ */
 export function normalizePhone(raw: string | null | undefined): string | null {
   if (!raw) return null
   let s = raw.replace(/[\s().-]/g, '')
   if (s.startsWith('00')) s = `+${s.slice(2)}`
+  if (/^0\d{9}$/.test(s)) s = s.slice(1)
   if (/^\d{9}$/.test(s)) s = `+420${s}`
   return /^\+[1-9]\d{6,14}$/.test(s) ? s : null
 }

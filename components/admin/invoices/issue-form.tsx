@@ -29,6 +29,7 @@ import {
 } from '@/lib/admin/invoice-kinds'
 import { cn } from '@/lib/utils'
 import { BillingBar } from './billing-bar'
+import { formatMoney } from '@/lib/money-currency'
 
 /**
  * Vystavení faktury (AD12). Cíl je hotovo do půl minuty: datum, splatnost
@@ -99,10 +100,6 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 /** „30 000 Kč", „249,50 Kč" — haléře jen tehdy, když nejsou nulové. */
-function money(amount: number, currency: string): string {
-  const whole = Math.round(amount * 100) % 100 === 0
-  return new Intl.NumberFormat('cs-CZ', { style: 'currency', currency, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }).format(amount)
-}
 
 /** „30" i „30,5" → číslo; prázdné nebo nesmysl → null. */
 function toPercent(value: string): number | null {
@@ -418,10 +415,10 @@ export function IssueInvoiceForm({
             <div className="flex flex-col gap-4 border-t border-navy-100 pt-4">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <p className="text-sm text-ink">
-                  Cena zakázky <span className="font-num font-semibold tabular-nums">{money(overview.price, 'CZK')}</span>
+                  Cena zakázky <span className="font-num font-semibold tabular-nums">{formatMoney(overview.price, 'CZK')}</span>
                 </p>
                 <p className="text-sm text-quiet">
-                  Zbývá doplatit <span className="font-num tabular-nums text-ink">{money(overview.toPay, 'CZK')}</span>
+                  Zbývá doplatit <span className="font-num tabular-nums text-ink">{formatMoney(overview.toPay, 'CZK')}</span>
                 </p>
               </div>
               <BillingBar overview={overview} thisAmount={byPercent ? planAmount : 0} />
@@ -458,7 +455,7 @@ export function IssueInvoiceForm({
                     <p className="text-sm text-danger">{plan.error}</p>
                   ) : (
                     <p className="text-sm text-ink">
-                      Faktura na <span className="font-num font-semibold tabular-nums">{money(planAmount, 'CZK')}</span>
+                      Faktura na <span className="font-num font-semibold tabular-nums">{formatMoney(planAmount, 'CZK')}</span>
                     </p>
                   )}
                 </div>
@@ -466,7 +463,7 @@ export function IssueInvoiceForm({
               {kind === 'final' && plan?.ok && (
                 <p className="text-sm text-ink">
                   Finální faktura na všechno, co zbývá:{' '}
-                  <span className="font-num font-semibold tabular-nums">{money(planAmount, 'CZK')}</span>
+                  <span className="font-num font-semibold tabular-nums">{formatMoney(planAmount, 'CZK')}</span>
                   {planPercent !== null && <span className="text-quiet"> · {formatPercent(planPercent)} % ceny</span>}
                 </p>
               )}
@@ -536,7 +533,7 @@ export function IssueInvoiceForm({
             <Field label="Popis" hint="Tohle bude na faktuře jako položka. Částka se počítá z procenta.">
               <Input value={description} onChange={e => setKindDescription(e.target.value)} required={!editingDraft} />
             </Field>
-            <p className="pb-3 font-num text-[17px] font-semibold tabular-nums text-ink">{money(planAmount, 'CZK')}</p>
+            <p className="pb-3 font-num text-[17px] font-semibold tabular-nums text-ink">{formatMoney(planAmount, 'CZK')}</p>
           </div>
           {!vatPayer && <p className="text-xs text-quiet">Nejste plátce DPH, takže se na faktuře neúčtuje.</p>}
         </section>
@@ -572,7 +569,7 @@ export function IssueInvoiceForm({
                 />
               </Field>
               <div className="flex items-center justify-between gap-3 sm:justify-end">
-                <span className="font-num text-sm tabular-nums text-ink">{money(itemTotals(toItem(item)).total, currency)}</span>
+                <span className="font-num text-sm tabular-nums text-ink">{formatMoney(itemTotals(toItem(item)).total, currency)}</span>
                 {items.length > 1 && (
                   <button
                     type="button"
@@ -593,7 +590,7 @@ export function IssueInvoiceForm({
             Další položka
           </Button>
           <p className="font-num text-[17px] font-semibold tabular-nums text-ink">
-            Celkem {money(total, currency)}
+            Celkem {formatMoney(total, currency)}
           </p>
         </div>
         {!vatPayer && <p className="text-xs text-quiet">Nejste plátce DPH, takže se na faktuře neúčtuje.</p>}

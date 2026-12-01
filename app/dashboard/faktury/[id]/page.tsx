@@ -21,14 +21,12 @@ import { getPragueTodayISO } from '@/lib/prague-time'
 import { isInvoiceOverdue } from '@/lib/invoice-status'
 import { loadHandover } from '@/lib/admin/handover'
 import { KIND_TITLES, formatPercent } from '@/lib/admin/invoice-kinds'
+import { formatMoney } from '@/lib/money-currency'
 
 interface PageProps {
   params: Promise<{ id: string }>
 }
 
-function formatAmount(amount: number, currency: string) {
-  return new Intl.NumberFormat('cs-CZ', { style: 'currency', currency }).format(amount)
-}
 
 function formatFileSize(bytes: number | null) {
   if (bytes === null) return ''
@@ -126,7 +124,7 @@ export default async function InvoiceDetailPage(props: PageProps) {
         <PageHeader
           className="mt-4"
           title={`${invoice.issued?.kind ? KIND_TITLES[invoice.issued.kind] : 'Faktura'} ${invoice.invoice_number}`}
-          subtitle={`${formatAmount(invoice.amount, invoice.currency)}${invoice.issued?.percent ? ` · ${formatPercent(invoice.issued.percent)} % ceny zakázky` : ''} · vystaveno ${formatDate(invoice.issued_on)}`}
+          subtitle={`${formatMoney(invoice.amount, invoice.currency)}${invoice.issued?.percent ? ` · ${formatPercent(invoice.issued.percent)} % ceny zakázky` : ''} · vystaveno ${formatDate(invoice.issued_on)}`}
           action={
             <>
               <Badge variant={toneVariant(invoiceTone(Boolean(invoice.paid_on), overdue))}>
@@ -194,15 +192,15 @@ export default async function InvoiceDetailPage(props: PageProps) {
                     <tr key={index} className="border-t border-navy-100">
                       <td className="py-2 pr-2">{item.description}</td>
                       <td className="py-2 text-right tabular-nums">{item.quantity}</td>
-                      <td className="py-2 text-right tabular-nums">{formatAmount(item.unitPrice, invoice.currency)}</td>
+                      <td className="py-2 text-right tabular-nums">{formatMoney(item.unitPrice, invoice.currency)}</td>
                       {invoice.issued!.issuer.vatPayer && <td className="py-2 text-right tabular-nums">{item.vatRate} %</td>}
-                      <td className="py-2 text-right tabular-nums">{formatAmount(itemTotals(item).total, invoice.currency)}</td>
+                      <td className="py-2 text-right tabular-nums">{formatMoney(itemTotals(item).total, invoice.currency)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               <p className="mt-4 border-t border-navy-100 pt-3 text-right text-sm font-semibold text-ink">
-                Celkem {formatAmount(invoice.amount, invoice.currency)}
+                Celkem {formatMoney(invoice.amount, invoice.currency)}
               </p>
               <p className="mt-3 text-xs text-quiet">
                 Dodavatel: {invoice.issued.issuer.name}, IČO {invoice.issued.issuer.ico}
@@ -215,7 +213,7 @@ export default async function InvoiceDetailPage(props: PageProps) {
           <Card title="Údaje z faktury" icon={<FileText size={14} strokeWidth={1.5} className="text-navy-500" />}>
             <dl className="grid grid-cols-2 sm:grid-cols-3 gap-y-4 gap-x-4">
               <Field label="Číslo faktury" value={invoice.invoice_number} mono />
-              <Field label="Částka" value={formatAmount(invoice.amount, invoice.currency)} mono />
+              <Field label="Částka" value={formatMoney(invoice.amount, invoice.currency)} mono />
               <Field label="Měna" value={invoice.currency} />
               <Field label="Vystaveno" value={formatDate(invoice.issued_on)} />
               <Field label="Splatnost" value={invoice.due_on ? formatDate(invoice.due_on) : null} />
@@ -354,7 +352,7 @@ export default async function InvoiceDetailPage(props: PageProps) {
                   <Field label="Příjem k datu" value={formatDate(invoice.ledger.date)} />
                   <Field
                     label="Částka v ledgeru"
-                    value={formatAmount(invoice.ledger.amount, invoice.currency)}
+                    value={formatMoney(invoice.ledger.amount, invoice.currency)}
                     mono
                   />
                   <Field label="Kategorie" value={invoice.ledger.category} />

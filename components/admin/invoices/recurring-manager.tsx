@@ -13,6 +13,7 @@ import { periodLabel } from '@/lib/admin/invoice-draft-schema'
 import type { RecurringInvoice } from '@/lib/admin/invoice-drafts'
 import type { InvoiceProjectOption } from '@/app/dashboard/finance/invoice-actions'
 import { INVOICE_CURRENCIES } from '@/lib/invoice-constants'
+import { formatMoney } from '@/lib/money-currency'
 
 /**
  * Pravidelné faktury (R-117): správa webu, hosting, paušál. Každý měsíc
@@ -75,9 +76,6 @@ const toNumber = (value: string): number => {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-function money(amount: number, currency: string): string {
-  return new Intl.NumberFormat('cs-CZ', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount)
-}
 
 const SELECT =
   'h-11 w-full rounded-chip border border-input bg-surface px-3.5 text-[15px] text-ink transition-colors focus-visible:border-navy-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30'
@@ -171,7 +169,7 @@ function RecurringRow({ item, onEdit }: { item: RecurringInvoice; onEdit: () => 
         </p>
         {!item.email && <p className="mt-1 text-sm text-ink">Chybí e-mail — doplníte ho u konceptu, nebo tady.</p>}
       </div>
-      <p className="font-num text-[17px] font-semibold tabular-nums text-ink">{money(item.total, item.currency)}</p>
+      <p className="font-num text-[17px] font-semibold tabular-nums text-ink">{formatMoney(item.total, item.currency)}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={onEdit}>
           Upravit
@@ -341,7 +339,7 @@ function RecurringForm({
               <Plus size={16} strokeWidth={1.75} aria-hidden />
               Další položka
             </Button>
-            <p className="font-num text-[17px] font-semibold tabular-nums text-ink">Celkem {money(total, form.currency)}</p>
+            <p className="font-num text-[17px] font-semibold tabular-nums text-ink">Celkem {formatMoney(total, form.currency)}</p>
           </div>
         </div>
 
