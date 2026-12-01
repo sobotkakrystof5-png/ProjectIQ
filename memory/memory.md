@@ -352,11 +352,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-172** · Rozhodnutí D-Z1–D-Z8 k plánu zbývajících funkcí (2026-11-30)
 - **R-173** · Klientský prostor: vlastní limit pokusů o přihlášení, víc firem pro jednoho člověka (2026-11-30)
 - **R-174** · Potvrzení účasti na schůzce odkazem, stav drží databáze (2026-12-01)
+- **R-175** · Přesun a zrušení schůzky jedním kliknutím se zprávou klientovi (2026-12-01)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Přesun a zrušení schůzky (R-175) — průchod:** ~~migrace 159~~ (2026-12-01), nasazení, pak zkušební schůzka na vlastní e-mail a telefon: „o 30 min" → e-mail a SMS s novým časem
+  do ~75 s, „Zpět" do 12 s → nic nepřijde; „Zrušit schůzku" → e-mail se souborem (schůzka zmizí z kalendáře v telefonu)
+  a SMS, Google Kalendář bez události. Vzhled ověřen jen na dočasné stránce (390 px) · od 2026-12-01
 - [ ] **Z4–Z7 naostro (R-171, R-174):** ~~push na `main` a migrace 157 a 158~~ (2026-12-01). Projít: zkušební schůzka na vlastní e-mail → odkaz v pozvánce → Potvrdit účast → značka v kalendáři; Potřebuji jiný termín
   → zvonek; přesun schůzky → starý odkaz 404; rychlé Zaplaceno u zakázky → doplatek v Podnikání, Zpět → zmizí; zpráva klientovi
   po změně stavu odejde i po zavření stránky (fronta); připomínka konzultace den předem; nahrání PDF faktury přes nové routy
@@ -920,6 +924,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-01 (přesun a zrušení schůzky, R-175)
+- **feat** Detail události v kalendáři: Posunout „o 15 min / o 30 min / o hodinu / Jiný čas" jedním kliknutím, „Zrušit schůzku"
+  a „Dát klientovi vědět e-mailem a SMS"; zpráva o přesunu i zrušení čeká 15 s na „Zpět", zrušení přikládá `.ics` s `METHOD:CANCEL`.
+  Soubory: `components/admin/meeting-reschedule.tsx`, `components/SmartCalendar.tsx`, `app/calendar-actions.ts` (`moveCalendarEvent`,
+  `undoMoveCalendarEvent`, `deleteCalendarEvent` s `notifyClient`), `lib/admin/{meeting-reminders,meeting-email,meeting-ics,meetings,deferred,deferred-jobs}.ts`,
+  migrace 159 (aplikována: produkce 2026-12-01 běhounem s připojením vlastníka, v `schema_migrations`; ověřeno čtením: omezení
+  `admin_deferred_kind_check` povoluje `meeting_cancel_notice`, `admin_app` smí vkládat; testovací Neon ne).
+  Ověřeno: `tsc`, nový `admin-schuzka-presun.test.ts` (14), celá sada 2712 prošlo, `npm run build`,
+  panel na dočasné stránce 390 px. Za přihlášením a se skutečným Googlem, Resendem a Odorikem neověřeno. DECISIONS #077.
 ### 2026-12-01 (Z5, Z6, Z7)
 - **chore** **Na produkci** 2026-12-01: Z4–Z7 jedním pushem `f81c18e..69984ce` (souhlas Kryštofa), nasazení `dpl_EwZo…` Ready.
   Veřejně: `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard` 307, `/schuzka/<nesmysl>` a `/p/<nesmysl>` 404

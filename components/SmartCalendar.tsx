@@ -33,6 +33,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { AdminEventModal, type EditableEvent } from './AdminEventModal'
+import { MeetingReschedule } from '@/components/admin/meeting-reschedule'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Toolbar } from '@/components/ws/app/toolbar'
@@ -979,6 +980,19 @@ function EventDetailModal({
 
             {event.meta.meeting && <MeetingReminders eventId={event.id} />}
 
+            {/* Přesun o kus nebo zrušení jedním kliknutím, klient dostane zprávu. */}
+            {isManualEvent && (
+              <MeetingReschedule
+                eventId={event.id}
+                startsAt={event.startsAt}
+                meeting={event.meta.meeting}
+                onChanged={() => {
+                  onDeleted()
+                  onClose()
+                }}
+              />
+            )}
+
             {/* Description */}
             {event.meta.description && (
               <div>
@@ -1034,7 +1048,8 @@ function EventDetailModal({
               </button>
             )}
 
-            {isManualEvent && (
+            {/* Budoucí schůzku ruší „Zrušit schůzku" výš (se zprávou klientovi). */}
+            {isManualEvent && !(event.meta.meeting && event.startsAt.getTime() > Date.now()) && (
               <button
                 type="button"
                 onClick={handleDelete}

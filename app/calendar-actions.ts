@@ -19,8 +19,8 @@ import { isCalendarDay, windowFor, type DayRange } from '@/lib/admin/calendar-wi
 import { isoToPragueDateAndTime } from '@/lib/prague-time'
 import { DEFAULT_LEAD_ORIGIN } from '@/lib/lead-origins'
 import { applyMeetingSettings, syncMeetingAfterEdit } from '@/lib/admin/meetings'
-import { planReminders } from '@/lib/admin/meeting-reminders'
-import { deferAfterUndo, GOOGLE_DELETE_DELAY_MS } from '@/lib/admin/deferred-jobs'
+import { cancelPendingChangeNotice, planReminders, type CancellationNotice } from '@/lib/admin/meeting-reminders'
+import { deferAfterUndo, GOOGLE_DELETE_DELAY_MS, sealPayload } from '@/lib/admin/deferred-jobs'
 import type { CalendarEventType } from '@/lib/types'
 
 /**
@@ -89,6 +89,8 @@ export type CalendarEventSnapshot = {
     lead_status: string | null
     estimated_value: number | null
   } | null
+  /** Klientovi za chvíli odejde zpráva o zrušení (jen odpověď, do obnovy se nepoužívá). */
+  clientNotice?: boolean
 }
 
 const EDITABLE_TYPES = ['manual', 'block'] as const
@@ -336,7 +338,10 @@ function meetingFromRow(row: Record<string, unknown> | null): MeetingSnapshot | 
  * nabídnout „Zpět". Rezervace od klientů, hovory a deadliny zakázek se tudy
  * mazat nedají — mají svůj zdroj (zakázka, Hovory).
  */
-export async function deleteCalendarEvent(id: string): Promise<CalendarEventSnapshot | null> {
+export async function deleteCalendarEvent(
+  id: string,
+  options: { notifyClient?: boolean } = {},
+): Promise<CalendarEventSnapshot | null> {
   await requireAuth()
   // Atomicky — dřívější dvojice samostatných DELETE mohla při výpadku mezi
   // nimi smazat lead a nechat viset osiřelou kalendářní událost.
@@ -371,16 +376,152 @@ export async function deleteCalendarEvent(id: string): Promise<CalendarEventSnap
       payload: { googleEventId: meeting.google_event_id },
     })
   }
+  // Zrušení schůzky klientovi: jen když už dostal pozvánku, schůzka ještě
+  // nezačala a Kryštof to v okně nechal zapnuté. Odchází po vypršení „Zpět".
+  const startsAt = new Date(r.starts_at as string).toISOString()
+  const endsAt = new Date(r.ends_at as string).toISOString()
+  const clientNotice =
+    options.notifyClient === true &&
+    meeting?.invite_status === 'sent' &&
+    Boolean(meeting.invite_to || meeting.meeting_phone) &&
+    new Date(startsAt).getTime() > Date.now()
+  if (clientNotice && meeting) {
+    const notice: CancellationNotice = {
+      eventId: String(r.id),
+      startsAt,
+      endsAt,
+      meetUrl: meeting.meet_url,
+      inviteTo: meeting.invite_to,
+      phone: meeting.meeting_phone,
+    }
+    await deferAfterUndo({
+      kind: 'meeting_cancel_notice', refId: String(r.id), delayMs: CANCEL_NOTICE_DELAY_MS,
+      payload: sealPayload(notice),
+      memo: notice,
+    })
+  }
   return {
     id: String(r.id),
+    clientNotice,
     meeting,
     title: String(r.title),
     description: (r.description as string | null) ?? null,
-    starts_at: new Date(r.starts_at as string).toISOString(),
-    ends_at: new Date(r.ends_at as string).toISOString(),
+    starts_at: startsAt,
+    ends_at: endsAt,
     event_type: r.event_type as 'manual' | 'block',
     lead: (r.lead as CalendarEventSnapshot['lead']) ?? null,
   }
+}
+
+/** „Zpět" u zrušení a přesunu schůzky: toast drží 12 s, zpráva klientovi čeká 15 s. */
+const CANCEL_NOTICE_DELAY_MS = 15_000
+const MOVE_NOTICE_DELAY_S = 15
+
+const moveSchema = z.object({
+  id: z.string().uuid(),
+  startsAt: z.string().max(40).refine((v) => !Number.isNaN(Date.parse(v)), 'Neplatný čas.'),
+})
+
+export type CalendarMoveResult = CalendarUpdateResult & {
+  /** Původní začátek pro „Zpět". */
+  previousStartsAt: string
+  /** Nový začátek a konec (délka zůstává). */
+  startsAt: string
+  endsAt: string
+  /** Kdy se přesouvalo; „Zpět" podle toho pozná, jestli zpráva už odešla. */
+  movedAt: string
+}
+
+/**
+ * Rychlý přesun události z detailu v kalendáři (o 15 min, o půl hodiny,
+ * jiný čas). Mění jen čas, délka zůstává. U schůzky s Meetem se posune i
+ * v Googlu, přepočítají se připomínky a klientovi se (na přání) zařadí zpráva
+ * o změně s odkladem, aby šel přesun vzít zpět.
+ */
+export async function moveCalendarEvent(
+  id: string,
+  startsAt: string,
+  options: { notifyClient?: boolean; noticeDelaySeconds?: number } = {},
+): Promise<CalendarMoveResult> {
+  await requireAuth()
+  const input = moveSchema.parse({ id, startsAt })
+  const start = new Date(input.startsAt)
+  const yearMs = 366 * 86_400_000
+  if (Math.abs(start.getTime() - Date.now()) > 2 * yearMs) throw new Error('Termín je moc daleko.')
+  const startIso = start.toISOString()
+  const { date, time } = isoToPragueDateAndTime(startIso)
+  const movedAt = new Date()
+
+  let rows: Record<string, unknown>[]
+  try {
+    rows = (await sql`
+      WITH old AS (
+        SELECT id, starts_at, ends_at, to_jsonb(calendar_events) ->> 'meet_url' AS meet_url
+          FROM calendar_events WHERE id = ${input.id} AND event_type IN ('manual', 'block')
+      ),
+      ev AS (
+        UPDATE calendar_events c
+           SET starts_at = ${startIso}::timestamptz,
+               ends_at = ${startIso}::timestamptz + (old.ends_at - old.starts_at)
+          FROM old
+         WHERE c.id = old.id
+        RETURNING c.id, c.event_type, c.starts_at, c.ends_at
+      ),
+      lead AS (
+        UPDATE client_leads SET
+          reminder_day_before_sent = false,
+          reminder_2h_before_sent = false,
+          next_action_date = ${date}::date,
+          next_action_time = ${time}::time,
+          updated_at = now()
+        FROM ev
+        WHERE client_leads.calendar_event_id = ev.id
+        RETURNING client_leads.id
+      )
+      SELECT ev.event_type, ev.starts_at, ev.ends_at, old.starts_at AS old_starts_at, old.meet_url
+        FROM ev, old
+    `) as Record<string, unknown>[]
+  } catch (err: unknown) {
+    if ((err as { code?: string })?.code === '23P01') {
+      throw new Error('V tomhle čase už máte v kalendáři něco jiného.')
+    }
+    throw err
+  }
+  if (rows.length === 0) throw new Error('Tuhle událost nejde přesunout — už neexistuje.')
+  const row = rows[0]
+  revalidateCalendar(row.event_type !== 'block')
+
+  const previousStartsAt = new Date(row.old_starts_at as string).toISOString()
+  const base = {
+    previousStartsAt,
+    startsAt: new Date(row.starts_at as string).toISOString(),
+    endsAt: new Date(row.ends_at as string).toISOString(),
+    movedAt: movedAt.toISOString(),
+  }
+  if (!row.meet_url || previousStartsAt === base.startsAt) return { ...base, warning: null, noticeQueued: false }
+  const sync = await syncMeetingAfterEdit(input.id, {
+    timeChanged: true,
+    notifyClient: options.notifyClient === true,
+    noticeDelaySeconds: options.noticeDelaySeconds ?? MOVE_NOTICE_DELAY_S,
+  })
+  return { ...base, ...sync }
+}
+
+/**
+ * „Zpět" po rychlém přesunu: zpráva o změně, která ještě čeká, se zruší
+ * a událost se vrátí na původní čas. Když zpráva mezitím odešla, klient
+ * dostane hned druhou s původním časem.
+ */
+export async function undoMoveCalendarEvent(
+  id: string,
+  previousStartsAt: string,
+  movedAt: string,
+): Promise<CalendarMoveResult> {
+  await requireAuth()
+  const since = new Date(movedAt)
+  if (Number.isNaN(since.getTime())) throw new Error('Neplatný čas.')
+  const { alreadySent } = await cancelPendingChangeNotice(z.string().uuid().parse(id), since)
+  return moveCalendarEvent(id, previousStartsAt, { notifyClient: alreadySent, noticeDelaySeconds: 0 })
 }
 
 const meetingSnapshotSchema = z.object({

@@ -1,6 +1,10 @@
 import 'server-only'
 import { adminDb, type AdminQuery } from '@/lib/admin/db'
 import {
+  cancelIntro,
+  cancelSms,
+  cancelSubject,
+  renderCancelEmail,
   reminderIntro,
   reminderSms,
   reminderSubject,
@@ -143,7 +147,9 @@ export async function planReminders(eventId: string, now: Date = new Date()): Pr
  * pozvánku; dokud pozvánka čeká na odeslání, přečte si nový čas sama.
  * Vrací, jestli se něco zařadilo.
  */
-export async function queueChangeNotice(eventId: string): Promise<boolean> {
+export async function queueChangeNotice(eventId: string, options: { delaySeconds?: number } = {}): Promise<boolean> {
+  // Odklad dá prostor pro „Zpět" po rychlém přesunu z kalendáře.
+  const delay = Math.max(0, Math.min(Math.round(options.delaySeconds ?? 0), 600))
   try {
     const rows = await adminDb<{ n: number }>`
       WITH ev AS (
@@ -151,13 +157,13 @@ export async function queueChangeNotice(eventId: string): Promise<boolean> {
          WHERE id = ${eventId} AND meet_url IS NOT NULL AND invite_status = 'sent'
       ), ins AS (
         INSERT INTO meeting_reminders (event_id, kind, channel, send_at, status)
-        SELECT ev.id, 'changed', ch.channel, now(), 'pending'
+        SELECT ev.id, 'changed', ch.channel, now() + make_interval(secs => ${delay}::double precision), 'pending'
           FROM ev
           CROSS JOIN (VALUES ('email'), ('sms')) AS ch(channel)
          WHERE (ch.channel = 'email' AND ev.invite_to IS NOT NULL)
             OR (ch.channel = 'sms' AND ev.meeting_phone IS NOT NULL)
         ON CONFLICT (event_id, kind, channel) DO UPDATE
-           SET send_at = now(), status = 'pending', attempts = 0, sent_at = NULL,
+           SET send_at = EXCLUDED.send_at, status = 'pending', attempts = 0, sent_at = NULL,
                provider_id = NULL, error = NULL, updated_at = now()
          WHERE meeting_reminders.status <> 'sending'
         RETURNING 1
@@ -169,6 +175,105 @@ export async function queueChangeNotice(eventId: string): Promise<boolean> {
     if (isMissingSchema(err)) return false
     throw err
   }
+}
+
+/**
+ * „Zpět" po rychlém přesunu: zruší čekající zprávu o změně. Když už odešla
+ * (od `since`), vrátí `alreadySent`, aby šla klientovi zpráva o návratu
+ * na původní čas.
+ */
+export async function cancelPendingChangeNotice(eventId: string, since: Date): Promise<{ alreadySent: boolean }> {
+  try {
+    const [, sent] = await adminDb.batch([
+      {
+        text: `UPDATE meeting_reminders SET status = 'cancelled', updated_at = now()
+                WHERE event_id = $1 AND kind = 'changed' AND status = 'pending'`,
+        params: [eventId],
+      },
+      {
+        text: `SELECT 1 FROM meeting_reminders
+                WHERE event_id = $1 AND kind = 'changed' AND status IN ('sending', 'sent') AND updated_at >= $2`,
+        params: [eventId, since.toISOString()],
+      },
+    ])
+    return { alreadySent: sent.length > 0 }
+  } catch (err) {
+    if (isMissingSchema(err)) return { alreadySent: false }
+    throw err
+  }
+}
+
+/** Co je potřeba k oznámení o zrušení (událost už je smazaná, údaje nese záměr). */
+export type CancellationNotice = {
+  eventId: string
+  startsAt: string
+  endsAt: string
+  meetUrl: string
+  inviteTo: string | null
+  phone: string | null
+}
+
+export type CancellationResult = {
+  email: 'sent' | 'failed' | 'none'
+  sms: 'sent' | 'failed' | 'none'
+  error: string | null
+}
+
+/**
+ * Pošle klientovi e-mail (se souborem, který schůzku odebere z kalendáře)
+ * a SMS, že se schůzka ruší. Po začátku schůzky už nic. SMS se nikdy
+ * neopakuje naslepo: odejde jen tehdy, když e-mail prošel, nebo když jde
+ * o poslední pokus (`smsAllowed`).
+ */
+export async function sendMeetingCancellation(
+  notice: CancellationNotice,
+  options: { now?: Date; smsAllowed?: boolean } & Pick<ReminderSenders, 'mail' | 'sms'> = {},
+): Promise<CancellationResult> {
+  const now = options.now ?? new Date()
+  const mail = options.mail ?? sendVizeonMail
+  const sms = options.sms ?? sendSms
+  if (new Date(notice.startsAt).getTime() <= now.getTime()) return { email: 'none', sms: 'none', error: null }
+
+  let email: CancellationResult['email'] = 'none'
+  let error: string | null = null
+  if (notice.inviteTo) {
+    const { text, html } = renderCancelEmail(cancelIntro(notice.startsAt, now))
+    const ics = buildMeetingIcs({
+      eventId: notice.eventId,
+      startsAt: notice.startsAt,
+      endsAt: notice.endsAt,
+      title: 'Schůzka s Kryštofem Sobotkou (VIZEON)',
+      meetUrl: notice.meetUrl,
+      description: 'Schůzka je zrušená.',
+      sequence: icsSequence(now),
+      now,
+      cancelled: true,
+    })
+    const res = await mail({
+      to: notice.inviteTo,
+      subject: cancelSubject(notice.startsAt, now),
+      text,
+      html,
+      idempotencyKey: `meeting-cancel:${notice.eventId}:${new Date(notice.startsAt).toISOString()}`,
+      attachments: [
+        {
+          filename: 'schuzka.ics',
+          contentType: 'text/calendar; charset=utf-8; method=CANCEL',
+          content: Buffer.from(ics, 'utf8'),
+        },
+      ],
+    })
+    email = res.ok ? 'sent' : 'failed'
+    if (!res.ok) error = `E-mail: ${res.error}`
+  }
+
+  let smsState: CancellationResult['sms'] = 'none'
+  if (notice.phone && (email !== 'failed' || options.smsAllowed)) {
+    const res = await sms({ to: notice.phone, text: cancelSms(notice.startsAt, now) })
+    smsState = res.ok ? 'sent' : 'failed'
+    if (!res.ok) error = [error, `SMS: ${res.error}`].filter(Boolean).join(' · ')
+  }
+  return { email, sms: smsState, error }
 }
 
 type Claimed = {

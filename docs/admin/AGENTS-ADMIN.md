@@ -1611,7 +1611,8 @@ formulářem; hotová zakázka dostane místo zprávy dotazník), `survey_reques
 dokončeného dotazníku), `phase_email` (hotová etapa), `portal_invite` (pozvánka do prostoru;
 odkaz s kódem zná paměť `after()`, pro spouštěč zašifrovaný `GOOGLE_TOKEN_KEY` — bez klíče ho
 spouštěč po 2 minutách označí jako neodeslaný s výzvou poslat znovu), `google_event_delete`
-(smazaná schůzka zmizí z Googlu, když ji „Zpět" neobnovilo). Bez migrace 158 jede kód postaru
+(smazaná schůzka zmizí z Googlu, když ji „Zpět" neobnovilo), `meeting_cancel_notice` (zrušená
+schůzka: e-mail se `.ics` a SMS klientovi, údaje zašifrované v `sealed`, migrace 159, R-175). Bez migrace 158 jede kód postaru
 (záložní čekání v paměti). Pozvánky na schůzku (`calendar_events.invite_status`) a shrnutí
 schůzky (`meeting_summaries.send_at`) mají vlastní frontu už dřív. Nové `after()` s čekáním
 bez zapsaného záměru zastaví `lib/__tests__/admin-odklad-guard.test.ts`; frontu hlídá
@@ -1642,7 +1643,15 @@ bez zapsaného záměru zastaví `lib/__tests__/admin-odklad-guard.test.ts`; fro
   v `lib/admin/meeting-email.ts`) z aktuálního času schůzky a „teď" — „zítra v 15:00",
   „Začínáme za 10 minut (15:00)". Zpráva, na kterou je pozdě, se zahodí (`stillUseful`:
   denní nejpozději 3 h před, hodinová 15 min před, 10minutová do začátku).
-- **Změna času jde vždy přes `updateCalendarEvent`** (okno kalendáře i asistent). Ten pozná
+- **Rychlý přesun a zrušení z detailu (R-175):** `components/admin/meeting-reschedule.tsx` v detailu
+  události: „o 15 min / o 30 min / o hodinu / Jiný čas" → `moveCalendarEvent` (mění jen čas, délka
+  zůstává, Hovory `next_action_*`, pak `syncMeetingAfterEdit` se zprávou odloženou o 15 s);
+  „Zpět" → `undoMoveCalendarEvent` (zruší čekající `changed`, když už odešla, pošle původní čas).
+  „Zrušit schůzku" (jen budoucí schůzka s Meetem, místo koše) → `deleteCalendarEvent(id, { notifyClient })`:
+  záměr `meeting_cancel_notice` ve frontě `admin_deferred` (migrace 159) se zašifrovanými údaji
+  klienta, po 15 s `sendMeetingCancellation` (e-mail se `schuzka.ics` `METHOD:CANCEL`, SMS), jen když
+  událost „Zpět" neobnovilo. Zaškrtávátko „Dát klientovi vědět" se ukáže jen po odeslané pozvánce.
+- **Změna času jde vždy přes `updateCalendarEvent` nebo `moveCalendarEvent`** (okno kalendáře, detail, asistent). Ten pozná
   schůzku a zavolá `syncMeetingAfterEdit`: přesun v Googlu (`moveGoogleEvent`, PATCH bez hostů),
   nový plán (`planReminders` — řádek s nezměněným časem nechá, odeslaný s novým časem vrátí do
   fronty) a zprávu o změně jen s `notifyClient` (zaškrtávátko v okně, výchozí zapnuté; asistent

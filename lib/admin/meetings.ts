@@ -712,7 +712,7 @@ export async function convertEventToMeeting(
  */
 export async function syncMeetingAfterEdit(
   eventId: string,
-  change: { timeChanged: boolean; notifyClient: boolean },
+  change: { timeChanged: boolean; notifyClient: boolean; noticeDelaySeconds?: number },
   deps: { moveMeet?: typeof moveGoogleEvent } = {},
 ): Promise<{ warning: string | null; noticeQueued: boolean }> {
   const moveMeet = deps.moveMeet ?? moveGoogleEvent
@@ -735,7 +735,10 @@ export async function syncMeetingAfterEdit(
     }
   }
   await planReminders(eventId)
-  const noticeQueued = change.timeChanged && change.notifyClient ? await queueChangeNotice(eventId) : false
+  const noticeQueued =
+    change.timeChanged && change.notifyClient
+      ? await queueChangeNotice(eventId, { delaySeconds: change.noticeDelaySeconds })
+      : false
   return { warning, noticeQueued }
 }
 

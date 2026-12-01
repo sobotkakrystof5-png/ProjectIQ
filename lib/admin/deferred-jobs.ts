@@ -2,6 +2,7 @@ import 'server-only'
 import { after } from 'next/server'
 import { adminDb } from '@/lib/admin/db'
 import {
+  DEFERRED_MAX_ATTEMPTS,
   enqueueDeferred,
   processDeferred,
   processDueDeferred,
@@ -14,6 +15,7 @@ import {
 } from '@/lib/admin/deferred'
 import { decryptSecret, encryptSecret } from '@/lib/admin/google/crypto'
 import { deleteGoogleEvent } from '@/lib/admin/google/calendar'
+import { sendMeetingCancellation, type CancellationNotice } from '@/lib/admin/meeting-reminders'
 import { prepareProjectDoneDraft } from '@/lib/admin/invoice-drafts'
 import { sendPhaseEmailIfDue } from '@/lib/admin/phase-email'
 import { sendProjectChangeEmail } from '@/lib/admin/project-email'
@@ -144,6 +146,47 @@ export const DEFERRED_HANDLERS: DeferredHandlers = {
     await deleteGoogleEvent(googleId)
     return 'sent'
   },
+
+  // Zrušená schůzka: e-mail a SMS klientovi, když ji „Zpět" neobnovilo.
+  // Údaje klienta nese zašifrovaný payload (událost už neexistuje).
+  meeting_cancel_notice: async (job, memo) => {
+    const [back] = await adminDb.batch([
+      { text: 'SELECT 1 FROM calendar_events WHERE id = $1::uuid', params: [job.refId] },
+    ])
+    if (back.length > 0) return 'cancelled'
+    const notice = (memo as CancellationNotice | undefined) ?? openSealed<CancellationNotice>(job.payload)
+    if (!notice) return 'cancelled'
+    const res = await sendMeetingCancellation(notice, { smsAllowed: job.attempts >= DEFERRED_MAX_ATTEMPTS })
+    if (res.email === 'failed') throw new Error(res.error ?? 'E-mail o zrušení neodešel.')
+    if (res.sms === 'failed') {
+      // SMS se znovu naslepo neposílá, jen se ozve upozornění.
+      await createNotification({
+        type: 'meeting_reminder_failed',
+        title: 'SMS o zrušení schůzky neodešla',
+        body: (res.error ?? '').slice(0, 500),
+        link: '/dashboard/calendar',
+      })
+    }
+    return res.email === 'none' && res.sms === 'none' ? 'cancelled' : 'sent'
+  },
+}
+
+function openSealed<T>(payload: Record<string, unknown>): T | null {
+  if (typeof payload.sealed !== 'string') return null
+  try {
+    return JSON.parse(decryptSecret(payload.sealed)) as T
+  } catch {
+    return null
+  }
+}
+
+/** Zašifrovaná kopie údajů pro spouštěč. Bez `GOOGLE_TOKEN_KEY` se neukládá nic. */
+export function sealPayload(data: unknown): Record<string, unknown> {
+  try {
+    return { sealed: encryptSecret(JSON.stringify(data)) }
+  } catch {
+    return {}
+  }
 }
 
 const KIND_LABELS: Record<DeferredKind, string> = {
@@ -154,11 +197,12 @@ const KIND_LABELS: Record<DeferredKind, string> = {
   phase_email: 'E-mail o hotové etapě',
   portal_invite: 'Pozvánka do prostoru',
   google_event_delete: 'Smazání schůzky v Google Kalendáři',
+  meeting_cancel_notice: 'Zpráva klientovi o zrušení schůzky',
 }
 
 function failureLink(job: DeferredJob): string {
   if (job.kind === 'detractor_alert') return '/dashboard/profil'
-  if (job.kind === 'google_event_delete') return '/dashboard/calendar'
+  if (job.kind === 'google_event_delete' || job.kind === 'meeting_cancel_notice') return '/dashboard/calendar'
   return projectPath(job.refId)
 }
 

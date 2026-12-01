@@ -329,3 +329,58 @@ ${p(`Náš web: ${link(VIZEON_WEB, 'vizeon.cz')}`)}
 
   return { text, html }
 }
+
+// ─── Zrušení schůzky ──────────────────────────────────────────────────────────
+// Neutrální text: hodí se, ať schůzku zrušil klient, nebo Kryštof. Odkaz na
+// Meet se nepřikládá — schůzka se konat nebude.
+
+export function cancelSubject(startsAt: string, now: Date): string {
+  return `Schůzku ${relativeWhen(startsAt, now)} rušíme`
+}
+
+export function cancelIntro(startsAt: string, now: Date): string {
+  return [
+    'Dobrý den,',
+    '',
+    `potvrzuji, že naši schůzku ${relativeWhen(startsAt, now)} rušíme.`,
+    '',
+    'Kdybyste chtěli domluvit jiný termín, stačí odpovědět na tento e-mail.',
+    '',
+    'V příloze je soubor, který schůzku odebere z vašeho kalendáře.',
+  ].join('\n')
+}
+
+export function cancelSms(startsAt: string, now: Date): string {
+  const when = shortWhen(startsAt, now)
+  const signs = ['Kryštof Sobotka, VIZEON', 'Kryštof, VIZEON', 'VIZEON']
+  const bodies = [
+    `Dobrý den, naši schůzku ${when} rušíme. Kdybyste chtěli jiný termín, odpovězte mi.`,
+    `Dobrý den, naši schůzku ${when} rušíme.`,
+    `Schůzka ${when} je zrušená.`,
+  ]
+  for (const body of bodies) {
+    for (const sign of signs) {
+      const text = `${body} ${sign}`
+      if (plainLength(text) <= 160) return text
+    }
+  }
+  return bodies[bodies.length - 1]
+}
+
+/** E-mail o zrušení: úvod, web VIZEONu a podpis, bez tlačítka na připojení. */
+export function renderCancelEmail(intro: string): { text: string; html: string } {
+  const body = intro.trim()
+  const text = [body, '', `Náš web: ${VIZEON_WEB}`, '', ...SIGNATURE].join('\n')
+  const p = (s: string) => `<p style="margin:0 0 14px">${s}</p>`
+  const introHtml = body
+    .split(/\n{2,}/)
+    .map((block) => p(escapeHtml(block).replace(/\n/g, '<br>')))
+    .join('')
+  const html = `<!doctype html><html lang="cs"><body style="margin:0;padding:24px;background:${C.surface};font-family:${SANS};font-size:15px;line-height:1.55;color:${C.ink}">
+<div style="max-width:560px">
+${introHtml}
+${p(`Náš web: <a href="${escapeHtml(VIZEON_WEB)}" style="color:${C.navy700}">vizeon.cz</a>`)}
+<p style="margin:18px 0 0">${SIGNATURE.map(escapeHtml).join('<br>')}</p>
+</div></body></html>`
+  return { text, html }
+}

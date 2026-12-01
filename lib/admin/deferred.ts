@@ -28,6 +28,7 @@ export const DEFERRED_KINDS = [
   'phase_email',
   'portal_invite',
   'google_event_delete',
+  'meeting_cancel_notice',
 ] as const
 
 export type DeferredKind = (typeof DEFERRED_KINDS)[number]

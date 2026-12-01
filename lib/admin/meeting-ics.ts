@@ -42,6 +42,11 @@ export type MeetingIcsInput = {
   /** Pořadí verze; při změně termínu musí růst. */
   sequence: number
   now?: Date
+  /**
+   * Zrušená schůzka: `METHOD:CANCEL` a `STATUS:CANCELLED` se stejným `UID`.
+   * Kalendář klienta ji podle toho sám odebere (nebo přeškrtne).
+   */
+  cancelled?: boolean
 }
 
 export function buildMeetingIcs(input: MeetingIcsInput): string {
@@ -51,7 +56,7 @@ export function buildMeetingIcs(input: MeetingIcsInput): string {
     'VERSION:2.0',
     'PRODID:-//VIZEON//Schuzka//CS',
     'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
+    input.cancelled ? 'METHOD:CANCEL' : 'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:schuzka-${input.eventId}@vizeon.cz`,
     `SEQUENCE:${Math.max(0, Math.floor(input.sequence))}`,
@@ -62,11 +67,15 @@ export function buildMeetingIcs(input: MeetingIcsInput): string {
     `LOCATION:${escapeIcs(input.meetUrl)}`,
     `URL:${input.meetUrl}`,
     `DESCRIPTION:${escapeIcs(input.description.slice(0, 1000))}`,
-    'BEGIN:VALARM',
-    'ACTION:DISPLAY',
-    'TRIGGER:-PT15M',
-    `DESCRIPTION:${escapeIcs(input.title.slice(0, 200))}`,
-    'END:VALARM',
+    ...(input.cancelled
+      ? ['STATUS:CANCELLED']
+      : [
+          'BEGIN:VALARM',
+          'ACTION:DISPLAY',
+          'TRIGGER:-PT15M',
+          `DESCRIPTION:${escapeIcs(input.title.slice(0, 200))}`,
+          'END:VALARM',
+        ]),
     'END:VEVENT',
     'END:VCALENDAR',
     '',
