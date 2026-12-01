@@ -12,7 +12,7 @@ import { absorbIntoContact } from '@/lib/admin/contact-sync'
 import { notifyClientOfProjectChange } from '@/app/actions'
 import { pragueDateTimeToISO } from '@/lib/prague-time'
 import { syncMeetingAfterEdit } from '@/lib/admin/meetings'
-import { deleteGoogleEvent } from '@/lib/admin/google/calendar'
+import { deferAfterUndo, GOOGLE_DELETE_DELAY_MS } from '@/lib/admin/deferred-jobs'
 import type { ClientLead, LeadNote, LeadStatus, LeadActionType } from '@/lib/types'
 
 export type LeadPayload = {
@@ -279,15 +279,11 @@ export async function deleteLead(id: string) {
   if (event) {
     revalidatePath('/dashboard/calendar')
     // Jako v kalendáři: Google až po chvíli a jen když událost nikdo nevrátil.
+    // Záměr jde do fronty (Z6), takže to dožene i minutový spouštěč.
     if (event.google_event_id) {
-      const googleId = event.google_event_id
-      after(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10_000))
-        const back = (await sql`SELECT 1 FROM calendar_events WHERE id = ${event.id}`) as unknown[]
-        if (back.length > 0) return
-        await deleteGoogleEvent(googleId).catch((err) =>
-          console.error('[calls] Smazání schůzky v Googlu selhalo:', (err as Error).message),
-        )
+      await deferAfterUndo({
+        kind: 'google_event_delete', refId: event.id, delayMs: GOOGLE_DELETE_DELAY_MS,
+        payload: { googleEventId: event.google_event_id },
       })
     }
   }

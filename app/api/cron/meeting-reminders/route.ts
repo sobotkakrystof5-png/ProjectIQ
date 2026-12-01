@@ -5,6 +5,7 @@ import { sendOverdueInvites } from '@/lib/admin/meetings'
 import { remindForgottenTimers } from '@/lib/admin/work-time'
 import { flushDueSummaries } from '@/lib/admin/client-summary/store'
 import { processUpcomingReminders } from '@/lib/admin/upcoming-reminders'
+import { processDueDeferredJobs } from '@/lib/admin/deferred-jobs'
 
 // Připomínky schůzek e-mailem a SMS (R-137). Volá ho **každou minutu úloha
 // pg_cron `zakaziq-meeting-reminders` v Supabase** (projekt zakaziq, pg_net),
@@ -29,7 +30,16 @@ async function run(req: NextRequest) {
   try {
     // Nejvýš 10 zpráv na běh, zabírané po jedné a jen do 40 s (každé odeslání
     // může čekat až 10 s, běh smí trvat 60 s). Zbytek pošle další běh za minutu.
-    const reminders = await processDueReminders({ limit: 10 })
+    // Souběžně odložené zprávy kvůli „Zpět" (Z6), kterým nedoběhl `after()`:
+    // dotazník, zpráva o zakázce, etapa, pozvánka do prostoru, upozornění.
+    // Vlastní rozpočet 30 s, ať se vejdou vedle připomínek do 60 s.
+    const [reminders, deferred] = await Promise.all([
+      processDueReminders({ limit: 10 }),
+      processDueDeferredJobs({ limit: 10, budgetMs: 30_000 }).catch((err) => {
+        console.error('[cron] meeting-reminders: odložené zprávy selhaly', (err as Error).message)
+        return null
+      }),
+    ])
     // Pozvánky, které po 15 s odkladu neodešly (spadlá funkce): každou minutu
     // místo jednou denně.
     const invites = await sendOverdueInvites().catch((err) => {
@@ -51,7 +61,7 @@ async function run(req: NextRequest) {
       console.error('[cron] meeting-reminders: připomínky konzultací selhaly', (err as Error).message)
       return null
     })
-    return NextResponse.json({ success: true, ...reminders, invites, timers, summaries, upcoming })
+    return NextResponse.json({ success: true, ...reminders, invites, timers, summaries, deferred, upcoming })
   } catch (e) {
     console.error('cron.meeting-reminders: odeslání selhalo', { error: e instanceof Error ? e.message : 'unknown' })
     return NextResponse.json({ success: false, error: 'Reminders failed' }, { status: 500 })

@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { adminActorEmail, requireAuth } from '@/lib/auth'
 import { sql } from '@/lib/db'
 import { adminDb } from '@/lib/admin/db'
+import { cancelDeferred } from '@/lib/admin/deferred'
 import { InviteConfigError } from '@/lib/portal/invite'
 import {
   inviteProjectToClientSpace,
@@ -150,6 +151,8 @@ export async function undoClientSpaceInvite(
       WHERE id = ${i.data} AND used_at IS NULL AND revoked_at IS NULL
     `
   }
+  // Odložený e-mail se zruší rovnou ve frontě (Z6); doručení by ho i tak nepustilo.
+  await cancelDeferred('portal_invite', p.data)
   if (unlink && clientId) {
     await sql`SELECT portal.unlink_project(${p.data})`
     await sql`

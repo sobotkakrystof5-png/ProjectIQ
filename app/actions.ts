@@ -6,19 +6,23 @@ import { after } from 'next/server'
 import { requireAuth } from '@/lib/auth'
 import { sql } from '@/lib/db'
 import { getPublicUrl } from '@/lib/utils'
-import { sendBrandedEmail, type EmailCta } from '@/lib/email'
+import { sendBrandedEmail } from '@/lib/email'
 import { STATUS_LABELS, STATUS_ORDER, type ProjectStatus, type ProjectType } from '@/lib/types'
 import { createNotification } from '@/lib/notifications'
-import { SURVEY_SEND_DELAY_MS, sendSurveyRequest } from '@/lib/admin/surveys'
-import { prepareProjectDoneDraftLater } from '@/lib/admin/invoice-drafts'
+import { SURVEY_SEND_DELAY_MS } from '@/lib/admin/surveys'
+import { cancelDeferred } from '@/lib/admin/deferred'
+import { deferAfterUndo } from '@/lib/admin/deferred-jobs'
+import { sendProjectChangeEmail } from '@/lib/admin/project-email'
 import {
   LEAD_ORIGINS, LEADS_INBOX_PATH, DEFAULT_LEAD_ORIGIN, adminEmail, projectPath, toLeadOrigin,
   type LeadOrigin,
 } from '@/lib/lead-origins'
 import { parseInvoiceForm, insertInvoice, type InvoiceInput, type InvoicePdf } from '@/lib/invoices'
-import { adminDb } from '@/lib/admin/db'
+import { adminDb, q, type AdminQuery } from '@/lib/admin/db'
 import { ledgerSql } from '@/lib/admin/ledger'
-import { EXTRA_DEPOSIT_CATEGORY, projectPaymentsFor, remainingToPay } from '@/lib/admin/project-payments'
+import {
+  EXTRA_DEPOSIT_CATEGORY, extraDepositsSql, invoicePaymentsSql,
+} from '@/lib/admin/project-payments'
 import { getPragueTodayISO, isIsoDate } from '@/lib/prague-time'
 import { phaseDraftsSchema, type PhaseDraft } from '@/lib/admin/phase-model'
 import { initProjectPhases, projectHasPhases } from '@/lib/admin/phases'
@@ -143,34 +147,6 @@ export async function notifyClientOfProjectChange(
   // `after()` ho pustí po odeslání odpovědi. `sendBrandedEmail` nikdy
   // nevyhodí výjimku (vrací false a loguje), takže se nemá co ztratit.
   after(() => sendProjectChangeEmail(project, changeType))
-}
-
-type ProjectChangeMail = {
-  client_name: string
-  client_email: string | null
-  status: ProjectStatus
-  progress: number
-  project_url: string | null
-  public_token: string
-}
-
-/** Samotné odeslání zprávy o změně — bez kontroly přihlášení, volá se z `after()`. */
-async function sendProjectChangeEmail(project: ProjectChangeMail, changeType: 'created' | 'updated'): Promise<void> {
-  if (!project.client_email) return
-  const ctas: EmailCta[] = []
-  if (project.project_url) ctas.push({ label: 'Zobrazit živou verzi', href: project.project_url })
-  ctas.push({ label: 'Otevřít přehled projektu', href: getPublicUrl(project.public_token), primary: false })
-  await sendBrandedEmail({
-    to: project.client_email,
-    subject: changeType === 'created' ? 'Váš projekt byl založen – ZakazIQ' : 'Aktualizace vašeho projektu – ZakazIQ',
-    heading: changeType === 'created' ? 'Váš projekt byl založen' : 'Váš projekt byl aktualizován',
-    intro: `Dobrý den, ${project.client_name}, právě jsme aktualizovali stav vašeho projektu.`,
-    fields: [
-      { label: 'Stav', value: STATUS_LABELS[project.status] },
-      { label: 'Postup', value: `${project.progress}%` },
-    ],
-    ctas,
-  })
 }
 
 /** Zakázka se zakládá rovnou jako uzavřená (AD11) — dřív to byla kopie v Dokončených. */
@@ -319,50 +295,130 @@ export async function updateProject(
   progressUpdate?: { from: number; description: string }
 ) {
   await requireAuth()
+  // Čtení předem jedním kolem: starý stav (co se přepnulo), etapy a migrace 109.
   // Zakázka s etapami má postup z etap (D-K14) — formulář ho nesmí přepsat
   // starou hodnotou, kterou si držel od načtení stránky.
-  const progress = (await projectHasPhases(id)) ? null : clampProgress(payload.progress)
-
-  const oldRows = await sql`SELECT status, paid, deposit_paid, invoiced_on_ico FROM projects WHERE id = ${id} LIMIT 1`
+  const [hasPhases, oldRows, L] = await Promise.all([
+    projectHasPhases(id),
+    adminDb`SELECT status, paid, deposit_paid, invoiced_on_ico FROM projects WHERE id = ${id} LIMIT 1`,
+    ledgerSql(),
+  ])
+  const progress = hasPhases ? null : clampProgress(payload.progress)
   type OldProject = { status: string; paid: boolean; deposit_paid: boolean; invoiced_on_ico: boolean }
   const old = oldRows[0] as OldProject | undefined
   const oldStatus = old?.status
   const wasPaid = old?.paid ?? false
   const wasDepositPaid = old?.deposit_paid ?? false
   const wasInvoicedOnIco = old?.invoiced_on_ico ?? false
+  const den = (value: string | null | undefined) => (value && isIsoDate(value) ? value : null)
+  const note = payload.client_name + (payload.description ? ' — ' + payload.description : '')
+  const origin = L.has ? ', income_origin' : ''
+  const originValue = L.has ? `, 'project'` : ''
 
-  const rows = await sql`
-    UPDATE projects SET
-      client_name = ${payload.client_name},
-      client_email = ${payload.client_email},
-      client_phone = ${payload.client_phone},
-      service_type = ${payload.service_type},
-      description = ${payload.description},
-      focus = ${payload.focus},
-      project_url = ${payload.project_url},
-      status = ${payload.status},
-      progress = coalesce(${progress}::int, progress),
-      price = ${payload.price},
-      paid = ${payload.paid},
-      deadline = ${payload.deadline},
-      notes = ${payload.notes},
-      estimated_costs = ${payload.estimated_costs},
-      deposit_amount = ${payload.deposit_amount},
-      deposit_paid = ${payload.deposit_paid},
-      invoiced_on_ico = ${payload.invoiced_on_ico},
-      updated_at = now()
-    WHERE id = ${id}
-    RETURNING public_token, progress
-  `
+  // Všechny zápisy v jedné dávce = jedné transakci na Neonu (audit #25, G3).
+  // Dřív to bylo 5–11 požadavků za sebou: když spadl pozdější krok, zakázka
+  // zůstala uložená a příjem v ledgeru chyběl. Příjmy se vkládají jen
+  // `INSERT … SELECT … WHERE NOT EXISTS`, takže opakované uložení nic nezdvojí,
+  // a `ON CONFLICT DO NOTHING` zbytek pojistí proti indexu z migrace 109.
+  const writes: AdminQuery[] = [
+    {
+      text: `
+        UPDATE projects SET
+          client_name = $2, client_email = $3, client_phone = $4, service_type = $5,
+          description = $6, focus = $7, project_url = $8, status = $9,
+          progress = coalesce($10::int, progress),
+          price = $11, paid = $12, deadline = $13, notes = $14, estimated_costs = $15,
+          deposit_amount = $16, deposit_paid = $17, invoiced_on_ico = $18,
+          ${L.has ? 'paid_on = $19::date, deposit_paid_on = $20::date,' : ''}
+          updated_at = now()
+        WHERE id = $1
+        RETURNING public_token, progress
+      `,
+      params: [
+        id, payload.client_name, payload.client_email, payload.client_phone, payload.service_type,
+        payload.description, payload.focus, payload.project_url, payload.status, progress,
+        payload.price, payload.paid, payload.deadline, payload.notes, payload.estimated_costs,
+        payload.deposit_amount, payload.deposit_paid, payload.invoiced_on_ico,
+        ...(L.has ? [den(payload.paid_on), den(payload.deposit_paid_on)] : []),
+      ],
+    },
+  ]
   if (progressUpdate && progress !== null && progressUpdate.from !== progress) {
-    await sql`
+    writes.push(q`
       INSERT INTO progress_updates (project_id, progress_from, progress_to, description)
       VALUES (${id}, ${progressUpdate.from}, ${progress}, ${progressUpdate.description})
-    `
+    `)
   }
+  // Přepnutí „fakturováno na IČO" musí přerovnat i příjmy, které ze zakázky
+  // už vznikly — jinak by zakázka byla v jedné linii a její peníze v druhé.
+  // Příjem z vystavené faktury (vlastní i převzatý) drží synchronizace
+  // faktury na `declared = true` — daňový doklad do nepřiznané linie
+  // nepatří (audit 2026-11-24, #5).
+  const declaredChanged = wasInvoicedOnIco !== payload.invoiced_on_ico
+  if (declaredChanged) {
+    writes.push(q`
+      UPDATE finance_transactions
+      SET declared = ${payload.invoiced_on_ico}
+      WHERE source_project_id = ${id} AND type = 'income'
+        AND source_invoice_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.finance_transaction_id = finance_transactions.id)
+    `)
+  }
+  // Záloha zaplacena → zapsat do financí. Zálohy zapsané ručně z Podnikání
+  // (R-110) se nepočítají — jsou to jiné peníze než vlastní záloha zakázky.
+  if (!wasDepositPaid && payload.deposit_paid && payload.deposit_amount && payload.deposit_amount > 0) {
+    writes.push({
+      text: `
+        INSERT INTO finance_transactions
+          (amount, type, category, note, date, user_id, source_project_id, deposit_transaction, declared${origin})
+        SELECT $1, 'income', 'zakázka', $2, $3::date, NULL, $4, true, $5${originValue}
+        WHERE NOT EXISTS (
+          SELECT 1 FROM finance_transactions
+          WHERE source_project_id = $4 AND deposit_transaction = true
+            AND category IS DISTINCT FROM $6
+        )
+        ON CONFLICT DO NOTHING
+      `,
+      params: [
+        payload.deposit_amount, note + ' (záloha)', den(payload.deposit_paid_on) ?? getPragueTodayISO(),
+        id, payload.invoiced_on_ico, EXTRA_DEPOSIT_CATEGORY,
+      ],
+    })
+  }
+  // Přechod na zaplaceno → zapsat zbývající část: cena − vlastní záloha −
+  // zálohy z Podnikání (R-110) − zaplacené faktury (R-125), spočítané v téže
+  // transakci až po zápisu zálohy výš. Když je všechno zaplacené, doplatek
+  // nevznikne. Jen vlastní doplatek zakázky: příjem, který si založila
+  // zaplacená faktura (`source_invoice_id`), je jiné peníze (audit #3).
+  if (!wasPaid && payload.paid && payload.price && payload.price > 0) {
+    const remaining = `GREATEST(
+      COALESCE(p.price, 0)
+      - CASE WHEN p.deposit_paid THEN COALESCE(p.deposit_amount, 0) ELSE 0 END
+      - ${extraDepositsSql('p')}
+      - ${invoicePaymentsSql('p')}, 0)`
+    writes.push({
+      text: `
+        INSERT INTO finance_transactions
+          (amount, type, category, note, date, user_id, source_project_id, deposit_transaction, declared${origin})
+        SELECT ROUND((${remaining})::numeric, 2), 'income', 'zakázka', $2, $3::date, NULL, p.id, false, $4${originValue}
+        FROM projects p
+        WHERE p.id = $1
+          AND ${remaining} > 0
+          AND NOT EXISTS (
+            SELECT 1 FROM finance_transactions
+            WHERE source_project_id = p.id AND (deposit_transaction = false OR deposit_transaction IS NULL)
+              AND category = 'zakázka' AND source_invoice_id IS NULL
+          )
+        ON CONFLICT DO NOTHING
+      `,
+      params: [id, note, den(payload.paid_on) ?? getPragueTodayISO(), payload.invoiced_on_ico],
+    })
+  }
+  const [rows] = await adminDb.batch(writes)
+
   const saved = rows[0] as { public_token: string; progress: number }
   const publicToken = saved.public_token
-  const changeMail: ProjectChangeMail = {
+  const changeMail = {
     client_name: payload.client_name, client_email: payload.client_email, status: payload.status,
     progress: Number(saved.progress), project_url: payload.project_url, public_token: publicToken,
   }
@@ -370,44 +426,18 @@ export async function updateProject(
   // a uzavření (R-119) — dřív odešla jen zpráva „projekt byl aktualizován".
   // Po odkladu na „Zpět" se stav čte znovu; když dotazník neodejde (už
   // odešel, vlastní projekt, bez e-mailu), pošle se obvyklá zpráva.
+  // Záměr se zapíše do fronty (Z6), takže zprávu doručí i minutový spouštěč,
+  // když `after()` nedoběhne.
   const finishing =
     (payload.status === 'done' || payload.status === 'paid') && oldStatus !== 'done' && oldStatus !== 'paid'
   if (finishing) {
-    after(async () => {
-      await new Promise((resolve) => setTimeout(resolve, SURVEY_SEND_DELAY_MS))
-      const current = await sql`SELECT status FROM projects WHERE id = ${id} LIMIT 1`
-      const now = current[0] as { status: ProjectStatus } | undefined
-      if (!now) return
-      if ((now.status === 'done' || now.status === 'paid') && (await sendSurveyRequest(id))) return
-      await sendProjectChangeEmail({ ...changeMail, status: now.status }, 'updated')
-    })
+    await deferAfterUndo({ kind: 'project_email', refId: id, delayMs: SURVEY_SEND_DELAY_MS, payload: { mode: 'update' } })
   } else {
     await notifyClientOfProjectChange(changeMail, 'updated')
   }
 
-  // Přepnutí „fakturováno na IČO" musí přerovnat i příjmy, které ze zakázky
-  // už vznikly — jinak by zakázka byla v jedné linii a její peníze v druhé
-  // a součet obou linií by přestal sedět na celkový příjem.
-  // Zakázka je pro své transakce zdroj pravdy: ruční přeřazení jednotlivé
-  // transakce tenhle přepis přebije.
-  await saveProjectPaymentDates(id, payload.paid_on, payload.deposit_paid_on)
-
-  if (wasInvoicedOnIco !== payload.invoiced_on_ico) {
-    // Příjem z vystavené faktury (vlastní i převzatý) drží synchronizace
-    // faktury na `declared = true` — daňový doklad do nepřiznané linie
-    // nepatří (audit 2026-11-24, #5).
-    await sql`
-      UPDATE finance_transactions
-      SET declared = ${payload.invoiced_on_ico}
-      WHERE source_project_id = ${id} AND type = 'income'
-        AND source_invoice_id IS NULL
-        AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.finance_transaction_id = finance_transactions.id)
-    `
-    revalidatePath('/dashboard/finance')
-  }
-
   if (oldStatus && oldStatus !== payload.status && payload.status === 'done') {
-    after(() => prepareProjectDoneDraftLater(id, STAGE_EMAIL_DELAY_MS))
+    await deferAfterUndo({ kind: 'invoice_draft_done', refId: id, delayMs: STAGE_EMAIL_DELAY_MS })
   }
 
   if (oldStatus && oldStatus !== payload.status) {
@@ -419,64 +449,6 @@ export async function updateProject(
       body: `${STATUS_LABELS[oldStatus as ProjectStatus] ?? oldStatus} → ${STATUS_LABELS[payload.status]}`,
       link: projectPath(id),
     }))
-  }
-
-  // Záloha zaplacena → okamžitě zapsat do financí
-  if (!wasDepositPaid && payload.deposit_paid && payload.deposit_amount && payload.deposit_amount > 0) {
-    // Zálohy zapsané ručně z Podnikání (R-110) se nepočítají — jsou to jiné
-    // peníze než vlastní záloha zakázky.
-    const existingDeposit = await sql`
-      SELECT id FROM finance_transactions
-      WHERE source_project_id = ${id} AND deposit_transaction = true
-        AND category IS DISTINCT FROM ${EXTRA_DEPOSIT_CATEGORY}
-      LIMIT 1
-    `
-    if ((existingDeposit as unknown[]).length === 0) {
-      const note = payload.client_name + (payload.description ? ' — ' + payload.description : '') + ' (záloha)'
-      await insertProjectIncome({
-        projectId: id,
-        amount: payload.deposit_amount,
-        note,
-        date: payload.deposit_paid_on ?? null,
-        deposit: true,
-        declared: payload.invoiced_on_ico,
-      })
-    }
-  }
-
-  // Přechod na zaplaceno → zapsat zbývající část: cena − vlastní záloha −
-  // zálohy zapsané z Podnikání (R-110) − zaplacené faktury (R-125). Když je
-  // všechno zaplacené zálohami nebo fakturami, doplatek nevznikne vůbec.
-  if (!wasPaid && payload.paid && payload.price && payload.price > 0) {
-    const remaining = remainingToPay({
-      price: payload.price,
-      depositAmount: payload.deposit_amount,
-      depositPaid: payload.deposit_paid,
-      ...(await projectPaymentsFor(id)),
-    })
-    if (remaining > 0) {
-      // Jen vlastní doplatek zakázky. Příjem, který si založila zaplacená
-      // faktura (`source_invoice_id`), je jiné peníze, už odečtené ve
-      // `remaining` výš — dřív se za doplatek považoval a zbytek chyběl
-      // v ledgeru i v daňovém základu (audit 2026-11-24, #3).
-      const existingFinal = await sql`
-        SELECT id FROM finance_transactions
-        WHERE source_project_id = ${id} AND (deposit_transaction = false OR deposit_transaction IS NULL)
-          AND category = 'zakázka' AND source_invoice_id IS NULL
-        LIMIT 1
-      `
-      if ((existingFinal as unknown[]).length === 0) {
-        const note = payload.client_name + (payload.description ? ' — ' + payload.description : '')
-        await insertProjectIncome({
-          projectId: id,
-          amount: remaining,
-          note,
-          date: payload.paid_on ?? null,
-          deposit: false,
-          declared: payload.invoiced_on_ico,
-        })
-      }
-    }
   }
 
   revalidatePath(PROJECTS_PATH)
@@ -685,7 +657,7 @@ export async function setProjectStatus(
 
   // Hotová zakázka → koncept faktury na doplatek ve Fakturách › Ke schválení
   // (R-117). Až po odkladu, aby ho „Zpět" stihlo nezaložit; nic neodchází.
-  if (status === 'done') after(() => prepareProjectDoneDraftLater(projectId, STAGE_EMAIL_DELAY_MS))
+  if (status === 'done') await deferAfterUndo({ kind: 'invoice_draft_done', refId: projectId, delayMs: STAGE_EMAIL_DELAY_MS })
 
   after(() => createNotification({
     type: 'project_status_changed',
@@ -694,35 +666,13 @@ export async function setProjectStatus(
     link: projectPath(projectId),
   }))
 
+  // „Hotovo" a „Zaplaceno" jsou konec práce — tam místo zprávy o změně
+  // stavu odchází děkovný e-mail s dotazníkem (AD16). Dvě zprávy během
+  // patnácti vteřin by byly jen hluk; když dotazník neodejde (už odešel,
+  // vlastní projekt, zakázka bez e-mailu), pošle se obvyklá zpráva. Záměr
+  // jde do fronty (Z6); doručení si stav přečte znovu a po „Zpět" mlčí.
   if (p.client_email) {
-    const to = p.client_email
-    const ctas: EmailCta[] = []
-    if (p.project_url) ctas.push({ label: 'Zobrazit živou verzi', href: p.project_url })
-    ctas.push({ label: 'Otevřít přehled projektu', href: getPublicUrl(p.public_token), primary: false })
-    // „Hotovo" a „Zaplaceno" jsou konec práce — tam místo zprávy o změně
-    // stavu odchází děkovný e-mail s dotazníkem (AD16). Dvě zprávy během
-    // patnácti vteřin by byly jen hluk; když dotazník neodejde (už odešel,
-    // vlastní projekt, zakázka bez e-mailu), pošle se obvyklá zpráva.
-    const finishing = status === 'done' || status === 'paid'
-    after(async () => {
-      await new Promise((resolve) => setTimeout(resolve, STAGE_EMAIL_DELAY_MS))
-      const current = await sql`SELECT status, progress FROM projects WHERE id = ${projectId} LIMIT 1`
-      const now = current[0] as { status: ProjectStatus; progress: number } | undefined
-      // Zakázka mezitím zmizela, nebo se stav vrátil („Zpět") — e-mail neodejde.
-      if (!now || now.status !== status) return
-      if (finishing && (await sendSurveyRequest(projectId))) return
-      await sendBrandedEmail({
-        to,
-        subject: 'Aktualizace vašeho projektu – ZakazIQ',
-        heading: 'Váš projekt byl aktualizován',
-        intro: `Dobrý den, ${p.client_name}, právě jsme aktualizovali stav vašeho projektu.`,
-        fields: [
-          { label: 'Stav', value: STATUS_LABELS[status] },
-          { label: 'Postup', value: `${now.progress}%` },
-        ],
-        ctas,
-      })
-    })
+    await deferAfterUndo({ kind: 'project_email', refId: projectId, delayMs: STAGE_EMAIL_DELAY_MS, payload: { mode: 'stage', status } })
   }
 
   revalidatePath(PROJECTS_PATH)
@@ -736,6 +686,9 @@ export async function undoProjectStatus(projectId: string, previousStatus: Proje
   if (!PROJECT_UUID.test(projectId)) throw new Error('Zakázka nenalezena')
   if (!STATUS_ORDER.includes(previousStatus)) throw new Error('Neznámý stav zakázky.')
   await sql`UPDATE projects SET status = ${previousStatus}, updated_at = now() WHERE id = ${projectId}`
+  // Odložený e-mail i koncept faktury se zruší rovnou ve frontě (Z6).
+  await cancelDeferred('project_email', projectId)
+  await cancelDeferred('invoice_draft_done', projectId)
   revalidatePath(PROJECTS_PATH)
   revalidatePath(projectPath(projectId))
 }

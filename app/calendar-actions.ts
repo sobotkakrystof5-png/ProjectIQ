@@ -1,7 +1,6 @@
 'use server'
 
 import { randomUUID } from 'node:crypto'
-import { after } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireAuth } from '@/lib/auth'
@@ -21,7 +20,7 @@ import { isoToPragueDateAndTime } from '@/lib/prague-time'
 import { DEFAULT_LEAD_ORIGIN } from '@/lib/lead-origins'
 import { applyMeetingSettings, syncMeetingAfterEdit } from '@/lib/admin/meetings'
 import { planReminders } from '@/lib/admin/meeting-reminders'
-import { deleteGoogleEvent } from '@/lib/admin/google/calendar'
+import { deferAfterUndo, GOOGLE_DELETE_DELAY_MS } from '@/lib/admin/deferred-jobs'
 import type { CalendarEventType } from '@/lib/types'
 
 /**
@@ -365,16 +364,11 @@ export async function deleteCalendarEvent(id: string): Promise<CalendarEventSnap
   // Událost v Googlu se maže až po vypršení „Zpět" (toast drží 6 s) a jen
   // když ji „Zpět" neobnovilo — obnova vrací stejné id. 10 s se vejde do
   // limitu běhu funkce i na Hobby.
+  // Záměr jde do fronty (Z6): když `after()` nedoběhne, smaže ji minutový spouštěč.
   if (meeting?.google_event_id) {
-    const googleId = meeting.google_event_id
-    const eventId = String(r.id)
-    after(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10_000))
-      const back = (await sql`SELECT 1 FROM calendar_events WHERE id = ${eventId}`) as unknown[]
-      if (back.length > 0) return
-      await deleteGoogleEvent(googleId).catch((err) =>
-        console.error('[calendar] Smazání schůzky v Googlu selhalo:', (err as Error).message),
-      )
+    await deferAfterUndo({
+      kind: 'google_event_delete', refId: String(r.id), delayMs: GOOGLE_DELETE_DELAY_MS,
+      payload: { googleEventId: meeting.google_event_id },
     })
   }
   return {

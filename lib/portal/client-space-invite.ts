@@ -2,7 +2,6 @@ import 'server-only'
 
 import { randomUUID } from 'crypto'
 import { revalidatePath } from 'next/cache'
-import { after } from 'next/server'
 import { z } from 'zod'
 import { adminActorEmail } from '@/lib/auth'
 import { sql } from '@/lib/db'
@@ -10,7 +9,8 @@ import { adminDb, q, type AdminQuery } from '@/lib/admin/db'
 import { vizeonMailConfigured } from '@/lib/admin/vizeon-mail'
 import { generateInviteCode, inviteExpiry, InviteConfigError } from '@/lib/portal/invite'
 import { PORTAL_INVITE_DELAY_MS } from '@/lib/portal/invite-delay'
-import { deliverPortalInvite, type PortalInviteDelivery } from '@/lib/portal/project-access'
+import { type PortalInviteDelivery } from '@/lib/portal/project-access'
+import { deferAfterUndo, sealInvite } from '@/lib/admin/deferred-jobs'
 import { isAdminEmail } from '@/lib/supabase/config'
 import { withPeriod } from '@/lib/ws/sentence'
 
@@ -204,13 +204,14 @@ export async function inviteProjectToClientSpace(
       // Výchozí odklad je o 3 s delší než odpočet „Zpět" v toastu, ať kliknutí
       // v poslední vteřině stihne dojít na server.
       const delay = options.delayMs ?? PORTAL_INVITE_DELAY_MS + 3_000
-      after(async () => {
-        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay))
-        try {
-          await deliverPortalInvite(delivery)
-        } catch (err) {
-          console.error('[portal] odeslání pozvánky spadlo:', err instanceof Error ? err.message : 'unknown')
-        }
+      // Záměr jde do fronty (Z6). Odkaz s kódem zná jen paměť téhle funkce
+      // a zašifrovaná kopie v řádku (`sealInvite`); po doručení se smaže.
+      await deferAfterUndo({
+        kind: 'portal_invite',
+        refId: p.data,
+        delayMs: delay,
+        payload: sealInvite(delivery),
+        memo: delivery,
       })
     }
 

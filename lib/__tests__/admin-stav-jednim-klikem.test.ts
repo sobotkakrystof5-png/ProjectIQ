@@ -8,6 +8,10 @@ import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest'
  * poslal podruhé. Řeší to odklad: e-mail jde v `after()` se zpožděním
  * a těsně před odesláním se stav načte z databáze znovu. Tenhle test obě
  * větve ověřuje — stav zůstal (e-mail odejde) a stav se vrátil (neodejde).
+ *
+ * Od Z6 jde záměr nejdřív do fronty `admin_deferred`. Tady databáze frontu
+ * nemá (42P01), takže běží záložní cesta z paměti — stejná obsluha, jakou
+ * pouští fronta. Frontu samu hlídá `admin-fronta-odkladu.test.ts` nad PGlite.
  */
 
 const sqlMock = vi.fn()
@@ -25,10 +29,22 @@ vi.mock('next/server', () => ({
 }))
 vi.mock('@/lib/email', () => ({ sendBrandedEmail: (...a: unknown[]) => sendBrandedMock(...a) }))
 vi.mock('@/lib/notifications', () => ({ createNotification: vi.fn() }))
-const prepareDraftMock = vi.fn(async () => {})
+const prepareDraftMock = vi.fn(async (_id: string) => null)
 vi.mock('@/lib/admin/invoice-drafts', () => ({
-  prepareProjectDoneDraftLater: (...a: unknown[]) => prepareDraftMock(...(a as [])),
+  prepareProjectDoneDraft: (id: string) => prepareDraftMock(id),
 }))
+// Stav zakázky, jak ho obsluha fronty přečte těsně před odesláním.
+const db = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
+vi.mock('@/lib/admin/db', () => {
+  const missing = () => Object.assign(new Error('relation "admin_deferred" does not exist'), { code: '42P01' })
+  const batch = async (queries: { text: string }[]) =>
+    queries.map((query) => {
+      if (/admin_deferred/.test(query.text)) throw missing()
+      if (/FROM projects WHERE id/.test(query.text)) return db.current ? [db.current] : []
+      return []
+    })
+  return { adminDb: Object.assign(vi.fn(async () => []), { batch }) }
+})
 vi.mock('@/lib/invoices', () => ({ parseInvoiceForm: vi.fn(), insertInvoice: vi.fn() }))
 
 import { setProjectStatus, undoProjectStatus } from '@/app/actions'
@@ -61,7 +77,10 @@ beforeEach(() => {
   vi.useFakeTimers()
   sqlMock.mockReset()
   sendBrandedMock.mockReset()
+  sendBrandedMock.mockResolvedValue(true)
+  prepareDraftMock.mockClear()
   afterCallbacks.length = 0
+  db.current = null
 })
 
 afterEach(() => {
@@ -80,12 +99,9 @@ describe('změna stavu jedním klikem', () => {
   })
 
   it('když stav zůstane, odejde klientovi právě jeden e-mail', async () => {
-    queueSql([
-      [zakazka],
-      [],
-      // Kontrola těsně před odesláním: stav je pořád ten nový.
-      [{ status: 'review', progress: 50 }],
-    ])
+    queueSql([[zakazka], []])
+    // Kontrola těsně před odesláním: stav je pořád ten nový.
+    db.current = { ...zakazka, status: 'review' }
     await setProjectStatus(PROJECT_ID, 'review')
     await runAfter()
 
@@ -100,12 +116,9 @@ describe('změna stavu jedním klikem', () => {
   })
 
   it('po „Zpět" e-mail neodejde vůbec', async () => {
-    queueSql([
-      [zakazka],
-      [],
-      // Mezitím běželo `undoProjectStatus`, takže kontrola vidí starý stav.
-      [{ status: 'in_progress', progress: 50 }],
-    ])
+    queueSql([[zakazka], []])
+    // Mezitím běželo `undoProjectStatus`, takže kontrola vidí starý stav.
+    db.current = { ...zakazka, status: 'in_progress' }
     const { previousStatus } = await setProjectStatus(PROJECT_ID, 'review')
     await undoProjectStatus(PROJECT_ID, previousStatus)
     await runAfter()
@@ -143,6 +156,6 @@ describe('změna stavu jedním klikem', () => {
     expect(afterCallbacks).toHaveLength(2)
     await runAfter()
     expect(sendBrandedMock).not.toHaveBeenCalled()
-    expect(prepareDraftMock).toHaveBeenCalledWith(PROJECT_ID, expect.any(Number))
+    expect(prepareDraftMock).toHaveBeenCalledWith(PROJECT_ID)
   })
 })

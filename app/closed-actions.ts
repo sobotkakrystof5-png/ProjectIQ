@@ -1,11 +1,11 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { after } from 'next/server'
 import { requireAuth } from '@/lib/auth'
 import { sql } from '@/lib/db'
-import { SURVEY_SEND_DELAY_MS, sendSurveyRequest } from '@/lib/admin/surveys'
-import { prepareProjectDoneDraftLater } from '@/lib/admin/invoice-drafts'
+import { SURVEY_SEND_DELAY_MS } from '@/lib/admin/surveys'
+import { cancelDeferred } from '@/lib/admin/deferred'
+import { deferAfterUndo } from '@/lib/admin/deferred-jobs'
 import { saveGoogleReviewUrl, setSurveyFollowedUp } from '@/lib/admin/survey-answers'
 import { projectPath } from '@/lib/lead-origins'
 import { STATUS_ORDER, type ProjectStatus, type ProjectType } from '@/lib/types'
@@ -96,19 +96,13 @@ export async function closeProject(projectId: string, extra: CloseProjectExtra):
   // Vlastní projekt dotazník nedostává — nemá komu. Podmínku zná i dotaz
   // v `sendSurveyRequest`, tady je proto, aby se kvůli ní nebudil `after()`.
   if (extra.project_type === 'client') {
-    after(async () => {
-      await new Promise((resolve) => setTimeout(resolve, SURVEY_SEND_DELAY_MS))
-      // Bez migrace 112 chybí zámek proti dvojímu odeslání; uzavření je ale
-      // jediná cesta, která dotazník posílala i před AD16, takže posílá dál.
-      await sendSurveyRequest(projectId, { fallbackWithoutColumn: true })
-    })
-  }
-
-  // Uzavřená a nezaplacená zakázka → koncept faktury na doplatek (R-117).
-  // `prepareProjectDoneDraft` si stav přečte znovu, takže zaplacenou ani
-  // vlastní zakázku nefakturuje.
-  if (extra.project_type === 'client') {
-    after(() => prepareProjectDoneDraftLater(projectId, SURVEY_SEND_DELAY_MS))
+    // Záměr jde do fronty (Z6): když `after()` nedoběhne, dotazník pošle
+    // minutový spouštěč. Bez migrace 112 chybí zámek proti dvojímu odeslání;
+    // uzavření je ale jediná cesta, která dotazník posílala i před AD16.
+    await deferAfterUndo({ kind: 'survey_request', refId: projectId, delayMs: SURVEY_SEND_DELAY_MS })
+    // Uzavřená a nezaplacená zakázka → koncept faktury na doplatek (R-117).
+    // Obsluha si stav přečte znovu, takže zaplacenou ani vlastní zakázku nefakturuje.
+    await deferAfterUndo({ kind: 'invoice_draft_done', refId: projectId, delayMs: SURVEY_SEND_DELAY_MS })
   }
 
   let skippedCostsDueToExisting = false
@@ -165,6 +159,9 @@ export async function reopenProject(projectId: string, previousStatus: ProjectSt
     UPDATE projects SET closed_at = NULL, status = ${previousStatus}, updated_at = now()
     WHERE id = ${projectId}
   `
+  // Odložený dotazník a koncept faktury se zruší rovnou ve frontě (Z6).
+  await cancelDeferred('survey_request', projectId)
+  await cancelDeferred('invoice_draft_done', projectId)
   revalidatePath(PROJECTS_PATH)
   revalidatePath(projectPath(projectId))
   revalidatePath('/dashboard/profil')

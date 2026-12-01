@@ -16,6 +16,8 @@ import { finishUnfinishedConsultations } from '@/lib/admin/consultations'
 import { processDueReminders, warnIfTriggerStopped } from '@/lib/admin/meeting-reminders'
 import { prepareRecurringDrafts } from '@/lib/admin/invoice-drafts'
 import { flushPhaseEmails } from '@/lib/admin/phase-email'
+import { processDueDeferredJobs } from '@/lib/admin/deferred-jobs'
+import { purgeDoneDeferred } from '@/lib/admin/deferred'
 import { runDailyVoiceLearning } from '@/lib/admin/voice/learner'
 import { verifyCronSecret } from '@/lib/api-auth'
 import { maintainOfferProposals, runMonthlyOfferReview } from '@/lib/admin/offers/proposals'
@@ -67,6 +69,14 @@ export async function GET(req: NextRequest) {
     }),
     // E-maily o hotových etapách (KP16, R-128), které se nevešly do 24 h
     // nebo jim nedoběhl `after()`. Nejvýš jeden e-mail za 24 h na zakázku.
+    // Odložené zprávy kvůli „Zpět" (Z6) běžně doručí `after()` nebo minutový
+    // spouštěč. Tady pojistka, když spouštěč stojí, a úklid po 30 dnech.
+    processDueDeferredJobs({ limit: 20, budgetMs: 20_000 })
+      .then(() => purgeDoneDeferred())
+      .catch((err) => {
+        console.error('[cron] Pojistka odložených zpráv selhala:', (err as Error).message)
+        return 0
+      }),
     flushPhaseEmails().catch((err) => {
       console.error('[cron] E-maily o etapách selhaly:', (err as Error).message)
       return 0
