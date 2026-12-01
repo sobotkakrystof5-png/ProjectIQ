@@ -923,6 +923,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-01 (oprava faktury 2026002 padala na „číslo už v evidenci je")
+- **fix** Řada faktur přeskočí čísla, která už nese jiná vystavená faktura. Další číslo se počítalo jen z počítadla
+  a `MAX(number_seq)`, takže nahrané PDF 2026003 (archiv, `number_seq` NULL, vloženo 2026-11-30) řada neviděla,
+  vystavila 2026003 znovu a narazila na `invoices_number_issued_key` (23505). Oprava je jen v DB funkci
+  `admin_invoice_issue`, kód beze změny. Soubory: migrace 160 (aplikována: produkce 2026-12-01 přes Neon MCP na souhlas Kryštofa, v `schema_migrations`; ověřeno čtením: nové tělo funkce, `admin_app` ji smí volat; testovací Neon ne),
+  test `lib/__tests__/admin-faktura-oprava.test.ts` (nahrané PDF s dalším číslem → oprava dostane číslo za ním).
+  Ověřeno: oba testy fakturace 50/50. Opravená 2026002 dostane číslo 2026004.
 ### 2026-12-01 (výpis faktur otevíral vždy poslední řádek)
 - **fix** Klik na libovolnou fakturu ve výpisu otevřel vždy poslední řádek (202304, Křivánek). Odkaz řádku byl přes `::after`
   roztažený na `<tr class="relative">`; kde prohlížeč `position: relative` na řádku tabulky nebere (Safari), roztáhl se přes

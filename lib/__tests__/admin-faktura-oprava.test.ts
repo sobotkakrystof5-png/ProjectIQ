@@ -142,6 +142,9 @@ beforeAll(async () => {
   await db.exec(read('107_fakturace_vystavovani.sql'))
   await db.exec(read('117_faktury_koncepty.sql'))
   await db.exec(read('132_faktura_druh.sql'))
+  // Z migrace 140 stačí sloupec; zbytek sahá na schéma portal, které test nemá.
+  await db.exec(`ALTER TABLE invoices ADD COLUMN IF NOT EXISTS client_contact jsonb`)
+  await db.exec(read('160_rada_faktur_preskoci_obsazene.sql'))
 
   setAdminDbForTests(pgliteAdminDriver(db))
   resetIssuingReadyForTests()
@@ -222,6 +225,23 @@ describe('oprava vystavené faktury', () => {
     ).rejects.toThrow(/admin_invoice_items/)
     expect(await count()).toBe(before)
     expect((await row(first.id!)).cancelled).toBe(false)
+  })
+
+  it('další číslo řady přeskočí číslo, které už nese nahrané PDF', async () => {
+    const first = await issueNewInvoice(form(null, 'single', null, { unitPrice: 7000 }))
+    expect(first.error).toBeUndefined()
+    const seq = Number(first.number)
+    const taken = String(seq + 1)
+    await db.query(
+      `INSERT INTO invoices (invoice_number, client_name, issued_on, amount, currency)
+       VALUES ($1, 'Nahrané PDF', '2026-11-30', 150, 'CZK')`,
+      [taken],
+    )
+
+    const fixed = await issueNewInvoice(form(null, 'single', null, { unitPrice: 7500 }), undefined, first.id)
+    expect(fixed.error).toBeUndefined()
+    expect(fixed.number).toBe(String(seq + 2))
+    expect((await row(first.id!)).cancelled).toBe(true)
   })
 
   it('archivní fakturu (nahrané PDF) neopravuje', async () => {
