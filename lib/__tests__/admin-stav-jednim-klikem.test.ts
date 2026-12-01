@@ -92,7 +92,7 @@ describe('změna stavu jedním klikem', () => {
     queueSql([[zakazka], []])
     const result = await setProjectStatus(PROJECT_ID, 'review')
 
-    expect(result).toEqual({ previousStatus: 'in_progress' })
+    expect(result).toEqual({ previousStatus: 'in_progress', previousPaid: false })
     expect(sendBrandedMock).not.toHaveBeenCalled()
     // Oznámení do zvonku a e-mail klientovi — obojí až po odpovědi.
     expect(afterCallbacks).toHaveLength(2)
@@ -138,7 +138,7 @@ describe('změna stavu jedním klikem', () => {
     queueSql([[zakazka]])
     const result = await setProjectStatus(PROJECT_ID, 'in_progress')
 
-    expect(result).toEqual({ previousStatus: 'in_progress' })
+    expect(result).toEqual({ previousStatus: 'in_progress', previousPaid: false })
     expect(afterCallbacks).toHaveLength(0)
   })
 

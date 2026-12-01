@@ -365,7 +365,7 @@ describe('co asistent udělá a jak to vrátí', () => {
     const out = await runAction({ kind: 'update_project_status', project: ref(null, projectId), status: 'in_progress' })
     if (!out.ok || !out.undo) throw new Error('chybí zpět')
     await undoStep(out.undo)
-    expect(calls.undoProjectStatus).toHaveBeenCalledWith(projectId, 'new')
+    expect(calls.undoProjectStatus).toHaveBeenCalledWith(projectId, 'new', undefined)
   })
 
   it('zakázku založí bez e-mailu klientovi a bez peněz ji „Zpět" smaže', async () => {

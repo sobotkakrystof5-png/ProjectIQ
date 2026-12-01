@@ -391,29 +391,10 @@ export async function updateProject(
   // nevznikne. Jen vlastní doplatek zakázky: příjem, který si založila
   // zaplacená faktura (`source_invoice_id`), je jiné peníze (audit #3).
   if (!wasPaid && payload.paid && payload.price && payload.price > 0) {
-    const remaining = `GREATEST(
-      COALESCE(p.price, 0)
-      - CASE WHEN p.deposit_paid THEN COALESCE(p.deposit_amount, 0) ELSE 0 END
-      - ${extraDepositsSql('p')}
-      - ${invoicePaymentsSql('p')}, 0)`
-    writes.push({
-      text: `
-        INSERT INTO finance_transactions
-          (amount, type, category, note, date, user_id, source_project_id, deposit_transaction, declared${origin})
-        SELECT ROUND((${remaining})::numeric, 2), 'income', 'zakázka', $2, $3::date, NULL, p.id, false, $4${originValue}
-        FROM projects p
-        WHERE p.id = $1
-          AND ${remaining} > 0
-          AND NOT EXISTS (
-            SELECT 1 FROM finance_transactions
-            WHERE source_project_id = p.id AND (deposit_transaction = false OR deposit_transaction IS NULL)
-              AND category = 'zakázka' AND source_invoice_id IS NULL
-          )
-        ON CONFLICT DO NOTHING
-      `,
-      params: [id, note, den(payload.paid_on) ?? getPragueTodayISO(), payload.invoiced_on_ico],
-    })
+    writes.push(remainderIncomeQuery(id, note, den(payload.paid_on) ?? getPragueTodayISO(), payload.invoiced_on_ico, L.has))
   }
+  // Odškrtnuté „Peníze dorazily" → doplatek z ledgeru pryč (R-171, R1).
+  if (wasPaid && !payload.paid) writes.push(removeRemainderIncomeQuery(id))
   const [rows] = await adminDb.batch(writes)
 
   const saved = rows[0] as { public_token: string; progress: number }
@@ -630,16 +611,70 @@ export async function deleteWebLead(projectId: string) {
  */
 const STAGE_EMAIL_DELAY_MS = 15_000
 
+/**
+ * Doplatek zakázky do ledgeru: cena − vlastní záloha − zálohy z Podnikání
+ * (R-110) − zaplacené faktury (R-125), spočítaný v téže transakci. Jen vlastní
+ * doplatek zakázky (`category 'zakázka'`, bez faktury); když je zaplaceno
+ * všechno, nevznikne nic. Sdílí ho formulář i rychlá změna stavu (R-171, R1).
+ */
+function remainderIncomeQuery(
+  id: string,
+  note: string,
+  date: string,
+  declared: boolean,
+  hasOrigin: boolean,
+): AdminQuery {
+  const remaining = `GREATEST(
+      COALESCE(p.price, 0)
+      - CASE WHEN p.deposit_paid THEN COALESCE(p.deposit_amount, 0) ELSE 0 END
+      - ${extraDepositsSql('p')}
+      - ${invoicePaymentsSql('p')}, 0)`
+  return {
+    text: `
+      INSERT INTO finance_transactions
+        (amount, type, category, note, date, user_id, source_project_id, deposit_transaction, declared${hasOrigin ? ', income_origin' : ''})
+      SELECT ROUND((${remaining})::numeric, 2), 'income', 'zakázka', $2, $3::date, NULL, p.id, false, $4${hasOrigin ? ", 'project'" : ''}
+      FROM projects p
+      WHERE p.id = $1
+        AND ${remaining} > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM finance_transactions
+          WHERE source_project_id = p.id AND (deposit_transaction = false OR deposit_transaction IS NULL)
+            AND category = 'zakázka' AND source_invoice_id IS NULL
+        )
+      ON CONFLICT DO NOTHING
+    `,
+    params: [id, note, date, declared],
+  }
+}
+
+/**
+ * Odškrtnuté „Peníze dorazily" → vlastní doplatek zakázky z ledgeru pryč
+ * (R-171, R1), ať stav a peníze neříkají dvě různé věci. Zálohy, příjmy
+ * z faktur a doplatek, který si převzala faktura, zůstávají.
+ */
+function removeRemainderIncomeQuery(id: string): AdminQuery {
+  return q`
+    DELETE FROM finance_transactions ft
+    WHERE ft.source_project_id = ${id} AND ft.type = 'income'
+      AND ft.category = 'zakázka'
+      AND (ft.deposit_transaction = false OR ft.deposit_transaction IS NULL)
+      AND ft.source_invoice_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.finance_transaction_id = ft.id)
+  `
+}
+
 export async function setProjectStatus(
   projectId: string,
   status: ProjectStatus,
-): Promise<{ previousStatus: ProjectStatus }> {
+): Promise<{ previousStatus: ProjectStatus; previousPaid: boolean }> {
   await requireAuth()
   if (!PROJECT_UUID.test(projectId)) throw new Error('Zakázka nenalezena')
   if (!STATUS_ORDER.includes(status)) throw new Error('Neznámý stav zakázky.')
 
   const rows = await sql`
-    SELECT status, client_name, client_email, progress, project_url, public_token
+    SELECT status, client_name, client_email, progress, project_url, public_token,
+           paid, price, description, invoiced_on_ico
     FROM projects WHERE id = ${projectId} LIMIT 1
   `
   if (!rows.length) throw new Error('Zakázka nenalezena')
@@ -650,10 +685,32 @@ export async function setProjectStatus(
     progress: number
     project_url: string | null
     public_token: string
+    paid: boolean | null
+    price: number | string | null
+    description: string | null
+    invoiced_on_ico: boolean | null
   }
-  if (p.status === status) return { previousStatus: p.status }
+  const previousPaid = Boolean(p.paid)
+  if (p.status === status) return { previousStatus: p.status, previousPaid }
 
-  await sql`UPDATE projects SET status = ${status}, updated_at = now() WHERE id = ${projectId}`
+  // „Zaplaceno" jedním klikem = i „Peníze dorazily" a doplatek v ledgeru
+  // (R-171, R1), jinak by stav a peníze říkaly dvě různé věci. Jedna dávka.
+  if (status === 'paid' && !previousPaid) {
+    const L = await ledgerSql()
+    const note = p.client_name + (p.description ? ' — ' + p.description : '')
+    const today = getPragueTodayISO()
+    const writes: AdminQuery[] = [
+      L.has
+        ? q`UPDATE projects SET status = ${status}, paid = true, paid_on = COALESCE(paid_on, ${today}::date), updated_at = now() WHERE id = ${projectId}`
+        : q`UPDATE projects SET status = ${status}, paid = true, updated_at = now() WHERE id = ${projectId}`,
+    ]
+    if (Number(p.price ?? 0) > 0) {
+      writes.push(remainderIncomeQuery(projectId, note, today, Boolean(p.invoiced_on_ico), L.has))
+    }
+    await adminDb.batch(writes)
+  } else {
+    await sql`UPDATE projects SET status = ${status}, updated_at = now() WHERE id = ${projectId}`
+  }
 
   // Hotová zakázka → koncept faktury na doplatek ve Fakturách › Ke schválení
   // (R-117). Až po odkladu, aby ho „Zpět" stihlo nezaložit; nic neodchází.
@@ -677,15 +734,24 @@ export async function setProjectStatus(
 
   revalidatePath(PROJECTS_PATH)
   revalidatePath(projectPath(projectId))
-  return { previousStatus: p.status }
+  return { previousStatus: p.status, previousPaid }
 }
 
 /** „Zpět" ke změně stavu. Vrácení stavu zároveň zruší odložený e-mail. */
-export async function undoProjectStatus(projectId: string, previousStatus: ProjectStatus) {
+export async function undoProjectStatus(projectId: string, previousStatus: ProjectStatus, previousPaid?: boolean) {
   await requireAuth()
   if (!PROJECT_UUID.test(projectId)) throw new Error('Zakázka nenalezena')
   if (!STATUS_ORDER.includes(previousStatus)) throw new Error('Neznámý stav zakázky.')
-  await sql`UPDATE projects SET status = ${previousStatus}, updated_at = now() WHERE id = ${projectId}`
+  if (previousPaid === false) {
+    // „Zpět" po „Zaplaceno" jedním klikem: i „Peníze dorazily" a doplatek zpátky (R1).
+    await adminDb.batch([
+      q`UPDATE projects SET status = ${previousStatus}, paid = false, updated_at = now() WHERE id = ${projectId} AND paid`,
+      removeRemainderIncomeQuery(projectId),
+      q`UPDATE projects SET status = ${previousStatus}, updated_at = now() WHERE id = ${projectId}`,
+    ])
+  } else {
+    await sql`UPDATE projects SET status = ${previousStatus}, updated_at = now() WHERE id = ${projectId}`
+  }
   // Odložený e-mail i koncept faktury se zruší rovnou ve frontě (Z6).
   await cancelDeferred('project_email', projectId)
   await cancelDeferred('invoice_draft_done', projectId)

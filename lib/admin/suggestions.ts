@@ -43,7 +43,7 @@ export const undoTokenSchema = z.discriminatedUnion('type', [
     }),
   }),
   z.object({ type: z.literal('event_cancelled'), snapshot: z.record(z.string(), z.unknown()) }),
-  z.object({ type: z.literal('status'), projectId: z.string().uuid(), previous: z.string() }),
+  z.object({ type: z.literal('status'), projectId: z.string().uuid(), previous: z.string(), previousPaid: z.boolean().optional() }),
   z.object({ type: z.literal('project_note'), id: z.string().uuid(), projectId: z.string().uuid() }),
   z.object({ type: z.literal('lead_note'), id: z.string().uuid() }),
   z.object({ type: z.literal('project'), id: z.string().uuid() }),

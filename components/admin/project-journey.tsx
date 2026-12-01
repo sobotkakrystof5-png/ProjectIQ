@@ -34,13 +34,13 @@ export function ProjectJourney({
   const posun = (status: Parameters<typeof setProjectStatus>[1]) =>
     start(async () => {
       try {
-        const { previousStatus } = await setProjectStatus(projectId, status)
+        const { previousStatus, previousPaid } = await setProjectStatus(projectId, status)
         toast.success('Stav zakázky je změněný.', {
           description: 'Klientovi odejde e-mail za chvíli — do té doby ho „Zpět" zruší.',
           undo: () =>
             start(async () => {
               try {
-                await undoProjectStatus(projectId, previousStatus)
+                await undoProjectStatus(projectId, previousStatus, previousPaid)
               } catch (err) {
                 toast.error(err instanceof Error ? err.message : 'Stav se nepodařilo vrátit.')
               }

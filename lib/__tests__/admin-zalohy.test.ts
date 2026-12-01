@@ -36,7 +36,7 @@ import { resetLedgerCurrencyForTests } from '@/lib/admin/ledger'
 import { loadBusinessPaymentsPanel, remainingToPay } from '@/lib/admin/project-payments'
 import { addBusinessIncome, deleteBusinessIncome } from '@/app/dashboard/finance/business-income-actions'
 import { getBusinessIncome } from '@/app/dashboard/finance/finance-actions'
-import { updateProject } from '@/app/actions'
+import { setProjectStatus, undoProjectStatus, updateProject } from '@/app/actions'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
 
@@ -234,6 +234,49 @@ describe('faktury a doplatek zakázky (audit 2026-11-24)', () => {
     expect(doplatek).toEqual([{ amount: 12000, income_origin: 'project' }])
     const [sum] = await rows<{ s: number }>(`SELECT sum(amount)::float AS s FROM finance_transactions WHERE source_project_id = $1`, [id])
     expect(sum.s).toBe(20000)
+  })
+
+  it('odškrtnuté „Peníze dorazily" doplatek smaže, příjem z faktury a zálohy zůstanou (R-171, R1)', async () => {
+    const id = await zakazka({ price: 20000 })
+    await paidInvoice(id, 8000)
+    await zaloha(id, 2000)
+    await updateProject(id, form({ paid: true, price: 20000, invoiced_on_ico: false }))
+    await db.query(`UPDATE projects SET paid = true WHERE id = $1`, [id])
+    await updateProject(id, form({ paid: false, price: 20000, invoiced_on_ico: false }))
+
+    const zbylo = await rows<{ category: string }>(
+      `SELECT category FROM finance_transactions WHERE source_project_id = $1 ORDER BY category`,
+      [id],
+    )
+    expect(zbylo.map((r) => r.category)).toEqual(['faktura', 'záloha'])
+  })
+
+  it('„Zaplaceno" jedním klikem nastaví i Peníze dorazily a zapíše doplatek, „Zpět" vše vrátí (R-171, R1)', async () => {
+    const id = await zakazka({ price: 20000 })
+    await paidInvoice(id, 8000)
+    const { previousStatus, previousPaid } = await setProjectStatus(id, 'paid')
+    expect(previousPaid).toBe(false)
+
+    const [p] = await rows<{ status: string; paid: boolean; paid_on: string | null }>(
+      `SELECT status, paid, paid_on::text FROM projects WHERE id = $1`,
+      [id],
+    )
+    expect(p).toEqual({ status: 'paid', paid: true, paid_on: today })
+    const doplatek = await rows<{ amount: number }>(
+      `SELECT amount::float AS amount FROM finance_transactions WHERE source_project_id = $1 AND category = 'zakázka'`,
+      [id],
+    )
+    expect(doplatek).toEqual([{ amount: 12000 }])
+
+    // Druhé „Zaplaceno" nic nezdvojí.
+    await setProjectStatus(id, 'paid')
+    expect((await rows(`SELECT 1 FROM finance_transactions WHERE source_project_id = $1 AND category = 'zakázka'`, [id])).length).toBe(1)
+
+    await undoProjectStatus(id, previousStatus, previousPaid)
+    const [back] = await rows<{ status: string; paid: boolean }>(`SELECT status, paid FROM projects WHERE id = $1`, [id])
+    expect(back).toEqual({ status: 'in_progress', paid: false })
+    const left = await rows<{ category: string }>(`SELECT category FROM finance_transactions WHERE source_project_id = $1`, [id])
+    expect(left.map((r) => r.category)).toEqual(['faktura'])
   })
 
   it('vypnutí „Fakturováno na IČO" nechá příjem z faktury v přiznané linii (#5)', async () => {

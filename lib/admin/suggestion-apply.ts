@@ -236,14 +236,14 @@ async function runProjectStatus(a: Extract<Action, { kind: 'update_project_statu
   const found = await resolveProject(a.project)
   if (!found.ok) return found
   try {
-    const { previousStatus } = await setProjectStatus(found.id, a.status as ProjectStatus)
+    const { previousStatus, previousPaid } = await setProjectStatus(found.id, a.status as ProjectStatus)
     return {
       ok: true,
       message: 'Stav zakázky změněný',
       description: `${STATUS_LABELS[previousStatus]} → ${STATUS_LABELS[a.status as ProjectStatus]}`,
       href: `/dashboard/${found.id}`,
       // E-mail klientovi odchází se zpožděním a vrácený stav ho zruší (R-097).
-      undo: { type: 'status', projectId: found.id, previous: previousStatus },
+      undo: { type: 'status', projectId: found.id, previous: previousStatus, previousPaid },
     }
   } catch (err) {
     return { ok: false, error: errorText(err, 'Stav zakázky se nepodařilo změnit.') }
@@ -751,7 +751,7 @@ export async function undoStep(token: UndoToken): Promise<UndoOutcome> {
         return { ok: true }
       case 'status':
         if (!STATUS_ORDER.includes(token.previous as ProjectStatus)) return { ok: false, error: 'Neznámý stav zakázky.' }
-        await undoProjectStatus(token.projectId, token.previous as ProjectStatus)
+        await undoProjectStatus(token.projectId, token.previous as ProjectStatus, token.previousPaid)
         return { ok: true }
       case 'project_note':
         await deleteProjectNote(token.id, token.projectId)
