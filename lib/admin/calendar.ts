@@ -30,6 +30,11 @@ export type RawConsultation = {
   booked_via?: string | null
   /** Stav Google Meetu u rezervace z volna. */
   meet_status?: string | null
+  /**
+   * Zrcadlová událost rezervace (migrace 105) i se stavem schůzky: přes ni
+   * admin konzultaci posune a zruší (SC04, R-177). Bez migrace 105 null.
+   */
+  event?: RawCalendarEvent | null
 }
 
 export type RawDeadline = {
@@ -48,6 +53,8 @@ export type RawCalendarEvent = {
   event_type: CalendarEventType
   /** Zakázka termínu — kvůli párování s rezervacemi (AD10). */
   project_id: string | null
+  /** Rezervace konzultace, ke které událost patří (migrace 105). Bez migrace null. */
+  consultation_slot_id?: string | null
   /**
    * Kontakt zrcadlený v Hovorech (dvojice z migrace 051). Bez něj by z detailu
    * události nešlo zavolat, i když telefon v databázi je — okno „Přidat do
@@ -184,6 +191,7 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
         NULLIF(l.contact_name, '') AS contact_person,
         l.phone AS contact_phone,
         l.email AS contact_email,
+        to_jsonb(e) ->> 'consultation_slot_id' AS consultation_slot_id,
         to_jsonb(e) ->> 'meet_url' AS meet_url,
         to_jsonb(e) ->> 'invite_status' AS invite_status,
         to_jsonb(e) ->> 'invite_sent_at' AS invite_sent_at,
@@ -274,19 +282,69 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
     ),
   )
 
-  const consultations = (consultationRows as unknown as RawConsultation[]).map((r) => ({
-    ...r,
-    scheduled_at: iso(r.scheduled_at),
-  }))
+  const events: RawCalendarEvent[] = (eventRows as unknown as RawCalendarEvent[])
+    .map((r) => {
+      const delivery = deliveries.get(String(r.id))
+      const base = {
+        ...r,
+        starts_at: iso(r.starts_at),
+        ends_at: iso(r.ends_at),
+        invite_delivery: delivery?.status ?? null,
+        invite_delivery_at: delivery ? iso(delivery.event_at) : null,
+        invite_bounce_type: delivery?.bounce_type ?? null,
+      }
+      const guests = guestsByEvent.get(String(r.id))
+      if (!guests?.length) return base
+      // Schůzka s hosty: detail zatím ukazuje hlavního hosta (seznam hostů je pro SC03).
+      const main = guests[0]
+      const mainDelivery = guestDeliveries.get(main.id)
+      return {
+        ...base,
+        invite_status: main.invite_status,
+        invite_sent_at: main.invite_sent_at ? iso(main.invite_sent_at) : null,
+        invite_to: main.email,
+        meeting_phone: main.phone,
+        attendance: main.attendance,
+        attendance_at: main.attendance_at ? iso(main.attendance_at) : null,
+        attendance_note: main.attendance_note,
+        invite_delivery: mainDelivery?.status ?? null,
+        invite_delivery_at: mainDelivery ? iso(mainDelivery.event_at) : null,
+        invite_bounce_type: mainDelivery?.bounce_type ?? null,
+        guests: guests.map((g) => ({
+          id: g.id,
+          name: g.name,
+          email: g.email,
+          phone: g.phone,
+          invite_status: g.invite_status,
+          attendance: g.attendance,
+        })),
+      }
+    })
 
   // Rezervace z portálu má od AD10 svou kalendářní událost (migrace 105),
   // aby byla vidět i v Hovorech. V kalendáři se ale kreslí **jednou** —
   // zůstává karta konzultace, protože ví o kanálu, odkazu na schůzku i
-  // zakázce. Páruje se podle zakázky a okamžiku, ne podle nového sloupce:
-  // obrazovka tak funguje i na databázi, kde migrace 105 ještě neproběhla.
-  const slotKeys = new Set(
-    consultations.map((c) => `${c.project_id}@${new Date(c.scheduled_at).getTime()}`),
-  )
+  // zakázce. Zrcadlová událost se kartě přibalí: přes ni admin konzultaci
+  // posune a zruší (SC04). Páruje se podle rezervace, a kde sloupec chybí
+  // (databáze bez migrace 105), podle zakázky a okamžiku.
+  const slotKey = (projectId: string | null, at: string) => `${projectId}@${new Date(at).getTime()}`
+  const bySlot = new Map<string, RawCalendarEvent>()
+  const byKey = new Map<string, RawCalendarEvent>()
+  for (const e of events) {
+    if (e.consultation_slot_id) bySlot.set(e.consultation_slot_id, e)
+    const key = slotKey(e.project_id, e.starts_at)
+    if (!byKey.has(key)) byKey.set(key, e)
+  }
+  const mirrored = new Set<string>()
+  const consultations = (consultationRows as unknown as RawConsultation[]).map((r) => {
+    const scheduledAt = iso(r.scheduled_at)
+    const keyed = byKey.get(slotKey(r.project_id, scheduledAt))
+    const event =
+      bySlot.get(String(r.id)) ??
+      (keyed && (!keyed.consultation_slot_id || keyed.consultation_slot_id === String(r.id)) ? keyed : null)
+    if (event) mirrored.add(event.id)
+    return { ...r, scheduled_at: scheduledAt, event }
+  })
 
   return {
     consultations,
@@ -295,45 +353,7 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
       client_name: r.client_name,
       deadline: dayOnly(r.deadline),
     })),
-    events: (eventRows as unknown as RawCalendarEvent[])
-      .map((r) => {
-        const delivery = deliveries.get(String(r.id))
-        const base = {
-          ...r,
-          starts_at: iso(r.starts_at),
-          ends_at: iso(r.ends_at),
-          invite_delivery: delivery?.status ?? null,
-          invite_delivery_at: delivery ? iso(delivery.event_at) : null,
-          invite_bounce_type: delivery?.bounce_type ?? null,
-        }
-        const guests = guestsByEvent.get(String(r.id))
-        if (!guests?.length) return base
-        // Schůzka s hosty: detail zatím ukazuje hlavního hosta (seznam hostů je pro SC03).
-        const main = guests[0]
-        const mainDelivery = guestDeliveries.get(main.id)
-        return {
-          ...base,
-          invite_status: main.invite_status,
-          invite_sent_at: main.invite_sent_at ? iso(main.invite_sent_at) : null,
-          invite_to: main.email,
-          meeting_phone: main.phone,
-          attendance: main.attendance,
-          attendance_at: main.attendance_at ? iso(main.attendance_at) : null,
-          attendance_note: main.attendance_note,
-          invite_delivery: mainDelivery?.status ?? null,
-          invite_delivery_at: mainDelivery ? iso(mainDelivery.event_at) : null,
-          invite_bounce_type: mainDelivery?.bounce_type ?? null,
-          guests: guests.map((g) => ({
-            id: g.id,
-            name: g.name,
-            email: g.email,
-            phone: g.phone,
-            invite_status: g.invite_status,
-            attendance: g.attendance,
-          })),
-        }
-      })
-      .filter((r) => !slotKeys.has(`${r.project_id}@${new Date(r.starts_at).getTime()}`)),
+    events: events.filter((e) => !mirrored.has(e.id)),
     leads: (leadRows as unknown as (Omit<RawLead, 'estimated_value'> & { estimated_value: string | number | null })[]).map((r) => ({
       ...r,
       // numeric přijde z Neonu jako string — do prohlížeče posíláme číslo

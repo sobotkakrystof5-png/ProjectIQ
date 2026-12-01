@@ -106,6 +106,8 @@ export type CalendarEventSnapshot = {
   } | null
   /** Klientovi za chvíli odejde zpráva o zrušení (jen odpověď, do obnovy se nepoužívá). */
   clientNotice?: boolean
+  /** Zrušila se konzultace z klientského prostoru (SC04): „Zpět" vrátí i rezervaci. */
+  consultation?: boolean
 }
 
 const EDITABLE_TYPES = ['manual', 'block'] as const
@@ -343,11 +345,14 @@ export async function deleteCalendarEvent(
   await requireAuth()
   // Schůzka s Meetem jde přes službu (R-177): kontakt v Hovorech zůstane
   // s příští akcí „Domluvit nový termín" (D-S6), Google a zprávy hostům až po „Zpět".
+  // Konzultace z klientského prostoru (SC04) jde přes službu i bez Meetu
+  // (telefonem), jinak by zmizela jen událost a rezervace by u klienta zůstala.
   const kind = (await sql`
-    SELECT to_jsonb(calendar_events) ->> 'meet_url' AS meet_url
+    SELECT to_jsonb(calendar_events) ->> 'meet_url' AS meet_url,
+           to_jsonb(calendar_events) ->> 'consultation_slot_id' AS slot
       FROM calendar_events WHERE id = ${id} AND event_type IN ('manual', 'block')
   `) as Record<string, unknown>[]
-  if (kind[0]?.meet_url) {
+  if (kind[0]?.meet_url || kind[0]?.slot) {
     const cancelled = await cancelMeeting(id, { notify: options.notifyClient === true })
     revalidateCalendar(true)
     return cancelled
@@ -493,6 +498,7 @@ const snapshotSchema = z.object({
   starts_at: z.string().refine((v) => !Number.isNaN(Date.parse(v))),
   ends_at: z.string().refine((v) => !Number.isNaN(Date.parse(v))),
   event_type: z.enum(EDITABLE_TYPES),
+  consultation: z.boolean().optional(),
   lead: z
     .object({
       id: z.string().uuid().optional(),
@@ -517,7 +523,7 @@ export async function restoreCalendarEvent(snapshot: CalendarEventSnapshot) {
   checkPayload(s)
   // Zrušená schůzka: zpět se stejným id, hosty a odkazy na účast; kontakt
   // v Hovorech, který zůstal, se znovu napojí (R-177).
-  if (s.id && s.meeting) {
+  if (s.id && (s.meeting || s.consultation)) {
     const cancelled: CancelledMeeting = {
       id: s.id,
       title: s.title,
@@ -525,7 +531,7 @@ export async function restoreCalendarEvent(snapshot: CalendarEventSnapshot) {
       starts_at: s.starts_at,
       ends_at: s.ends_at,
       event_type: s.event_type,
-      meeting: s.meeting,
+      meeting: s.meeting ?? null,
       guests: s.guests ?? [],
       lead: s.lead ? { ...s.lead, id: s.lead.id } : null,
       clientNotice: false,
