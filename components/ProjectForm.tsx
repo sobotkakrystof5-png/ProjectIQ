@@ -258,19 +258,30 @@ export function ProjectForm({ project, prefill, services, hasPhases = false }: P
           )
           router.refresh()
         } else {
-          const result = await createProject(
-            payload,
-            closeExtra,
-            wantsInvoice
-              ? invoiceFormToFormData(
-                  // Odběratel se bere z klienta zakázky, když ho uživatel nepřepsal.
-                  { ...invoiceForm, client_name: invoiceForm.client_name || payload.client_name },
-                  invoiceFile,
-                  false,
-                  invoiceAi
-                )
-              : undefined
-          )
+          if (wantsInvoice) {
+            // Zakázka s fakturou (a PDF do 4 MB) jde přes route handler —
+            // server actions mají strop těla 1 MB (Z4, F5).
+            const fd = invoiceFormToFormData(
+              // Odběratel se bere z klienta zakázky, když ho uživatel nepřepsal.
+              { ...invoiceForm, client_name: invoiceForm.client_name || payload.client_name },
+              invoiceFile,
+              false,
+              invoiceAi
+            )
+            fd.set('payload', JSON.stringify(payload))
+            if (closeExtra) fd.set('closeExtra', JSON.stringify(closeExtra))
+            const res = await fetch('/api/projects/nova', { method: 'POST', body: fd })
+              .then((r) => r.json() as Promise<{ success: boolean; error?: string }>)
+              .catch(() => ({ success: false, error: 'Spojení se nepodařilo. Zkuste to prosím znovu.' }))
+            if (!res.success) {
+              setError(res.error ?? 'Chyba při ukládání zakázky')
+              return
+            }
+            router.push('/dashboard/zakazky')
+            router.refresh()
+            return
+          }
+          const result = await createProject(payload, closeExtra)
           if (result?.error) {
             setError(result.error)
             return

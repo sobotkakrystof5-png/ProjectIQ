@@ -9,12 +9,15 @@ import { toast } from '@/components/ui/toast'
 import { useWsAction } from '@/components/ws/app/booking/use-ws-action'
 import {
   addTransactionAction,
-  extractInvoiceAction,
-  importInvoiceAction,
   saveTaxAction,
+  type extractInvoiceAction,
+  type importInvoiceAction,
 } from '@/app/w/[business]/faktury/actions'
 import type { TaxSettings } from '@/lib/ws/money/schema'
 import { DEFAULT_TAX } from '@/lib/ws/money/defaults'
+
+type ImportResult=Awaited<ReturnType<typeof importInvoiceAction>>
+type ExtractResult=Awaited<ReturnType<typeof extractInvoiceAction>>
 
 const selectClass='min-h-11 w-full rounded-chip border bg-surface px-3 text-[15px] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
@@ -89,16 +92,21 @@ export function ReceivedForm({slug,today,closeHref,ai}:{slug:string;today:string
     if(file)data.set('pdf',file)
     return data
   }
+  // PDF do 4 MB chodí přes route handler — server actions mají strop 1 MB (Z4, F5).
+  const postPdf=<R,>(akce:'ulozit'|'prepsat'):Promise<R>=>
+    fetch('/api/ws/'+encodeURIComponent(slug)+'/faktury/prijata?akce='+akce,{method:'POST',body:formData()})
+      .then(res=>res.json() as Promise<R>)
+      .catch(()=>({ok:false,error:'Spojení se nepodařilo. Zkuste to prosím znovu.'}) as R)
 
   return <form className="flex flex-col gap-4" onSubmit={event=>{
     event.preventDefault()
-    void run(()=>importInvoiceAction(formData()),result=>{
+    void run(()=>postPdf<ImportResult>('ulozit'),result=>{
       toast.success('Faktura je uložená.')
       router.push('/w/'+slug+'/faktury?detail=faktura:'+result.id)
     })
   }}>
     <Field label="PDF do 4 MB"><Input type="file" accept="application/pdf,.pdf" onChange={event=>setFile(event.target.files?.[0]??null)}/></Field>
-    {ai&&<Button type="button" variant="outline" disabled={!file||pending} onClick={()=>void run(()=>extractInvoiceAction(formData()),result=>{
+    {ai&&<Button type="button" variant="outline" disabled={!file||pending} onClick={()=>void run(()=>postPdf<ExtractResult>('prepsat'),result=>{
       setValues(current=>({...current,...Object.fromEntries(Object.entries(result)
         .filter(([,value])=>value!==null).map(([key,value])=>[key,String(value)]))}))
       toast.message('Údaje jsou přepsané. Před uložením je zkontrolujte.')

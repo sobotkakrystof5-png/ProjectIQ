@@ -37,7 +37,7 @@ function clampProgress(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)))
 }
 
-type ProjectPayload = {
+export type ProjectPayload = {
   client_name: string
   client_email: string | null
   client_phone: string | null
@@ -194,6 +194,22 @@ export async function createProject(
    */
   leadOrigin: LeadOrigin = DEFAULT_LEAD_ORIGIN
 ): Promise<{ error?: string } | void> {
+  const result = await createProjectRecord(payload, closeExtra, invoiceForm, leadOrigin)
+  if ('error' in result) return { error: result.error }
+  redirect(PROJECTS_PATH)
+}
+
+/**
+ * Založení zakázky bez přesměrování. Zakázka s PDF faktury jde přes route
+ * handler `/api/projects/nova` (Z4, F5): server actions mají strop těla 1 MB,
+ * PDF až 4 MB.
+ */
+export async function createProjectRecord(
+  payload: ProjectPayload,
+  closeExtra?: CloseExtra,
+  invoiceForm?: FormData,
+  leadOrigin: LeadOrigin = DEFAULT_LEAD_ORIGIN
+): Promise<{ error: string } | { id: string }> {
   await requireAuth()
 
   // Fakturu ověřit dřív, než vznikne zakázka. Kdyby se validovala až po
@@ -312,7 +328,7 @@ export async function createProject(
   }
 
   revalidatePath(PROJECTS_PATH)
-  redirect(PROJECTS_PATH)
+  return { id: newProjectId }
 }
 
 export async function updateProject(
