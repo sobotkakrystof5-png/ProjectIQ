@@ -358,7 +358,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Přesun a zrušení schůzky (R-175) — průchod:** ~~migrace 159~~ (2026-12-01), nasazení, pak zkušební schůzka na vlastní e-mail a telefon: „o 30 min" → e-mail a SMS s novým časem
+- [ ] **Přesun a zrušení schůzky (R-175) — průchod:** ~~migrace 159 a nasazení~~ (2026-12-01, `b444231`). Zkušební schůzka na vlastní e-mail a telefon: „o 30 min" → e-mail a SMS s novým časem
   do ~75 s, „Zpět" do 12 s → nic nepřijde; „Zrušit schůzku" → e-mail se souborem (schůzka zmizí z kalendáře v telefonu)
   a SMS, Google Kalendář bez události. Vzhled ověřen jen na dočasné stránce (390 px) · od 2026-12-01
 - [ ] **Z4–Z7 naostro (R-171, R-174):** ~~push na `main` a migrace 157 a 158~~ (2026-12-01). Projít: zkušební schůzka na vlastní e-mail → odkaz v pozvánce → Potvrdit účast → značka v kalendáři; Potřebuji jiný termín
@@ -925,6 +925,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 ### 2026-12-01 (přesun a zrušení schůzky, R-175)
+- **chore** **Na produkci** 2026-12-01: push `b567bf4..b444231` (souhlas Kryštofa), nasazení `dpl_FwXj…` Ready. Veřejně: `/`, `/login`,
+  `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard` a `/dashboard/calendar` 307, cron bez klíče 401, bez běhových chyb.
+  Za přihlášením nikdo neviděl.
 - **feat** Detail události v kalendáři: Posunout „o 15 min / o 30 min / o hodinu / Jiný čas" jedním kliknutím, „Zrušit schůzku"
   a „Dát klientovi vědět e-mailem a SMS"; zpráva o přesunu i zrušení čeká 15 s na „Zpět", zrušení přikládá `.ics` s `METHOD:CANCEL`.
   Soubory: `components/admin/meeting-reschedule.tsx`, `components/SmartCalendar.tsx`, `app/calendar-actions.ts` (`moveCalendarEvent`,
