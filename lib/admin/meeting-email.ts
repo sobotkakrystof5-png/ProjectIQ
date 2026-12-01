@@ -63,6 +63,10 @@ export type MeetingEmailInput = {
   demoUrl: string | null
   /** Věta pod odkazem, třeba že přijdou připomínky (R-137). Píše ji kód. */
   note?: string | null
+  /** Odkaz „Potvrdit účast" (Z7, R-174). Bez migrace 157 null. */
+  attendanceUrl?: string | null
+  /** Klient už účast potvrdil — místo výzvy jen poděkování. */
+  attendanceConfirmed?: boolean
 }
 
 // Den v týdnu ve 4. pádě a s předložkou: „ve čtvrtek", „ve středu", „na neděli".
@@ -179,7 +183,12 @@ export function reminderSubject(kind: ReminderKind, startsAt: string, now: Date)
   }
 }
 
-export function reminderIntro(kind: ReminderKind, startsAt: string, now: Date): string {
+export function reminderIntro(
+  kind: ReminderKind,
+  startsAt: string,
+  now: Date,
+  attendance: { link: boolean; confirmed: boolean } = { link: false, confirmed: false },
+): string {
   switch (kind) {
     case 'h24':
       return [
@@ -189,7 +198,11 @@ export function reminderIntro(kind: ReminderKind, startsAt: string, now: Date): 
         '',
         'Doporučuji připojit se z počítače, ať dobře vidíte, co budu ukazovat.',
         '',
-        'Kdyby vám čas nevyhovoval, odpovězte prosím na tento e-mail a domluvíme jiný.',
+        attendance.confirmed
+          ? 'Děkuji, že jste účast potvrdili. Kdyby se něco změnilo, dejte mi vědět odkazem níže.'
+          : attendance.link
+            ? 'Dejte mi prosím vědět odkazem níže, jestli přijdete. Kdyby vám čas nevyhovoval, napište tam, co by se vám hodilo.'
+            : 'Kdyby vám čas nevyhovoval, odpovězte prosím na tento e-mail a domluvíme jiný.',
       ].join('\n')
     case 'h1':
     case 'm10': {
@@ -265,6 +278,8 @@ export function renderMeetingEmail(input: MeetingEmailInput): { text: string; ht
   const demo = safeHttps(input.demoUrl)
   const intro = input.intro.trim()
   const note = input.note?.trim() || null
+  const attend = safeHttps(input.attendanceUrl ?? null)
+  const attendText = input.attendanceConfirmed ? 'Účast máte potvrzenou. Změna termínu:' : 'Přijdete? Potvrďte účast, nebo požádejte o jiný termín:'
 
   const text = [
     intro,
@@ -273,6 +288,7 @@ export function renderMeetingEmail(input: MeetingEmailInput): { text: string; ht
     `Připojit se: ${meet}`,
     'Stačí kliknout na odkaz ve správný čas.',
     ...(note ? [note] : []),
+    ...(attend ? ['', `${attendText} ${attend}`] : []),
     ...(demo ? ['', `Ukázka vašeho webu: ${demo}`] : []),
     `Náš web: ${VIZEON_WEB}`,
     '',
@@ -298,6 +314,14 @@ ${introHtml}
 <p style="margin:12px 0 0;font-size:13px;color:${C.quiet}">Stačí kliknout ve správný čas. Odkaz: ${link(meet, meet)}</p>
 ${note ? `<p style="margin:8px 0 0;font-size:13px;color:${C.quiet}">${escapeHtml(note)}</p>` : ''}
 </td></tr></table>
+${
+  attend
+    ? input.attendanceConfirmed
+      ? p(`Účast máte potvrzenou, děkuji. Kdyby se něco změnilo: ${link(attend, 'změnit termín')}`)
+      : `<p style="margin:0 0 6px">Přijdete? Dejte mi prosím vědět jedním kliknutím.</p>
+<p style="margin:0 0 18px"><a href="${escapeHtml(attend)}" style="display:inline-block;border:1px solid ${C.navy700};color:${C.navy700};text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:999px">Potvrdit účast nebo změnit termín</a></p>`
+    : ''
+}
 ${demo ? p(`Ukázka vašeho webu: ${link(demo, demo)}`) : ''}
 ${p(`Náš web: ${link(VIZEON_WEB, 'vizeon.cz')}`)}
 <p style="margin:18px 0 0">${SIGNATURE.map(escapeHtml).join('<br>')}</p>

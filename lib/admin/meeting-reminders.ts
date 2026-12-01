@@ -8,6 +8,7 @@ import {
   type ReminderKind,
 } from '@/lib/admin/meeting-email'
 import { buildMeetingIcs } from '@/lib/admin/meeting-ics'
+import { attendanceUrl } from '@/lib/admin/attendance'
 import { sendSms, type SmsResult } from '@/lib/admin/sms'
 import { sendVizeonMail, type SendResult } from '@/lib/admin/vizeon-mail'
 import { createNotification } from '@/lib/notifications'
@@ -185,6 +186,9 @@ type Claimed = {
   meeting_phone: string | null
   invite_demo_url: string | null
   reminders_on: boolean
+  /** Z7 (migrace 157); bez ní null. */
+  attendance_token: string | null
+  attendance: string | null
 }
 
 export type ReminderSenders = {
@@ -207,12 +211,18 @@ async function deliver(row: Claimed, now: Date, senders: Required<ReminderSender
     return senders.sms({ to: row.meeting_phone as string, text: reminderSms(row.kind, startsAt, meetUrl, now) })
   }
   const minutes = Math.round((new Date(row.ends_at).getTime() - new Date(row.starts_at).getTime()) / 60_000)
+  // Odkaz na potvrzení účasti (Z7) jen ve zprávě den předem a o přesunu;
+  // hodinu předem už je na odpověď pozdě.
+  const withAttendance = (row.kind === 'h24' || row.kind === 'changed') && Boolean(row.attendance_token)
+  const confirmed = withAttendance && row.attendance === 'confirmed'
   const { text, html } = renderMeetingEmail({
-    intro: reminderIntro(row.kind, startsAt, now),
+    intro: reminderIntro(row.kind, startsAt, now, { link: withAttendance, confirmed }),
     startsAt,
     minutes,
     meetUrl,
     demoUrl: row.invite_demo_url,
+    attendanceUrl: withAttendance ? attendanceUrl(row.attendance_token as string) : null,
+    attendanceConfirmed: confirmed,
   })
   const attachments =
     row.kind === 'changed'
@@ -299,7 +309,9 @@ export async function processDueReminders(
          AND e.id = r.event_id
       RETURNING r.id::text AS id, r.event_id::text AS event_id, r.kind, r.channel, r.attempts, r.send_at,
                 e.starts_at, e.ends_at, e.title, e.meet_url, e.invite_to, e.meeting_phone,
-                e.invite_demo_url, e.reminders_on
+                e.invite_demo_url, e.reminders_on,
+                to_jsonb(e) ->> 'attendance_token' AS attendance_token,
+                to_jsonb(e) ->> 'attendance' AS attendance
     `
     return rows[0] ?? null
   }
