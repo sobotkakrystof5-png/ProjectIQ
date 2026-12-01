@@ -358,9 +358,6 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Přesun a zrušení schůzky (R-175) — průchod:** ~~migrace 159 a nasazení~~ (2026-12-01, `b444231`). Zkušební schůzka na vlastní e-mail a telefon: „o 30 min" → e-mail a SMS s novým časem
-  do ~75 s, „Zpět" do 12 s → nic nepřijde; „Zrušit schůzku" → e-mail se souborem (schůzka zmizí z kalendáře v telefonu)
-  a SMS, Google Kalendář bez události. Vzhled ověřen jen na dočasné stránce (390 px) · od 2026-12-01
 - [ ] **Z4–Z7 naostro (R-171, R-174):** ~~push na `main` a migrace 157 a 158~~ (2026-12-01). Projít: zkušební schůzka na vlastní e-mail → odkaz v pozvánce → Potvrdit účast → značka v kalendáři; Potřebuji jiný termín
   → zvonek; přesun schůzky → starý odkaz 404; rychlé Zaplaceno u zakázky → doplatek v Podnikání, Zpět → zmizí; zpráva klientovi
   po změně stavu odejde i po zavření stránky (fronta); připomínka konzultace den předem; nahrání PDF faktury přes nové routy
@@ -937,6 +934,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **chore** Ověřeno: `tsc`, testy landing (12), snímky 390 a 1440 px, vlastní měření kontrastu bez nálezu, dotykové plochy ≥ 44 px (kromě odkazů v textu). Lighthouse neběžel. Bezpečnost beze změny (jen vzhled a texty, CSP nedotčená).
 
 ### 2026-12-01 (přesun a zrušení schůzky, R-175)
+- **chore** Kryštof 2026-12-01 vyzkoušel přesun a zrušení schůzky na produkci: „funguje". Otevřený problém uzavřený.
 - **chore** **Na produkci** 2026-12-01: push `b567bf4..b444231` (souhlas Kryštofa), nasazení `dpl_FwXj…` Ready. Veřejně: `/`, `/login`,
   `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard` a `/dashboard/calendar` 307, cron bez klíče 401, bez běhových chyb.
   Za přihlášením nikdo neviděl.
