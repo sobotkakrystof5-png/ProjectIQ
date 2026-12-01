@@ -19,7 +19,7 @@ import { guestsAvailable } from './schema'
  * Staré cesty schůzek (před SC01, R-177). Zůstávají, dokud je SC02, SC04 a SC05
  * nepřevedou na službu (`service.ts`): AI asistent, schůzka z okna e-mailu,
  * pozvánka na úrovni události (`sendDueInvite`) a kalendář na databázi bez
- * migrace 161 (`scheduleCalendarMeeting`, `convertEventToMeeting`).
+ * migrace 162 (`scheduleCalendarMeeting`, `convertEventToMeeting`).
  *
  * Schůzka s firmou od AI asistenta (R-112, krok 3 a 4).
  *
@@ -530,7 +530,7 @@ export async function applyMeetingSettings(
     if (!isMissingSchema(err)) throw err
     return
   }
-  // Schůzka s hosty (SC01, migrace 161): okno kalendáře zatím upravuje jen
+  // Schůzka s hosty (SC01, migrace 162): okno kalendáře zatím upravuje jen
   // hlavního hosta — připomínky a SMS jdou podle hostů, ne podle události.
   if (await guestsAvailable()) {
     await adminDb`

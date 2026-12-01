@@ -1319,7 +1319,7 @@ Platí výsledek prvního běhu. Audit produkce pouštět jednou, ne v cyklu.
 - Left open: Groq Zero Data Retention zapnout (Kryštof), `AGENT_KEY_PEPPER` chybí v lokálním `.env.local`.
 
 ## 2026-12-01 — review SC01: hosté schůzky a služba schůzek (R-177)
-- Scope: migrace 161 (`meeting_guests`, triggery účasti, `meeting_invite`), `lib/admin/meetings/{service,guests,schema,legacy}.ts`,
+- Scope: migrace 162 (`meeting_guests`, triggery účasti, `meeting_invite`), `lib/admin/meetings/{service,guests,schema,legacy}.ts`,
   `app/{calendar,meeting}-actions.ts`, `lib/admin/{attendance,meeting-reminders,calendar,deferred,deferred-jobs}.ts`.
 - Vstupy: server actions za `requireAuth` se Zodem (snímek pro „Zpět" nově i s hosty: uuid, e-mail, telefon E.164, délky,
   nejvýš 50); veřejná `/schuzka/<token>` beze změny (token přes `publicToken()`, nově hledaný nejdřív u hostů).
@@ -1328,4 +1328,4 @@ Platí výsledek prvního běhu. Audit produkce pouštět jednou, ne v cyklu.
 - Osobní údaje ve frontě: pozvánka hostovi nese jen id hosta, zrušení na hosta jen `sealed` (#077). Klíč idempotence e-mailu
   o zrušení nese id hosta.
 - Findings: žádné k opravě. Přijaté riziko (tokeny hostů ve snímku v prohlížeči po dobu toastu) v DECISIONS #078.
-- Left open: migrace 161 neaplikovaná; po ní `node scripts/admin-create-role.js` (práva `admin_app`), `portal_app` právo nemá.
+- Left open: migrace 162 jen na testovacím Neonu, produkce ne; po ní `node scripts/admin-create-role.js` (práva `admin_app`), `portal_app` právo nemá.

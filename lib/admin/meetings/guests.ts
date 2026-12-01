@@ -9,7 +9,7 @@ import { icsSequence } from '@/lib/admin/meeting-reminders'
 import { sendVizeonMail } from '@/lib/admin/vizeon-mail'
 
 /**
- * Hosté schůzky (R-177, D-S2, migrace 161). Každý host má vlastní pozvánku,
+ * Hosté schůzky (R-177, D-S2, migrace 162). Každý host má vlastní pozvánku,
  * připomínky a odkaz na potvrzení účasti. E-mail a telefon hosta se berou
  * z kontaktu (R-141); host bez kontaktu je jen jméno a adresa z formuláře.
  */

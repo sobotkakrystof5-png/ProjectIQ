@@ -1,4 +1,4 @@
--- Migrace 161: jednotné schůzky s víc hosty (R-177, plán docs/admin/SCHUZKY-PLAN.md, sezení SC01)
+-- Migrace 162: jednotné schůzky s víc hosty (R-177, plán docs/admin/SCHUZKY-PLAN.md, sezení SC01)
 --
 -- Schůzka je dál řádek `calendar_events` s `meet_url` (D-S1). Nově k ní patří
 -- **hosté** (`meeting_guests`, D-S2): každý má vlastní pozvánku, připomínky

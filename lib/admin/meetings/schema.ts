@@ -2,7 +2,7 @@ import 'server-only'
 import { adminDb } from '@/lib/admin/db'
 
 /**
- * Je v databázi migrace 161 (hosté schůzky)? Bez ní jede kalendář po staru
+ * Je v databázi migrace 162 (hosté schůzky)? Bez ní jede kalendář po staru
  * (jedna adresa na události) a nic nespadne — stejně jako u migrace 105.
  *
  * Kladná odpověď se pamatuje po celou dobu běhu funkce (migrace se nevrací),

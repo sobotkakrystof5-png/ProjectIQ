@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 /**
  * Jednotné schůzky s víc hosty (R-177, SC01) proti skutečnému Postgresu se SQL
- * z migrací 114, 115, 128, 157, 158, 159 a 161.
+ * z migrací 114, 115, 128, 157, 158, 159 a 162.
  *
  * Hlídá: migrace jde pustit dvakrát a přenese dnešní schůzku do hosta i s tokenem,
  * `createMeeting` dá jednu událost, hosty a jeden kontakt v Hovorech (a použije
@@ -115,7 +115,7 @@ const BEFORE = [
   '158_fronta_odkladu.sql',
   '159_zruseni_schuzky.sql',
 ]
-const M161 = fs.readFileSync(path.join(ROOT, 'migrations', '161_schuzky_hoste.sql'), 'utf8')
+const M162 = fs.readFileSync(path.join(ROOT, 'migrations', '162_schuzky_hoste.sql'), 'utf8')
 const OLD_MEET = 'https://meet.google.com/abc-defg-hij'
 
 function inDays(days: number, hourUtc = 13): Date {
@@ -200,7 +200,7 @@ beforeEach(async () => {
 
 // ─── Migrace ─────────────────────────────────────────────────────────────────
 
-describe('migrace 161', () => {
+describe('migrace 162', () => {
   it('jde pustit dvakrát a dnešní schůzku přenese do hosta se stejným odkazem', async () => {
     const start = inDays(2)
     const contact = (
@@ -229,8 +229,8 @@ describe('migrace 161', () => {
       [old.id, new Date(start.getTime() - 3_600_000).toISOString()],
     )
 
-    await db.exec(M161)
-    await db.exec(M161) // idempotence
+    await db.exec(M162)
+    await db.exec(M162) // idempotence
     resetGuestsProbeForTests()
 
     const [g] = await guests(old.id)

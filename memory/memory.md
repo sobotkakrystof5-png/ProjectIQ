@@ -34,7 +34,7 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
 `new - area of zakaziq/prompty/schuzky/` (SC01–SC06), větev `admin/schuzky-jednotne` (worktree `.claude/worktrees/schuzky-jednotne`).
-**SC01 hotové 2026-12-01** (v kódu, na produkci ne): migrace 161 (hosté, aplikovaná: nikde), služba `lib/admin/meetings/`, Kalendář
+**SC01 hotové 2026-12-01** (v kódu, na produkci ne): migrace 162 (hosté, aplikovaná: jen testovací Neon), služba `lib/admin/meetings/`, Kalendář
 na ní. Další krok SC02 (všechny vstupy na službu); SC04 jde souběžně se SC03. SC03 potřebuje sloučenou `admin/schuzky-jedna-karta`.
 
 **Rozpracováno — navrhovač nabídek (R-147, od 2026-11-25):** plán `docs/admin/NABIDKY-PLAN.md`, větev
@@ -364,8 +364,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Jednotné schůzky SC01 (R-177) — migrace 161 a průchod:** migrace 161 není aplikovaná nikde (ani na testovacím Neonu, chce souhlas
-  Kryštofa); kód bez ní jede po staru. **Pořadí na produkci: kód SC01 nejdřív, migrace hned po něm** (161 ruší unikát připomínek,
+- [ ] **Jednotné schůzky SC01 (R-177) — migrace 162 a průchod:** migrace 162 je na testovacím Neonu (2026-12-01, se souhlasem,
+  spolu s 157–159, které tam chyběly), na produkci ne; kód bez ní jede po staru. **Pořadí na produkci: kód SC01 nejdřív, migrace hned po něm** (162 ruší unikát připomínek,
   na který spoléhá dnešní kód). Po migraci `node scripts/admin-create-role.js` (práva `admin_app` k `meeting_guests`). V prohlížeči
   nikdo neověřil: Kalendář › nová schůzka s Meetem, Zpět, přesun o 15 min se zprávou, zrušení (kontakt v Hovorech zůstane s „Domluvit
   nový termín"), Zpět po zrušení; vzhled okna se neměnil · od 2026-12-01
@@ -939,12 +939,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   `moveMeeting`, `cancelMeeting` + `restoreMeeting`, `addGuest`, `removeGuest` + `restoreGuest`, `resendInvite`, `listMeetings`;
   `guests.ts`, `schema.ts`, staré cesty v `legacy.ts`, `lib/admin/meetings.ts` jen přesměruje). Pozvánka každému hostovi frontou
   `admin_deferred` (`meeting_invite`, 15 s Zpět), připomínky a zpráva o změně na hosta, token účasti na hosta, zvonek „Nepotvrdil: Jana, Petr".
-  Kalendář jede přes službu (založení, převod, Zpět, přesun, zrušení, obnova, Poslat znovu); na DB bez 161 po staru. Okno beze změny vzhledu.
+  Kalendář jede přes službu (založení, převod, Zpět, přesun, zrušení, obnova, Poslat znovu); na DB bez 162 po staru. Okno beze změny vzhledu.
 - **fix** D-S6: zrušení schůzky v kalendáři už nemaže kontakt v Hovorech, příští akce „Domluvit nový termín"; Zpět ho znovu napojí.
   Obyčejná událost bez Meetu se maže s kontaktem dál.
 - **fix** Zábor připomínky (`processDueReminders`) přes `WITH pick AS MATERIALIZED … LIMIT 1`: v PGlite se zprávy se stejným časem
   (e-mail + SMS, víc hostů) zamkly naráz a zbytek uvízl ve `sending`. Na Neonu neprokázané, oprava platí pro obě.
-- **db** Migrace 161 `161_schuzky_hoste.sql` (aplikována: ne, ani testovací Neon): `meeting_guests`, `calendar_events.source/contact_id/lead_before`,
+- **db** Migrace 162 `162_schuzky_hoste.sql` (aplikována: testovací Neon 2026-12-01 i se 157–159, produkce ne; číslo 161 má
+  `161_ws_faktura_za_navstevu.sql` z `ws/z10-vzhled`, proto 162): `meeting_guests`, `calendar_events.source/contact_id/lead_before`,
   kopie dnešních schůzek do hostů s přeneseným tokenem, `meeting_reminders.guest_id` + nové unikáty, `voice_meetings.calendar_event_id`,
   triggery účasti hostů, druh `meeting_invite`. Testy `lib/__tests__/admin-schuzky-jednotne.test.ts` (18, migrace 2×). DECISIONS #078.
 - **chore** Ověřeno: `tsc`, celá sada (2731 prošlo, mimo časový limit PGlite v `sql-guard`), `npm run build`. V prohlížeči ne.

@@ -327,8 +327,8 @@ Detail sloupců hledej v příslušné migraci a v `lib/types.ts` — tady je je
 | `costs` | 011, 012, 013, 060 | Náklady — firemní (`/dashboard/naklady`) i osobní fixní (`/dashboard/finance`), volitelná vazba na projekt |
 | `project_surveys` | 016, 046, **106**, **118** | Dotazník spokojenosti (`/h/[token]`, `projects.survey_token`) — max 1 na zakázku. Od AD11 visí na `project_id`; `completed_project_id` je jen odkaz do archivu. Je to **odpověď** klienta, proto razítka odeslání nesou `projects.survey_*` (AD16). Od 118 (R-119): `nps` 0–10, `rating_result/communication/schedule/value` 1–5, `improve_text`, `publish_mode` (`named`/`anonymous`/`private`, drží `consent`), `reviewer_role`, `completed_at` (řádek vzniká už známkou), `detractor_alerted_at`, `followed_up_at`, `google_review_clicked_at`; staré `rating_*` nejsou povinné. `admin_settings.google_review_url`. |
 | `notifications` | 018 | In-app notifikace (`/dashboard/notifications`) |
-| `meeting_guests` | 161 | Hosté schůzky s Meetem (R-177): kontakt, jméno, e-mail, telefon, pozvánka (`invite_status`, `invite_send_after`, `invite_provider_id`), účast a `attendance_token`, `removed_at`. Popis v sekci „Schůzky s Google Meet (R-177)". Výmaz události smaže hosty (CASCADE) |
-| `admin_deferred` | 158 | Fronta odložených zpráv kvůli „Zpět" (Z6): záměr, `send_after`, stav `pending`/`sending`/`sent`/`cancelled`/`failed`, pokusy. `payload` jen id; odkaz pozvánky do prostoru zašifrovaný a po doručení smazaný. Od 161 i druh `meeting_invite` (pozvánka hostovi). Hotové řádky maže denní cron po 30 dnech. Popis v sekci „Odklad kvůli Zpět (Z6)" |
+| `meeting_guests` | 162 | Hosté schůzky s Meetem (R-177): kontakt, jméno, e-mail, telefon, pozvánka (`invite_status`, `invite_send_after`, `invite_provider_id`), účast a `attendance_token`, `removed_at`. Popis v sekci „Schůzky s Google Meet (R-177)". Výmaz události smaže hosty (CASCADE) |
+| `admin_deferred` | 158 | Fronta odložených zpráv kvůli „Zpět" (Z6): záměr, `send_after`, stav `pending`/`sending`/`sent`/`cancelled`/`failed`, pokusy. `payload` jen id; odkaz pozvánky do prostoru zašifrovaný a po doručení smazaný. Od 162 i druh `meeting_invite` (pozvánka hostovi). Hotové řádky maže denní cron po 30 dnech. Popis v sekci „Odklad kvůli Zpět (Z6)" |
 | `client_requests` | 092 | Požadavky klientů z portálu `/p/[token]` (text nebo přepis hlasu, shrnutí a zadání od AI, stav nové/hotovo/zahozeno); audio se neukládá |
 | `invoices` | 053, 056, **107**, **108**, 132, 140 | Faktury. Archiv cizích PDF (AI přepis, vazba na transakci) **i doklady vystavené tady** (AD12): `direction` (`issued`/`received`), `pdf_generated`, `items`, `issuer` (snímek dodavatele), `client_address`, `supplied_on`, `vat_total`, `number_seq`, `cancelled_at`, `sent_at`, `client_contact` (e-mail a telefon odběratele vytištěné na faktuře, zamčené po vystavení; `client_email` je dál jen „kam poslat“ a měnit se smí, R-153). Vystavená tady = `number_seq IS NOT NULL`. Unikátnost čísla je částečná (`WHERE direction='issued'`), aby přijatá faktura mohla nést číslo dodavatele |
 | `admin_settings` | **107** | Jeden řádek pro celý admin (`id boolean PK CHECK (id)`): `invoice_sequences` (řada čísel po letech) a `issuer_profile` (údaje dodavatele) |
@@ -1621,7 +1621,7 @@ bez zapsaného záměru zastaví `lib/__tests__/admin-odklad-guard.test.ts`; fro
 
 ## Schůzky s Google Meet (R-177): model a služba
 
-Plán `docs/admin/SCHUZKY-PLAN.md`, sezení SC01–SC06. Od SC01 (migrace 161) je schůzka **jeden
+Plán `docs/admin/SCHUZKY-PLAN.md`, sezení SC01–SC06. Od SC01 (migrace 162) je schůzka **jeden
 záznam s hosty** a vzniká, posouvá se a ruší jedinou službou. Ostatní vstupy (Hovory, Kontakt,
 AI asistent, okno Poslat e-mail, konzultace z prostoru) převedou SC02 a SC04; do té doby jedou
 starou cestou (`lib/admin/meetings/legacy.ts`).
@@ -1645,7 +1645,7 @@ starou cestou (`lib/admin/meetings/legacy.ts`).
   `removeGuest` + `restoreGuest`, `resendInvite`, `resendEventInvites`, `hasGuests`,
   `listMeetings`; `guests.ts` — `resolveGuests` (host z kontaktu nebo `ensureContact`, e-mail
   a telefon z kontaktu, R-141), `sendGuestInvite`, `resendGuestInvite`; `schema.ts` —
-  `guestsAvailable()` (je migrace 161?); `legacy.ts` — staré cesty (`scheduleOutreachMeeting`,
+  `guestsAvailable()` (je migrace 162?); `legacy.ts` — staré cesty (`scheduleOutreachMeeting`,
   `recordArrangedMeeting`, `undoOutreachMeeting` dřív `cancelMeeting`, `sendDueInvite`,
   `scheduleCalendarMeeting`, `convertEventToMeeting`, `undoMeetingSetup`, `applyMeetingSettings`).
 - **Založení** (`createMeeting`): Google `createMeetEvent` → jedna dávka: kontakt v Hovorech
@@ -1678,8 +1678,8 @@ starou cestou (`lib/admin/meetings/legacy.ts`).
   `restoreCalendarEvent` se schůzkou → `restoreMeeting`, `updateCalendarEvent` → `syncMeetingAfterEdit`,
   „Poslat znovu" → `resendEventInvites`, „Uložit" nastavení → `applyMeetingSettings` (mění hlavního
   hosta). `loadCalendarWindow` u schůzky s hosty ukazuje stav pozvánky, účast a doručení hlavního
-  hosta a posílá seznam `guests` (pro panel v SC03). **Na databázi bez migrace 161 všechno jede po staru.**
-- **Nasazení:** 161 ruší unikát `(event_id, kind, channel)` na `meeting_reminders`, na který spoléhá
+  hosta a posílá seznam `guests` (pro panel v SC03). **Na databázi bez migrace 162 všechno jede po staru.**
+- **Nasazení:** 162 ruší unikát `(event_id, kind, channel)` na `meeting_reminders`, na který spoléhá
   kód před SC01 — migraci pouštět **s nasazením kódu SC01 nebo po něm**, ne před.
 
 ## Schůzky přes Google Meet z kalendáře a připomínky klientovi (R-137)

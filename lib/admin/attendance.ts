@@ -12,7 +12,7 @@ import { guestsAvailable } from '@/lib/admin/meetings/schema'
  * odkaz `/schuzka/<token>`. Token a stav drží trigger v databázi: po přesunu
  * vznikne nový token (starý odkaz vrací 404) a stav je zase „čeká".
  *
- * Od migrace 161 (R-177) má token **každý host** schůzky. Stránka hledá token
+ * Od migrace 162 (R-177) má token **každý host** schůzky. Stránka hledá token
  * nejdřív u hostů, pak na události — odkazy rozeslané před migrací dál platí.
  *
  * - „Potřebuji jiný termín" → zvonek hned.
@@ -173,7 +173,7 @@ export async function warnUnconfirmedAttendance(notify: typeof createNotificatio
   try {
     const migrated = await guestsAvailable()
     if (migrated) {
-      // Hosté (migrace 161): jeden zvonek na schůzku se všemi, kdo nepotvrdili.
+      // Hosté (migrace 162): jeden zvonek na schůzku se všemi, kdo nepotvrdili.
       guestRows = await adminDb<GuestRow>`
         UPDATE meeting_guests g
            SET attendance_warned_at = now()

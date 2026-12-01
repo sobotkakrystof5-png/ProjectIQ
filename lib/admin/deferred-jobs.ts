@@ -169,7 +169,7 @@ export const DEFERRED_HANDLERS: DeferredHandlers = {
 
   // Zrušená schůzka: e-mail a SMS klientovi, když ji „Zpět" neobnovilo.
   // Údaje klienta nese zašifrovaný payload (událost už neexistuje).
-  // Schůzka s hosty (migrace 161) má záměr na každého hosta (`ref_id` = host):
+  // Schůzka s hosty (migrace 162) má záměr na každého hosta (`ref_id` = host):
   // `scope: 'event'` = zrušená celá schůzka, `scope: 'guest'` = odebraný host.
   meeting_cancel_notice: async (job, memo) => {
     const scope = job.payload.scope

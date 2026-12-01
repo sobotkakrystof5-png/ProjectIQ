@@ -228,7 +228,7 @@ Jedna migrace v SC01 (případně druhá v SC04 pro SQL konzultací), idempotent
 | # | Stav | Datum | Poznámka |
 |---|---|---|---|
 | plán | hotovo | 2026-12-01 | Tento dokument, prompty, R-177 |
-| SC01 | hotovo | 2026-12-01 | Migrace 161 (neaplikovaná), služba `lib/admin/meetings/`, Kalendář na službě, 18 testů. Zrušení nemaže lead. Hlavní host jediný má lead (unikáty 051); `lead_before` pro Zpět. Prohlížeč neověřen |
+| SC01 | hotovo | 2026-12-01 | Migrace 162 (testovací Neon, produkce ne; 161 má Workspace), služba `lib/admin/meetings/`, Kalendář na službě, 18 testů. Zrušení nemaže lead. Hlavní host jediný má lead (unikáty 051); `lead_before` pro Zpět. Prohlížeč neověřen |
 | SC02 | čeká | | |
 | SC03 | čeká | | |
 | SC04 | čeká | | |

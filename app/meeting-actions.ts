@@ -242,7 +242,7 @@ function draftOf(d: DraftParsed, phone: string | null) {
 /**
  * Nová událost rovnou jako schůzka: Meet, pozvánka za 15 s, připomínky.
  * Od SC01 přes službu schůzek (R-177) s jedním hostem z formuláře; na databázi
- * bez migrace 161 po staru.
+ * bez migrace 162 po staru.
  */
 export async function createCalendarMeeting(raw: unknown): Promise<MeetingSetupResult> {
   await requireAuth()

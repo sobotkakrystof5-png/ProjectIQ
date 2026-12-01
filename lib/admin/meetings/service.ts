@@ -35,7 +35,7 @@ import { guestsAvailable } from './schema'
  *     (`meeting_invite`), 15 s na „Zpět".
  *  4. **Připomínky** — `planReminders`, na každého hosta.
  *
- * Schůzka potřebuje migraci 161. Bez ní volající jede starou cestou
+ * Schůzka potřebuje migraci 162. Bez ní volající jede starou cestou
  * (`legacy.ts`), viz `guestsAvailable`.
  */
 
@@ -508,7 +508,7 @@ export async function undoMeeting(
 
 /**
  * Po změně času schůzky (R-137): přesun v Googlu a nový plán připomínek;
- * každý host dostal novým časem nový odkaz na účast (trigger 161). Zprávu
+ * každý host dostal novým časem nový odkaz na účast (trigger 162). Zprávu
  * o změně posílá jen na výslovné přání. Selhání Googlu změnu v adminu
  * nevrací — vrátí jen varování.
  */
@@ -742,7 +742,7 @@ function guestSnapshot(raw: Record<string, unknown>): GuestSnapshot {
  * termín" (dřív se mazal spolu s událostí). Hostům, kterým už odešla pozvánka,
  * jde na přání zpráva o zrušení — každému zvlášť a až po „Zpět".
  *
- * Vrací, co se zrušilo, pro „Zpět" (`restoreMeeting`). Běží i bez migrace 161
+ * Vrací, co se zrušilo, pro „Zpět" (`restoreMeeting`). Běží i bez migrace 162
  * (pak bez hostů, zpráva jde na adresu z události).
  */
 export async function cancelMeeting(eventId: string, options: { notify?: boolean } = {}): Promise<CancelledMeeting | null> {
@@ -1124,7 +1124,7 @@ export type MeetingListItem = {
 /**
  * Schůzky s Meetem v okně `[from, to)` jedním kolem (R-092): pro Schůzky,
  * Kontakt, Dnes a AI asistenta. Filtr kontaktu bere hlavní kontakt i hosty.
- * Bez migrace 161 prázdno.
+ * Bez migrace 162 prázdno.
  */
 export async function listMeetings(filter: {
   from: string

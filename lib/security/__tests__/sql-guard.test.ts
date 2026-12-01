@@ -118,7 +118,7 @@ function executedSqlInterpolations(): Finding[] {
  */
 const REVIEWED: Record<string, string[]> = {
   // Schůzky s hosty (R-177, SC01): `conflict`, cílová podmínka a `recipient` jsou konstanty
-  // vybrané podle `guestsAvailable()` (je migrace 161) a toho, jestli řádek má hosta; id jde v `params`.
+  // vybrané podle `guestsAvailable()` (je migrace 162) a toho, jestli řádek má hosta; id jde v `params`.
   'lib/admin/meeting-reminders.ts': [
     'conflict',
     "target.guestId ? 'AND guest_id = $4' : migrated ? 'AND guest_id IS NULL' : ''",

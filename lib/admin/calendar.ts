@@ -85,7 +85,7 @@ export type RawCalendarEvent = {
   attendance_at?: string | null
   attendance_note?: string | null
   /**
-   * Hosté schůzky (R-177, migrace 161), první = hlavní. U schůzky s hosty
+   * Hosté schůzky (R-177, migrace 162), první = hlavní. U schůzky s hosty
    * mají `invite_*`, `meeting_phone` a `attendance*` výš hodnoty hlavního hosta.
    */
   guests?: RawMeetingGuest[]
@@ -233,7 +233,7 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
       JOIN email_deliveries d ON d.provider_id = to_jsonb(e) ->> 'invite_provider_id'
       WHERE e.starts_at >= ${fromInstant} AND e.starts_at < ${toInstant}
     `,
-    // Hosté schůzek (migrace 161). Bez migrace prázdno a kalendář jede po staru.
+    // Hosté schůzek (migrace 162). Bez migrace prázdno a kalendář jede po staru.
     q`
       SELECT g.event_id::text AS event_id, g.id::text AS id, g.name, g.email, g.phone,
              g.invite_status, g.invite_sent_at, g.attendance, g.attendance_at, g.attendance_note

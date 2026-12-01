@@ -5,7 +5,7 @@
  *   a obnova, hosté, „Poslat znovu", výpis.
  * - `guests.ts` — hosté schůzky a pozvánka hostovi.
  * - `legacy.ts` — staré cesty, dokud je SC02–SC05 nepřevedou.
- * - `schema.ts` — je v databázi migrace 161?
+ * - `schema.ts` — je v databázi migrace 162?
  */
 export * from './legacy'
 export * from './service'

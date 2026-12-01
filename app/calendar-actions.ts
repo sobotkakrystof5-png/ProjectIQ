@@ -83,7 +83,7 @@ export type MeetingSnapshot = {
 export type CalendarEventSnapshot = {
   id?: string
   meeting?: MeetingSnapshot | null
-  /** Hosté zrušené schůzky (migrace 161), i s odkazy na účast. */
+  /** Hosté zrušené schůzky (migrace 162), i s odkazy na účast. */
   guests?: GuestSnapshot[]
   title: string
   description: string | null

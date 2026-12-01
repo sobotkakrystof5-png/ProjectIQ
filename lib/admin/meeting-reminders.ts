@@ -121,7 +121,7 @@ function upsertReminder(eventId: string, guestId: string | null, step: PlannedRe
  * odeslaná připomínka tak po úpravě názvu neodejde znovu. Bez migrace 128
  * nedělá nic.
  *
- * Schůzka s hosty (migrace 161) má řadu připomínek **na každého hosta**;
+ * Schůzka s hosty (migrace 162) má řadu připomínek **na každého hosta**;
  * odebraný host už nic nedostane. Událost bez hostů (staré cesty) má jednu
  * řadu na událost jako dřív.
  */
@@ -278,7 +278,7 @@ export async function cancelPendingChangeNotice(eventId: string, since: Date): P
 /** Co je potřeba k oznámení o zrušení (událost už je smazaná, údaje nese záměr). */
 export type CancellationNotice = {
   eventId: string
-  /** Host schůzky (migrace 161); každý dostane vlastní e-mail. */
+  /** Host schůzky (migrace 162); každý dostane vlastní e-mail. */
   guestId?: string
   startsAt: string
   endsAt: string
@@ -368,7 +368,7 @@ type Claimed = {
   /** Z7 (migrace 157); bez ní null. */
   attendance_token: string | null
   attendance: string | null
-  /** Host (migrace 161), nebo `null` u řady na událost. */
+  /** Host (migrace 162), nebo `null` u řady na událost. */
   guest_id: string | null
   guest_removed: boolean
 }

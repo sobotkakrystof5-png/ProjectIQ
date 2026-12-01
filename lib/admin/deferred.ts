@@ -29,7 +29,7 @@ export const DEFERRED_KINDS = [
   'portal_invite',
   'google_event_delete',
   'meeting_cancel_notice',
-  // Pozvánka hostovi schůzky (R-177, migrace 161).
+  // Pozvánka hostovi schůzky (R-177, migrace 162).
   'meeting_invite',
 ] as const
 
