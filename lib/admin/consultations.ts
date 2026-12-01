@@ -2,7 +2,9 @@ import 'server-only'
 import { adminDb } from '@/lib/admin/db'
 import { createMeetEvent, deleteGoogleEvent, moveGoogleEvent } from '@/lib/admin/google/calendar'
 import { googleConfigured } from '@/lib/admin/google/oauth'
-import { renderConsultationEmail } from '@/lib/admin/consultation-email'
+import { consultationInvite, renderConsultationEmail } from '@/lib/admin/consultation-email'
+import { convertToMeeting, guestsAvailable, syncMeetingAfterEdit } from '@/lib/admin/meetings'
+import { adoptConsultationEvent } from '@/lib/admin/meetings/consultation'
 import { sendVizeonMail } from '@/lib/admin/vizeon-mail'
 import { meetingWhen } from '@/lib/admin/meeting-email'
 import { createNotification } from '@/lib/notifications'
@@ -23,6 +25,13 @@ import { CHANNEL_LABELS, type ConsultationChannel } from '@/lib/types'
  * Volá se s id rezervace, které vrátila databázová funkce — nikdy s ničím,
  * co přišlo z prohlížeče (DECISIONS #043). Běží vlastníkem tabulek, protože
  * Google token a pošta patří adminu, ne klientovi.
+ *
+ * **Od SC04 (R-177, D-S5)** je konzultace s Google Meet normální schůzka:
+ * zrcadlovou událost převede služba schůzek (`convertToMeeting`) — Meet, host
+ * (člen prostoru, u `/p` e-mail zakázky), pozvánka s `.ics` a odkazem na účast,
+ * připomínky z `meeting_reminders`. Staré potvrzení (`renderConsultationEmail`)
+ * zůstává pro kanály bez Meetu, pro Meet, který se nepovedl, a pro databázi
+ * bez migrace 162.
  */
 
 type Deps = {
@@ -50,21 +59,28 @@ type SlotRow = {
   client_name: string
   project_email: string | null
   member_email: string | null
+  member_name: string | null
+  /** Zrcadlová událost už je schůzka s hosty (SC04). */
+  has_guests: boolean
 }
 
-async function loadSlot(slotId: string): Promise<SlotRow | null> {
-  const rows = await adminDb<SlotRow>`
-    SELECT cs.id::text, cs.project_id::text, cs.scheduled_at, cs.duration_minutes, cs.channel,
-           cs.client_wish, cs.meeting_link, cs.meet_status, cs.booked_via, cs.client_email,
-           cs.calendar_event_id::text, e.google_event_id,
-           p.client_name, p.client_email AS project_email, m.email AS member_email
-    FROM consultation_slots cs
-    JOIN projects p ON p.id = cs.project_id
-    LEFT JOIN calendar_events e ON e.id = cs.calendar_event_id
-    LEFT JOIN portal.members m ON m.id = cs.portal_member_id
-    WHERE cs.id = ${slotId}
-  `
-  return rows[0] ?? null
+async function loadSlot(slotId: string, migrated: boolean): Promise<SlotRow | null> {
+  const [rows] = await adminDb.batch([
+    {
+      text: `SELECT cs.id::text, cs.project_id::text, cs.scheduled_at, cs.duration_minutes, cs.channel,
+                    cs.client_wish, cs.meeting_link, cs.meet_status, cs.booked_via, cs.client_email,
+                    cs.calendar_event_id::text, e.google_event_id,
+                    p.client_name, p.client_email AS project_email, m.email AS member_email, m.name AS member_name,
+                    ${migrated ? 'EXISTS (SELECT 1 FROM meeting_guests g WHERE g.event_id = e.id)' : 'false'} AS has_guests
+               FROM consultation_slots cs
+               JOIN projects p ON p.id = cs.project_id
+               LEFT JOIN calendar_events e ON e.id = cs.calendar_event_id
+               LEFT JOIN portal.members m ON m.id = cs.portal_member_id
+              WHERE cs.id = $1`,
+      params: [slotId],
+    },
+  ])
+  return (rows[0] as unknown as SlotRow | undefined) ?? null
 }
 
 const iso = (v: string | Date) => new Date(v).toISOString()
@@ -133,6 +149,74 @@ async function ensureMeet(row: SlotRow, deps: Deps): Promise<SlotRow> {
   }
 }
 
+/** Kdo je host schůzky: člen z prostoru, u odkazu `/p` klient zakázky. */
+function guestNameOf(row: SlotRow): string | null {
+  return (row.booked_via === 'prostor' ? row.member_name?.trim() : null) || row.client_name || null
+}
+
+async function failMeet(row: SlotRow, startsAt: string, reason: string, deps: Deps): Promise<SlotRow> {
+  console.error('[konzultace] Meet se nevytvořil:', reason)
+  const marked = await adminDb<{ id: string }>`
+    UPDATE consultation_slots SET meet_status = 'failed' WHERE id = ${row.id} AND meet_status = 'creating'
+    RETURNING id::text
+  `
+  // Rezervaci mezitím klient zrušil — není o čem psát.
+  if (!marked[0]) return { ...row, meet_status: 'failed' }
+  await (deps.notify ?? createNotification)({
+    type: 'consultation_meet_failed',
+    title: `Odkaz na Meet se nevytvořil — ${row.client_name}`,
+    body: `Konzultace ${meetingWhen(startsAt)} platí. Pošlete klientovi odkaz sami.`,
+    link: projectPath(row.project_id),
+  })
+  return { ...row, meet_status: 'failed' }
+}
+
+/**
+ * Konzultace s Meetem jako schůzka (SC04): zrcadlová událost se převede službou
+ * schůzek. Host dostane pozvánku s `.ics` a odkazem na účast (po odkladu fronty
+ * odložených zpráv), připomínky jdou z `meeting_reminders`. Staré potvrzení se
+ * pak neposílá (`confirmation_sent_at` se zapíše hned).
+ */
+async function ensureMeeting(row: SlotRow, deps: Deps): Promise<SlotRow> {
+  if (row.meet_status !== 'pending' || !row.calendar_event_id) return row
+  const claimed = await adminDb<{ id: string }>`
+    UPDATE consultation_slots SET meet_status = 'creating'
+    WHERE id = ${row.id} AND meet_status = 'pending'
+    RETURNING id::text
+  `
+  if (!claimed[0]) return row
+
+  const startsAt = iso(row.scheduled_at)
+  if (!(deps.googleReady ?? googleConfigured)()) return failMeet(row, startsAt, 'Google účet není nastavený.', deps)
+
+  const to = recipientOf(row)
+  const invite = consultationInvite({ startsAt, topic: row.client_wish, manageUrl: manageUrlOf(row) })
+  let result: Awaited<ReturnType<typeof convertToMeeting>>
+  try {
+    result = await convertToMeeting(
+      row.calendar_event_id,
+      {
+        guests: to ? [{ name: guestNameOf(row), email: to }] : [],
+        reminders: true,
+        sendInvites: to !== null,
+        invite: { ...invite, demoUrl: null },
+        source: 'prostor',
+      },
+      { createMeet: deps.createMeet, deleteMeet: deps.deleteMeet },
+    )
+  } catch (err) {
+    result = { ok: false, error: (err as Error).message }
+  }
+  if (!result.ok) return failMeet(row, startsAt, result.error, deps)
+
+  await adminDb`
+    UPDATE consultation_slots
+       SET meeting_link = ${result.meetUrl}, meet_status = 'ready', confirmation_sent_at = coalesce(confirmation_sent_at, now())
+     WHERE id = ${row.id}
+  `
+  return { ...row, meeting_link: result.meetUrl, meet_status: 'ready', has_guests: result.guestIds.length > 0 }
+}
+
 async function sendConfirmation(row: SlotRow, kind: 'booked' | 'moved', deps: Deps): Promise<void> {
   if (row.booked_via === null) return
   const to = recipientOf(row)
@@ -182,10 +266,17 @@ export async function finishConsultationBooking(
   options: { notify?: boolean } = {},
   deps: Deps = {},
 ): Promise<void> {
-  const loaded = await loadSlot(slotId)
+  const migrated = await guestsAvailable()
+  const loaded = await loadSlot(slotId, migrated)
   if (!loaded) return
-  const row = await ensureMeet(loaded, deps)
-  await sendConfirmation(row, 'booked', deps)
+  const asMeeting = migrated && loaded.channel === 'meet' && loaded.calendar_event_id !== null
+  const row = asMeeting ? await ensureMeeting(loaded, deps) : await ensureMeet(loaded, deps)
+  // Schůzce odešla (nebo čeká) pozvánka hostovi; staré potvrzení jen bez ní.
+  if (row.has_guests) {
+    await adminDb`UPDATE consultation_slots SET confirmation_sent_at = now() WHERE id = ${row.id} AND confirmation_sent_at IS NULL`
+  } else {
+    await sendConfirmation(row, 'booked', deps)
+  }
   if (options.notify !== false) {
     await (deps.notify ?? createNotification)({
       type: 'consultation_booked',
@@ -196,15 +287,39 @@ export async function finishConsultationBooking(
   }
 }
 
-/** Po přesunu klientem: Google na nový čas, nové potvrzení, zvonek. */
+/**
+ * Po přesunu klientem (databáze už posunula rezervaci, událost i Hovory):
+ * u schůzky služba — Google, nové připomínky, nový odkaz na účast a zpráva
+ * o změně hostům, kterým odešla pozvánka; jinak po staru nové potvrzení. Zvonek.
+ */
 export async function finishConsultationMove(
   slotId: string,
   move: { googleEventId: string | null; minutes: number },
   deps: Deps = {},
 ): Promise<void> {
-  const row = await loadSlot(slotId)
+  const migrated = await guestsAvailable()
+  let row = await loadSlot(slotId, migrated)
   if (!row) return
   const startsAt = iso(row.scheduled_at)
+  if (migrated && row.calendar_event_id && !row.has_guests) {
+    // Konzultace rezervovaná před SC04: napřed schůzkou, ať zprávu o změně dostane.
+    if (await adoptConsultationEvent(row.calendar_event_id)) row = { ...row, has_guests: true }
+  }
+  if (row.has_guests && row.calendar_event_id) {
+    await syncMeetingAfterEdit(
+      row.calendar_event_id,
+      { timeChanged: true, notifyClient: true, noticeDelaySeconds: 0 },
+      { moveMeet: deps.moveMeet },
+    )
+    await adminDb`UPDATE consultation_slots SET confirmation_sent_at = now() WHERE id = ${row.id}`
+    await (deps.notify ?? createNotification)({
+      type: 'consultation_changed',
+      title: `Klient přesunul konzultaci — ${row.client_name}`,
+      body: `Nově ${meetingWhen(startsAt)}.`,
+      link: projectPath(row.project_id),
+    })
+    return
+  }
   if (move.googleEventId) {
     const endsAt = new Date(new Date(startsAt).getTime() + move.minutes * 60_000).toISOString()
     await (deps.moveMeet ?? moveGoogleEvent)(move.googleEventId, { startsAt, endsAt }).catch((err) =>

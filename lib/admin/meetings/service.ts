@@ -20,6 +20,7 @@ import {
   type SendInviteResult,
 } from './guests'
 import { guestsAvailable } from './schema'
+import { adoptConsultationEvent, consultationSlotOf, consultationSqlAvailable } from './consultation'
 
 /**
  * Služba schůzek s Google Meet (R-177, D-S3). Jediné místo, kde schůzka
@@ -648,11 +649,28 @@ export async function moveMeeting(
   const { date, time } = isoToPragueDateAndTime(startIso)
   const movedAt = new Date()
 
+  // Konzultace z klientského prostoru (SC04, D-S5): s událostí se musí pohnout
+  // i rezervace, ať změnu vidí klient. Admin smí mimo volno i do 24 h.
+  const slot = await consultationSlotOf(eventId)
+  if (slot && !(await consultationSqlAvailable())) {
+    return { ok: false, error: 'Konzultaci z klientského prostoru teď přesunout nejde. Chybí aktualizace databáze.' }
+  }
+  // Konzultace rezervovaná před SC04 se napřed stane schůzkou s hostem, ať
+  // zprávu o změně dostane i klient.
+  if (slot) await adoptConsultationEvent(eventId)
+
   let rows: AdminRow[]
   try {
     ;[rows] = await adminDb.batch([
-      {
-        text: `WITH old AS (
+      slot
+        ? {
+            text: `SELECT moved_event_type AS event_type, new_starts_at AS starts_at, new_ends_at AS ends_at,
+                          previous_starts_at AS old_starts_at, moved_meet_url AS meet_url
+                     FROM admin_consultation_move($1, $2::timestamptz)`,
+            params: [slot, startIso],
+          }
+        : {
+            text: `WITH old AS (
                  SELECT id, starts_at, ends_at, to_jsonb(calendar_events) ->> 'meet_url' AS meet_url
                    FROM calendar_events WHERE id = $1 AND event_type IN ('manual', 'block')
                ),
@@ -677,11 +695,14 @@ export async function moveMeeting(
                )
                SELECT ev.event_type, ev.starts_at, ev.ends_at, old.starts_at AS old_starts_at, old.meet_url
                  FROM ev, old`,
-        params: [eventId, startIso, date, time],
-      },
+            params: [eventId, startIso, date, time],
+          },
     ])
   } catch (err) {
-    if (pgCode(err) === '23P01') return { ok: false, error: 'V tomhle čase už máte v kalendáři něco jiného.' }
+    if (pgCode(err) === '23P01' || (slot && pgCode(err) === '23505')) {
+      return { ok: false, error: 'V tomhle čase už máte v kalendáři něco jiného.' }
+    }
+    if (slot && pgCode(err) === 'P0002') return { ok: false, error: 'Tuhle konzultaci klient mezitím zrušil.' }
     throw err
   }
   const row = rows[0]
@@ -768,6 +789,8 @@ export type CancelledMeeting = {
   guests: GuestSnapshot[]
   lead: LeadSnapshot | null
   clientNotice: boolean
+  /** Zrušila se i rezervace konzultace z klientského prostoru (SC04). */
+  consultation?: boolean
 }
 
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
@@ -819,7 +842,23 @@ function guestSnapshot(raw: Record<string, unknown>): GuestSnapshot {
  */
 export async function cancelMeeting(eventId: string, options: { notify?: boolean } = {}): Promise<CancelledMeeting | null> {
   const migrated = await guestsAvailable()
-  const [rows] = await adminDb.batch([
+  // Konzultace z klientského prostoru (SC04, D-S5): ve stejné transakci zmizí
+  // i rezervace, takže ji klient přestane vidět a čas je zase volný. Admin ji
+  // ruší mimo lhůtu 24 h; zrušení se zapíše do limitů klienta (R-156) se
+  // snímkem pro „Zpět". Starou konzultaci napřed převezme jako schůzku, ať
+  // zprávu o zrušení dostane i klient.
+  const slot = await consultationSlotOf(eventId)
+  const pre: AdminQuery[] = []
+  if (slot) {
+    if (migrated) await adoptConsultationEvent(eventId)
+    pre.push(
+      (await consultationSqlAvailable())
+        ? { text: `SELECT admin_consultation_cancel($1)::text AS cancellation_id`, params: [slot] }
+        : { text: `DELETE FROM consultation_slots WHERE id = $1`, params: [slot] },
+    )
+  }
+  const results = await adminDb.batch([
+    ...pre,
     {
       text: `WITH ${migrated ? `gs AS (SELECT g.*, g.attendance_token::text AS token FROM meeting_guests g WHERE g.event_id = $1),` : ''}
              lb AS (
@@ -850,7 +889,7 @@ export async function cancelMeeting(eventId: string, options: { notify?: boolean
       params: [eventId],
     },
   ])
-  const r = rows[0]
+  const r = results[pre.length][0]
   if (!r) return null
   const meeting = meetingFromRow(r.row_json as Record<string, unknown> | null)
   const guests = ((r.guests as Record<string, unknown>[] | null) ?? []).map(guestSnapshot)
@@ -922,6 +961,7 @@ export async function cancelMeeting(eventId: string, options: { notify?: boolean
     guests,
     lead: lead ? { ...lead, estimated_value: lead.estimated_value == null ? null : Number(lead.estimated_value) } : null,
     clientNotice,
+    ...(slot ? { consultation: true } : {}),
   }
 }
 
@@ -988,6 +1028,11 @@ export async function restoreMeeting(snapshot: CancelledMeeting): Promise<void> 
         m.reminders_on,
       ],
     })
+  }
+  // Zrušená konzultace z prostoru (SC04): rezervace se vrátí ze snímku v databázi
+  // (do 10 minut), ne z prohlížeče. U ostatních událostí funkce nic nenajde.
+  if (await consultationSqlAvailable()) {
+    queries.push({ text: `SELECT admin_consultation_restore($1)::text AS slot`, params: [snapshot.id] })
   }
   await adminDb.batch(queries)
 

@@ -203,7 +203,8 @@ Rezervace konzultací, odesílá klient z portálu přes `submitConsultation`. `
 `consultation_cancellations` (`project_id`, `move_count`, `cancelled_at`; bez osobních údajů, řádky starší než den
 mizí při dalším zrušení). `portal.book_consultation` počítá zrušení téže zakázky z poslední hodiny do limitu
 10 rezervací za hodinu a nová rezervace do 15 minut po zrušení převezme počet přesunů — „Vrátit" tak strop pěti
-přesunů nevynuluje.
+přesunů nevynuluje. Od migrace 163 (SC04) tam zapisuje i zrušení adminem (`admin_consultation_cancel`) a nese
+snímek rezervace pro „Zpět" (`slot jsonb`, `event_id`; vynuluje se po hodině, DECISIONS #079).
 
 **Rezervace je od AD10 vidět i v Hovorech (migrace 105).** `submitConsultation` zapíše rezervaci,
 kalendářní událost a zrcadlený kontakt **v jedné transakci** (`adminDb.batch`): nejdřív rezervaci,
@@ -1624,7 +1625,7 @@ bez zapsaného záměru zastaví `lib/__tests__/admin-odklad-guard.test.ts`; fro
 
 Plán `docs/admin/SCHUZKY-PLAN.md`, sezení SC01–SC06. Od SC01 (migrace 162) je schůzka **jeden
 záznam s hosty** a vzniká, posouvá se a ruší jedinou službou. Od SC02 jdou na službu všechny
-vstupy z adminu jedním formulářem (níž „Jeden formulář všude"); konzultace z prostoru převede SC04,
+vstupy z adminu jedním formulářem (níž „Jeden formulář všude"); konzultace z prostoru jsou od SC04 schůzky (níž),
 staré cesty (`lib/admin/meetings/legacy.ts`) smaže SC05.
 
 - **Model:** schůzka = `calendar_events` s `meet_url` (D-S1). Nové sloupce `source`
@@ -1704,6 +1705,26 @@ staré cesty (`lib/admin/meetings/legacy.ts`) smaže SC05.
   zprávu jen na přání, vrací `meetingMove` pro „Zpět" (`undoMoveCalendarEvent`). `deleteLead(id,
   { notifyClient })` u schůzky volá `cancelMeeting` (bez souhlasu klientovi nic); řádek se zeptá
   „Smazat bez zprávy / Smazat a dát vědět", pohled Čekání maže bez zprávy.
+- **Konzultace z klientského prostoru (SC04, migrace 163, D-S5):** konzultace s Meetem je normální schůzka.
+  `finishConsultationBooking` (`lib/admin/consultations.ts`) převede zrcadlovou událost `convertToMeeting`
+  (`source = 'prostor'`): Meet, host (u `booked_via = 'prostor'` člen prostoru, u odkazu `/p` jen e-mail
+  zakázky), pozvánka `consultationInvite` + `renderMeetingEmail` s `.ics` a odkazem na účast (fronta
+  `meeting_invite`), připomínky z `meeting_reminders` (jen e-mail, host nemá telefon). Staré potvrzení
+  `renderConsultationEmail` zůstává pro kanály bez Meetu, Meet, který se nepovedl, a databázi bez 162.
+  `admin_slot_ensure_event` použije otevřený kontakt zakázky v Hovorech (D-S8), typ `meeting` (telefon `call`).
+  **Admin** konzultaci posune `moveMeeting` → `admin_consultation_move` (rezervace, událost, Hovory jedním
+  příkazem, bez lhůty 24 h a mimo volno, kolize `23P01`, počet přesunů klienta se nemění) a zruší
+  `cancelMeeting` → `admin_consultation_cancel` (zápis do `consultation_cancellations` se snímkem rezervace
+  pro „Zpět", rezervace pryč, klient ji přestane vidět; kontakt v Hovorech zůstává). „Zpět"
+  (`restoreMeeting`) volá `admin_consultation_restore(id události)` — rezervace se vrátí ze snímku v databázi
+  mladšího 10 minut, ne z prohlížeče (DECISIONS #079). **Klient** přesouvá a ruší dál přes `portal.*_consultation`
+  (24 h, limity); po přesunu `finishConsultationMove` → `syncMeetingAfterEdit` (Google, připomínky, nový odkaz
+  na účast, zpráva `changed` hostovi), zrušení klientem (`consultation_cancel`, 163) kontakt v Hovorech nechá
+  s „Domluvit nový termín" (D-S6). **Bez dvojích zpráv:** `upcoming-reminders.ts` přeskočí rezervaci, jejíž
+  událost má hosty; konzultace z doby před SC04 převezme minutový spouštěč (`adoptLegacyConsultations`: host
+  se stavem „odešla", připomínky, co poslal starý systém, `skipped`), stejně tak `moveMeeting`/`cancelMeeting`
+  před změnou (`adoptConsultationEvent`). Snímky starší hodiny maže `purgeConsultationSnapshots` (spouštěč).
+  Bez migrace 163 admin konzultaci nepřesune (hláška) a zruší ji bez zápisu do limitů.
 
 ## Schůzky přes Google Meet z kalendáře a připomínky klientovi (R-137)
 

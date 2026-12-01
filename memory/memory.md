@@ -37,7 +37,9 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 **SC01 hotové 2026-12-01** (v kódu, na produkci ne): migrace 162 (hosté, aplikovaná: jen testovací Neon), služba `lib/admin/meetings/`, Kalendář
 na ní. **SC02 hotové 2026-12-01** (v kódu): jeden formulář `MeetingForm` a akce `domluvitSchuzku` pro Kalendář, Hovory, Kontakt,
 Poptávky, AI asistenta a okno e-mailu; Hovory posouvají a ruší službou, zprávu klientovi jen na přání. Za přihlášením neověřeno.
-Další krok SC03 (sekce Schůzky, potřebuje sloučenou `admin/schuzky-jedna-karta`); SC04 jde souběžně.
+**SC04 hotové 2026-12-01** (v kódu, větev `admin/schuzky-konzultace`, worktree `.claude/worktrees/schuzky-konzultace`, ke sloučení
+do `admin/schuzky-jednotne`): konzultace z prostoru je schůzka, admin ji posune i zruší; migrace 163 (aplikovaná: nikde).
+Další krok SC03 (sekce Schůzky, potřebuje sloučenou `admin/schuzky-jedna-karta`), pak SC05 (napojí konzultaci v panelu).
 
 **Rozpracováno — navrhovač nabídek (R-147, od 2026-11-25):** plán `docs/admin/NABIDKY-PLAN.md`, větev
 `admin/navrhovac-nabidek` (worktree `.claude/worktrees/navrhovac-nabidek`). N0 hotové (cenová pravidla
@@ -367,6 +369,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
+- [ ] **Konzultace jako schůzka SC04 (R-177, D-S5) — migrace 163 a průchod:** 163 je jen v repu (PGlite dvakrát), na testovacím
+  Neonu ani produkci ne; jde **po 162** a s kódem SC04 nebo po něm (kód bez ní konzultaci nepřesune, hláška). Po ní
+  `node scripts/admin-create-role.js`. V UI zatím jen přes `moveCalendarEvent`/`deleteCalendarEvent` s id zrcadlové události —
+  kalendář kreslí kartu konzultace ze `consultation_slots`, ne událost, takže tlačítka Posunout a Zrušit u konzultace napojí SC05
+  (karta potřebuje `calendar_event_id`, „Dát klientovi vědět" u konzultace zapnuté). Projít: rezervace z `/klient` na vlastní e-mail
+  → pozvánka s `.ics` a odkazem na účast, připomínka den a hodinu předem, admin posune (klient dostane e-mail a vidí nový čas
+  v `/klient`), zruší a Zpět. **Zůstává:** konzultace bez Meetu z `/p` (WhatsApp, Teams, telefon) admin posune, ale klientovi
+  zpráva nejde; zrušení klientem nepošle zprávu dalším hostům, které admin ke konzultaci přidal · od 2026-12-01
 - [ ] **Jednotné schůzky SC01 (R-177) — migrace 162 a průchod:** migrace 162 je na testovacím Neonu (2026-12-01, se souhlasem,
   spolu s 157–159, které tam chyběly), na produkci ne; kód bez ní jede po staru. **Pořadí na produkci: kód SC01 nejdřív, migrace hned po něm** (162 ruší unikát připomínek,
   na který spoléhá dnešní kód). Po migraci `node scripts/admin-create-role.js` (práva `admin_app` k `meeting_guests`). V prohlížeči
@@ -956,6 +966,21 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-01 (SC04 — konzultace z klientského prostoru jako schůzka, R-177)
+- **feat** Rezervace konzultace s Meetem (`/klient` i `/p`) převede zrcadlovou událost službou (`convertToMeeting`, `source = 'prostor'`):
+  host (člen prostoru, u `/p` jen e-mail zakázky), pozvánka `consultationInvite` s `.ics` a odkazem na účast, připomínky
+  z `meeting_reminders`. Staré potvrzení zůstává pro kanály bez Meetu, nepovedený Meet a databázi bez 162. Soubory:
+  `lib/admin/consultations.ts`, `lib/admin/consultation-email.ts`.
+- **feat** Admin konzultaci posune (`moveMeeting` → `admin_consultation_move`, bez lhůty 24 h, kolize hlídá DB) a zruší
+  (`cancelMeeting` → `admin_consultation_cancel`, zápis do limitů klienta, kontakt v Hovorech zůstává); klient dostane zprávu
+  a změnu vidí v `/klient`. „Zpět" (`restoreMeeting`) vrátí rezervaci ze snímku v databázi (DECISIONS #079). Zrušení klientem
+  kontakt v Hovorech nemaže (D-S6), rezervace použije otevřený kontakt zakázky a typ `meeting` (D-S8). Soubory:
+  `lib/admin/meetings/{service,consultation,index}.ts`, migrace 163 (aplikována: ne).
+- **feat** Bez dvojích zpráv: `upcoming-reminders.ts` přeskočí konzultaci s hosty; konzultace z doby před SC04 převezme minutový
+  spouštěč (`adoptLegacyConsultations`, co poslal starý systém se přeskočí) a uklidí snímky starší hodiny. Soubor
+  `app/api/cron/meeting-reminders/route.ts`.
+- **chore** Test `lib/__tests__/admin-schuzky-konzultace.test.ts` (11). Ověřeno: `tsc`, celá sada 2756 prošlo, 2 pády mimo SC04
+  (`ws-schema` mezera na 161 rezervované na `main`, `sql-guard` časový limit PGlite, samostatně 12/12). V prohlížeči neověřeno.
 ### 2026-12-01 (SC02 — jeden formulář schůzky všude, R-177)
 - **feat** `MeetingForm` / `MeetingDialog` (`components/admin/meetings/`): víc kontaktů s našeptávačem i novým kontaktem, den, čas,
   délka 15 min – 12 h, poznámka, zakázka, pozvánka, připomínky, jedna akce „Domluvit schůzku", toast se Zpět 15 s. Server action
