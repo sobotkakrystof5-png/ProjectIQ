@@ -294,3 +294,58 @@ describe('jednorázový příjem', () => {
     expect((await addBusinessIncome({ kind: 'jednorazovy', amount: 100, date: '15.11.2026' })).ok).toBe(false)
   })
 })
+
+describe('uložení zakázky v jedné transakci (Z4, G3)', () => {
+  const form = {
+    client_name: 'Kavárna Ukázková', client_email: null, client_phone: null, service_type: null,
+    description: null, focus: null, project_url: null, status: 'paid' as const, progress: 100,
+    price: 20000, paid: true, estimated_costs: null, deposit_amount: 4000, deposit_paid: true,
+    invoiced_on_ico: false, deadline: null, notes: null,
+  }
+
+  it('když zápis příjmu spadne, zakázka zůstane neuložená', async () => {
+    const id = await zakazka({ price: 20000 })
+    setAdminDbForTests(pgliteAdminDriver(db, { transactional: true }))
+    await db.exec(`
+      CREATE FUNCTION test_ledger_down() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'ledger nedostupný'; END $$;
+      CREATE TRIGGER test_ledger_down BEFORE INSERT ON finance_transactions
+        FOR EACH ROW EXECUTE FUNCTION test_ledger_down();
+    `)
+    try {
+      await expect(updateProject(id, form)).rejects.toThrow(/ledger nedostupný/)
+    } finally {
+      await db.exec(`DROP TRIGGER test_ledger_down ON finance_transactions; DROP FUNCTION test_ledger_down();`)
+      setAdminDbForTests(pgliteAdminDriver(db))
+    }
+    const [p] = await rows<{ paid: boolean; deposit_paid: boolean; status: string }>(
+      `SELECT paid, deposit_paid, status FROM projects WHERE id = $1`,
+      [id],
+    )
+    expect(p).toEqual({ paid: false, deposit_paid: false, status: 'in_progress' })
+    const [n] = await rows<{ n: number }>(`SELECT count(*)::int AS n FROM finance_transactions`)
+    expect(n.n).toBe(0)
+  })
+
+  it('opakované uložení zaplacené zakázky příjmy nezdvojí', async () => {
+    const id = await zakazka({ price: 20000 })
+    setAdminDbForTests(pgliteAdminDriver(db, { transactional: true }))
+    try {
+      await updateProject(id, form)
+      // Druhé uložení z formuláře se starým stavem (souběh dvou oken) — příjmy se nesmí zdvojit.
+      await db.query(`UPDATE projects SET paid = false, deposit_paid = false WHERE id = $1`, [id])
+      await updateProject(id, form)
+    } finally {
+      setAdminDbForTests(pgliteAdminDriver(db))
+    }
+    const prijmy = await rows<{ amount: number; deposit_transaction: boolean }>(
+      `SELECT amount::float AS amount, deposit_transaction FROM finance_transactions
+       WHERE source_project_id = $1 ORDER BY amount`,
+      [id],
+    )
+    expect(prijmy).toEqual([
+      { amount: 4000, deposit_transaction: true },
+      { amount: 16000, deposit_transaction: false },
+    ])
+  })
+})

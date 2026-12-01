@@ -41,7 +41,9 @@ export interface PortalInvoice {
   payment: { spayd: string; account: string; variableSymbol: string } | null
 }
 
-const TOLERATED = new Set(['42P01', '42501'])
+// Chybějící tabulka = migrace ještě není. Chybějící právo (42501) se nepolyká: klient by
+// viděl prázdné peníze a nikdo by se nedozvěděl, že `portal_app` nemá GRANT (K2).
+const TOLERATED = new Set(['42P01'])
 
 function pgCode(err: unknown): string | undefined {
   return typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string' ? err.code : undefined
@@ -214,8 +216,6 @@ export async function loadClientMoney(
     ])
   } catch (err) {
     const code = pgCode(err) ?? ''
-    // 42501 = migrace 122 proběhla, ale chybí práva z portal-grants.sql — ať se to pozná.
-    if (code === '42501') console.error('[klient] peníze: portal_app nemá práva, pusťte scripts/portal-create-role.js')
     if (TOLERATED.has(code)) return { money: null, invoices: [] }
     throw err
   }

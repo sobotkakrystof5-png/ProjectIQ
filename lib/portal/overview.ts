@@ -56,8 +56,9 @@ export interface ClientOverview {
   activity: ActivityLite[]
 }
 
-// Chybějící tabulka, funkce nebo právo = ta část ještě není nasazená.
-const TOLERATED = new Set(['42P01', '42883', '42501', '42703'])
+// Chybějící tabulka, funkce nebo sloupec = ta část ještě není nasazená. Chybějící právo
+// (42501) se nepolyká: znamená rozbitý GRANT pro `portal_app`, ne nenasazenou část (K2).
+const TOLERATED = new Set(['42P01', '42883', '42703'])
 
 function pgCode(err: unknown): string | undefined {
   return typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string' ? err.code : undefined
@@ -77,7 +78,6 @@ async function tolerantBatch(clientId: string, queries: PortalQuery[]): Promise<
         ([rows]) => rows,
         (err: unknown) => {
           const code = pgCode(err) ?? ''
-          if (code === '42501') console.error('[klient] přehled: portal_app nemá práva, pusťte scripts/portal-create-role.js')
           if (TOLERATED.has(code)) return null
           throw err
         },

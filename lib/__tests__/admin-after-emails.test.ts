@@ -30,8 +30,20 @@ vi.mock('@/lib/invoices', () => ({ parseInvoiceForm: vi.fn(), insertInvoice: vi.
 // Od AD13 ukládá zakázka i datum platby přes dávkovaný `lib/admin/db.ts`.
 // Bez migrace 109 se jen zjistí, že sloupce nejsou, a nic se nezapisuje.
 // Od KP12 se `updateProject` ptá, jestli má zakázka etapy (prázdno = nemá).
+// Od Z4 (G3) čte starý stav přes `adminDb` a ukládá jednou dávkou: první
+// dotaz dávky je UPDATE zakázky s `RETURNING public_token`.
+const adminRows = vi.hoisted(() => ({ old: [] as unknown[] }))
 vi.mock('@/lib/admin/db', () => ({
-  adminDb: Object.assign(vi.fn(async () => []), { batch: async () => [[]] }),
+  adminDb: Object.assign(
+    vi.fn(async (strings: TemplateStringsArray) =>
+      strings.join('?').includes('SELECT status, paid') ? adminRows.old : [],
+    ),
+    {
+      batch: async (queries: { text: string }[]) =>
+        queries.map((query) => (/UPDATE projects SET/.test(query.text) ? [{ public_token: 'tok', progress: 0 }] : [])),
+    },
+  ),
+  q: (strings: TemplateStringsArray, ...values: unknown[]) => ({ text: strings.join('?'), params: values }),
 }))
 // Pozvánku do prostoru při potvrzení poptávky (R-161) hlídá
 // `poptavka-pozvanka.test.ts` nad PGlite; tady jde jen o pořadí e-mailů.
@@ -104,10 +116,7 @@ beforeEach(() => {
 
 describe('uložení zakázky nečeká na e-mail', () => {
   it('updateProject skončí bez odeslání a e-mail i oznámení odloží', async () => {
-    queueSql([
-      [{ status: 'new', paid: false, deposit_paid: false, invoiced_on_ico: false }],
-      [{ public_token: 'tok' }],
-    ])
+    adminRows.old = [{ status: 'new', paid: false, deposit_paid: false, invoiced_on_ico: false }]
 
     await updateProject(PROJECT_ID, payload)
 
@@ -123,10 +132,7 @@ describe('uložení zakázky nečeká na e-mail', () => {
   })
 
   it('zakázka bez e-mailu klienta neplánuje nic k odeslání', async () => {
-    queueSql([
-      [{ status: 'in_progress', paid: false, deposit_paid: false, invoiced_on_ico: false }],
-      [{ public_token: 'tok' }],
-    ])
+    adminRows.old = [{ status: 'in_progress', paid: false, deposit_paid: false, invoiced_on_ico: false }]
 
     await updateProject(PROJECT_ID, { ...payload, client_email: null })
 
