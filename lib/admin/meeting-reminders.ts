@@ -16,6 +16,7 @@ import { attendanceUrl } from '@/lib/admin/attendance'
 import { sendSms, type SmsResult } from '@/lib/admin/sms'
 import { sendVizeonMail, type SendResult } from '@/lib/admin/vizeon-mail'
 import { createNotification } from '@/lib/notifications'
+import { guestsAvailable } from '@/lib/admin/meetings/schema'
 
 /**
  * Připomínky schůzek e-mailem a SMS (R-137, migrace 128).
@@ -92,11 +93,37 @@ type EventForPlan = {
   reminders_on: boolean
 }
 
+type Target = { guestId: string | null; email: boolean; sms: boolean }
+
+/** Upsert jedné připomínky; jedinečnost je na hosta, u události bez hostů na událost. */
+function upsertReminder(eventId: string, guestId: string | null, step: PlannedReminder, migrated: boolean): AdminQuery {
+  const conflict = guestId
+    ? '(guest_id, kind, channel) WHERE guest_id IS NOT NULL'
+    : migrated
+      ? '(event_id, kind, channel) WHERE guest_id IS NULL'
+      : '(event_id, kind, channel)'
+  return {
+    text: `INSERT INTO meeting_reminders (event_id, ${guestId ? 'guest_id, ' : ''}kind, channel, send_at, status)
+           VALUES ($1, ${guestId ? '$6, ' : ''}$2, $3, $4, $5)
+           ON CONFLICT ${conflict} DO UPDATE
+              SET send_at = EXCLUDED.send_at, status = EXCLUDED.status, attempts = 0,
+                  sent_at = NULL, provider_id = NULL, error = NULL, updated_at = now()
+            WHERE meeting_reminders.status <> 'sending'
+              AND (meeting_reminders.send_at IS DISTINCT FROM EXCLUDED.send_at
+                   OR meeting_reminders.status = 'cancelled')`,
+    params: [eventId, step.kind, step.channel, step.sendAt.toISOString(), step.status, ...(guestId ? [guestId] : [])],
+  }
+}
+
 /**
  * Srovná frontu s aktuálním stavem schůzky: nový čas, přidaný nebo smazaný
  * kontakt, vypnuté připomínky. Řádek, kterému se čas nezměnil, nechá být —
  * odeslaná připomínka tak po úpravě názvu neodejde znovu. Bez migrace 128
  * nedělá nic.
+ *
+ * Schůzka s hosty (migrace 161) má řadu připomínek **na každého hosta**;
+ * odebraný host už nic nedostane. Událost bez hostů (staré cesty) má jednu
+ * řadu na událost jako dřív.
  */
 export async function planReminders(eventId: string, now: Date = new Date()): Promise<void> {
   let event: EventForPlan | undefined
@@ -111,33 +138,46 @@ export async function planReminders(eventId: string, now: Date = new Date()): Pr
   }
   if (!event) return
 
-  const active = event.reminders_on && Boolean(event.meet_url)
-  const plan = active
-    ? reminderPlan(new Date(event.starts_at), now, { email: Boolean(event.invite_to), sms: Boolean(event.meeting_phone) })
-    : []
-
+  const migrated = await guestsAvailable()
+  let targets: Target[] = [{ guestId: null, email: Boolean(event.invite_to), sms: Boolean(event.meeting_phone) }]
   const queries: AdminQuery[] = []
-  for (const step of REMINDER_STEPS) {
-    const planned = plan.find((p) => p.kind === step.kind && p.channel === step.channel)
-    if (!planned) {
+  if (migrated) {
+    const [guests] = await adminDb.batch([
+      {
+        text: `SELECT id::text AS id, email, phone FROM meeting_guests
+                WHERE event_id = $1 AND removed_at IS NULL ORDER BY created_at, id`,
+        params: [eventId],
+      },
+    ])
+    // Odebraní hosté (a události, které hosty dostaly dodatečně): nic dalšího.
+    queries.push({
+      text: `UPDATE meeting_reminders r SET status = 'cancelled', updated_at = now()
+              WHERE r.event_id = $1 AND r.status = 'pending'
+                AND (r.guest_id IS NULL AND EXISTS (SELECT 1 FROM meeting_guests g WHERE g.event_id = $1)
+                     OR r.guest_id IN (SELECT id FROM meeting_guests WHERE event_id = $1 AND removed_at IS NOT NULL))`,
+      params: [eventId],
+    })
+    if (guests.length > 0) {
+      targets = guests.map((g) => ({ guestId: String(g.id), email: Boolean(g.email), sms: Boolean(g.phone) }))
+    }
+  }
+
+  const active = event.reminders_on && Boolean(event.meet_url)
+  for (const target of targets) {
+    const plan = active ? reminderPlan(new Date(event.starts_at), now, { email: target.email, sms: target.sms }) : []
+    for (const step of REMINDER_STEPS) {
+      const planned = plan.find((p) => p.kind === step.kind && p.channel === step.channel)
+      if (planned) {
+        queries.push(upsertReminder(eventId, target.guestId, planned, migrated))
+        continue
+      }
       queries.push({
         text: `UPDATE meeting_reminders SET status = 'cancelled', updated_at = now()
-                WHERE event_id = $1 AND kind = $2 AND channel = $3 AND status = 'pending'`,
-        params: [eventId, step.kind, step.channel],
+                WHERE event_id = $1 AND kind = $2 AND channel = $3 AND status = 'pending'
+                  ${target.guestId ? 'AND guest_id = $4' : migrated ? 'AND guest_id IS NULL' : ''}`,
+        params: [eventId, step.kind, step.channel, ...(target.guestId ? [target.guestId] : [])],
       })
-      continue
     }
-    queries.push({
-      text: `INSERT INTO meeting_reminders (event_id, kind, channel, send_at, status)
-             VALUES ($1, $2, $3, $4, $5)
-             ON CONFLICT (event_id, kind, channel) DO UPDATE
-                SET send_at = EXCLUDED.send_at, status = EXCLUDED.status, attempts = 0,
-                    sent_at = NULL, provider_id = NULL, error = NULL, updated_at = now()
-              WHERE meeting_reminders.status <> 'sending'
-                AND (meeting_reminders.send_at IS DISTINCT FROM EXCLUDED.send_at
-                     OR meeting_reminders.status = 'cancelled')`,
-      params: [eventId, step.kind, step.channel, planned.sendAt.toISOString(), planned.status],
-    })
   }
   await adminDb.batch(queries)
 }
@@ -151,26 +191,58 @@ export async function queueChangeNotice(eventId: string, options: { delaySeconds
   // Odklad dá prostor pro „Zpět" po rychlém přesunu z kalendáře.
   const delay = Math.max(0, Math.min(Math.round(options.delaySeconds ?? 0), 600))
   try {
-    const rows = await adminDb<{ n: number }>`
-      WITH ev AS (
-        SELECT id, invite_to, meeting_phone FROM calendar_events
-         WHERE id = ${eventId} AND meet_url IS NOT NULL AND invite_status = 'sent'
-      ), ins AS (
-        INSERT INTO meeting_reminders (event_id, kind, channel, send_at, status)
-        SELECT ev.id, 'changed', ch.channel, now() + make_interval(secs => ${delay}::double precision), 'pending'
-          FROM ev
-          CROSS JOIN (VALUES ('email'), ('sms')) AS ch(channel)
-         WHERE (ch.channel = 'email' AND ev.invite_to IS NOT NULL)
-            OR (ch.channel = 'sms' AND ev.meeting_phone IS NOT NULL)
-        ON CONFLICT (event_id, kind, channel) DO UPDATE
-           SET send_at = EXCLUDED.send_at, status = 'pending', attempts = 0, sent_at = NULL,
-               provider_id = NULL, error = NULL, updated_at = now()
-         WHERE meeting_reminders.status <> 'sending'
-        RETURNING 1
-      )
-      SELECT count(*)::int AS n FROM ins
-    `
-    return (rows[0]?.n ?? 0) > 0
+    const migrated = await guestsAvailable()
+    const queries: AdminQuery[] = [
+      {
+        // Událost bez hostů (staré cesty): jedna zpráva na událost.
+        text: `WITH ev AS (
+                 SELECT id, invite_to, meeting_phone FROM calendar_events
+                  WHERE id = $1 AND meet_url IS NOT NULL AND invite_status = 'sent'
+                    ${migrated ? 'AND NOT EXISTS (SELECT 1 FROM meeting_guests g WHERE g.event_id = calendar_events.id)' : ''}
+               ), ins AS (
+                 INSERT INTO meeting_reminders (event_id, kind, channel, send_at, status)
+                 SELECT ev.id, 'changed', ch.channel, now() + make_interval(secs => $2::double precision), 'pending'
+                   FROM ev
+                   CROSS JOIN (VALUES ('email'), ('sms')) AS ch(channel)
+                  WHERE (ch.channel = 'email' AND ev.invite_to IS NOT NULL)
+                     OR (ch.channel = 'sms' AND ev.meeting_phone IS NOT NULL)
+                 ON CONFLICT (event_id, kind, channel) ${migrated ? 'WHERE guest_id IS NULL' : ''} DO UPDATE
+                    SET send_at = EXCLUDED.send_at, status = 'pending', attempts = 0, sent_at = NULL,
+                        provider_id = NULL, error = NULL, updated_at = now()
+                  WHERE meeting_reminders.status <> 'sending'
+                 RETURNING 1
+               )
+               SELECT count(*)::int AS n FROM ins`,
+        params: [eventId, delay],
+      },
+    ]
+    if (migrated) {
+      // Hosté: zprávu dostane každý, komu už pozvánka odešla.
+      queries.push({
+        text: `WITH gs AS (
+                 SELECT g.id, g.event_id, g.email, g.phone FROM meeting_guests g
+                   JOIN calendar_events e ON e.id = g.event_id
+                  WHERE g.event_id = $1 AND e.meet_url IS NOT NULL
+                    AND g.invite_status = 'sent' AND g.removed_at IS NULL
+               ), ins AS (
+                 INSERT INTO meeting_reminders (event_id, guest_id, kind, channel, send_at, status)
+                 SELECT gs.event_id, gs.id, 'changed', ch.channel, now() + make_interval(secs => $2::double precision), 'pending'
+                   FROM gs
+                   CROSS JOIN (VALUES ('email'), ('sms')) AS ch(channel)
+                  WHERE (ch.channel = 'email' AND gs.email IS NOT NULL)
+                     OR (ch.channel = 'sms' AND gs.phone IS NOT NULL)
+                 ON CONFLICT (guest_id, kind, channel) WHERE guest_id IS NOT NULL DO UPDATE
+                    SET send_at = EXCLUDED.send_at, status = 'pending', attempts = 0, sent_at = NULL,
+                        provider_id = NULL, error = NULL, updated_at = now()
+                  WHERE meeting_reminders.status <> 'sending'
+                 RETURNING 1
+               )
+               SELECT count(*)::int AS n FROM ins`,
+        params: [eventId, delay],
+      })
+    }
+    const results = await adminDb.batch(queries)
+    return results.some((rows) => Number(rows[0]?.n ?? 0) > 0)
   } catch (err) {
     if (isMissingSchema(err)) return false
     throw err
@@ -206,6 +278,8 @@ export async function cancelPendingChangeNotice(eventId: string, since: Date): P
 /** Co je potřeba k oznámení o zrušení (událost už je smazaná, údaje nese záměr). */
 export type CancellationNotice = {
   eventId: string
+  /** Host schůzky (migrace 161); každý dostane vlastní e-mail. */
+  guestId?: string
   startsAt: string
   endsAt: string
   meetUrl: string
@@ -254,7 +328,7 @@ export async function sendMeetingCancellation(
       subject: cancelSubject(notice.startsAt, now),
       text,
       html,
-      idempotencyKey: `meeting-cancel:${notice.eventId}:${new Date(notice.startsAt).toISOString()}`,
+      idempotencyKey: `meeting-cancel:${notice.eventId}:${notice.guestId ? `${notice.guestId}:` : ''}${new Date(notice.startsAt).toISOString()}`,
       attachments: [
         {
           filename: 'schuzka.ics',
@@ -294,6 +368,9 @@ type Claimed = {
   /** Z7 (migrace 157); bez ní null. */
   attendance_token: string | null
   attendance: string | null
+  /** Host (migrace 161), nebo `null` u řady na událost. */
+  guest_id: string | null
+  guest_removed: boolean
 }
 
 export type ReminderSenders = {
@@ -398,27 +475,46 @@ export async function processDueReminders(
   // skončil jako „nejisté, jestli odešla" (audit 2026-11-24, #26). Co už tenhle
   // běh zkusil (opakovaný pokus), další zábor vynechá — zkusí ho až příští běh.
   const touched: string[] = []
+  const migrated = await guestsAvailable()
+  // Příjemce a odkaz na účast: u hosta z hosta, u řady na událost z události.
+  const recipient = migrated
+    ? `CASE WHEN r.guest_id IS NULL THEN e.invite_to ELSE (SELECT g.email FROM meeting_guests g WHERE g.id = r.guest_id) END AS invite_to,
+       CASE WHEN r.guest_id IS NULL THEN e.meeting_phone ELSE (SELECT g.phone FROM meeting_guests g WHERE g.id = r.guest_id) END AS meeting_phone,
+       CASE WHEN r.guest_id IS NULL THEN to_jsonb(e) ->> 'attendance_token'
+            ELSE (SELECT g.attendance_token::text FROM meeting_guests g WHERE g.id = r.guest_id) END AS attendance_token,
+       CASE WHEN r.guest_id IS NULL THEN to_jsonb(e) ->> 'attendance'
+            ELSE (SELECT g.attendance FROM meeting_guests g WHERE g.id = r.guest_id) END AS attendance,
+       r.guest_id::text AS guest_id,
+       coalesce((SELECT g.removed_at IS NOT NULL FROM meeting_guests g WHERE g.id = r.guest_id), false) AS guest_removed`
+    : `e.invite_to, e.meeting_phone,
+       to_jsonb(e) ->> 'attendance_token' AS attendance_token,
+       to_jsonb(e) ->> 'attendance' AS attendance,
+       NULL::text AS guest_id, false AS guest_removed`
   const claimNext = async (): Promise<Claimed | null> => {
-    const rows = await adminDb<Claimed>`
-      UPDATE meeting_reminders r
-         SET status = 'sending', attempts = r.attempts + 1, updated_at = now()
-        FROM calendar_events e
-       WHERE r.id IN (
-               SELECT id FROM meeting_reminders
-                WHERE status = 'pending' AND send_at <= now()
-                  AND NOT (id::text = ANY (string_to_array(${touched.join(',')}, ',')))
-                ORDER BY send_at
-                LIMIT 1
-                FOR UPDATE SKIP LOCKED
-             )
-         AND e.id = r.event_id
-      RETURNING r.id::text AS id, r.event_id::text AS event_id, r.kind, r.channel, r.attempts, r.send_at,
-                e.starts_at, e.ends_at, e.title, e.meet_url, e.invite_to, e.meeting_phone,
-                e.invite_demo_url, e.reminders_on,
-                to_jsonb(e) ->> 'attendance_token' AS attendance_token,
-                to_jsonb(e) ->> 'attendance' AS attendance
-    `
-    return rows[0] ?? null
+    const [rows] = await adminDb.batch([
+      {
+        // Výběr jednoho řádku je zvlášť (MATERIALIZED), ať ho plánovač nespustí
+        // pro každý řádek znovu: zprávy se stejným časem (e-mail a SMS, víc
+        // hostů) by se jinak zamkly všechny najednou a zbytek uvízl ve `sending`.
+        text: `WITH pick AS MATERIALIZED (
+                 SELECT id FROM meeting_reminders
+                  WHERE status = 'pending' AND send_at <= now()
+                    AND NOT (id::text = ANY (string_to_array($1, ',')))
+                  ORDER BY send_at, id
+                  LIMIT 1
+                  FOR UPDATE SKIP LOCKED
+               )
+               UPDATE meeting_reminders r
+                  SET status = 'sending', attempts = r.attempts + 1, updated_at = now()
+                 FROM pick, calendar_events e
+                WHERE r.id = pick.id AND e.id = r.event_id
+               RETURNING r.id::text AS id, r.event_id::text AS event_id, r.kind, r.channel, r.attempts, r.send_at,
+                         e.starts_at, e.ends_at, e.title, e.meet_url, e.invite_demo_url, e.reminders_on,
+                         ${recipient}`,
+        params: [touched.join(',')],
+      },
+    ])
+    return (rows[0] as unknown as Claimed | undefined) ?? null
   }
 
   while (touched.length < limit && Date.now() < deadline) {
@@ -446,6 +542,7 @@ export async function processDueReminders(
 
     let skip: { status: 'skipped' | 'cancelled'; why: string } | null = null
     if (!row.meet_url) skip = { status: 'cancelled', why: 'Schůzka nemá odkaz na připojení.' }
+    else if (row.guest_removed) skip = { status: 'cancelled', why: 'Host už na schůzce není.' }
     else if (row.kind !== 'changed' && !row.reminders_on) skip = { status: 'cancelled', why: 'Připomínky jsou vypnuté.' }
     else if (!recipient) skip = { status: 'cancelled', why: 'Chybí kontakt.' }
     else if (!stillUseful(row.kind, startsAt, now)) skip = { status: 'skipped', why: 'Na odeslání už bylo pozdě.' }

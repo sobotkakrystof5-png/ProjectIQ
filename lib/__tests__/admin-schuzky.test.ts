@@ -17,7 +17,7 @@ vi.mock('@/lib/db', () => ({ sql: async () => [] }))
 import { setAdminDbForTests } from '@/lib/admin/db'
 import { ingestOutreachLeads, loadOutreachQueue } from '@/lib/admin/outreach'
 import {
-  cancelMeeting,
+  undoOutreachMeeting as cancelMeeting,
   recordArrangedMeeting,
   scheduleOutreachMeeting,
   sendDueInvite,

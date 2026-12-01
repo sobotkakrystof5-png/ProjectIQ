@@ -73,7 +73,7 @@ function fakeHandlers(): DeferredHandlers {
   }
   return {
     project_email: h, survey_request: h, invoice_draft_done: h, detractor_alert: h,
-    phase_email: h, portal_invite: h, google_event_delete: h, meeting_cancel_notice: h,
+    phase_email: h, portal_invite: h, google_event_delete: h, meeting_cancel_notice: h, meeting_invite: h,
   }
 }
 

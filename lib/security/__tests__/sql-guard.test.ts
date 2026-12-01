@@ -117,6 +117,15 @@ function executedSqlInterpolations(): Finding[] {
  * Výraz se porovnává doslova (bez bílých znaků navíc).
  */
 const REVIEWED: Record<string, string[]> = {
+  // Schůzky s hosty (R-177, SC01): `conflict`, cílová podmínka a `recipient` jsou konstanty
+  // vybrané podle `guestsAvailable()` (je migrace 161) a toho, jestli řádek má hosta; id jde v `params`.
+  'lib/admin/meeting-reminders.ts': [
+    'conflict',
+    "target.guestId ? 'AND guest_id = $4' : migrated ? 'AND guest_id IS NULL' : ''",
+    'recipient',
+  ],
+  // `notSent` a `where` jsou konstantní podmínky s `$n`; hodnoty (id, okno, kontakt, zakázka) v `params`.
+  'lib/admin/meetings/service.ts': ['notSent', 'where'],
   // Sloupec a měna z `ledgerSql()` (has = existuje sloupec), jinak konstanty.
   'app/costs-actions.ts': ['lifecycle', 'lifecycleValues', 'maHistorii'],
   // `updateProject` (Z4, G3): sloupec `income_origin` jen podle `ledgerSql().has` (konstanty),

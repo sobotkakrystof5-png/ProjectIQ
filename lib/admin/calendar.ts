@@ -84,6 +84,20 @@ export type RawCalendarEvent = {
   attendance?: string | null
   attendance_at?: string | null
   attendance_note?: string | null
+  /**
+   * Hosté schůzky (R-177, migrace 161), první = hlavní. U schůzky s hosty
+   * mají `invite_*`, `meeting_phone` a `attendance*` výš hodnoty hlavního hosta.
+   */
+  guests?: RawMeetingGuest[]
+}
+
+export type RawMeetingGuest = {
+  id: string
+  name: string | null
+  email: string | null
+  phone: string | null
+  invite_status: string | null
+  attendance: string | null
 }
 
 export type RawLead = {
@@ -138,7 +152,7 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
   const fromInstant = pragueWallClockToISO(...dayParts(from), 0, 0)
   const toInstant = pragueWallClockToISO(...dayParts(toExclusive), 0, 0)
 
-  const [consultationRows, deadlineRows, eventRows, leadRows, availabilityRows, deliveryRows] = await batchTolerant([
+  const [consultationRows, deadlineRows, eventRows, leadRows, availabilityRows, deliveryRows, guestRows, guestDeliveryRows] = await batchTolerant([
     q`
       SELECT
         cs.id,
@@ -219,7 +233,40 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
       JOIN email_deliveries d ON d.provider_id = to_jsonb(e) ->> 'invite_provider_id'
       WHERE e.starts_at >= ${fromInstant} AND e.starts_at < ${toInstant}
     `,
+    // Hosté schůzek (migrace 161). Bez migrace prázdno a kalendář jede po staru.
+    q`
+      SELECT g.event_id::text AS event_id, g.id::text AS id, g.name, g.email, g.phone,
+             g.invite_status, g.invite_sent_at, g.attendance, g.attendance_at, g.attendance_note
+      FROM meeting_guests g
+      JOIN calendar_events e ON e.id = g.event_id
+      WHERE g.removed_at IS NULL AND e.starts_at >= ${fromInstant} AND e.starts_at < ${toInstant}
+      ORDER BY g.created_at, g.id
+    `,
+    // Doručení pozvánek hostům zvlášť (bez migrace 135 prázdno).
+    q`
+      SELECT g.id::text AS guest_id, d.status, d.event_at, d.bounce_type
+      FROM meeting_guests g
+      JOIN calendar_events e ON e.id = g.event_id
+      JOIN email_deliveries d ON d.provider_id = g.invite_provider_id
+      WHERE e.starts_at >= ${fromInstant} AND e.starts_at < ${toInstant}
+    `,
   ], notMissingSchema)
+
+  type GuestRow = RawMeetingGuest & {
+    event_id: string
+    invite_sent_at: Date | string | null
+    attendance_at: Date | string | null
+    attendance_note: string | null
+  }
+  const guestDeliveries = new Map(
+    (guestDeliveryRows as { guest_id: string; status: string; event_at: Date | string; bounce_type: string | null }[]).map(
+      (d) => [d.guest_id, d],
+    ),
+  )
+  const guestsByEvent = new Map<string, GuestRow[]>()
+  for (const g of guestRows as unknown as GuestRow[]) {
+    guestsByEvent.set(g.event_id, [...(guestsByEvent.get(g.event_id) ?? []), g])
+  }
 
   const deliveries = new Map(
     (deliveryRows as { event_id: string; status: string; event_at: Date | string; bounce_type: string | null }[]).map(
@@ -251,13 +298,39 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
     events: (eventRows as unknown as RawCalendarEvent[])
       .map((r) => {
         const delivery = deliveries.get(String(r.id))
-        return {
+        const base = {
           ...r,
           starts_at: iso(r.starts_at),
           ends_at: iso(r.ends_at),
           invite_delivery: delivery?.status ?? null,
           invite_delivery_at: delivery ? iso(delivery.event_at) : null,
           invite_bounce_type: delivery?.bounce_type ?? null,
+        }
+        const guests = guestsByEvent.get(String(r.id))
+        if (!guests?.length) return base
+        // Schůzka s hosty: detail zatím ukazuje hlavního hosta (seznam hostů je pro SC03).
+        const main = guests[0]
+        const mainDelivery = guestDeliveries.get(main.id)
+        return {
+          ...base,
+          invite_status: main.invite_status,
+          invite_sent_at: main.invite_sent_at ? iso(main.invite_sent_at) : null,
+          invite_to: main.email,
+          meeting_phone: main.phone,
+          attendance: main.attendance,
+          attendance_at: main.attendance_at ? iso(main.attendance_at) : null,
+          attendance_note: main.attendance_note,
+          invite_delivery: mainDelivery?.status ?? null,
+          invite_delivery_at: mainDelivery ? iso(mainDelivery.event_at) : null,
+          invite_bounce_type: mainDelivery?.bounce_type ?? null,
+          guests: guests.map((g) => ({
+            id: g.id,
+            name: g.name,
+            email: g.email,
+            phone: g.phone,
+            invite_status: g.invite_status,
+            attendance: g.attendance,
+          })),
         }
       })
       .filter((r) => !slotKeys.has(`${r.project_id}@${new Date(r.starts_at).getTime()}`)),

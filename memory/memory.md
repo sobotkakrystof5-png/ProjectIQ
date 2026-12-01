@@ -32,6 +32,11 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 (`bb9d822`, 94 testů). Certifikát „ZakazIQ Voice vývoj" v Klíčence už je. Od 2026-11-27 Mac sám nabídne nahrání schůzky, když začne hovor (R-152), naostro neověřeno. Zbývá: nainstalovat a projít naostro
 (Otevřené problémy), sloučit `admin/voice-mac` do `admin/zakaziq-voice` a VO12 se souhlasem Kryštofa.
 
+**Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
+`new - area of zakaziq/prompty/schuzky/` (SC01–SC06), větev `admin/schuzky-jednotne` (worktree `.claude/worktrees/schuzky-jednotne`).
+**SC01 hotové 2026-12-01** (v kódu, na produkci ne): migrace 161 (hosté, aplikovaná: nikde), služba `lib/admin/meetings/`, Kalendář
+na ní. Další krok SC02 (všechny vstupy na službu); SC04 jde souběžně se SC03. SC03 potřebuje sloučenou `admin/schuzky-jedna-karta`.
+
 **Rozpracováno — navrhovač nabídek (R-147, od 2026-11-25):** plán `docs/admin/NABIDKY-PLAN.md`, větev
 `admin/navrhovac-nabidek` (worktree `.claude/worktrees/navrhovac-nabidek`). N0 hotové (cenová pravidla
 v oddílu 5, pásma 5.3, shoda s Kryštofem 2026-11-25). **N1:** karta „Rozbor firmy" u kontaktu; první verze
@@ -353,11 +358,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-173** · Klientský prostor: vlastní limit pokusů o přihlášení, víc firem pro jednoho člověka (2026-11-30)
 - **R-174** · Potvrzení účasti na schůzce odkazem, stav drží databáze (2026-12-01)
 - **R-175** · Přesun a zrušení schůzky jedním kliknutím se zprávou klientovi (2026-12-01)
+- **R-177** · Jednotný systém schůzek s Google Meet (2026-12-01)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Jednotné schůzky SC01 (R-177) — migrace 161 a průchod:** migrace 161 není aplikovaná nikde (ani na testovacím Neonu, chce souhlas
+  Kryštofa); kód bez ní jede po staru. **Pořadí na produkci: kód SC01 nejdřív, migrace hned po něm** (161 ruší unikát připomínek,
+  na který spoléhá dnešní kód). Po migraci `node scripts/admin-create-role.js` (práva `admin_app` k `meeting_guests`). V prohlížeči
+  nikdo neověřil: Kalendář › nová schůzka s Meetem, Zpět, přesun o 15 min se zprávou, zrušení (kontakt v Hovorech zůstane s „Domluvit
+  nový termín"), Zpět po zrušení; vzhled okna se neměnil · od 2026-12-01
 - [ ] **Z4–Z7 naostro (R-171, R-174):** ~~push na `main` a migrace 157 a 158~~ (2026-12-01). Projít: zkušební schůzka na vlastní e-mail → odkaz v pozvánce → Potvrdit účast → značka v kalendáři; Potřebuji jiný termín
   → zvonek; přesun schůzky → starý odkaz 404; rychlé Zaplaceno u zakázky → doplatek v Podnikání, Zpět → zmizí; zpráva klientovi
   po změně stavu odejde i po zavření stránky (fronta); připomínka konzultace den předem; nahrání PDF faktury přes nové routy
@@ -923,6 +934,21 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-01 (SC01 — model a služba schůzek, R-177)
+- **feat** Schůzka s víc hosty a jedna služba `lib/admin/meetings/` (`service.ts`: `createMeeting`, `convertToMeeting`, `undoMeeting`,
+  `moveMeeting`, `cancelMeeting` + `restoreMeeting`, `addGuest`, `removeGuest` + `restoreGuest`, `resendInvite`, `listMeetings`;
+  `guests.ts`, `schema.ts`, staré cesty v `legacy.ts`, `lib/admin/meetings.ts` jen přesměruje). Pozvánka každému hostovi frontou
+  `admin_deferred` (`meeting_invite`, 15 s Zpět), připomínky a zpráva o změně na hosta, token účasti na hosta, zvonek „Nepotvrdil: Jana, Petr".
+  Kalendář jede přes službu (založení, převod, Zpět, přesun, zrušení, obnova, Poslat znovu); na DB bez 161 po staru. Okno beze změny vzhledu.
+- **fix** D-S6: zrušení schůzky v kalendáři už nemaže kontakt v Hovorech, příští akce „Domluvit nový termín"; Zpět ho znovu napojí.
+  Obyčejná událost bez Meetu se maže s kontaktem dál.
+- **fix** Zábor připomínky (`processDueReminders`) přes `WITH pick AS MATERIALIZED … LIMIT 1`: v PGlite se zprávy se stejným časem
+  (e-mail + SMS, víc hostů) zamkly naráz a zbytek uvízl ve `sending`. Na Neonu neprokázané, oprava platí pro obě.
+- **db** Migrace 161 `161_schuzky_hoste.sql` (aplikována: ne, ani testovací Neon): `meeting_guests`, `calendar_events.source/contact_id/lead_before`,
+  kopie dnešních schůzek do hostů s přeneseným tokenem, `meeting_reminders.guest_id` + nové unikáty, `voice_meetings.calendar_event_id`,
+  triggery účasti hostů, druh `meeting_invite`. Testy `lib/__tests__/admin-schuzky-jednotne.test.ts` (18, migrace 2×). DECISIONS #078.
+- **chore** Ověřeno: `tsc`, celá sada (2731 prošlo, mimo časový limit PGlite v `sql-guard`), `npm run build`. V prohlížeči ne.
+
 ### 2026-12-01 (oprava faktury 2026002 padala na „číslo už v evidenci je")
 - **fix** Řada faktur přeskočí čísla, která už nese jiná vystavená faktura. Další číslo se počítalo jen z počítadla
   a `MAX(number_seq)`, takže nahrané PDF 2026003 (archiv, `number_seq` NULL, vloženo 2026-11-30) řada neviděla,

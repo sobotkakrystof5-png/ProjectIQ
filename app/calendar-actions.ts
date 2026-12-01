@@ -18,9 +18,15 @@ import {
 import { isCalendarDay, windowFor, type DayRange } from '@/lib/admin/calendar-window'
 import { isoToPragueDateAndTime } from '@/lib/prague-time'
 import { DEFAULT_LEAD_ORIGIN } from '@/lib/lead-origins'
-import { applyMeetingSettings, syncMeetingAfterEdit } from '@/lib/admin/meetings'
-import { cancelPendingChangeNotice, planReminders, type CancellationNotice } from '@/lib/admin/meeting-reminders'
-import { deferAfterUndo, GOOGLE_DELETE_DELAY_MS, sealPayload } from '@/lib/admin/deferred-jobs'
+import {
+  cancelMeeting,
+  moveMeeting,
+  restoreMeeting,
+  syncMeetingAfterEdit,
+  type CancelledMeeting,
+  type GuestSnapshot,
+} from '@/lib/admin/meetings'
+import { cancelPendingChangeNotice } from '@/lib/admin/meeting-reminders'
 import type { CalendarEventType } from '@/lib/types'
 
 /**
@@ -69,22 +75,31 @@ export type MeetingSnapshot = {
   invite_sent_at: string | null
   meeting_phone: string | null
   reminders_on: boolean
+  source?: string | null
+  contact_id?: string | null
 }
 
 /** Co se při smazání zapamatuje, aby šlo smazání vzít zpět (toast „Zpět"). */
 export type CalendarEventSnapshot = {
   id?: string
   meeting?: MeetingSnapshot | null
+  /** Hosté zrušené schůzky (migrace 161), i s odkazy na účast. */
+  guests?: GuestSnapshot[]
   title: string
   description: string | null
   starts_at: string
   ends_at: string
   event_type: 'manual' | 'block'
   lead: {
+    /** Jen u zrušené schůzky: kontakt v Hovorech zůstal (D-S6), „Zpět" ho znovu napojí. */
+    id?: string
     contact_name: string | null
     phone: string | null
     email: string | null
     next_action: string | null
+    next_action_type?: string | null
+    next_action_date?: string | null
+    next_action_time?: string | null
     notes: string | null
     lead_status: string | null
     estimated_value: number | null
@@ -316,23 +331,6 @@ export async function updateCalendarEvent(
   return syncMeetingAfterEdit(id, { timeChanged, notifyClient: options.notifyClient === true })
 }
 
-function meetingFromRow(row: Record<string, unknown> | null): MeetingSnapshot | null {
-  if (!row || typeof row.meet_url !== 'string' || !row.meet_url) return null
-  const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
-  return {
-    meet_url: row.meet_url,
-    google_event_id: str(row.google_event_id),
-    invite_status: str(row.invite_status),
-    invite_to: str(row.invite_to),
-    invite_subject: str(row.invite_subject),
-    invite_body: str(row.invite_body),
-    invite_demo_url: str(row.invite_demo_url),
-    invite_sent_at: str(row.invite_sent_at),
-    meeting_phone: str(row.meeting_phone),
-    reminders_on: row.reminders_on === true,
-  }
-}
-
 /**
  * Smaže vlastní událost nebo blokaci a vrátí, co se smazalo, aby toast mohl
  * nabídnout „Zpět". Rezervace od klientů, hovory a deadliny zakázek se tudy
@@ -343,79 +341,52 @@ export async function deleteCalendarEvent(
   options: { notifyClient?: boolean } = {},
 ): Promise<CalendarEventSnapshot | null> {
   await requireAuth()
+  // Schůzka s Meetem jde přes službu (R-177): kontakt v Hovorech zůstane
+  // s příští akcí „Domluvit nový termín" (D-S6), Google a zprávy hostům až po „Zpět".
+  const kind = (await sql`
+    SELECT to_jsonb(calendar_events) ->> 'meet_url' AS meet_url
+      FROM calendar_events WHERE id = ${id} AND event_type IN ('manual', 'block')
+  `) as Record<string, unknown>[]
+  if (kind[0]?.meet_url) {
+    const cancelled = await cancelMeeting(id, { notify: options.notifyClient === true })
+    revalidateCalendar(true)
+    return cancelled
+  }
+
+  // Obyčejná událost: pár událost–kontakt v Hovorech se maže spolu (R-010).
   // Atomicky — dřívější dvojice samostatných DELETE mohla při výpadku mezi
   // nimi smazat lead a nechat viset osiřelou kalendářní událost.
   const rows = (await sql`
     WITH ev AS (
       DELETE FROM calendar_events
       WHERE id = ${id} AND event_type IN ('manual', 'block')
-      RETURNING id, title, description, starts_at, ends_at, event_type,
-                -- Schůzka (R-114, R-137) přes to_jsonb, ať mazání běží i bez migrací.
-                to_jsonb(calendar_events) AS row_json
+      RETURNING id, title, description, starts_at, ends_at, event_type
     ),
     ld AS (
       DELETE FROM client_leads
       WHERE calendar_event_id IN (SELECT id FROM ev)
       RETURNING contact_name, phone, email, next_action, notes, lead_status, estimated_value
     )
-    SELECT ev.id::text AS id, ev.title, ev.description, ev.starts_at, ev.ends_at, ev.event_type, ev.row_json,
+    SELECT ev.id::text AS id, ev.title, ev.description, ev.starts_at, ev.ends_at, ev.event_type,
            (SELECT to_jsonb(ld) FROM ld LIMIT 1) AS lead
     FROM ev
   `) as Record<string, unknown>[]
   revalidateCalendar(true)
   if (rows.length === 0) return null
   const r = rows[0]
-  const meeting = meetingFromRow(r.row_json as Record<string, unknown> | null)
-  // Událost v Googlu se maže až po vypršení „Zpět" (toast drží 6 s) a jen
-  // když ji „Zpět" neobnovilo — obnova vrací stejné id. 10 s se vejde do
-  // limitu běhu funkce i na Hobby.
-  // Záměr jde do fronty (Z6): když `after()` nedoběhne, smaže ji minutový spouštěč.
-  if (meeting?.google_event_id) {
-    await deferAfterUndo({
-      kind: 'google_event_delete', refId: String(r.id), delayMs: GOOGLE_DELETE_DELAY_MS,
-      payload: { googleEventId: meeting.google_event_id },
-    })
-  }
-  // Zrušení schůzky klientovi: jen když už dostal pozvánku, schůzka ještě
-  // nezačala a Kryštof to v okně nechal zapnuté. Odchází po vypršení „Zpět".
-  const startsAt = new Date(r.starts_at as string).toISOString()
-  const endsAt = new Date(r.ends_at as string).toISOString()
-  const clientNotice =
-    options.notifyClient === true &&
-    meeting?.invite_status === 'sent' &&
-    Boolean(meeting.invite_to || meeting.meeting_phone) &&
-    new Date(startsAt).getTime() > Date.now()
-  if (clientNotice && meeting) {
-    const notice: CancellationNotice = {
-      eventId: String(r.id),
-      startsAt,
-      endsAt,
-      meetUrl: meeting.meet_url,
-      inviteTo: meeting.invite_to,
-      phone: meeting.meeting_phone,
-    }
-    await deferAfterUndo({
-      kind: 'meeting_cancel_notice', refId: String(r.id), delayMs: CANCEL_NOTICE_DELAY_MS,
-      payload: sealPayload(notice),
-      memo: notice,
-    })
-  }
   return {
     id: String(r.id),
-    clientNotice,
-    meeting,
+    clientNotice: false,
+    meeting: null,
     title: String(r.title),
     description: (r.description as string | null) ?? null,
-    starts_at: startsAt,
-    ends_at: endsAt,
+    starts_at: new Date(r.starts_at as string).toISOString(),
+    ends_at: new Date(r.ends_at as string).toISOString(),
     event_type: r.event_type as 'manual' | 'block',
     lead: (r.lead as CalendarEventSnapshot['lead']) ?? null,
   }
 }
 
-/** „Zpět" u zrušení a přesunu schůzky: toast drží 12 s, zpráva klientovi čeká 15 s. */
-const CANCEL_NOTICE_DELAY_MS = 15_000
-const MOVE_NOTICE_DELAY_S = 15
 
 const moveSchema = z.object({
   id: z.string().uuid(),
@@ -445,66 +416,21 @@ export async function moveCalendarEvent(
 ): Promise<CalendarMoveResult> {
   await requireAuth()
   const input = moveSchema.parse({ id, startsAt })
-  const start = new Date(input.startsAt)
-  const yearMs = 366 * 86_400_000
-  if (Math.abs(start.getTime() - Date.now()) > 2 * yearMs) throw new Error('Termín je moc daleko.')
-  const startIso = start.toISOString()
-  const { date, time } = isoToPragueDateAndTime(startIso)
-  const movedAt = new Date()
-
-  let rows: Record<string, unknown>[]
-  try {
-    rows = (await sql`
-      WITH old AS (
-        SELECT id, starts_at, ends_at, to_jsonb(calendar_events) ->> 'meet_url' AS meet_url
-          FROM calendar_events WHERE id = ${input.id} AND event_type IN ('manual', 'block')
-      ),
-      ev AS (
-        UPDATE calendar_events c
-           SET starts_at = ${startIso}::timestamptz,
-               ends_at = ${startIso}::timestamptz + (old.ends_at - old.starts_at)
-          FROM old
-         WHERE c.id = old.id
-        RETURNING c.id, c.event_type, c.starts_at, c.ends_at
-      ),
-      lead AS (
-        UPDATE client_leads SET
-          reminder_day_before_sent = false,
-          reminder_2h_before_sent = false,
-          next_action_date = ${date}::date,
-          next_action_time = ${time}::time,
-          updated_at = now()
-        FROM ev
-        WHERE client_leads.calendar_event_id = ev.id
-        RETURNING client_leads.id
-      )
-      SELECT ev.event_type, ev.starts_at, ev.ends_at, old.starts_at AS old_starts_at, old.meet_url
-        FROM ev, old
-    `) as Record<string, unknown>[]
-  } catch (err: unknown) {
-    if ((err as { code?: string })?.code === '23P01') {
-      throw new Error('V tomhle čase už máte v kalendáři něco jiného.')
-    }
-    throw err
-  }
-  if (rows.length === 0) throw new Error('Tuhle událost nejde přesunout — už neexistuje.')
-  const row = rows[0]
-  revalidateCalendar(row.event_type !== 'block')
-
-  const previousStartsAt = new Date(row.old_starts_at as string).toISOString()
-  const base = {
-    previousStartsAt,
-    startsAt: new Date(row.starts_at as string).toISOString(),
-    endsAt: new Date(row.ends_at as string).toISOString(),
-    movedAt: movedAt.toISOString(),
-  }
-  if (!row.meet_url || previousStartsAt === base.startsAt) return { ...base, warning: null, noticeQueued: false }
-  const sync = await syncMeetingAfterEdit(input.id, {
-    timeChanged: true,
-    notifyClient: options.notifyClient === true,
-    noticeDelaySeconds: options.noticeDelaySeconds ?? MOVE_NOTICE_DELAY_S,
+  const result = await moveMeeting(input.id, {
+    startsAt: input.startsAt,
+    notify: options.notifyClient === true,
+    noticeDelaySeconds: options.noticeDelaySeconds,
   })
-  return { ...base, ...sync }
+  if (!result.ok) throw new Error(result.error)
+  revalidateCalendar(result.eventType !== 'block')
+  return {
+    previousStartsAt: result.previousStartsAt,
+    startsAt: result.startsAt,
+    endsAt: result.endsAt,
+    movedAt: result.movedAt,
+    warning: result.warning,
+    noticeQueued: result.noticeQueued,
+  }
 }
 
 /**
@@ -524,6 +450,8 @@ export async function undoMoveCalendarEvent(
   return moveCalendarEvent(id, previousStartsAt, { notifyClient: alreadySent, noticeDelaySeconds: 0 })
 }
 
+const nullableUuid = z.string().uuid().nullable()
+
 const meetingSnapshotSchema = z.object({
   meet_url: z.string().max(300).regex(/^https:\/\/meet\.google\.com\/[a-z0-9-]+(\?[^\s]*)?$/i),
   google_event_id: z.string().max(1024).nullable(),
@@ -535,11 +463,31 @@ const meetingSnapshotSchema = z.object({
   invite_sent_at: z.string().max(40).nullable(),
   meeting_phone: z.string().regex(/^\+[1-9]\d{7,14}$/).nullable(),
   reminders_on: z.boolean(),
+  source: z.string().max(20).nullable().optional(),
+  contact_id: nullableUuid.optional(),
+})
+
+const isoOrNull = z.string().max(40).refine((v) => !Number.isNaN(Date.parse(v))).nullable()
+
+const guestSnapshotSchema = z.object({
+  id: z.string().uuid(),
+  contact_id: nullableUuid,
+  name: z.string().max(120).nullable(),
+  email: z.string().max(254).email().nullable(),
+  phone: z.string().regex(/^\+[1-9]\d{7,14}$/).nullable(),
+  invite_status: z.enum(['pending', 'sending', 'sent', 'cancelled', 'failed']).nullable(),
+  invite_sent_at: isoOrNull,
+  attendance: z.enum(['pending', 'confirmed', 'reschedule']).nullable(),
+  attendance_at: isoOrNull,
+  attendance_token: nullableUuid,
+  attendance_note: z.string().max(500).nullable(),
+  removed_at: isoOrNull,
 })
 
 const snapshotSchema = z.object({
   id: z.string().uuid().optional(),
   meeting: meetingSnapshotSchema.nullable().optional(),
+  guests: z.array(guestSnapshotSchema).max(50).optional(),
   title: z.string().trim().min(1).max(120),
   description: z.string().max(500).nullable(),
   starts_at: z.string().refine((v) => !Number.isNaN(Date.parse(v))),
@@ -547,10 +495,14 @@ const snapshotSchema = z.object({
   event_type: z.enum(EDITABLE_TYPES),
   lead: z
     .object({
+      id: z.string().uuid().optional(),
       contact_name: z.string().max(120).nullable(),
       phone: z.string().max(40).nullable(),
       email: z.string().max(200).nullable(),
       next_action: z.string().max(500).nullable(),
+      next_action_type: z.string().max(40).nullable().optional(),
+      next_action_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+      next_action_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).nullable().optional(),
       notes: z.string().max(5000).nullable(),
       lead_status: z.string().max(40).nullable(),
       estimated_value: z.number().nullable(),
@@ -563,6 +515,25 @@ export async function restoreCalendarEvent(snapshot: CalendarEventSnapshot) {
   await requireAuth()
   const s = snapshotSchema.parse(snapshot)
   checkPayload(s)
+  // Zrušená schůzka: zpět se stejným id, hosty a odkazy na účast; kontakt
+  // v Hovorech, který zůstal, se znovu napojí (R-177).
+  if (s.id && s.meeting) {
+    const cancelled: CancelledMeeting = {
+      id: s.id,
+      title: s.title,
+      description: s.description,
+      starts_at: s.starts_at,
+      ends_at: s.ends_at,
+      event_type: s.event_type,
+      meeting: s.meeting,
+      guests: s.guests ?? [],
+      lead: s.lead ? { ...s.lead, id: s.lead.id } : null,
+      clientNotice: false,
+    }
+    await restoreMeeting(cancelled)
+    revalidateCalendar(true)
+    return
+  }
   await insertEvent(
     {
       title: s.title,
@@ -582,22 +553,6 @@ export async function restoreCalendarEvent(snapshot: CalendarEventSnapshot) {
     },
     s.id,
   )
-  if (s.id && s.meeting) {
-    const m = s.meeting
-    // Pozvánka, která čekala na odeslání, se po obnově nepošle sama — po
-    // smazání ji Kryštof viděl zrušenou. Odeslanou nechá jako odeslanou.
-    const status = m.invite_status === 'sent' ? 'sent' : m.invite_status ? 'cancelled' : null
-    await sql`
-      UPDATE calendar_events
-         SET meet_url = ${m.meet_url}, google_event_id = ${m.google_event_id},
-             invite_status = ${status}, invite_to = ${m.invite_to}, invite_subject = ${m.invite_subject},
-             invite_body = ${m.invite_body}, invite_demo_url = ${m.invite_demo_url},
-             invite_sent_at = ${status === 'sent' ? m.invite_sent_at : null}
-       WHERE id = ${s.id}
-    `
-    await applyMeetingSettings(s.id, { phone: m.meeting_phone, remindersOn: m.reminders_on })
-    await planReminders(s.id)
-  }
 }
 
 

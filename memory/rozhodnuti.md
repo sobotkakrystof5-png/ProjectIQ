@@ -1200,6 +1200,7 @@ z KP14–KP16. Agent zvolil výklad, který jde vrátit; text stránky a výklad
 a `purge_client_retention` (zvažovat i v testu `kp10-gdpr`). Bezpečnost DECISIONS #047.
 
 ### R-132 · E-maily z Hovorů: tři šablony a schůzka s Meetem bez odkladu (2026-11-20)
+*Šablona Schůzka bez odkladu bude nahrazena R-177 (2026-12-01): otevře formulář schůzky, pozvánka za 15 s se Zpět.*
 *Na `main` vzniklo jako R-121 (a DECISIONS #040); obě čísla už měl klientský prostor, přečíslováno při sloučení 2026-11-20.*
 **Rozhodnutí:** v Hovorech tlačítko „Poslat e-mail" otevře okno se třemi šablonami — **Portfolio**
 (dosavadní text), **Nabídka** (cena za tuhle zakázku) a **Schůzka s Google Meet** (termín, tlačítko
@@ -1827,3 +1828,8 @@ držen v jednom prostoru.
 **Proč:** Kryštof 2026-12-01: „klient řekne pušneme o 30 minut, jednou změnou upravím a klientovi přijde zpráva o posunutí, nebo o zrušení". Přesun šel jen přes celý formulář, zrušení klientovi nic neposlalo.
 **Důsledek:** `moveCalendarEvent`, `undoMoveCalendarEvent` a `deleteCalendarEvent(id, { notifyClient })` v `app/calendar-actions.ts`, komponenta `components/admin/meeting-reschedule.tsx`, druh `meeting_cancel_notice` ve frontě odkladů (migrace 159). Konzultace z klientského prostoru se tudy nepřesouvají (mají vlastní pravidla R-126). Bezpečnost DECISIONS #077.
 
+### R-177 · Jednotný systém schůzek s Google Meet (2026-12-01)
+**Rozhodnutí:** (1) Schůzka je jeden řádek `calendar_events` s Meetem, ať vznikne v Kalendáři, Schůzkách, Hovorech, Kontaktu, AI asistentovi, oknem Poslat e-mail, nebo ji klient zarezervuje v prostoru. (2) Schůzka má víc hostů (`meeting_guests`); každý dostane vlastní pozvánku s Meetem, `.ics`, připomínky a odkaz na potvrzení účasti, přidaný host automaticky jen svou pozvánku (15 s, Zpět). (3) Zakládání, přesun, zrušení a přeposlání jde jen přes službu `lib/admin/meetings/`. (4) Šablona Schůzka v okně Poslat e-mail jde stejnou cestou jako kalendář (konec okamžitého odeslání z R-132). (5) Konzultace z klientského prostoru jsou plnohodnotné schůzky: admin je posune i zruší, stejné připomínky a účast; pravidla klienta z R-126 platí dál jen pro klienta. (6) Zrušení schůzky lead v Hovorech nemaže, přepíše příští akci na „Domluvit nový termín". (7) Sekce Schůzky má Nadcházející, Kalendář (propojený s hlavním) a Proběhlé s nahrávkou Voice; u každé schůzky Připojit se. (8) Jeden lead na kontakt.
+**Proč:** Kryštof 2026-12-01: „chci jednotný systém všech schůzek, abych s nimi manipuloval vždy jednotně všude". Průzkum našel šest cest vzniku, čtyři zakladatele Meetu, čtyři SQL přesunu a dva systémy připomínek; schůzka z okna e-mailu nebyla v kalendáři, zrušení v kalendáři mazalo kontakt v Hovorech, konzultace nešly z adminu změnit. Schůzka z poptávky (R-176) jde přes formulář kalendáře a do systému patří taky.
+**Důsledek:** plán `docs/admin/SCHUZKY-PLAN.md`, sezení SC01–SC06 (`new - area of zakaziq/prompty/schuzky/`). Mění R-132 (schůzka v okně e-mailu), upřesňuje R-010 a R-096 (zrušení schůzky lead nemaže) a R-175 (konzultace se přesouvají i z adminu).
+**Upřesnění SC01 (2026-12-01):** kontakt v Hovorech má jen hlavní (první) host, protože unikáty z migrace 051 dovolí jednu dvojici událost–lead; ostatní hosté mají jen kontakt. Stav použitého kontaktu před schůzkou drží `calendar_events.lead_before` (pro „Zpět"). Migrace 161 jde nasadit jen s kódem SC01 nebo po něm.

@@ -6,6 +6,7 @@ import {
   enqueueDeferred,
   processDeferred,
   processDueDeferred,
+  type DeferredHandler,
   type DeferredHandlers,
   type DeferredJob,
   type DeferredKind,
@@ -16,6 +17,7 @@ import {
 import { decryptSecret, encryptSecret } from '@/lib/admin/google/crypto'
 import { deleteGoogleEvent } from '@/lib/admin/google/calendar'
 import { sendMeetingCancellation, type CancellationNotice } from '@/lib/admin/meeting-reminders'
+import { sendGuestInvite } from '@/lib/admin/meetings/guests'
 import { prepareProjectDoneDraft } from '@/lib/admin/invoice-drafts'
 import { sendPhaseEmailIfDue } from '@/lib/admin/phase-email'
 import { sendProjectChangeEmail } from '@/lib/admin/project-email'
@@ -83,7 +85,25 @@ function openInvite(payload: Record<string, unknown>): PortalInviteDelivery | nu
   return { ...data, expiresAt: data.expiresAt ? new Date(data.expiresAt) : null }
 }
 
+// Pozvánka hostovi schůzky (R-177): stav čte z řádku hosta, „Zpět" ji zastaví
+// i tehdy, když zrušení záměru nestihlo. Přechodnou chybu zkusí fronta znovu.
+const meetingInvite: DeferredHandler = async (job) => {
+  const last = job.attempts >= DEFERRED_MAX_ATTEMPTS
+  const res = await sendGuestInvite(job.refId, { onFail: last ? 'mark' : 'retry' })
+  if (res === 'sent') return 'sent'
+  if (res === 'skipped') return 'cancelled'
+  await createNotification({
+    type: 'meeting_reminder_failed',
+    title: 'Pozvánka na schůzku neodešla',
+    body: 'Zkuste ji poslat znovu z detailu schůzky v kalendáři.',
+    link: '/dashboard/calendar',
+  })
+  return 'failed'
+}
+
 export const DEFERRED_HANDLERS: DeferredHandlers = {
+  meeting_invite: meetingInvite,
+
   project_email: projectEmail,
 
   // Uzavření zakázky (AD16). Uzavření posílalo dotazník i před migrací 112.
@@ -149,9 +169,15 @@ export const DEFERRED_HANDLERS: DeferredHandlers = {
 
   // Zrušená schůzka: e-mail a SMS klientovi, když ji „Zpět" neobnovilo.
   // Údaje klienta nese zašifrovaný payload (událost už neexistuje).
+  // Schůzka s hosty (migrace 161) má záměr na každého hosta (`ref_id` = host):
+  // `scope: 'event'` = zrušená celá schůzka, `scope: 'guest'` = odebraný host.
   meeting_cancel_notice: async (job, memo) => {
+    const scope = job.payload.scope
+    const eventId = typeof job.payload.eventId === 'string' ? job.payload.eventId : job.refId
     const [back] = await adminDb.batch([
-      { text: 'SELECT 1 FROM calendar_events WHERE id = $1::uuid', params: [job.refId] },
+      scope === 'guest'
+        ? { text: 'SELECT 1 FROM meeting_guests WHERE id = $1::uuid AND removed_at IS NULL', params: [job.refId] }
+        : { text: 'SELECT 1 FROM calendar_events WHERE id = $1::uuid', params: [eventId] },
     ])
     if (back.length > 0) return 'cancelled'
     const notice = (memo as CancellationNotice | undefined) ?? openSealed<CancellationNotice>(job.payload)
@@ -198,11 +224,14 @@ const KIND_LABELS: Record<DeferredKind, string> = {
   portal_invite: 'Pozvánka do prostoru',
   google_event_delete: 'Smazání schůzky v Google Kalendáři',
   meeting_cancel_notice: 'Zpráva klientovi o zrušení schůzky',
+  meeting_invite: 'Pozvánka na schůzku',
 }
 
 function failureLink(job: DeferredJob): string {
   if (job.kind === 'detractor_alert') return '/dashboard/profil'
-  if (job.kind === 'google_event_delete' || job.kind === 'meeting_cancel_notice') return '/dashboard/calendar'
+  if (job.kind === 'google_event_delete' || job.kind === 'meeting_cancel_notice' || job.kind === 'meeting_invite') {
+    return '/dashboard/calendar'
+  }
   return projectPath(job.refId)
 }
 

@@ -29,6 +29,8 @@ export const DEFERRED_KINDS = [
   'portal_invite',
   'google_event_delete',
   'meeting_cancel_notice',
+  // Pozvánka hostovi schůzky (R-177, migrace 161).
+  'meeting_invite',
 ] as const
 
 export type DeferredKind = (typeof DEFERRED_KINDS)[number]
