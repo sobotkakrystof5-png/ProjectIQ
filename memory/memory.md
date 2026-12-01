@@ -945,7 +945,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   se upraví, nezakládá druhý). Poptávka se přesune: smaže se a její text jde do poznámky řádku v Hovorech. Soubory:
   `lib/admin/web-lead-handoff.ts`, `app/web-lead-actions.ts`, `lib/web-leads.ts`, `components/LeadCard.tsx`,
   `components/AdminEventModal.tsx` (`prefill`, `onSaved`), test `lib/__tests__/poptavka-do-hovoru.test.ts` (8). Bez migrace.
-  Ověřeno: `tsc`, celá sada 2724 prošlo, `npm run build:check`. Za přihlášením a s Google Meet neověřeno, na produkci není.
+  Ověřeno: `tsc`, celá sada 2724 prošlo, `npm run build:check`. Za přihlášením a s Google Meet neověřeno.
+- **chore** **Na produkci** 2026-12-01 (`4007d9b`, `dpl_92Yd…` Ready, souhlas Kryštofa): `/`, `/login`, `/w/prihlaseni` 200,
+  `/dashboard/poptavky` 307, příjem poptávky bez klíče 401, 15 min bez běhových chyb.
 ### 2026-12-01 (Z10 — RD15 tok poptávka → faktura)
 - **fix** Panel faktury ve Workspace ukazuje stav (Čeká na platbu · splatnost, Po splatnosti, Zaplacená, Stornovaná) — dřív jen
   číslo, jméno a částku. Výběr „Hotová zakázka" ve formuláři faktury jen tehdy, když je hotová nezafakturovaná zakázka (salony Zakázky
