@@ -128,12 +128,13 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId}:{slu
     </div>}
     {profileReady&&<p className="text-sm text-quiet">Dodavatel: {options.profile.name} · <Link className="underline" href={'/w/'+slug+'/nastaveni/firma'}>Upravit dodavatele</Link></p>}
 
-    <Field label="Hotová zakázka">
+    {/* Bez hotové zakázky k fakturaci výběr jen překáží (salony Zakázky nemají, R-168). */}
+    {options.jobs.length>0&&<Field label="Hotová zakázka">
       <select className={selectClass} value={job??''} onChange={event=>selectJob(event.target.value)}>
         <option value="">Bez zakázky</option>
         {options.jobs.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
       </select>
-    </Field>
+    </Field>}
     <Field label="Zákazník">
       <Input list="invoice-customers" value={customerOptions.find(item=>item.customer.id===customer)?.value??buyer.name}
         disabled={Boolean(job)} placeholder="Začněte psát jméno" onChange={event=>selectCustomer(event.target.value)} onBlur={matchTypedCustomer}/>
