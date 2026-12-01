@@ -80,6 +80,10 @@ export type RawCalendarEvent = {
   invite_delivery?: string | null
   invite_delivery_at?: string | null
   invite_bounce_type?: string | null
+  /** Odpověď klienta na stránce schůzky (Z7, migrace 157). Bez migrace null. */
+  attendance?: string | null
+  attendance_at?: string | null
+  attendance_note?: string | null
 }
 
 export type RawLead = {
@@ -174,7 +178,10 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
         to_jsonb(e) ->> 'reminders_on' AS reminders_on,
         to_jsonb(e) ->> 'client_visible' AS client_visible,
         to_jsonb(e) ->> 'client_title' AS client_title,
-        to_jsonb(e) ->> 'client_note' AS client_note
+        to_jsonb(e) ->> 'client_note' AS client_note,
+        to_jsonb(e) ->> 'attendance' AS attendance,
+        to_jsonb(e) ->> 'attendance_at' AS attendance_at,
+        to_jsonb(e) ->> 'attendance_note' AS attendance_note
       FROM calendar_events e
       -- Dvojice z obou stran: události založené z kalendáře do 2026-11-18
       -- mají prázdné lead_id a kontakt na ně ukazuje jen přes calendar_event_id.

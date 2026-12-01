@@ -1686,6 +1686,24 @@ bez zapsaného záměru zastaví `lib/__tests__/admin-odklad-guard.test.ts`; fro
   až po 10 s a jen když ji „Zpět" neobnovilo (obnova vrací stejné id i s připomínkami).
 - Testy: `lib/__tests__/admin-pripominky.test.ts` (PGlite se SQL 114, 115, 128).
 
+## Potvrzení účasti na schůzce (Z7, R-174)
+
+- **Data:** migrace 157 přidává do `calendar_events` sloupce `attendance` (`pending` / `confirmed` /
+  `reschedule`), `attendance_at`, `attendance_token` (`uuid`, unikátní), `attendance_note` (do 500 znaků)
+  a `attendance_warned_at`. Stav a token **drží trigger** `trg_calendar_events_attendance`: schůzka s Meetem
+  token dostane, přesun `starts_at` vydá nový (starý odkaz 404) a vrátí stav na `pending`, zrušení Meetu vše smaže.
+  Kód tedy po přesunu nic dělat nemusí (platí i pro `admin_lead_reschedule` z Hovorů).
+- **Klient:** `/schuzka/<token>` (`app/schuzka/[token]/`, `components/meeting/meeting-attendance.tsx`) —
+  termín, odkaz na Meet, „Potvrdit účast" a „Potřebuji jiný termín" s nepovinnou zprávou. Logika
+  `lib/admin/attendance.ts` (`loadPublicMeeting`, `respondAttendance`). Odkaz (`attendanceUrl`) je v pozvánce
+  (`sendDueInvite`), ve zprávě o přesunu a v připomínce den předem (`processDueReminders`), ne v hodinové
+  a 10minutové; SMS odkaz nemají.
+- **Admin:** značka vedle značky pozvánky v kalendáři (`lib/admin/attendance-mark.ts`): „Potvrdil účast",
+  „Chce jiný termín" (plocha `signal`, v detailu zpráva klienta), „Nepotvrdil účast" (jen po odeslané pozvánce,
+  do konce schůzky). Zvonek `meeting_attendance`: hned při jiném termínu a jednou 3 h před nepotvrzenou
+  schůzkou (`warnUnconfirmedAttendance` z minutového spouštěče `/api/cron/meeting-reminders`).
+- Bezpečnost DECISIONS #075, test `lib/__tests__/admin-ucast-schuzka.test.ts`.
+
 ## ZakazIQ Voice: diktování z Macu (R-150)
 
 Plán, rozhodnutí a stav sezení: `docs/admin/VOICE-PLAN.md`, prompty `new - area of zakaziq/prompty/voice/`.

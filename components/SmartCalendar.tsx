@@ -7,8 +7,11 @@ import {
   ChevronLeft, ChevronRight, Plus, ExternalLink,
   CalendarDays, Phone, Monitor, Video, MessageSquare,
   CalendarPlus, Lock, Trash2, Clock, Flag, Pencil,
-  Building2, User, Mail, MessageCircle, Coins, CalendarClock, Repeat, Check, CheckCheck, MailX,
+  Building2, User, Mail, MessageCircle, Coins, CalendarClock, Repeat, Check, CheckCheck, MailX, UserCheck, CircleHelp,
 } from 'lucide-react'
+import {
+  ATTENDANCE_MARK_LABELS, attendanceMarkOf, attendanceNote, type AttendanceMark,
+} from '@/lib/admin/attendance-mark'
 import {
   deleteCalendarEvent, restoreCalendarEvent, deleteClientAvailability, restoreClientAvailability,
 } from '@/app/calendar-actions'
@@ -84,6 +87,11 @@ interface UnifiedEvent {
     inviteResend?: boolean
     /** Značka pozvánky v mřížce: dostal klient pozvánku? */
     invite?: InviteMark | null
+    /** Odpověď klienta na stránce schůzky (Z7): potvrdil, chce jiný termín, nepotvrdil. */
+    attendance?: AttendanceMark | null
+    attendanceText?: string | null
+    /** Co klient napsal k jinému termínu. Jen text. */
+    attendanceMessage?: string | null
     clientWish?: string
     clientEmail?: string | null
     description?: string | null
@@ -281,6 +289,10 @@ function buildUnified({ consultations, deadlines, events, leads }: CalendarData,
       contactPhone: e.contact_phone,
       endsAt: e.ends_at,
     }, now)
+    const attendance = attendanceMarkOf(
+      { attendance: e.attendance ?? null, inviteStatus: e.invite_status ?? null, endsAt: e.ends_at },
+      now,
+    )
     result.push({
       id: e.id,
       kind: e.event_type as EventKind,
@@ -314,6 +326,9 @@ function buildUnified({ consultations, deadlines, events, leads }: CalendarData,
           bounceType: e.invite_bounce_type ?? null,
         }),
         inviteResend: inviteNeedsResend(invite),
+        attendance,
+        attendanceText: attendance ? attendanceNote(attendance, e.attendance_at ?? null) : null,
+        attendanceMessage: attendance === 'reschedule' ? (e.attendance_note ?? null) : null,
         meeting: e.meet_url
           ? {
               inviteStatus: e.invite_status ?? null,
@@ -585,6 +600,33 @@ function InviteIcon({ mark, withLabel = false }: { mark: InviteMark; withLabel?:
       {mark === 'sending' && <Clock {...icon} />}
       {(mark === 'failed' || mark === 'undelivered') && <MailX {...icon} />}
       {mark === 'missing' && <Mail {...icon} />}
+      {withLabel
+        ? <span className="text-[11px] font-semibold">{label}</span>
+        : <span className="sr-only">, {label.toLowerCase()}</span>}
+    </span>
+  )
+}
+
+/**
+ * Značka účasti klienta (Z7). „Chce jiný termín" po vás něco chce, proto
+ * plocha `signal` (R-091); „Nepotvrdil" je jen tichá otázka.
+ */
+function AttendanceIcon({ mark, withLabel = false }: { mark: AttendanceMark; withLabel?: boolean }) {
+  const label = ATTENDANCE_MARK_LABELS[mark]
+  const icon = { size: 12, strokeWidth: 1.75, 'aria-hidden': true as const }
+  return (
+    <span
+      title={label}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1',
+        mark === 'reschedule' && 'rounded-full bg-signal text-signal-ink',
+        mark === 'reschedule' && (withLabel ? 'px-1.5 py-px' : 'p-px'),
+        mark === 'unconfirmed' && 'opacity-70',
+      )}
+    >
+      {mark === 'confirmed' && <UserCheck {...icon} strokeWidth={2.25} />}
+      {mark === 'reschedule' && <CalendarClock {...icon} />}
+      {mark === 'unconfirmed' && <CircleHelp {...icon} />}
       {withLabel
         ? <span className="text-[11px] font-semibold">{label}</span>
         : <span className="sr-only">, {label.toLowerCase()}</span>}
@@ -905,6 +947,23 @@ function EventDetailModal({
               </div>
             )}
 
+            {event.meta.attendanceText && (
+              <div
+                className={cn(
+                  'flex flex-col gap-1',
+                  event.meta.attendance === 'reschedule' && 'rounded-chip border border-signal-line bg-signal-bg p-3',
+                )}
+              >
+                <p className={cn('text-xs', event.meta.attendance === 'reschedule' ? 'text-signal-ink' : 'text-quiet')}>
+                  {event.meta.attendanceText}
+                  {event.meta.attendance === 'unconfirmed' && event.meta.contact?.phone && ' Zavolejte mu, jestli přijde.'}
+                </p>
+                {event.meta.attendanceMessage && (
+                  <p className="whitespace-pre-line text-xs text-ink">„{event.meta.attendanceMessage}"</p>
+                )}
+              </div>
+            )}
+
             {/* Událost s klientem, kterému zatím nic nepřišlo: pozvánka jedním klikem do úpravy. */}
             {event.meta.invite === 'missing' && (
               <div className="flex flex-wrap items-center gap-3 rounded-chip border border-signal-line bg-signal-bg p-3">
@@ -1086,6 +1145,7 @@ function MonthView({
                         {ev.label}
                       </span>
                       {ev.meta.invite && <InviteIcon mark={ev.meta.invite} />}
+{ev.meta.attendance && <AttendanceIcon mark={ev.meta.attendance} />}
                     </button>
                   )
                 })}
@@ -1334,6 +1394,7 @@ function WeekView({
                           <span className="flex items-center gap-1 text-[10px] font-bold leading-tight">
                             <span className="min-w-0 flex-1 truncate">{ev.label}</span>
                             {ev.meta.invite && <InviteIcon mark={ev.meta.invite} />}
+{ev.meta.attendance && <AttendanceIcon mark={ev.meta.attendance} />}
                           </span>
                           {heightPx > 30 && (
                             <span className="text-[9px] opacity-70 truncate">
@@ -1451,6 +1512,7 @@ function DayView({
                     <span className="flex items-center gap-2">
                       <span className="min-w-0 truncate text-xs font-bold leading-tight">{ev.label}</span>
                       {ev.meta.invite && <InviteIcon mark={ev.meta.invite} withLabel />}
+{ev.meta.attendance && <AttendanceIcon mark={ev.meta.attendance} withLabel />}
                     </span>
                     <span className="text-[11px] opacity-70 mt-0.5">
                       {formatTime(ev.startsAt)} – {formatTime(ev.endsAt)}
@@ -1488,6 +1550,11 @@ function DayView({
                     {ev.meta.invite && (
                       <span className="mt-1 flex">
                         <InviteIcon mark={ev.meta.invite} withLabel />
+                      </span>
+                    )}
+                    {ev.meta.attendance && (
+                      <span className="mt-1 flex">
+                        <AttendanceIcon mark={ev.meta.attendance} withLabel />
                       </span>
                     )}
                   </div>

@@ -8,6 +8,7 @@ import { createMeetEvent, deleteGoogleEvent, moveGoogleEvent } from '@/lib/admin
 import { normalizePhone } from '@/lib/contacts/normalize'
 import { remindersNote, renderMeetingEmail } from '@/lib/admin/meeting-email'
 import { buildMeetingIcs } from '@/lib/admin/meeting-ics'
+import { attendanceUrl } from '@/lib/admin/attendance'
 import { icsSequence, planReminders, queueChangeNotice } from '@/lib/admin/meeting-reminders'
 import { sendVizeonMail } from '@/lib/admin/vizeon-mail'
 import { isoToPragueDateAndTime } from '@/lib/prague-time'
@@ -330,13 +331,16 @@ export async function sendDueInvite(
     ends_at: string | Date
     reminders_on: string | null
     meeting_phone: string | null
+    attendance_token: string | null
   }>`
     UPDATE calendar_events SET invite_status = 'sending'
      WHERE id = ${eventId} AND invite_status = 'pending' AND invite_send_after <= now()
     RETURNING invite_to, invite_subject, invite_body, invite_demo_url, meet_url, starts_at, ends_at,
               -- Přes to_jsonb, ať pozvánka odejde i bez migrace 128.
               to_jsonb(calendar_events) ->> 'reminders_on' AS reminders_on,
-              to_jsonb(calendar_events) ->> 'meeting_phone' AS meeting_phone
+              to_jsonb(calendar_events) ->> 'meeting_phone' AS meeting_phone,
+              -- Odkaz na potvrzení účasti (Z7, migrace 157).
+              to_jsonb(calendar_events) ->> 'attendance_token' AS attendance_token
   `
   const row = rows[0]
   if (!row) return 'skipped'
@@ -353,6 +357,7 @@ export async function sendDueInvite(
       meetUrl: row.meet_url,
       demoUrl: row.invite_demo_url,
       note: remindersOn ? remindersNote(Boolean(row.meeting_phone)) : null,
+      attendanceUrl: row.attendance_token ? attendanceUrl(row.attendance_token) : null,
     })
     // Soubor do kalendáře (R-137): klient si schůzku uloží i s vlastní připomínkou.
     const ics = buildMeetingIcs({

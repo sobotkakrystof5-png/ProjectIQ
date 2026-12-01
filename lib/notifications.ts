@@ -63,6 +63,8 @@ export type NotificationType =
   | 'offer_review'
   /** Ukázka webu k nabídce je hotová, nebo se nepostavila (R-160). */
   | 'offer_demo'
+  /** Klient chce jiný termín schůzky, nebo 3 h před začátkem nepotvrdil účast (Z7, R-174). */
+  | 'meeting_attendance'
 
 export async function createNotification(params: {
   type: NotificationType
