@@ -50,7 +50,7 @@ skutečná nabídka (Otevřené problémy) a první měsíční vyhodnocení, a�
 Na produkci od 2026-11-25 (`718e985`) A1–A3, B1, C0–C3, E1, E3, E4, E6, E7, F1–F4, G1, H1, I1, J1. **Z4–Z7 hotové 2026-12-01
 na větvi `fix/audit-z5`** (worktree `.claude/worktrees/audit-z5`, v ní sloučené `fix/audit-z4`, `admin/fronta-odkladu`
 a `admin/schuzka-ucast`): zbytek auditu, fronta odkladu `admin_deferred` (migrace 158) a potvrzení účasti `/schuzka/[token]`
-(migrace 157, R-174). **Nenasazeno:** push na `main` a migrace 157 a 158 na produkci čekají na souhlas Kryštofa.
+(migrace 157, R-174). Migrace 157 a 158 na produkci od 2026-12-01 (souhlas Kryštofa), kód jde na `main` týž den.
 Zbývá R5 (heslo databáze waitlistu otočí Kryštof). Další sezení podle plánu: Z10, Z8, Z9, Z11.
 
 **Admin konzole (produkce):** `/dashboard` a portál `/p/[token]`; deploy z `main`, produkce běží od 2026-11-14 na **`8210f04`** (celá modernizace AD00–AD18 + klientský prostor + Workspace + landing). `/alteno` a `/hub` zanikly a přesměrovávají (R-087, R-088). Popis: `docs/admin/AGENTS-ADMIN.md`. Ověřeno po nasazení (veřejně, bez přihlášení): `/` 200 (landing), `/login` 200, `/h/<token>` 404 (tj. **102 i 106 na produkci jsou**), `/p/<token>` 404, `/dashboard` 307 na `/login`, cron 401, veřejná API 405 na GET, `/w/prihlaseni` a `/klient/prihlaseni` 200. **Za přihlášením okem nikdo nic neviděl.**
@@ -357,8 +357,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Z4–Z7 naostro (R-171, R-174):** (1) se souhlasem push `fix/audit-z5` na `main` a migrace 157 a 158 na produkci,
-  (2) projít: zkušební schůzka na vlastní e-mail → odkaz v pozvánce → Potvrdit účast → značka v kalendáři; Potřebuji jiný termín
+- [ ] **Z4–Z7 naostro (R-171, R-174):** ~~push na `main` a migrace 157 a 158~~ (2026-12-01). Projít: zkušební schůzka na vlastní e-mail → odkaz v pozvánce → Potvrdit účast → značka v kalendáři; Potřebuji jiný termín
   → zvonek; přesun schůzky → starý odkaz 404; rychlé Zaplaceno u zakázky → doplatek v Podnikání, Zpět → zmizí; zpráva klientovi
   po změně stavu odejde i po zavření stránky (fronta); připomínka konzultace den předem; nahrání PDF faktury přes nové routy
   (Z4 F5) a rezervace na `/p` bez react-hook-form (Z4 J3) — obojí v prohlížeči nikdo nezkusil; R5 heslo waitlistu · od 2026-12-01
@@ -922,8 +921,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 ### 2026-12-01 (Z5, Z6, Z7)
-- **feat** Potvrzení účasti na schůzce (Z7, R-174): veřejná stránka `/schuzka/[token]`, odkaz v pozvánce, zprávě o přesunu a připomínce den předem, značka v kalendáři, zvonek `meeting_attendance`. Soubory: `lib/admin/{attendance,attendance-mark}.ts`, `app/schuzka/[token]/`, `components/meeting/meeting-attendance.tsx`, `lib/admin/{meeting-email,meeting-reminders,meetings,calendar}.ts`, `components/SmartCalendar.tsx`, cron `meeting-reminders`, migrace 157 (aplikována: ne). DECISIONS #075.
-- **fix** Odklad kvůli „Zpět" přes frontu `admin_deferred` (Z6, audit K1): zpráva o zakázce, dotazník, koncept faktury, nízká známka, hotová etapa, pozvánka do prostoru a smazání schůzky v Googlu se nejdřív zapíšou, doručí je `after()` nebo minutový spouštěč; 3 pokusy, pak upozornění `deferred_failed`. Soubory: `lib/admin/{deferred,deferred-jobs,project-email}.ts`, akce v `app/`, crony, hlídací test `admin-odklad-guard`, migrace 158 (aplikována: ne). DECISIONS #076.
+- **db** Migrace 157 a 158 **aplikované na produkci** 2026-12-01 (souhlas Kryštofa; `scripts/apply-migration.js` s připojením vlastníka,
+  v `public.schema_migrations`, otisky sedí na soubory). Ověřeno čtením: 5 sloupců `attendance*`, trigger zapnutý, 9 budoucích
+  schůzek s Meetem dostalo token, `admin_deferred` prázdná a `admin_app` do ní smí. Testovací Neon ne.
+- **feat** Potvrzení účasti na schůzce (Z7, R-174): veřejná stránka `/schuzka/[token]`, odkaz v pozvánce, zprávě o přesunu a připomínce den předem, značka v kalendáři, zvonek `meeting_attendance`. Soubory: `lib/admin/{attendance,attendance-mark}.ts`, `app/schuzka/[token]/`, `components/meeting/meeting-attendance.tsx`, `lib/admin/{meeting-email,meeting-reminders,meetings,calendar}.ts`, `components/SmartCalendar.tsx`, cron `meeting-reminders`, migrace 157 (aplikována: produkce 2026-12-01). DECISIONS #075.
+- **fix** Odklad kvůli „Zpět" přes frontu `admin_deferred` (Z6, audit K1): zpráva o zakázce, dotazník, koncept faktury, nízká známka, hotová etapa, pozvánka do prostoru a smazání schůzky v Googlu se nejdřív zapíšou, doručí je `after()` nebo minutový spouštěč; 3 pokusy, pak upozornění `deferred_failed`. Soubory: `lib/admin/{deferred,deferred-jobs,project-email}.ts`, akce v `app/`, crony, hlídací test `admin-odklad-guard`, migrace 158 (aplikována: produkce 2026-12-01). DECISIONS #076.
 - **fix** Z5 podle R-171: C1/C2 — „Zaplaceno" jedním klikem nastaví i Peníze dorazily a zapíše doplatek, „Zpět" vrátí obojí, odškrtnutí ve formuláři doplatek smaže (`app/actions.ts`, `remainderIncomeQuery`); D1/D2 — asistent mění e-mail a telefon kontaktu, zakázky a termínu a „zapamatuj si" až po klepnutí (`lib/ai/action-policy.ts`, DECISIONS #032, #034, #051 doplněné); E2 — přesun v Hovorech srovná schůzku s Meetem jako kalendář, konzultaci z prostoru v Hovorech přesunout nejde (`app/calls-actions.ts`); E5 — připomínky konzultací a hovorů každou minutu s okny 20–24 h a 30 min – 2 h, neodeslané se zkusí znovu (`lib/admin/upcoming-reminders.ts`); J4 — pošta adminu jen přes Resend, Gmail SMTP a `nodemailer` pryč (`lib/email.ts`, `.env.example`, reference). Bez migrace.
 - **chore** Ověřeno: `npx tsc --noEmit`, nové testy `admin-ucast-schuzka` (12), `admin-fronta-odkladu` (16), `admin-odklad-guard` (3), `admin-pripominky-konzultace` (4), rozšířené `admin-zalohy`, `admin-propojeni`, `ai-executory`; celá sada zelená (pod zátěží stroje časové limity, samostatně prošly); `npm run build`; stránka `/schuzka` na 390 a 1280 px. Za přihlášením, s Resendem, Googlem a na produkci neověřeno.
 - **docs** I2 (R-171, R6): rozhodnutí z `memory.md` do `memory/rozhodnuti.md` (mimo import), v paměti rejstřík; changelog do 2026-11-30
