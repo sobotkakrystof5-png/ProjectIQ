@@ -174,6 +174,17 @@ async function openLeadFor(contactId: string | null): Promise<LeadBefore | null>
   return rows[0] ?? null
 }
 
+/** Daný kontakt v Hovorech (schůzka z Hovorů, z okna e-mailu, od asistenta). */
+async function leadById(leadId: string): Promise<LeadBefore | null> {
+  const rows = await adminDb<LeadBefore>`
+    SELECT id::text AS id, next_action, next_action_type,
+           next_action_date::text AS next_action_date, to_char(next_action_time, 'HH24:MI') AS next_action_time
+      FROM client_leads
+     WHERE id = ${leadId}
+  `
+  return rows[0] ?? null
+}
+
 // ─── Založení ────────────────────────────────────────────────────────────────
 
 export type CreateMeetingInput = {
@@ -188,6 +199,20 @@ export type CreateMeetingInput = {
   reminders: boolean
   sendInvites: boolean
   invite?: MeetingInvite | null
+  /**
+   * Kontakt v Hovorech, ke kterému schůzka patří (Hovory, okno e-mailu, AI
+   * asistent). Bez něj se použije otevřený kontakt hlavního hosta, jinak nový (D-S8).
+   */
+  leadId?: string | null
+  /** Firma od AI asistenta (R-112): událost ji nese a firma je tím převzatá. */
+  outreachLeadId?: string | null
+  /** Poznámka k nově založenému kontaktu v Hovorech. */
+  leadNote?: string | null
+  /**
+   * „Zpět" nový kontakt v Hovorech nesmaže, jen mu vrátí „Domluvit schůzku"
+   * (firma od asistenta je převzatá a bez kontaktu by zmizela z fronty i z Hovorů).
+   */
+  keepLeadOnUndo?: boolean
 }
 
 export type CreateMeetingResult =
@@ -231,6 +256,13 @@ export async function createMeeting(input: CreateMeetingInput, deps: MeetingDeps
   const primary = guests[0] ?? null
   const note = input.note?.trim().slice(0, 500) || null
 
+  // Daný kontakt v Hovorech musí existovat dřív, než vznikne Meet.
+  let reused: LeadBefore | null = null
+  if (input.leadId) {
+    reused = await leadById(input.leadId)
+    if (!reused) return { ok: false, error: 'Kontakt v Hovorech nenalezen. Obnovte prosím stránku.' }
+  }
+
   // 1) Google
   let meet: { googleEventId: string; meetUrl: string }
   try {
@@ -244,10 +276,15 @@ export async function createMeeting(input: CreateMeetingInput, deps: MeetingDeps
   const { date, time } = isoToPragueDateAndTime(startsAt)
   const nextAction = (note ?? 'Schůzka přes Google Meet').slice(0, 200)
   let leadId: string
-  let reused: LeadBefore | null
   try {
-    reused = await openLeadFor(primary?.contactId ?? null)
+    if (!input.leadId) reused = await openLeadFor(primary?.contactId ?? null)
     leadId = reused?.id ?? randomUUID()
+    // Nový kontakt, který „Zpět" nemá smazat, dostane do zálohy stav „Domluvit schůzku".
+    const leadBefore: LeadBefore | null =
+      reused ??
+      (input.keepLeadOnUndo
+        ? { id: leadId, next_action: 'Domluvit schůzku', next_action_type: 'call', next_action_date: null, next_action_time: null }
+        : null)
     const queries: AdminQuery[] = []
     if (reused) {
       // Kontakt smí mít jednu spárovanou událost (migrace 051): starou odpojit.
@@ -255,8 +292,8 @@ export async function createMeeting(input: CreateMeetingInput, deps: MeetingDeps
     } else {
       queries.push({
         text: `INSERT INTO client_leads (id, company_name, contact_name, phone, email, lead_status, next_action,
-                                         next_action_type, next_action_date, next_action_time, contact_id)
-               VALUES ($1, $2, $3, $4, $5, 'cold', $6, 'meeting', $7::date, $8::time, $9)`,
+                                         next_action_type, next_action_date, next_action_time, contact_id, notes)
+               VALUES ($1, $2, $3, $4, $5, $10, $6, 'meeting', $7::date, $8::time, $9, $11)`,
         params: [
           leadId,
           title,
@@ -267,6 +304,8 @@ export async function createMeeting(input: CreateMeetingInput, deps: MeetingDeps
           date,
           time,
           primary?.contactId ?? null,
+          input.outreachLeadId ? 'new' : 'cold',
+          input.leadNote?.trim().slice(0, 4000) || null,
         ],
       })
     }
@@ -274,8 +313,8 @@ export async function createMeeting(input: CreateMeetingInput, deps: MeetingDeps
       {
         text: `INSERT INTO calendar_events (id, title, description, starts_at, ends_at, event_type, lead_origin, lead_id,
                                             meet_url, google_event_id, invite_subject, invite_body, invite_demo_url,
-                                            reminders_on, source, contact_id, project_id, lead_before)
-               VALUES ($1, $2, $3, $4, $5, 'manual', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb)`,
+                                            reminders_on, source, contact_id, project_id, lead_before, outreach_lead_id)
+               VALUES ($1, $2, $3, $4, $5, 'manual', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb, $18)`,
         params: [
           eventId,
           title,
@@ -293,19 +332,31 @@ export async function createMeeting(input: CreateMeetingInput, deps: MeetingDeps
           input.source,
           primary?.contactId ?? null,
           input.projectId ?? null,
-          reused ? JSON.stringify(reused) : null,
+          leadBefore ? JSON.stringify(leadBefore) : null,
+          input.outreachLeadId ?? null,
         ],
       },
       {
+        // Kontakt bez napojení v Kontaktech dostane kontakt hlavního hosta (R-141).
         text: `UPDATE client_leads
                   SET calendar_event_id = $2, next_action = $3, next_action_type = 'meeting',
                       next_action_date = $4::date, next_action_time = $5::time,
+                      contact_id = coalesce(contact_id, $6::uuid),
                       reminder_day_before_sent = false, reminder_2h_before_sent = false, updated_at = now()
                 WHERE id = $1`,
-        params: [leadId, eventId, nextAction, date, time],
+        params: [leadId, eventId, nextAction, date, time, primary?.contactId ?? null],
       },
       ...guestInserts(eventId, guests),
     )
+    if (input.outreachLeadId) {
+      queries.push({
+        text: `UPDATE outreach_leads
+                  SET handled_at = now(), handled_reason = 'prevzato',
+                      client_lead_id = coalesce(client_lead_id, $2::uuid), updated_at = now()
+                WHERE id = $1`,
+        params: [input.outreachLeadId, leadId],
+      })
+    }
     await adminDb.batch(queries)
   } catch (err) {
     await deleteMeet(meet.googleEventId).catch((e) => console.error('[schůzka] Úklid v Googlu selhal:', (e as Error).message))
@@ -333,9 +384,18 @@ export type ConvertMeetingInput = {
   reminders: boolean
   sendInvites: boolean
   invite?: MeetingInvite | null
+  /** Odkud schůzka vznikla; bez něj `kalendar`. */
+  source?: MeetingSource
+  /**
+   * Nový název, poznámka a čas (poptávka s termínem z objednávky: termín se
+   * upraví, nezakládá druhý, R-176). Bez něj zůstane, co událost má.
+   */
+  override?: { title: string; note: string | null; startsAt: string; durationMin: number } | null
 }
 
-export type ConvertMeetingResult = { ok: true; eventId: string; meetUrl: string; guestIds: string[] } | Fail
+export type ConvertMeetingResult =
+  | { ok: true; eventId: string; meetUrl: string; guestIds: string[]; invitesQueued: number }
+  | Fail
 
 /**
  * Existující vlastní událost se stane schůzkou: Meet, hosté, pozvánky,
@@ -355,12 +415,17 @@ export async function convertToMeeting(
   `
   if (!event) return { ok: false, error: 'Událost nenalezena.' }
   if (event.meet_url) return { ok: false, error: 'Tahle událost už schůzka je.' }
-  const start = new Date(event.starts_at)
-  const minutes = Math.round((new Date(event.ends_at).getTime() - start.getTime()) / 60_000)
+  const override = input.override ?? null
+  const start = new Date(override ? override.startsAt : event.starts_at)
+  const minutes = override
+    ? Math.round(override.durationMin)
+    : Math.round((new Date(event.ends_at).getTime() - start.getTime()) / 60_000)
   const timeError = checkTime(start, minutes)
   if (timeError) return { ok: false, error: timeError }
   const startsAt = start.toISOString()
-  const endsAt = new Date(event.ends_at).toISOString()
+  const endsAt = new Date(start.getTime() + minutes * 60_000).toISOString()
+  const title = (override?.title.trim().slice(0, 120) || event.title)
+  const description = override ? override.note?.trim().slice(0, 500) || null : event.description
 
   const invite = cleanInvite(input.invite)
   let resolved: ResolvedGuest[]
@@ -377,7 +442,7 @@ export async function convertToMeeting(
 
   let meet: { googleEventId: string; meetUrl: string }
   try {
-    meet = await createMeet({ title: event.title, description: googleDescription(event.description, guests), startsAt, endsAt })
+    meet = await createMeet({ title, description: googleDescription(description, guests), startsAt, endsAt })
   } catch (err) {
     return { ok: false, error: (err as Error).message }
   }
@@ -388,7 +453,8 @@ export async function convertToMeeting(
       {
         text: `UPDATE calendar_events
                   SET meet_url = $2, google_event_id = $3, invite_subject = $4, invite_body = $5, invite_demo_url = $6,
-                      reminders_on = $7, source = coalesce(source, 'kalendar'), contact_id = coalesce(contact_id, $8::uuid)
+                      reminders_on = $7, source = coalesce(source, $9, 'kalendar'), contact_id = coalesce(contact_id, $8::uuid),
+                      title = $10, description = $11, starts_at = $12, ends_at = $13
                 WHERE id = $1 AND meet_url IS NULL
                RETURNING id::text`,
         params: [
@@ -400,6 +466,11 @@ export async function convertToMeeting(
           invite?.demoUrl ?? null,
           input.reminders,
           guests[0]?.contactId ?? null,
+          input.source ?? null,
+          title,
+          description,
+          startsAt,
+          endsAt,
         ],
       },
       ...guestInserts(eventId, guests, { googleEventId: meet.googleEventId }),
@@ -407,15 +478,16 @@ export async function convertToMeeting(
   } catch (err) {
     await deleteMeet(meet.googleEventId).catch(() => {})
     if (pgCode(err) === '23505') return { ok: false, error: DUPLICATE_GUEST }
+    if (pgCode(err) === '23P01') return { ok: false, error: OVERLAP_ERROR }
     throw err
   }
   if (!updated[0]) {
     await deleteMeet(meet.googleEventId).catch(() => {})
     return { ok: false, error: 'Tahle událost už schůzka je.' }
   }
-  await queueInvites(guests)
+  const invitesQueued = await queueInvites(guests)
   await planReminders(eventId)
-  return { ok: true, eventId, meetUrl: meet.meetUrl, guestIds: guests.map((g) => g.id) }
+  return { ok: true, eventId, meetUrl: meet.meetUrl, guestIds: guests.map((g) => g.id), invitesQueued }
 }
 
 // ─── Zpět do odeslání pozvánek ───────────────────────────────────────────────

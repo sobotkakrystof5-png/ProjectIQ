@@ -34,6 +34,9 @@ import { adminDb } from '@/lib/admin/db'
 import { normalizePhone } from '@/lib/contacts/normalize'
 import { findPhoneByEmail, type FoundPhone } from '@/lib/admin/contact-phone'
 import { pragueWallClockToISO } from '@/lib/prague-time'
+import { scheduleFromContext, type MeetingFormResult } from '@/lib/admin/meetings/entry'
+import { setEventForClient } from '@/app/calendar-client-actions'
+import { LEADS_INBOX_PATH } from '@/lib/lead-origins'
 
 /**
  * Schůzka s firmou od AI asistenta jedním klikem (R-112): Google Meet,
@@ -364,4 +367,101 @@ export async function getMeetingStatus(eventId: string): Promise<MeetingStatus |
   await requireAuth()
   if (!UUID.test(eventId)) return null
   return loadMeetingStatus(eventId)
+}
+
+// ─── Jeden formulář schůzky všude (R-177, SC02) ──────────────────────────────
+
+const uuid = z.string().regex(UUID, 'Kontakt nenalezen.')
+
+const guestSchema = z.union([
+  z.object({ contactId: uuid }).strict(),
+  z
+    .object({
+      name: z.string().trim().max(120, 'Jméno může mít nejvýš 120 znaků.').nullable(),
+      email: z.string().trim().max(254).email('E-mail hosta nejde přečíst. Zkontrolujte ho prosím.').nullable(),
+      phone: z.string().trim().max(40).nullable(),
+    })
+    .strict(),
+])
+
+const contextSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('kalendar') }),
+  z.object({ kind: z.literal('schuzky') }),
+  z.object({ kind: z.literal('kontakt'), contactId: uuid }),
+  z.object({ kind: z.literal('hovory'), leadId: uuid }),
+  z.object({ kind: z.literal('asistent'), outreachId: uuid }),
+  z.object({ kind: z.literal('email'), target: z.object({ kind: z.enum(['lead', 'contact', 'outreach']), id: uuid }) }),
+  z.object({ kind: z.literal('poptavka'), projectId: uuid }),
+])
+
+const meetingFormSchema = z.object({
+  context: contextSchema,
+  title: z.string().trim().min(1, 'Název je povinný.').max(120, 'Název může mít nejvýš 120 znaků.'),
+  // Pražský čas z formuláře; okamžik z něj spočítá server.
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Vyberte prosím den schůzky.'),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Vyberte prosím čas schůzky.'),
+  minutes: z.number().int().min(15, 'Schůzka může trvat 15 minut až 12 hodin.').max(720, 'Schůzka může trvat 15 minut až 12 hodin.'),
+  note: z.string().trim().max(500, 'Poznámka může mít nejvýš 500 znaků.').nullable(),
+  guests: z.array(guestSchema).min(1, 'Přidejte aspoň jeden kontakt.').max(10, 'Ke schůzce jde přidat nejvýš 10 kontaktů.'),
+  projectId: uuid.nullable(),
+  clientVisible: z.boolean(),
+  sendInvites: z.boolean(),
+  subject: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((v) => !/[\r\n]/.test(v), 'Předmět musí být na jednom řádku.'),
+  intro: z.string().trim().max(4000, 'Text pozvánky je moc dlouhý.'),
+  demoUrl: httpsUrl.nullable(),
+  reminders: z.boolean(),
+})
+
+export type MeetingFormActionResult = MeetingFormResult
+
+/**
+ * „Domluvit schůzku" z jakéhokoli místa adminu: jeden formulář, jedna služba.
+ * Pozvánka odejde každému hostovi za 15 s (do té doby „Zpět").
+ */
+export async function domluvitSchuzku(raw: unknown): Promise<MeetingFormActionResult> {
+  await requireAuth()
+  const parsed = meetingFormSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
+  const v = parsed.data
+  if (v.sendInvites && (!v.subject || !v.intro)) return { ok: false, error: 'Doplňte prosím předmět a text pozvánky.' }
+  if (!(await guestsAvailable())) {
+    return { ok: false, error: 'Schůzky teď nejde zakládat, databáze čeká na aktualizaci. Zkuste to prosím za chvíli.' }
+  }
+
+  const [y, m, d] = v.date.split('-').map(Number)
+  const [h, min] = v.time.split(':').map(Number)
+  const result = await scheduleFromContext({
+    context: v.context,
+    title: v.title,
+    startsAt: pragueWallClockToISO(y, m, d, h, min),
+    durationMin: v.minutes,
+    note: v.note || null,
+    guests: v.guests,
+    projectId: v.projectId,
+    sendInvites: v.sendInvites,
+    invite: v.sendInvites ? { subject: v.subject, intro: v.intro, demoUrl: v.demoUrl || null } : null,
+    reminders: v.reminders,
+  })
+  if (!result.ok) return result
+
+  // Zakázka a „Vidí klient" (KP22): stejně jako u události z kalendáře.
+  if (v.projectId) {
+    const forClient = await setEventForClient({
+      eventId: result.eventId,
+      projectId: v.projectId,
+      visible: v.clientVisible,
+      title: v.title,
+      note: '',
+    })
+    if (!forClient.ok) result.warning = `Schůzka je v kalendáři, ale klientovi se neukázala: ${forClient.error}`
+  }
+
+  revalidate()
+  revalidatePath('/dashboard/kontakty')
+  revalidatePath(LEADS_INBOX_PATH)
+  return result
 }

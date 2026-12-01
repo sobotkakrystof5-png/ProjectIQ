@@ -86,7 +86,6 @@ export function OutreachLeadActions({
         <ScheduleMeetingDialog
           row={row}
           nowIso={nowIso}
-          readiness={meeting}
           open={meetingOpen}
           onOpenChange={setMeetingOpen}
         />

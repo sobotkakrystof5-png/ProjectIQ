@@ -3,8 +3,8 @@
 import { useOptimistic, useState, useTransition } from 'react'
 import { Mail, Phone, Calendar, Briefcase, MessageSquare, CheckCircle, Trash2, Loader2, PhoneCall, Video } from 'lucide-react'
 import { confirmWebLead, deleteWebLead, type WebLeadConfirmResult } from '@/app/actions'
-import { finishWebLeadMeetingAction, moveWebLeadToCallsAction } from '@/app/web-lead-actions'
-import { AdminEventModal, type EditableEvent, type EventPrefill } from '@/components/AdminEventModal'
+import { moveWebLeadToCallsAction } from '@/app/web-lead-actions'
+import { MeetingDialog, type MeetingFormInitial } from '@/components/admin/meetings/meeting-form'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { addIsoDays, getPragueNow, getPragueTodayISO, isoToPragueDateAndTime, pragueDateTimeToISO } from '@/lib/prague-time'
@@ -129,45 +129,20 @@ export function LeadCard({ lead }: { lead: WebLead }) {
     })
   }
 
-  async function handleMeetingSaved(eventId: string) {
-    try {
-      const res = await finishWebLeadMeetingAction({ projectId: lead.id, eventId })
-      if (!res.ok) toast.error('Schůzka je v kalendáři, poptávka ale zůstala v Poptávkách', { description: res.error })
-    } catch {
-      toast.error('Schůzka je v kalendáři, poptávka ale zůstala v Poptávkách', { description: 'Smažte ji ručně, ať není dvakrát.' })
-    }
-  }
-
-  // Poptávka s termínem z objednávky už událost má: okno ji upraví na schůzku,
-  // jinak by nový termín narazil na ten svůj a hlídání kolize by ho odmítlo.
-  const meetingTitle = lead.client_name.slice(0, 120)
-  const meetingNote = (lead.service_type ?? '').slice(0, 500) || null
-  const editingEvent: EditableEvent | undefined =
-    lead.event_id && lead.consultation_at
-      ? {
-          id: lead.event_id,
-          type: 'manual',
-          title: meetingTitle,
-          description: meetingNote,
-          startsAt: lead.consultation_at,
-          endsAt: lead.consultation_end_at ?? new Date(Date.parse(lead.consultation_at) + 3_600_000).toISOString(),
-          contactName: lead.client_name,
-          phone: lead.client_phone,
-          email: lead.client_email,
-          startAsMeeting: true,
-        }
-      : undefined
+  // Schůzka z poptávky jde jedním formulářem schůzky (R-177). Termín
+  // z objednávky se upraví na schůzku, nezakládá druhý; text poptávky jde
+  // do Hovorů a poptávka zmizí (R-176) — to udělá server.
   const slot = nextSlot()
   const slotStart = pragueDateTimeToISO(slot.date, slot.time)
-  const meetingPrefill: EventPrefill = {
-    title: meetingTitle,
-    description: meetingNote,
-    contactName: lead.client_name,
-    phone: lead.client_phone,
-    email: lead.client_email,
-    startsAt: slotStart ?? undefined,
-    endsAt: slotStart ? new Date(Date.parse(slotStart) + 3_600_000).toISOString() : undefined,
-    meeting: true,
+  const booked = lead.consultation_at && Date.parse(lead.consultation_at) > Date.now() ? lead.consultation_at : null
+  const bookedMinutes =
+    booked && lead.consultation_end_at ? Math.round((Date.parse(lead.consultation_end_at) - Date.parse(booked)) / 60_000) : 60
+  const meetingInitial: MeetingFormInitial = {
+    title: lead.client_name.slice(0, 120),
+    note: (lead.service_type ?? '').slice(0, 500) || null,
+    startsAt: booked ?? slotStart,
+    minutes: bookedMinutes,
+    guests: [{ contactId: null, name: lead.client_name, email: lead.client_email ?? '', phone: lead.client_phone ?? '' }],
   }
 
   function handleConfirm() {
@@ -324,14 +299,13 @@ export function LeadCard({ lead }: { lead: WebLead }) {
         </form>
       )}
 
-      {mode === 'meeting' && (
-        <AdminEventModal
-          onClose={() => setMode('idle')}
-          editing={editingEvent}
-          prefill={editingEvent ? undefined : meetingPrefill}
-          onSaved={handleMeetingSaved}
-        />
-      )}
+      <MeetingDialog
+        open={mode === 'meeting'}
+        onOpenChange={(open) => { if (!open) setMode('idle') }}
+        description="Schůzka bude v kalendáři, poptávka se přesune do Hovorů."
+        context={{ kind: 'poptavka', projectId: lead.id }}
+        initial={meetingInitial}
+      />
 
       <div className="pt-1">
         <button

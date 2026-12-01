@@ -1623,9 +1623,9 @@ bez zapsaného záměru zastaví `lib/__tests__/admin-odklad-guard.test.ts`; fro
 ## Schůzky s Google Meet (R-177): model a služba
 
 Plán `docs/admin/SCHUZKY-PLAN.md`, sezení SC01–SC06. Od SC01 (migrace 162) je schůzka **jeden
-záznam s hosty** a vzniká, posouvá se a ruší jedinou službou. Ostatní vstupy (Hovory, Kontakt,
-AI asistent, okno Poslat e-mail, konzultace z prostoru) převedou SC02 a SC04; do té doby jedou
-starou cestou (`lib/admin/meetings/legacy.ts`).
+záznam s hosty** a vzniká, posouvá se a ruší jedinou službou. Od SC02 jdou na službu všechny
+vstupy z adminu jedním formulářem (níž „Jeden formulář všude"); konzultace z prostoru převede SC04,
+staré cesty (`lib/admin/meetings/legacy.ts`) smaže SC05.
 
 - **Model:** schůzka = `calendar_events` s `meet_url` (D-S1). Nové sloupce `source`
   (`kalendar` | `schuzky` | `hovory` | `kontakt` | `asistent` | `email` | `poptavka` | `prostor` | `web`),
@@ -1682,6 +1682,28 @@ starou cestou (`lib/admin/meetings/legacy.ts`).
   hosta a posílá seznam `guests` (pro panel v SC03). **Na databázi bez migrace 162 všechno jede po staru.**
 - **Nasazení:** 162 ruší unikát `(event_id, kind, channel)` na `meeting_reminders`, na který spoléhá
   kód před SC01 — migraci pouštět **s nasazením kódu SC01 nebo po něm**, ne před.
+- **Jeden formulář všude (SC02):** `MeetingForm` / `MeetingDialog` (`components/admin/meetings/meeting-form.tsx`,
+  tlačítko `meeting-button.tsx`): kontakty (víc, našeptávač z Kontaktů, nový kontakt), název, den, čas,
+  délka 15 min – 12 h, poznámka, zakázka s „Ukázat klientovi" (KP22, `setEventForClient`), Poslat
+  pozvánku (jen když aspoň jeden host má e-mail), text pozvánky, připomínky; jedna akce „Domluvit
+  schůzku", toast se „Zpět" 15 s (`undoCalendarMeeting`). Logika bez Reactu v `lib/admin/meetings/form.ts`.
+  Server action `domluvitSchuzku` (`app/meeting-actions.ts`, Zod) → `scheduleFromContext`
+  (`lib/admin/meetings/entry.ts`) podle `context.kind`: `kalendar`/`schuzky`/`kontakt` → `createMeeting`;
+  `hovory` → `createMeeting` s daným `leadId`; `asistent` (a `email` s cílem `outreach`) → kontakt
+  firmy (`ensureContact`), `leadId` = `client_lead_id`, `outreachLeadId` (firma převzatá v téže dávce),
+  `keepLeadOnUndo` (Zpět nechá kontakt v Hovorech s „Domluvit schůzku"), poznámka `takeoverNote`;
+  `email` → `loadMailTarget` a `leadId` cíle; `poptavka` → `webLeadForMeeting` (host z poptávky se
+  nahradí kontaktem poptávky), termín z objednávky se převede `convertToMeeting` s `override`
+  (název, poznámka, čas, délka), jinak `createMeeting`; pak `finishWebLeadMeeting`; Zpět = `revert`.
+  Bez migrace 162 akce odmítne („databáze čeká na aktualizaci"). Vstupy: Kalendář (`AdminEventModal`,
+  nová událost s Meet = Ano; převod existující události zůstává `makeEventMeeting`), Hovory (rozbalený
+  řádek), karta kontaktu, Poptávky (`LeadCard`), AI asistent (`schedule-meeting-dialog.tsx`), okno
+  Poslat e-mail (šablona Schůzka; `sendLeadEmail` ji odmítne, nic neposílá hned, D-S4).
+- **Hovory na službě (SC02):** výpis nese `meeting_starts_at` (schůzka s Meetem, ne konzultace).
+  `updateLead(id, payload, { notifyClient })` u schůzky volá nejdřív `moveMeeting` (kolize nezapíše nic),
+  zprávu jen na přání, vrací `meetingMove` pro „Zpět" (`undoMoveCalendarEvent`). `deleteLead(id,
+  { notifyClient })` u schůzky volá `cancelMeeting` (bez souhlasu klientovi nic); řádek se zeptá
+  „Smazat bez zprávy / Smazat a dát vědět", pohled Čekání maže bez zprávy.
 
 ## Schůzky přes Google Meet z kalendáře a připomínky klientovi (R-137)
 

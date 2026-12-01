@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-01 — review: jednotné schůzky SC02, jeden formulář všude (R-177)
+Spouštěč: před commitem (`web-security-review`)
+Rozsah: server action `domluvitSchuzku` (`app/meeting-actions.ts`), `lib/admin/meetings/{entry,form}.ts`, rozšíření `createMeeting`/`convertToMeeting`, `updateLead`/`deleteLead` (`app/calls-actions.ts`), `sendLeadEmail` bez šablony Schůzka, `lib/admin/web-lead-handoff.ts` (`webLeadForMeeting`), komponenty `components/admin/meetings/*`.
+Výsledek: 0 chyb. Akce za `requireAuth`, vstup Zod se strop délek a striktními objekty hostů (id kontaktu UUID, nejvýš 10 hostů, délka 15–720 min), SQL jen parametry, žádné HTML z uživatelského vstupu, žádná nová env ani veřejná routa. E-mail a telefon hosta z kontaktu (R-141); host z poptávky se mapuje na kontakt poptávky, takže neověřené údaje z veřejného formuláře se do existujícího kontaktu nepropíšou. Zpráva klientovi z Hovorů už jen na výslovné přání (dřív natvrdo). Hlídací testy `lib/security` 119/119.
+Nálezy: —
+Opraveno: —
+Zůstává: —
+
 ## 2026-12-01 — incident: testovací uživatel v Supabase založený mimo hook (Z10)
 Spouštěč: přihlášený průchod RD15 na testovacím Neonu
 Rozsah: Supabase projekt `zakaziq` (produkční přihlašování), `auth.users` a `auth.identities`

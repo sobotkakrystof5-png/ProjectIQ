@@ -66,7 +66,9 @@ import {
   undoMeeting,
 } from '@/lib/admin/meetings'
 import { resetGuestsProbeForTests } from '@/lib/admin/meetings/schema'
-import { createCalendarMeeting } from '@/app/meeting-actions'
+import { createCalendarMeeting, domluvitSchuzku } from '@/app/meeting-actions'
+import { deleteLead, updateLead, type LeadPayload } from '@/app/calls-actions'
+import { canSendInvites, validateMeetingForm, type GuestDraft } from '@/lib/admin/meetings/form'
 import { deleteCalendarEvent, restoreCalendarEvent } from '@/app/calendar-actions'
 import { processDueDeferredJobs } from '@/lib/admin/deferred-jobs'
 import { processDueReminders } from '@/lib/admin/meeting-reminders'
@@ -582,5 +584,290 @@ describe('kalendář jde přes službu', () => {
     await db.query(`UPDATE client_leads SET calendar_event_id = $1 WHERE id = $2`, [ev, lead])
     await deleteCalendarEvent(ev)
     expect((await db.query(`SELECT 1 FROM client_leads`)).rows).toEqual([])
+  })
+})
+
+// ─── Jeden formulář všude (SC02) ─────────────────────────────────────────────
+
+describe('jeden formulář schůzky všude (SC02)', () => {
+  beforeAll(async () => {
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS projects (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(), client_name text NOT NULL, client_email text, client_phone text,
+        service_type text, description text, status text NOT NULL DEFAULT 'new', source text, lead_origin text,
+        created_at timestamptz NOT NULL DEFAULT now(), lead_confirmed boolean NOT NULL DEFAULT false,
+        contact_id uuid REFERENCES contacts(id) ON DELETE SET NULL,
+        lead_pending boolean GENERATED ALWAYS AS (source IS NOT NULL AND source <> 'manual' AND NOT lead_confirmed) STORED
+      );
+      ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS client_visible boolean NOT NULL DEFAULT false;
+      ALTER TABLE client_leads ADD COLUMN IF NOT EXISTS call_answered boolean;
+    `)
+  })
+
+  beforeEach(async () => {
+    await db.exec(
+      `DELETE FROM admin_deferred; DELETE FROM meeting_reminders; DELETE FROM calendar_events; DELETE FROM client_leads;
+       DELETE FROM outreach_leads; DELETE FROM projects; DELETE FROM contacts;`,
+    )
+  })
+
+  const q1 = async <T,>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0]
+  const newId = async (sql: string, params: unknown[] = []) => (await q1<{ id: string }>(sql, params)).id
+
+  let day = 6
+  function form(context: unknown, over: Record<string, unknown> = {}) {
+    const start = inDays(day++)
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(start)
+    const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Prague', hour: '2-digit', minute: '2-digit', hour12: false }).format(start)
+    return {
+      context,
+      title: 'Schůzka k webu',
+      date,
+      time,
+      minutes: 45,
+      note: null,
+      guests: [{ name: 'Jana Nováková', email: 'jana@example.cz', phone: '777 111 222' }],
+      projectId: null,
+      clientVisible: false,
+      sendInvites: true,
+      subject: 'Pozvánka na schůzku',
+      intro: 'Dobrý den,\n\nposílám odkaz.',
+      demoUrl: null,
+      reminders: true,
+      ...over,
+    }
+  }
+
+  /** Co vznikne: tvar řádků bez id a zdroje. */
+  async function shape(eventId: string) {
+    const ev = await q1<{ source: string; meet_url: string | null; lead_id: string | null }>(
+      `SELECT source, meet_url, lead_id::text AS lead_id FROM calendar_events WHERE id = $1`, [eventId],
+    )
+    const paired = await q1<{ n: number }>(`SELECT count(*)::int AS n FROM client_leads WHERE calendar_event_id = $1`, [eventId])
+    const gs = await guests(eventId)
+    return {
+      source: ev.source,
+      shape: {
+        meet: ev.meet_url !== null,
+        lead: ev.lead_id !== null || paired.n === 1,
+        guests: gs.map((g) => ({ email: g.email, invite: g.invite_status })),
+        invitesQueued: (await deferred('meeting_invite')).length,
+      },
+    }
+  }
+
+  it('kalendář, kontakt, Hovory, asistent, e-mail a poptávka vytvoří totéž, liší se jen zdroj', async () => {
+    const contactId = await newId(
+      `INSERT INTO contacts (display_name, email, phone) VALUES ('Jana Nováková', 'jana@example.cz', '+420777111222') RETURNING id::text`,
+    )
+    const leadId = await newId(`INSERT INTO client_leads (company_name, email) VALUES ('Firma Jana', 'jana@example.cz') RETURNING id::text`)
+    const outreachId = await newId(
+      `INSERT INTO outreach_leads (source_updated_at, status, external_id, company_name, contact_name, email) VALUES (now(), 'called', gen_random_uuid()::text, 'Dílna', 'Jana Nováková', 'jana@example.cz') RETURNING id::text`,
+    )
+    const projectId = await newId(
+      `INSERT INTO projects (client_name, client_email, client_phone, source, lead_origin, service_type, description)
+       VALUES ('Jana Nováková', 'jana@example.cz', '777 111 222', 'web_contact_form', 'vizeon', 'Web', 'Chci nový web') RETURNING id::text`,
+    )
+    const contexts = [
+      { kind: 'kalendar' },
+      { kind: 'kontakt', contactId },
+      { kind: 'hovory', leadId },
+      { kind: 'asistent', outreachId },
+      { kind: 'email', target: { kind: 'contact', id: contactId } },
+      { kind: 'poptavka', projectId },
+    ]
+    const seen: { source: string; shape: unknown }[] = []
+    for (const context of contexts) {
+      await db.exec('DELETE FROM admin_deferred')
+      const res = await domluvitSchuzku(form(context))
+      if (!res.ok) throw new Error(`${(context as { kind: string }).kind}: ${res.error}`)
+      seen.push(await shape(res.eventId))
+    }
+    expect(seen.map((x) => x.source)).toEqual(['kalendar', 'kontakt', 'hovory', 'asistent', 'email', 'poptavka'])
+    for (const x of seen) {
+      expect(x.shape).toEqual({ meet: true, lead: true, guests: [{ email: 'jana@example.cz', invite: 'pending' }], invitesQueued: 1 })
+    }
+    expect(createMeet).toHaveBeenCalledTimes(6)
+    // Nic neodešlo hned: pozvánky čekají na „Zpět".
+    expect(mail).not.toHaveBeenCalled()
+  })
+
+  it('Hovory: schůzka patří danému kontaktu v Hovorech, nový nevznikne a dostane kontakt hosta', async () => {
+    const leadId = await newId(`INSERT INTO client_leads (company_name, lead_status) VALUES ('Kavárna', 'warm') RETURNING id::text`)
+    const res = await domluvitSchuzku(form({ kind: 'hovory', leadId }))
+    if (!res.ok) throw new Error(res.error)
+    expect((await q1<{ n: number }>(`SELECT count(*)::int AS n FROM client_leads`)).n).toBe(1)
+    const lead = await q1<{ calendar_event_id: string; contact_id: string | null; next_action_type: string }>(
+      `SELECT calendar_event_id::text AS calendar_event_id, contact_id::text AS contact_id, next_action_type FROM client_leads`,
+    )
+    expect(lead).toMatchObject({ calendar_event_id: res.eventId, next_action_type: 'meeting' })
+    expect(lead.contact_id).not.toBeNull()
+  })
+
+  it('asistent: firma převzatá, událost ji nese, Zpět nechá kontakt v Hovorech s „Domluvit schůzku"', async () => {
+    const outreachId = await newId(
+      `INSERT INTO outreach_leads (source_updated_at, status, external_id, company_name, contact_name, email, demo_url) VALUES (now(), 'called', gen_random_uuid()::text, 'Dílna', 'Petr', 'dilna@example.cz', 'https://ukazka.cz') RETURNING id::text`,
+    )
+    const res = await domluvitSchuzku(form({ kind: 'asistent', outreachId }, { guests: [{ name: 'Petr', email: 'dilna@example.cz', phone: null }] }))
+    if (!res.ok) throw new Error(res.error)
+    const firm = await q1<{ handled_reason: string; client_lead_id: string }>(
+      `SELECT handled_reason, client_lead_id::text AS client_lead_id FROM outreach_leads`,
+    )
+    expect(firm.handled_reason).toBe('prevzato')
+    // Kontakt firmy v Kontaktech vznikl (sloupec outreach_leads.contact_id tahle databáze nemá).
+    expect((await db.query(`SELECT 1 FROM contacts WHERE email = 'dilna@example.cz'`)).rows.length).toBe(1)
+    const ev = await q1<{ outreach_lead_id: string }>(`SELECT outreach_lead_id::text AS outreach_lead_id FROM calendar_events`)
+    expect(ev.outreach_lead_id).toBe(outreachId)
+    const lead = await q1<{ id: string; notes: string; lead_status: string }>(`SELECT id::text, notes, lead_status FROM client_leads`)
+    expect(lead).toMatchObject({ id: firm.client_lead_id, lead_status: 'new' })
+    expect(lead.notes).toContain('Z Growth OS')
+
+    expect((await undoMeeting(res.eventId, res.undo, { deleteMeet })).ok).toBe(true)
+    const after = await q1<{ next_action: string; next_action_date: string | null }>(`SELECT next_action, next_action_date FROM client_leads`)
+    expect(after).toEqual({ next_action: 'Domluvit schůzku', next_action_date: null })
+    expect((await db.query(`SELECT 1 FROM calendar_events`)).rows).toEqual([])
+  })
+
+  it('e-mail firmě od asistenta jde stejně jako z asistenta, jen se zdrojem email', async () => {
+    const outreachId = await newId(`INSERT INTO outreach_leads (source_updated_at, status, external_id, company_name, email) VALUES (now(), 'called', gen_random_uuid()::text, 'Dílna', 'dilna@example.cz') RETURNING id::text`)
+    const res = await domluvitSchuzku(form({ kind: 'email', target: { kind: 'outreach', id: outreachId } }))
+    if (!res.ok) throw new Error(res.error)
+    const ev = await q1<{ source: string; outreach_lead_id: string }>(`SELECT source, outreach_lead_id::text AS outreach_lead_id FROM calendar_events`)
+    expect(ev).toEqual({ source: 'email', outreach_lead_id: outreachId })
+  })
+
+  it('poptávka: host je kontakt poptávky, text jde do Hovorů, poptávka zmizí, Zpět nechá událost bez Meetu', async () => {
+    const projectId = await newId(
+      `INSERT INTO projects (client_name, client_email, client_phone, source, lead_origin, service_type, description)
+       VALUES ('Jana Nováková', 'jana@example.cz', '777 111 222', 'web_contact_form', 'vizeon', 'Web', 'Chci nový web') RETURNING id::text`,
+    )
+    const res = await domluvitSchuzku(form({ kind: 'poptavka', projectId }))
+    if (!res.ok) throw new Error(res.error)
+    expect(res.undo).toBe('revert')
+    expect((await db.query(`SELECT 1 FROM projects`)).rows).toEqual([])
+    const contact = await q1<{ id: string }>(`SELECT id::text FROM contacts`)
+    const [g] = (await db.query<{ contact_id: string }>(`SELECT contact_id::text FROM meeting_guests`)).rows
+    expect(g.contact_id).toBe(contact.id)
+    const lead = await q1<{ notes: string }>(`SELECT notes FROM client_leads`)
+    expect(lead.notes).toContain('Chci nový web')
+
+    expect((await undoMeeting(res.eventId, 'revert', { deleteMeet })).ok).toBe(true)
+    const ev = await q1<{ meet_url: string | null }>(`SELECT meet_url FROM calendar_events WHERE id = $1`, [res.eventId])
+    expect(ev.meet_url).toBeNull()
+    expect((await q1<{ n: number }>(`SELECT count(*)::int AS n FROM client_leads`)).n).toBe(1)
+  })
+
+  it('poptávka s termínem z objednávky: termín se upraví na schůzku, druhý nevznikne', async () => {
+    const projectId = await newId(
+      `INSERT INTO projects (client_name, client_email, source, lead_origin) VALUES ('Jana', 'jana@example.cz', 'web_booking', 'vizeon') RETURNING id::text`,
+    )
+    const booked = inDays(9)
+    const eventId = await newId(
+      `INSERT INTO calendar_events (title, starts_at, ends_at, project_id) VALUES ('Rezervace', $1, $2, $3) RETURNING id::text`,
+      [booked.toISOString(), new Date(booked.getTime() + 3_600_000).toISOString(), projectId],
+    )
+    const res = await domluvitSchuzku(form({ kind: 'poptavka', projectId }, { title: 'Schůzka s Janou', minutes: 30 }))
+    if (!res.ok) throw new Error(res.error)
+    expect(res.eventId).toBe(eventId)
+    const rows = (await db.query<{ title: string; source: string; minutes: number }>(
+      `SELECT title, source, extract(epoch FROM ends_at - starts_at)::int / 60 AS minutes FROM calendar_events`,
+    )).rows
+    expect(rows).toEqual([{ title: 'Schůzka s Janou', source: 'poptavka', minutes: 30 }])
+  })
+
+  it('odmítne formulář bez kontaktu a host s nečitelným e-mailem, Google nevolá', async () => {
+    expect((await domluvitSchuzku(form({ kind: 'kalendar' }, { guests: [] }))).ok).toBe(false)
+    expect((await domluvitSchuzku(form({ kind: 'kalendar' }, { guests: [{ name: 'X', email: 'neni-email', phone: null }] }))).ok).toBe(false)
+    expect((await domluvitSchuzku(form({ kind: 'kalendar' }, { minutes: 721 }))).ok).toBe(false)
+    expect(createMeet).not.toHaveBeenCalled()
+  })
+
+  describe('Hovory přesouvají a ruší přes službu', () => {
+    const payload = (lead: { company_name: string }, date: string | null, time: string | null): LeadPayload => ({
+      company_name: lead.company_name,
+      contact_name: null,
+      phone: null,
+      email: 'jana@example.cz',
+      lead_status: 'warm',
+      next_action: 'Schůzka',
+      next_action_date: date,
+      next_action_time: time,
+      next_action_type: 'meeting',
+      notes: null,
+      estimated_value: null,
+      call_answered: null,
+    })
+
+    async function meetingFromCalls() {
+      const leadId = await newId(`INSERT INTO client_leads (company_name, email) VALUES ('Kavárna', 'jana@example.cz') RETURNING id::text`)
+      const res = await domluvitSchuzku(form({ kind: 'hovory', leadId }))
+      if (!res.ok) throw new Error(res.error)
+      await deliverInvites()
+      mail.mockClear()
+      await db.exec(`DELETE FROM admin_deferred`)
+      return { leadId, eventId: res.eventId }
+    }
+
+    it('přesun v Hovorech posune Google i hosty; bez přání klientovi nic, s přáním zpráva', async () => {
+      const { leadId, eventId } = await meetingFromCalls()
+      const tokenBefore = (await guests(eventId))[0].attendance_token
+      const later = inDays(day++, 14)
+      const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(later)
+      const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Prague', hour: '2-digit', minute: '2-digit', hour12: false }).format(later)
+
+      const silent = await updateLead(leadId, payload({ company_name: 'Kavárna' }, date, time))
+      expect(silent.meetingMove).toMatchObject({ eventId, noticeQueued: false })
+      expect(moveMeet).toHaveBeenCalledTimes(1)
+      const ev = await q1<{ starts_at: string }>(`SELECT starts_at FROM calendar_events WHERE id = $1`, [eventId])
+      expect(new Date(ev.starts_at).toISOString()).toBe(later.toISOString())
+      expect((await guests(eventId))[0].attendance_token).not.toBe(tokenBefore)
+      expect((await db.query(`SELECT 1 FROM meeting_reminders WHERE kind = 'changed'`)).rows).toEqual([])
+
+      const again = inDays(day++, 15)
+      const d2 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(again)
+      const t2 = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Prague', hour: '2-digit', minute: '2-digit', hour12: false }).format(again)
+      const loud = await updateLead(leadId, payload({ company_name: 'Kavárna' }, d2, t2), { notifyClient: true })
+      expect(loud.meetingMove?.noticeQueued).toBe(true)
+      expect((await db.query(`SELECT 1 FROM meeting_reminders WHERE kind = 'changed'`)).rows.length).toBeGreaterThan(0)
+      expect(mail).not.toHaveBeenCalled()
+    })
+
+    it('smazání kontaktu se schůzkou bez souhlasu klientovi nic nepošle, schůzka zmizí i z Googlu', async () => {
+      const { leadId, eventId } = await meetingFromCalls()
+      await deleteLead(leadId)
+      expect((await db.query(`SELECT 1 FROM calendar_events WHERE id = $1`, [eventId])).rows).toEqual([])
+      expect((await db.query(`SELECT 1 FROM client_leads`)).rows).toEqual([])
+      expect(await deferred('meeting_cancel_notice')).toEqual([])
+      expect((await deferred('google_event_delete')).length).toBe(1)
+      await makeDue()
+      await processDueDeferredJobs()
+      expect(mail).not.toHaveBeenCalled()
+    })
+
+    it('smazání se souhlasem pošle hostovi zprávu o zrušení', async () => {
+      const { leadId } = await meetingFromCalls()
+      await deleteLead(leadId, { notifyClient: true })
+      expect((await deferred('meeting_cancel_notice')).length).toBe(1)
+    })
+  })
+
+  describe('pravidla formuláře', () => {
+    const g = (over: Partial<GuestDraft> = {}): GuestDraft => ({ key: 'a', contactId: null, name: 'Jana', email: 'jana@example.cz', phone: '', ...over })
+    const state = (over: Record<string, unknown> = {}) => ({
+      title: 'Schůzka', date: '2026-12-10', time: '10:00', minutes: 30, guests: [g()], sendInvites: true, subject: 'S', intro: 'T', ...over,
+    })
+
+    it('odmítne prázdný čas a formulář bez kontaktu', () => {
+      expect(validateMeetingForm(state({ time: '' }))).toMatch(/den a čas/)
+      expect(validateMeetingForm(state({ date: '' }))).toMatch(/den a čas/)
+      expect(validateMeetingForm(state({ guests: [] }))).toMatch(/kontakt/)
+      expect(validateMeetingForm(state())).toBeNull()
+    })
+
+    it('host bez e-mailu vypne Poslat pozvánku, jiný host s e-mailem ji zapne', () => {
+      expect(canSendInvites([g({ email: '' })])).toBe(false)
+      expect(canSendInvites([g({ email: '' }), g({ key: 'b', email: 'petr@example.cz' })])).toBe(true)
+      expect(validateMeetingForm(state({ guests: [g({ email: 'spatne' })] }))).toMatch(/nejde přečíst/)
+    })
   })
 })

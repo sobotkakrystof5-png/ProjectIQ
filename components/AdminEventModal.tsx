@@ -12,10 +12,10 @@ import {
 } from '@/components/ui/dialog'
 import { toast } from '@/components/ui/toast'
 import { ContactPicker, keepDialogForPicker } from '@/components/admin/contact-picker'
+import { MeetingForm } from '@/components/admin/meetings/meeting-form'
 import { createCalendarEvent, createClientAvailability, updateCalendarEvent } from '@/app/calendar-actions'
 import { listClientSpaceProjects, setEventForClient, type ClientSpaceProject } from '@/app/calendar-client-actions'
 import {
-  createCalendarMeeting,
   findClientPhone,
   getMeetingReadiness,
   makeEventMeeting,
@@ -297,6 +297,9 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
   const inviteSent = existingMeeting?.inviteStatus === 'sent'
   const canMeet = Boolean(readiness?.available && readiness.google && readiness.mail)
   const settingUp = eventType === 'manual' && !existingMeeting && meetingOn
+  /** Nová schůzka jde jedním formulářem pro celý admin (R-177, SC02). */
+  const newMeeting = settingUp && !editing
+  const Shell = newMeeting ? 'div' : 'form'
 
   // Žádné „vrať formulář na dnes 10:00" — stav umírá s odmountováním, takže
   // druhá událost v sezení začíná tam, kam uživatel klikl (AD08).
@@ -367,25 +370,7 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
           reminders,
         }
 
-        // Nová schůzka: Meet, pozvánka za 15 s s „Zpět", připomínky.
-        if (!editing && settingUp) {
-          const res = await createCalendarMeeting({
-            title: title.trim(),
-            description: description.trim() || null,
-            startsAt: localDatetimeToISO(startsAt),
-            endsAt: localDatetimeToISO(endsAt),
-            contactName: contactName.trim() || null,
-            draft,
-          })
-          if (!res.ok) { setError(res.error); return }
-          const clientErr = await applyForClient(res.eventId)
-          await onSaved?.(res.eventId)
-          close(true)
-          announceInvite(res.eventId, prefill ? 'revert' : 'delete')
-          if (clientErr) toast.error(clientErr)
-          return
-        }
-
+        // Nová schůzka jde přes MeetingForm (R-177); sem se dostane jen úprava a převod.
         const payload = {
           title: title.trim(),
           description: description.trim() || null,
@@ -484,7 +469,8 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
           <DialogDescription>{editing ? 'Změňte, co potřebujete, a uložte. Termín se hlídá proti kolizi.' : eventType === 'availability' ? 'Klienti si v tomhle čase zarezervují konzultaci. Co už máte v kalendáři, zůstane obsazené.' : 'Událost nebo blokace v diáři. Termín se hlídá proti kolizi.'}</DialogDescription>
         </DialogHeader>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      {/* Nová schůzka má vlastní formulář; formulář ve formuláři HTML nedovolí. */}
+      <Shell onSubmit={newMeeting ? undefined : handleSubmit} className="space-y-4">
         {/* Event type selector */}
         {!editing && !prefill && <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {EVENT_TYPES.map(({ id, label, description: desc, icon: Icon }) => (
@@ -595,7 +581,33 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
           </div>
         )}
 
-        {eventType !== 'availability' && <>
+        {newMeeting && (
+          <MeetingForm
+            context={{ kind: 'kalendar' }}
+            initial={{
+              title: title.trim() || undefined,
+              startsAt: safeIso(startsAt),
+              minutes: (() => {
+                const s = safeIso(startsAt)
+                const e = safeIso(endsAt)
+                return s && e ? Math.round((Date.parse(e) - Date.parse(s)) / 60_000) : 60
+              })(),
+              note: description.trim() || null,
+              guests:
+                contactName.trim() || email.trim() || phone.trim()
+                  ? [{ contactId: null, name: contactName.trim(), email: email.trim(), phone: phone.trim() }]
+                  : [],
+            }}
+            onCancel={() => close(false)}
+            onReload={onReload}
+            onDone={async (eventId) => {
+              await onSaved?.(eventId)
+              close(true)
+            }}
+          />
+        )}
+
+        {eventType !== 'availability' && !newMeeting && <>
         {/* Title */}
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-medium text-ink">
@@ -906,13 +918,13 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
 
         </>}
 
-        {error && (
+        {error && !newMeeting && (
           <p className="rounded-chip border border-danger/30 bg-danger/5 px-3 py-2 text-xs font-medium text-danger">
             {error}
           </p>
         )}
 
-        <div className="flex gap-2 pt-1">
+        {!newMeeting && <div className="flex gap-2 pt-1">
           <button
             type="submit"
             disabled={isPending}
@@ -930,8 +942,8 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
           >
             Zrušit
           </button>
-        </div>
-      </form>
+        </div>}
+      </Shell>
       </DialogContent>
     </Dialog>
   )

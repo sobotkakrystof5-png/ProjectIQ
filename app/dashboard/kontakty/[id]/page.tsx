@@ -6,6 +6,7 @@ import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { Badge } from '@/components/ui/badge'
 import { ContactActions } from '@/components/admin/contact-actions'
 import { SendEmailButton } from '@/components/admin/send-email-button'
+import { MeetingButton } from '@/components/admin/meetings/meeting-button'
 import { loadMailReadiness } from '@/lib/admin/mail-readiness'
 import { ContactForm } from '@/components/admin/contacts/contact-form'
 import { MergeButton, UnmergeButton } from '@/components/admin/contacts/merge-actions'
@@ -113,6 +114,17 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
             appearance="primary"
             readiness={readiness}
             target={{ kind: 'contact', id: contact.id, company: contact.company ?? contact.display_name, email: contact.email }}
+          />
+        )}
+        {/* Schůzka s Google Meet jedním formulářem pro celý admin (R-177). */}
+        {contact.merged_into === null && (
+          <MeetingButton
+            context={{ kind: 'kontakt', contactId: contact.id }}
+            initial={{
+              guests: [
+                { contactId: contact.id, name: contact.display_name, email: contact.email ?? '', phone: contact.phone ?? '' },
+              ],
+            }}
           />
         )}
         {/*

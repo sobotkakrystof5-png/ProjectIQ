@@ -181,6 +181,10 @@ export interface ClientLead {
   calendar_event_id: string | null
   created_at: string | Date
   updated_at: string | Date | null
+  /** Kontakt v Kontaktech (R-141); výpis Hovorů ho nese přes `l.*`. */
+  contact_id?: string | null
+  /** Začátek schůzky s Google Meet, která ke kontaktu patří (R-177); jen výpis Hovorů. */
+  meeting_starts_at?: string | Date | null
 }
 
 export type ProjectType = 'client' | 'personal'

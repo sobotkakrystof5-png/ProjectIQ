@@ -1200,7 +1200,7 @@ z KP14–KP16. Agent zvolil výklad, který jde vrátit; text stránky a výklad
 a `purge_client_retention` (zvažovat i v testu `kp10-gdpr`). Bezpečnost DECISIONS #047.
 
 ### R-132 · E-maily z Hovorů: tři šablony a schůzka s Meetem bez odkladu (2026-11-20)
-*Šablona Schůzka bez odkladu bude nahrazena R-177 (2026-12-01): otevře formulář schůzky, pozvánka za 15 s se Zpět.*
+*Schůzka v okně e-mailu nahrazena R-177 (2026-12-01, SC02): šablona Schůzka otevře formulář schůzky, pozvánka za 15 s se Zpět; `sendLeadEmail` ji odmítne.*
 *Na `main` vzniklo jako R-121 (a DECISIONS #040); obě čísla už měl klientský prostor, přečíslováno při sloučení 2026-11-20.*
 **Rozhodnutí:** v Hovorech tlačítko „Poslat e-mail" otevře okno se třemi šablonami — **Portfolio**
 (dosavadní text), **Nabídka** (cena za tuhle zakázku) a **Schůzka s Google Meet** (termín, tlačítko

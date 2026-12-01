@@ -169,55 +169,6 @@ describe('sendLeadEmail', () => {
       expect(await count('client_leads')).toBe(0)
       expect(await count('lead_notes')).toBe(0)
     })
-
-    it('schůzka kontaktu bez řádku v Hovorech ho tam založí a předá ho `sendLeadMeetingEmail`', async () => {
-      const contactId = await contact()
-      const result = await sendLeadEmail(meeting(ref('contact', contactId)))
-      expect(result.ok).toBe(true)
-
-      const row = (await db.query<{ id: string; company_name: string; contact_name: string; email: string; contact_id: string }>(
-        `SELECT id::text AS id, company_name, contact_name, email, contact_id::text AS contact_id FROM client_leads`,
-      )).rows
-      expect(row).toHaveLength(1)
-      expect(row[0]).toMatchObject({ company_name: 'Kavárna Ukázková', contact_name: 'Jana Ukázková', email: 'jana@example.cz', contact_id: contactId })
-      expect(vi.mocked(sendLeadMeetingEmail).mock.calls[0]![0]).toMatchObject({
-        leadId: row[0].id,
-        to: 'jana@example.cz',
-        startsAt: '2026-11-26T14:00:00.000Z',
-        minutes: 30,
-      })
-      expect(sendPlainEmail).not.toHaveBeenCalled()
-    })
-
-    it('když schůzka nevyjde, kontakt založený kvůli ní se zase zahodí', async () => {
-      const contactId = await contact()
-      vi.mocked(sendLeadMeetingEmail).mockResolvedValue({ ok: false, error: 'Google Kalendář 403: bez práv' })
-
-      const result = await sendLeadEmail(meeting(ref('contact', contactId)))
-      expect(result).toEqual({ ok: false, error: 'Google Kalendář 403: bez práv' })
-      expect(await count('client_leads')).toBe(0)
-    })
-
-    it('hotový kontakt v Hovorech schůzka nepřepíše: založí se nový', async () => {
-      const contactId = await contact()
-      const done = await lead('hotovo@example.cz', 'converted')
-      await db.query(`UPDATE client_leads SET contact_id = $1 WHERE id = $2`, [contactId, done])
-
-      expect((await sendLeadEmail(meeting(ref('contact', contactId)))).ok).toBe(true)
-      expect(await count('client_leads')).toBe(2)
-      expect(vi.mocked(sendLeadMeetingEmail).mock.calls[0]![0].leadId).not.toBe(done)
-    })
-
-    it('existující řádek v Hovorech se nezakládá znovu a po neúspěchu se nemaže', async () => {
-      const contactId = await contact()
-      const leadId = await lead()
-      await db.query(`UPDATE client_leads SET contact_id = $1 WHERE id = $2`, [contactId, leadId])
-      vi.mocked(sendLeadMeetingEmail).mockResolvedValue({ ok: false, error: 'V tu dobu už máte v kalendáři něco jiného. Vyberte jiný čas.' })
-
-      expect((await sendLeadEmail(meeting(ref('contact', contactId)))).ok).toBe(false)
-      expect(await count('client_leads')).toBe(1)
-      expect(vi.mocked(sendLeadMeetingEmail).mock.calls[0]![0].leadId).toBe(leadId)
-    })
   })
 
   describe('firma od AI asistenta', () => {
@@ -229,47 +180,20 @@ describe('sendLeadEmail', () => {
       expect(row.handled_at).toBeNull()
       expect(await count('client_leads')).toBe(0)
     })
-
-    it('schůzka firmu založí v Hovorech a převezme ji z fronty', async () => {
-      const outreachId = await outreach()
-      expect((await sendLeadEmail(meeting(ref('outreach', outreachId)))).ok).toBe(true)
-
-      const lead = (await db.query<{ id: string; company_name: string; notes: string }>(`SELECT id::text AS id, company_name, notes FROM client_leads`)).rows[0]
-      expect(lead.company_name).toBe('Dílna Ukázková')
-      expect(lead.notes).toContain('Z Growth OS')
-      const row = (await db.query<{ handled_reason: string; client_lead_id: string }>(
-        `SELECT handled_reason, client_lead_id::text AS client_lead_id FROM outreach_leads`,
-      )).rows[0]
-      expect(row).toEqual({ handled_reason: 'prevzato', client_lead_id: lead.id })
-    })
-
-    it('když schůzka nevyjde, firma zůstane ve frontě a nic se v Hovorech nezaloží', async () => {
-      const outreachId = await outreach()
-      vi.mocked(sendLeadMeetingEmail).mockResolvedValue({ ok: false, error: 'E-mail se nepodařilo odeslat, schůzka se nezapsala. Zkuste to prosím znovu.' })
-
-      expect((await sendLeadEmail(meeting(ref('outreach', outreachId)))).ok).toBe(false)
-      expect(await count('client_leads')).toBe(0)
-      expect((await db.query<{ handled_at: string | null }>(`SELECT handled_at FROM outreach_leads`)).rows[0].handled_at).toBeNull()
-    })
   })
 
-  it('schůzka se předá do `sendLeadMeetingEmail` s pražským časem převedeným na okamžik', async () => {
-    const leadId = await lead()
-    const result = await sendLeadEmail(meeting(ref('lead', leadId)))
-    expect(result).toEqual({ ok: true, message: 'E-mail se schůzkou odeslán (čtvrtek 26. listopadu v 15:00).' })
-    expect(vi.mocked(sendLeadMeetingEmail).mock.calls[0]![0]).toMatchObject({
-      leadId,
-      // 15:00 v Praze v listopadu je 14:00 UTC.
-      startsAt: '2026-11-26T14:00:00.000Z',
-      minutes: 30,
-      intro: 'Dobrý den,\n\nposílám nabídku.',
-    })
+  // R-177 (SC02, D-S4): šablona Schůzka jde formulářem schůzky se „Zpět",
+  // okno e-mailu samo nic neposílá ani nezakládá.
+  it('šablona Schůzka nic neodešle hned: žádný e-mail, žádná schůzka, nic v Hovorech', async () => {
+    for (const kind of ['lead', 'contact', 'outreach'] as const) {
+      const targetId = kind === 'lead' ? await lead() : kind === 'contact' ? await contact() : await outreach()
+      const before = await count('client_leads')
+      const result = await sendLeadEmail(meeting(ref(kind, targetId)))
+      expect(result.ok).toBe(false)
+      expect(await count('client_leads')).toBe(before)
+    }
     expect(sendPlainEmail).not.toHaveBeenCalled()
-  })
-
-  it('schůzka bez data, času a délky neprojde', async () => {
-    const leadId = await lead()
-    expect((await sendLeadEmail(valid(ref('lead', leadId), { template: 'schuzka' }))).ok).toBe(false)
     expect(sendLeadMeetingEmail).not.toHaveBeenCalled()
+    expect((await db.query<{ handled_at: string | null }>(`SELECT handled_at FROM outreach_leads`)).rows[0].handled_at).toBeNull()
   })
 })

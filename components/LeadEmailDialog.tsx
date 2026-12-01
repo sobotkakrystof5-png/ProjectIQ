@@ -14,11 +14,13 @@ import {
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
 import { sendLeadEmail } from '@/app/lead-mail-actions'
+import { keepDialogForPicker } from '@/components/admin/contact-picker'
+import { MeetingForm } from '@/components/admin/meetings/meeting-form'
+import { defaultIntro } from '@/lib/admin/meeting-email'
 import {
   LEAD_MAIL_TEMPLATES,
   formatPrice,
   leadMailDefaults,
-  meetingTail,
   type LeadMailTemplateId,
 } from '@/lib/admin/lead-mail-templates'
 import { getPragueTodayISO, isoToPragueDateAndTime, pragueDateTimeToISO } from '@/lib/prague-time'
@@ -31,8 +33,8 @@ import { cn } from '@/lib/utils'
  *
  * Adresát je e-mail uloženého kontaktu (server ho čte z databáze podle `kind`
  * a `id`). Okno je v Hovorech, na kartě kontaktu a u firem od AI asistenta.
- * Schůzka navíc vytvoří odkaz na Google Meet a zapíše termín do Hovorů
- * a kalendáře.
+ * Šablona Schůzka od R-177 (SC02) neposílá nic hned: otevře stejný formulář
+ * schůzky jako kalendář (Meet, pozvánka za 15 s se „Zpět", připomínky, účast).
  */
 
 export type LeadEmailReadiness = { google: boolean; mail: boolean }
@@ -48,6 +50,9 @@ export type LeadEmailTarget = {
   nextActionTime?: string | null
   /** Odhadovaná hodnota z Hovorů; výchozí cena v Nabídce. */
   estimatedValue?: number | string | null
+  /** Pro formulář schůzky: jméno a telefon hosta (SMS připomínky). */
+  contactName?: string | null
+  phone?: string | null
 }
 
 /** Nabídka z navrhovače (R-155): okno otevře šablonu Nabídka s odkazem na stránku nabídky. */
@@ -89,15 +94,12 @@ export function LeadEmailDialog({
   const [pending, start] = useTransition()
   const [template, setTemplate] = useState<LeadMailTemplateId | null>(offer ? 'nabidka' : null)
   const first = useMemo(() => initialSlot(target), [target])
-  const [date, setDate] = useState(first.date)
-  const [time, setTime] = useState(first.time)
-  const [minutes, setMinutes] = useState(30)
   const [subjectEdited, setSubjectEdited] = useState<string | null>(null)
   const [bodyEdited, setBodyEdited] = useState<string | null>(null)
   // Cena se u každé zakázky říká jinak; výchozí je odhadovaná hodnota kontaktu.
   const [price, setPrice] = useState(formatPrice(offer ? offer.price : target.estimatedValue))
 
-  const startsAt = pragueDateTimeToISO(date, time)
+  const startsAt = pragueDateTimeToISO(first.date, first.time)
   const defaults = useMemo(
     () =>
       template
@@ -116,21 +118,12 @@ export function LeadEmailDialog({
 
   const meeting = template === 'schuzka'
   const offerTemplate = template === 'nabidka'
-  const blocker = meeting
-    ? !readiness.google
-      ? 'google'
-      : !readiness.mail
-        ? 'mail'
-        : null
-    : null
-  const tail = meeting && startsAt ? meetingTail(startsAt, minutes) : null
   const canSend =
     template !== null &&
-    blocker === null &&
+    !meeting &&
     subject.trim() !== '' &&
     body.trim() !== '' &&
-    (!offerTemplate || price.trim() !== '') &&
-    (!meeting || startsAt !== null)
+    (!offerTemplate || price.trim() !== '')
 
   const choose = (id: LeadMailTemplateId) => {
     setTemplate(id)
@@ -147,7 +140,6 @@ export function LeadEmailDialog({
         target: { kind: target.kind, id: target.id },
         subject,
         body,
-        ...(meeting ? { date, time, minutes } : {}),
         ...(offer && template === 'nabidka' ? { offerId: offer.id } : {}),
       })
       if (!result.ok) {
@@ -162,7 +154,7 @@ export function LeadEmailDialog({
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose() }}>
-      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto" onEscapeKeyDown={keepDialogForPicker}>
         <DialogHeader>
           <DialogTitle>Poslat e-mail: {target.company}</DialogTitle>
           <DialogDescription>
@@ -201,51 +193,32 @@ export function LeadEmailDialog({
 
         {template === null ? (
           <p className="text-sm text-quiet">Vyberte šablonu. Text se načte a před odesláním ho můžete přepsat.</p>
+        ) : meeting ? (
+          // Schůzka jde stejným formulářem jako z kalendáře (R-177, D-S4).
+          <MeetingForm
+            context={{ kind: 'email', target: { kind: target.kind, id: target.id } }}
+            initial={{
+              title: `Schůzka: ${target.company}`.slice(0, 120),
+              startsAt,
+              minutes: 30,
+              guests: [
+                {
+                  contactId: target.kind === 'contact' ? target.id : null,
+                  name: target.contactName?.trim() || target.company,
+                  email: target.email,
+                  phone: target.phone ?? '',
+                },
+              ],
+              intro: defaultIntro(false, null),
+            }}
+            onCancel={onClose}
+            onDone={() => {
+              onSent?.()
+              onClose()
+            }}
+          />
         ) : (
           <>
-            {meeting && (
-              <>
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <label className="flex flex-col gap-1.5">
-                    <span className="text-sm font-medium text-ink">Den</span>
-                    <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-                  </label>
-                  <label className="flex flex-col gap-1.5">
-                    <span className="text-sm font-medium text-ink">Čas</span>
-                    <Input type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} required />
-                  </label>
-                  <label className="flex flex-col gap-1.5">
-                    <span className="text-sm font-medium text-ink">Délka</span>
-                    <select
-                      value={minutes}
-                      onChange={(e) => setMinutes(Number(e.target.value))}
-                      className="h-11 w-full rounded-chip border border-input bg-surface px-3.5 text-[15px] text-ink focus-visible:border-navy-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                    >
-                      {[15, 30, 45, 60, 90].map((m) => (
-                        <option key={m} value={m}>
-                          {m} minut
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                {blocker === 'google' && (
-                  <p className="rounded-chip border border-navy-100 bg-navy-50/60 px-3 py-2 text-sm text-ink">
-                    Odkaz na Google Meet vzniká ve vašem Google Kalendáři. Nejdřív ho{' '}
-                    <a href="/dashboard/profil#google" className="font-semibold text-navy-700 underline">
-                      propojte v Profilu
-                    </a>
-                    .
-                  </p>
-                )}
-                {blocker === 'mail' && (
-                  <p className="rounded-chip border border-navy-100 bg-navy-50/60 px-3 py-2 text-sm text-ink">
-                    Odesílání z vizeon.cz ještě není nastavené, schůzku proto odsud poslat nejde.
-                  </p>
-                )}
-              </>
-            )}
-
             {offerTemplate && (
               <label className="flex flex-col gap-1.5">
                 <span className="text-sm font-medium text-ink">Cena za tuhle zakázku</span>
@@ -272,30 +245,16 @@ export function LeadEmailDialog({
               <textarea
                 value={body}
                 onChange={(e) => setBodyEdited(e.target.value)}
-                rows={meeting ? 6 : 14}
+                rows={14}
                 maxLength={4000}
                 className={cn(fieldClass, 'resize-y leading-relaxed')}
               />
             </label>
 
-            {meeting && (
-              <div className="rounded-chip border border-navy-100 bg-navy-50/60 px-4 py-3">
-                <p className="mb-1.5 text-xs font-medium text-quiet">Pod text doplníme sami</p>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-ink">
-                  {tail ?? 'Vyplňte den a čas schůzky.'}
-                </p>
-              </div>
-            )}
-            {meeting && (
-              <p className="text-xs text-quiet">
-                Po odeslání se příští akce tohoto kontaktu v Hovorech změní na schůzku (nemá-li tam řádek, založí se) a zapíše se
-                do kalendáře i do vašeho Google Kalendáře.
-              </p>
-            )}
           </>
         )}
 
-        <DialogFooter>
+        {!meeting && <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
             Zrušit
           </Button>
@@ -303,7 +262,7 @@ export function LeadEmailDialog({
             {pending ? (
               <>
                 <Loader2 size={14} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
-                {meeting ? 'Vytvářím schůzku…' : 'Odesílám…'}
+                Odesílám…
               </>
             ) : (
               <>
@@ -312,7 +271,7 @@ export function LeadEmailDialog({
               </>
             )}
           </Button>
-        </DialogFooter>
+        </DialogFooter>}
       </DialogContent>
     </Dialog>
   )

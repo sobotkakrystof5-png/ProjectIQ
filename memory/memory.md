@@ -35,7 +35,9 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
 `new - area of zakaziq/prompty/schuzky/` (SC01–SC06), větev `admin/schuzky-jednotne` (worktree `.claude/worktrees/schuzky-jednotne`).
 **SC01 hotové 2026-12-01** (v kódu, na produkci ne): migrace 162 (hosté, aplikovaná: jen testovací Neon), služba `lib/admin/meetings/`, Kalendář
-na ní. Další krok SC02 (všechny vstupy na službu); SC04 jde souběžně se SC03. SC03 potřebuje sloučenou `admin/schuzky-jedna-karta`.
+na ní. **SC02 hotové 2026-12-01** (v kódu): jeden formulář `MeetingForm` a akce `domluvitSchuzku` pro Kalendář, Hovory, Kontakt,
+Poptávky, AI asistenta a okno e-mailu; Hovory posouvají a ruší službou, zprávu klientovi jen na přání. Za přihlášením neověřeno.
+Další krok SC03 (sekce Schůzky, potřebuje sloučenou `admin/schuzky-jedna-karta`); SC04 jde souběžně.
 
 **Rozpracováno — navrhovač nabídek (R-147, od 2026-11-25):** plán `docs/admin/NABIDKY-PLAN.md`, větev
 `admin/navrhovac-nabidek` (worktree `.claude/worktrees/navrhovac-nabidek`). N0 hotové (cenová pravidla
@@ -369,7 +371,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   spolu s 157–159, které tam chyběly), na produkci ne; kód bez ní jede po staru. **Pořadí na produkci: kód SC01 nejdřív, migrace hned po něm** (162 ruší unikát připomínek,
   na který spoléhá dnešní kód). Po migraci `node scripts/admin-create-role.js` (práva `admin_app` k `meeting_guests`). V prohlížeči
   nikdo neověřil: Kalendář › nová schůzka s Meetem, Zpět, přesun o 15 min se zprávou, zrušení (kontakt v Hovorech zůstane s „Domluvit
-  nový termín"), Zpět po zrušení; vzhled okna se neměnil · od 2026-12-01
+  nový termín"), Zpět po zrušení. **Od SC02 navíc:** formulář schůzky z Kalendáře, Hovorů (rozbalený řádek), karty kontaktu, Poptávek,
+  AI asistenta a okna e-mailu na vlastní e-mail — našeptávač se skutečnými kontakty, dva kontakty, nový kontakt, Escape v otevřeném
+  našeptávači; v Hovorech změna času schůzky s „Dát klientovi vědět" a bez, Zpět v oznámení; smazání kontaktu se schůzkou (bez zprávy / s ní).
+  Formulář ověřen jen na dočasné stránce s vymyšlenými kontakty (390 a 1280 px) · od 2026-12-01
+- [ ] **Test `ws-schema` (číslování migrací) na větvi `admin/schuzky-jednotne` padá:** čeká 161, ta je na `ws/z10-vzhled`
+  (`161_ws_faktura_za_navstevu.sql`); vyřeší se sloučením obou větví do `main` · od 2026-12-01
 - [ ] **Poptávka do Hovorů a na schůzku (R-176) — projít:** zkušební poptávka z vizeon.cz s gmailem → kontakt v Kontaktech;
   Do Hovorů → řádek v Hovorech s poznámkou a hovor v kalendáři; druhá poptávka → Naplánovat schůzku na vlastní e-mail → Meet,
   pozvánka, řádek v Hovorech s textem poptávky; poptávka s termínem z objednávky → schůzka na tomtéž termínu bez kolize; 390 a 1280 px · od 2026-12-01
@@ -949,6 +956,18 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-01 (SC02 — jeden formulář schůzky všude, R-177)
+- **feat** `MeetingForm` / `MeetingDialog` (`components/admin/meetings/`): víc kontaktů s našeptávačem i novým kontaktem, den, čas,
+  délka 15 min – 12 h, poznámka, zakázka, pozvánka, připomínky, jedna akce „Domluvit schůzku", toast se Zpět 15 s. Server action
+  `domluvitSchuzku` → `scheduleFromContext` (`lib/admin/meetings/entry.ts`), všechny cesty zapisují `source`. Vstupy: Kalendář (nová
+  schůzka), Hovory, karta kontaktu, Poptávky (termín z objednávky se převede, `finishWebLeadMeeting`, Zpět = revert), AI asistent
+  (firma převzatá, Zpět nechá kontakt v Hovorech), okno Poslat e-mail (D-S4: šablona Schůzka otevře formulář, `sendLeadEmail` ji odmítne).
+  Služba: `createMeeting` umí daný `leadId`, `outreachLeadId`, `keepLeadOnUndo`, `leadNote`; `convertToMeeting` `source` a `override`.
+- **fix** Hovory: `updateLead` posouvá schůzku `moveMeeting` (zpráva klientovi jen na přání, Zpět v oznámení), `deleteLead` ji ruší
+  `cancelMeeting` a bez souhlasu klientovi nic nepošle (dřív zpráva natvrdo, resp. nic). Výpis Hovorů nese `meeting_starts_at`.
+- **chore** Ověřeno: `tsc`, celá sada (2745 prošlo; padá jen `ws-schema` kvůli chybějící 161 z jiné větve), `npm run build`, formulář
+  na dočasné stránce 390 a 1280 px (bez přetečení, plochy ≥ 44 px, fokus v poli kontaktů). Bez migrace. AUDIT-LOG 2026-12-01.
+
 ### 2026-12-01 (SC01 — model a služba schůzek, R-177)
 - **feat** Schůzka s víc hosty a jedna služba `lib/admin/meetings/` (`service.ts`: `createMeeting`, `convertToMeeting`, `undoMeeting`,
   `moveMeeting`, `cancelMeeting` + `restoreMeeting`, `addGuest`, `removeGuest` + `restoreGuest`, `resendInvite`, `listMeetings`;

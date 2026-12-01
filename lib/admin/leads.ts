@@ -45,7 +45,8 @@ export type CallsScreen = {
 
 const COLUMNS = `l.*, l.next_action_date::text AS next_action_date,
   coalesce(n.preview, '[]'::json) AS note_preview,
-  coalesce(nc.pocet, 0) AS notes_count`
+  coalesce(nc.pocet, 0) AS notes_count,
+  mt.starts_at AS meeting_starts_at`
 
 const NOTE_JOIN = `
   LEFT JOIN LATERAL (
@@ -61,6 +62,14 @@ const NOTE_JOIN = `
   LEFT JOIN LATERAL (
     SELECT count(*)::int AS pocet FROM lead_notes ln WHERE ln.lead_id = l.id
   ) nc ON true
+  -- Schůzka s Meetem, která kontaktu patří (R-177): Hovory podle ní přesouvají
+  -- a ruší přes službu schůzek. Konzultace z prostoru ne (SC04).
+  LEFT JOIN LATERAL (
+    SELECT e.starts_at FROM calendar_events e
+     WHERE e.id = l.calendar_event_id AND e.meet_url IS NOT NULL
+       AND (to_jsonb(e) ->> 'consultation_slot_id') IS NULL
+     LIMIT 1
+  ) mt ON true
 `
 
 export async function loadCallsScreen(params: TableParams, waiting: boolean): Promise<CallsScreen> {

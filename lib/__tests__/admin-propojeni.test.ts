@@ -27,8 +27,22 @@ vi.mock('@/lib/admin/contacts', () => ({ ensureContact: vi.fn(async () => null) 
 vi.mock('@/app/actions', () => ({ notifyClientOfProjectChange: vi.fn() }))
 const googleDeleted: string[] = []
 vi.mock('@/lib/admin/google/calendar', () => ({ deleteGoogleEvent: async (id: string) => void googleDeleted.push(id) }))
-const meetingSynced = vi.fn(async (..._a: unknown[]) => ({ warning: null, noticeQueued: true }))
-vi.mock('@/lib/admin/meetings', () => ({ syncMeetingAfterEdit: (...a: unknown[]) => meetingSynced(...a) }))
+// Schůzku s Meetem Hovory posouvají a ruší službou schůzek (R-177, SC02).
+const meetingMoved = vi.fn(async (_id: string, o: { startsAt: string; notify?: boolean }) => ({
+  ok: true as const,
+  eventType: 'manual',
+  previousStartsAt: '2026-11-20T08:00:00.000Z',
+  startsAt: o.startsAt,
+  endsAt: o.startsAt,
+  movedAt: new Date().toISOString(),
+  warning: null,
+  noticeQueued: o.notify === true,
+}))
+const meetingCancelled = vi.fn(async (..._a: unknown[]) => null)
+vi.mock('@/lib/admin/meetings', () => ({
+  moveMeeting: (id: string, o: { startsAt: string; notify?: boolean }) => meetingMoved(id, o),
+  cancelMeeting: (...a: unknown[]) => meetingCancelled(...a),
+}))
 
 import { deleteLead, updateLead } from '@/app/calls-actions'
 import { sql } from '@/lib/db'
@@ -181,17 +195,22 @@ describe('přesun termínu v Hovorech', () => {
     return { leadId: lead.id, eventId: event.id }
   }
 
-  it('schůzku s Meetem po přesunu srovná jako kalendář: Google, připomínky, zpráva klientovi (E2)', async () => {
+  it('schůzku s Meetem posune službou; zprávu klientovi jen na přání (E2, R-177)', async () => {
     await db.exec(`ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS meet_url text`)
     const { leadId, eventId } = await leadWithEvent()
     await db.query(`UPDATE calendar_events SET meet_url = 'https://meet.google.com/abc' WHERE id = $1`, [eventId])
-    meetingSynced.mockClear()
+    meetingMoved.mockClear()
 
     await updateLead(leadId, payload({ notes: 'jen poznámka' }))
-    expect(meetingSynced).not.toHaveBeenCalled()
+    expect(meetingMoved).not.toHaveBeenCalled()
 
-    await updateLead(leadId, payload({ next_action_date: '2026-11-21', next_action_time: '14:30' }))
-    expect(meetingSynced).toHaveBeenCalledWith(eventId, { timeChanged: true, notifyClient: true })
+    const silent = await updateLead(leadId, payload({ next_action_date: '2026-11-21', next_action_time: '14:30' }))
+    expect(meetingMoved).toHaveBeenLastCalledWith(eventId, { startsAt: '2026-11-21T13:30:00.000Z', notify: false })
+    expect(silent.meetingMove).toMatchObject({ eventId, noticeQueued: false })
+
+    const loud = await updateLead(leadId, payload({ next_action_date: '2026-11-22', next_action_time: '10:00' }), { notifyClient: true })
+    expect(meetingMoved).toHaveBeenLastCalledWith(eventId, { startsAt: '2026-11-22T09:00:00.000Z', notify: true })
+    expect(loud.meetingMove?.noticeQueued).toBe(true)
     await db.exec(`UPDATE calendar_events SET meet_url = NULL`)
   })
 

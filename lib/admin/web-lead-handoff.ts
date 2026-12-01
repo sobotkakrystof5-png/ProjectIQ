@@ -78,6 +78,27 @@ export function webLeadNote(lead: Pick<PendingLead, 'lead_origin' | 'created_at'
   return [head, lead.description?.trim() || null].filter(Boolean).join('\n\n').slice(0, 4000)
 }
 
+/**
+ * Co potřebuje formulář schůzky z poptávky (R-177, SC02): kontakt poptávky
+ * (založí se, když chybí) a termín z objednávky, který se upraví na schůzku.
+ */
+export type WebLeadForMeeting = {
+  contactId: string | null
+  /** Termín z objednávky; schůzka ho upraví, nezakládá druhý (R-176). */
+  eventId: string | null
+  name: string
+  email: string | null
+  phone: string | null
+}
+
+export async function webLeadForMeeting(projectId: string): Promise<WebLeadForMeeting | null> {
+  const lead = await loadPending(projectId)
+  if (lead === null) return null
+  const contactId =
+    lead.contact_id ?? (await linkWebLeadContact(projectId, { name: lead.client_name, email: lead.client_email, phone: lead.client_phone }))
+  return { contactId, eventId: lead.event_id, name: lead.client_name, email: lead.client_email, phone: lead.client_phone }
+}
+
 export type HandoffResult = { ok: true; leadId: string } | { ok: false; error: string }
 
 const GONE = 'Poptávka už mezi poptávkami není. Obnovte prosím stránku.'

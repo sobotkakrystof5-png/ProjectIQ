@@ -12,6 +12,9 @@ import { createLead, updateLead, deleteLead, convertLeadToProject, setCallAnswer
 import type { LeadPayload } from '@/app/calls-actions'
 import type { SortDir } from '@/lib/admin-table'
 import { LeadEmailDialog, type LeadEmailReadiness } from '@/components/LeadEmailDialog'
+import { MeetingButton } from '@/components/admin/meetings/meeting-button'
+import { undoMoveCalendarEvent } from '@/app/calendar-actions'
+import { meetingWhen } from '@/lib/admin/meeting-email'
 import { cn, formatDate } from '@/lib/utils'
 import { ContactActions } from '@/components/admin/contact-actions'
 import { formatPhone, mailtoHref, telHref } from '@/lib/contacts/href'
@@ -141,13 +144,21 @@ function LeadForm({
   onSave,
   onCancel,
   isPending,
+  meetingAt = null,
 }: {
   initial: LeadPayload
-  onSave: (data: LeadPayload) => void
+  onSave: (data: LeadPayload, options: { notifyClient: boolean }) => void
   onCancel: () => void
   isPending: boolean
+  /** Kontakt má schůzku s Meetem (R-177): změna času ji posune. */
+  meetingAt?: string | Date | null
 }) {
   const [form, setForm] = useState<LeadPayload>(initial)
+  const [notifyClient, setNotifyClient] = useState(true)
+  const timeChanged =
+    meetingAt !== null &&
+    (form.next_action_date !== initial.next_action_date ||
+      (form.next_action_time ?? '').slice(0, 5) !== (initial.next_action_time ?? '').slice(0, 5))
 
   const set = (field: keyof LeadPayload, value: string | number | null) => {
     setForm(prev => ({ ...prev, [field]: value === '' ? null : value }))
@@ -242,6 +253,18 @@ function LeadForm({
             value={form.next_action_time ?? ''}
             onChange={e => set('next_action_time', e.target.value)}
           />
+          {timeChanged && (
+            // Posune i schůzku s Meetem; zpráva klientovi jen na přání, se „Zpět" (R-177).
+            <label className="flex min-h-11 items-start gap-2 text-xs text-ink">
+              <input
+                type="checkbox"
+                checked={notifyClient}
+                onChange={(e) => setNotifyClient(e.target.checked)}
+                className="mt-0.5 size-4 shrink-0 accent-navy-700"
+              />
+              Dát klientovi vědět o novém čase schůzky
+            </label>
+          )}
         </div>
       </td>
       <td className="px-3 py-2">
@@ -266,7 +289,7 @@ function LeadForm({
         <div className="flex items-center gap-1">
           <button
             disabled={!form.company_name.trim() || isPending}
-            onClick={() => form.company_name.trim() && onSave(form)}
+            onClick={() => form.company_name.trim() && onSave(form, { notifyClient: timeChanged && notifyClient })}
             className={iconActionPrimary}
           >
             <Check size={14} />
@@ -431,6 +454,7 @@ function LeadRow({
   expanded,
   onToggleExpand,
   highlighted,
+  askDelete = false,
 }: {
   lead: ClientLead
   notes: LeadNote[]
@@ -438,7 +462,9 @@ function LeadRow({
   /** Ikona v řádku — zeptá se oknem prohlížeče. */
   onDelete: () => void
   /** Tlačítko v rozbaleném detailu — potvrzení už proběhlo v řádku. */
-  onDeleteConfirmed: () => void
+  onDeleteConfirmed: (options: { notifyClient: boolean }) => void
+  /** Otevřít detail rovnou s potvrzením smazání (kontakt se schůzkou). */
+  askDelete?: boolean
   onConvert: () => void
   onMoveToWaiting: () => void
   onToggleAnswered: (val: boolean | null) => void
@@ -553,6 +579,7 @@ function LeadRow({
         onAddNote={onAddNote}
         onDeleteNote={onDeleteNote}
         onDelete={onDeleteConfirmed}
+        askDelete={askDelete}
         isPending={isPending}
       />
     )}
@@ -568,17 +595,27 @@ function LeadDetailRow({
   onDeleteNote,
   onDelete,
   isPending,
+  askDelete = false,
 }: {
   lead: ClientLead
   notes: LeadNote[]
   onAddNote: (content: string) => void
   onDeleteNote: (id: string) => void
   /** Smaže kontakt bez dalšího dotazu — potvrzení drží řádek sám. */
-  onDelete: () => void
+  onDelete: (options: { notifyClient: boolean }) => void
   isPending: boolean
+  askDelete?: boolean
 }) {
   const [draft, setDraft] = useState('')
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(askDelete)
+  useEffect(() => {
+    if (askDelete) setConfirmingDelete(true)
+  }, [askDelete])
+  // Nadcházející schůzka s Meetem (R-177): smazání se zeptá, jestli dát klientovi vědět.
+  const meetingAt =
+    lead.meeting_starts_at && new Date(lead.meeting_starts_at).getTime() > Date.now()
+      ? new Date(lead.meeting_starts_at).toISOString()
+      : null
   const deleteTriggerRef = useRef<HTMLButtonElement>(null)
 
   /** Zavřít potvrzení a vrátit fokus na tlačítko, ať klávesnice nespadne na začátek stránky. */
@@ -588,7 +625,7 @@ function LeadDetailRow({
   }
 
   // Co všechno smazání vezme s sebou, ať to není překvapení.
-  const takes = [notes.length > 0 && 'poznámkami', lead.calendar_event_id && 'termínem v kalendáři'].filter(Boolean)
+  const takes = [notes.length > 0 && 'poznámkami', lead.calendar_event_id && !meetingAt && 'termínem v kalendáři'].filter(Boolean)
 
   const submit = () => {
     const content = draft.trim()
@@ -660,14 +697,32 @@ function LeadDetailRow({
             </p>
           </div>
 
-          {/* Volat, SMS, e-mail, WhatsApp i šablony z jednoho místa (AD10). */}
-          <ContactActions
-            className="md:justify-end"
-            phone={lead.phone}
-            email={lead.email}
-            context={{ at: pragueDateTimeToISO(lead.next_action_date, lead.next_action_time) }}
-            emptyHint="Kontakt nemá telefon ani e-mail. Doplňte je úpravou kontaktu a zavoláte jedním klikem."
-          />
+          <div className="flex flex-col gap-3 md:items-end">
+            {/* Volat, SMS, e-mail, WhatsApp i šablony z jednoho místa (AD10). */}
+            <ContactActions
+              className="md:justify-end"
+              phone={lead.phone}
+              email={lead.email}
+              context={{ at: pragueDateTimeToISO(lead.next_action_date, lead.next_action_time) }}
+              emptyHint="Kontakt nemá telefon ani e-mail. Doplňte je úpravou kontaktu a zavoláte jedním klikem."
+            />
+            {/* Schůzka s Google Meet jedním formulářem pro celý admin (R-177). */}
+            <MeetingButton
+              context={{ kind: 'hovory', leadId: lead.id }}
+              initial={{
+                title: `Schůzka: ${lead.company_name}`.slice(0, 120),
+                startsAt: pragueDateTimeToISO(lead.next_action_date, lead.next_action_time),
+                guests: [
+                  {
+                    contactId: lead.contact_id ?? null,
+                    name: lead.contact_name?.trim() || lead.company_name,
+                    email: lead.email ?? '',
+                    phone: lead.phone ?? '',
+                  },
+                ],
+              }}
+            />
+          </div>
         </div>
 
         {/* Smazání patří až na konec detailu, daleko od hlavních akcí. Vlevo,
@@ -683,15 +738,29 @@ function LeadDetailRow({
             >
               <p className="min-w-0 max-w-xl text-sm text-ink" role="status">
                 Smazat {lead.company_name} z Hovorů?
-                {takes.length > 0 && ` Smaže se i s ${takes.join(' a ')}.`} Vrátit to nepůjde.
+                {takes.length > 0 && ` Smaže se i s ${takes.join(' a ')}.`}
+                {meetingAt && ` Má schůzku ${meetingWhen(meetingAt)}, ta se zruší i v Google Kalendáři. Dát klientovi vědět?`}
+                {' '}Vrátit to nepůjde.
               </p>
               <Button variant="outline" autoFocus onClick={cancelDelete}>
                 Nechat
               </Button>
-              <Button variant="danger" disabled={isPending} onClick={onDelete}>
-                <Trash2 size={15} strokeWidth={1.5} aria-hidden="true" />
-                Smazat
-              </Button>
+              {meetingAt ? (
+                <>
+                  <Button variant="outline" disabled={isPending} onClick={() => onDelete({ notifyClient: false })}>
+                    Smazat bez zprávy
+                  </Button>
+                  <Button variant="danger" disabled={isPending} onClick={() => onDelete({ notifyClient: true })}>
+                    <Trash2 size={15} strokeWidth={1.5} aria-hidden="true" />
+                    Smazat a dát vědět
+                  </Button>
+                </>
+              ) : (
+                <Button variant="danger" disabled={isPending} onClick={() => onDelete({ notifyClient: false })}>
+                  <Trash2 size={15} strokeWidth={1.5} aria-hidden="true" />
+                  Smazat
+                </Button>
+              )}
             </div>
           ) : (
             <div className="flex">
@@ -993,6 +1062,7 @@ export default function LeadsTable({
   const [emailLead, setEmailLead] = useState<ClientLead | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [highlightedId, setHighlightedId] = useState<string | null>(null)
+  const [deleteAskId, setDeleteAskId] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
   const notesOf = (lead: LeadWithNotes) => loadedNotes[lead.id] ?? lead.note_preview ?? []
@@ -1034,21 +1104,57 @@ export default function LeadsTable({
     })
   }
 
-  const handleUpdate = (id: string, data: LeadPayload) => {
+  const handleUpdate = (id: string, data: LeadPayload, options: { notifyClient: boolean } = { notifyClient: false }) => {
     startTransition(async () => {
-      await updateLead(id, data)
-      setEditingId(null)
-      setEditingWaitingId(null)
+      try {
+        const saved = await updateLead(id, data, options)
+        setEditingId(null)
+        setEditingWaitingId(null)
+        const move = saved.meetingMove
+        if (move) {
+          // Schůzka se posunula i v kalendáři a Googlu (R-177); „Zpět" ji vrátí.
+          if (move.warning) toast.error(move.warning)
+          toast.success(move.noticeQueued ? 'Schůzka posunutá. Klient dostane zprávu za 15 s.' : 'Schůzka posunutá.', {
+            duration: 15_000,
+            undo: async () => {
+              try {
+                await undoMoveCalendarEvent(move.eventId, move.previousStartsAt, move.movedAt)
+                toast.success('Schůzka je zpátky na původním čase.')
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : 'Schůzku se nepodařilo vrátit.')
+              }
+            },
+          })
+        }
+      } catch (err) {
+        toast.error(err instanceof Error && err.message ? err.message : 'Nepodařilo se uložit, zkuste to prosím znovu')
+      }
     })
   }
 
   /** Smazání bez dotazu — volá ho detail kontaktu, který si potvrzení drží sám. */
-  const removeLead = (id: string) => {
-    optimisticky({ type: 'remove', id }, () => deleteLead(id))
+  const removeLead = (id: string, options: { notifyClient: boolean } = { notifyClient: false }) => {
+    setDeleteAskId(null)
+    optimisticky({ type: 'remove', id }, () => deleteLead(id, options))
   }
 
   const handleDelete = (id: string) => {
+    // Kontakt se schůzkou: potvrzení s volbou zprávy klientovi je v detailu (R-177).
+    const target = optimisticLeads.find((l) => l.id === id)
+    if (target?.meeting_starts_at && new Date(target.meeting_starts_at).getTime() > Date.now()) {
+      setExpandedId(id)
+      setDeleteAskId(id)
+      return
+    }
     if (!confirm('Opravdu smazat tento kontakt?')) return
+    removeLead(id)
+  }
+
+  /** Čekání nemá rozbalený detail: schůzka se zruší, klientovi se nic nepošle. */
+  const handleDeleteWaiting = (id: string) => {
+    const target = optimisticLeads.find((l) => l.id === id)
+    const meeting = target?.meeting_starts_at && new Date(target.meeting_starts_at).getTime() > Date.now()
+    if (!confirm(meeting ? 'Smazat kontakt? Jeho schůzka se zruší, klient zprávu nedostane.' : 'Opravdu smazat tento kontakt?')) return
     removeLead(id)
   }
 
@@ -1170,7 +1276,7 @@ export default function LeadsTable({
                       onEdit={() => setEditingWaitingId(lead.id)}
                       onConvert={() => handleConvert(lead.id)}
                       onMoveBack={() => handleMoveFromWaiting(lead.id)}
-                      onDelete={() => handleDelete(lead.id)}
+                      onDelete={() => handleDeleteWaiting(lead.id)}
                       onOpenEmail={() => setEmailLead(lead)}
                       isPending={isPending}
                       highlighted={highlightedId === lead.id}
@@ -1254,9 +1360,10 @@ export default function LeadsTable({
                   <LeadForm
                     key={lead.id}
                     initial={formOf(lead)}
-                    onSave={(data) => handleUpdate(lead.id, data)}
+                    onSave={(data, options) => handleUpdate(lead.id, data, options)}
                     onCancel={() => setEditingId(null)}
                     isPending={isPending}
+                    meetingAt={lead.meeting_starts_at ?? null}
                   />
                 ) : (
                   <LeadRow
@@ -1268,7 +1375,8 @@ export default function LeadsTable({
                       setAddingNew(false)
                     }}
                     onDelete={() => handleDelete(lead.id)}
-                    onDeleteConfirmed={() => removeLead(lead.id)}
+                    onDeleteConfirmed={(options) => removeLead(lead.id, options)}
+                    askDelete={deleteAskId === lead.id}
                     onConvert={() => handleConvert(lead.id)}
                     onMoveToWaiting={() => handleMoveToWaiting(lead.id)}
                     onToggleAnswered={(val) => handleToggleAnswered(lead.id, val)}
@@ -1299,6 +1407,8 @@ export default function LeadsTable({
             nextActionDate: emailLead.next_action_date,
             nextActionTime: emailLead.next_action_time,
             estimatedValue: emailLead.estimated_value,
+            contactName: emailLead.contact_name,
+            phone: emailLead.phone,
           }}
           readiness={meeting}
           onClose={() => setEmailLead(null)}

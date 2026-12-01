@@ -11,7 +11,7 @@ import { ensureContact } from '@/lib/admin/contacts'
 import { absorbIntoContact } from '@/lib/admin/contact-sync'
 import { notifyClientOfProjectChange } from '@/app/actions'
 import { pragueDateTimeToISO } from '@/lib/prague-time'
-import { syncMeetingAfterEdit } from '@/lib/admin/meetings'
+import { cancelMeeting, moveMeeting } from '@/lib/admin/meetings'
 import { deferAfterUndo, GOOGLE_DELETE_DELAY_MS } from '@/lib/admin/deferred-jobs'
 import type { ClientLead, LeadNote, LeadStatus, LeadActionType } from '@/lib/types'
 
@@ -105,7 +105,16 @@ export async function createLead(payload: LeadPayload) {
   return rows[0] as { id: string; created_at: string }
 }
 
-export async function updateLead(id: string, payload: LeadPayload) {
+/** Přesun schůzky z Hovorů (R-177) — pro „Zpět" v oznámení. */
+export type LeadMeetingMove = {
+  eventId: string
+  previousStartsAt: string
+  movedAt: string
+  noticeQueued: boolean
+  warning: string | null
+}
+
+export async function updateLead(id: string, payload: LeadPayload, options: { notifyClient?: boolean } = {}) {
   await requireAuth()
 
   // Dvojice kalendář ↔ hovor (051) se dřív rozpadla: tenhle UPDATE přepsal
@@ -167,10 +176,29 @@ export async function updateLead(id: string, payload: LeadPayload) {
     }
   }
 
+  // Schůzka s Meetem se posouvá službou (R-177, SC02): Google, hosté,
+  // připomínky a zpráva klientovi jen na přání, s odkladem na „Zpět".
+  // Napřed přesun — kolize termínu tak nezapíše nic.
+  let meetingMove: LeadMeetingMove | null = null
+  const movesMeeting =
+    instant !== null && Boolean(linked?.meet_url) && !linked?.slot &&
+    new Date(linked!.starts_at).getTime() !== new Date(instant).getTime()
+  if (movesMeeting) {
+    const moved = await moveMeeting(linked!.id, { startsAt: instant!, notify: options.notifyClient === true })
+    if (!moved.ok) throw new Error(moved.error)
+    meetingMove = {
+      eventId: linked!.id,
+      previousStartsAt: moved.previousStartsAt,
+      movedAt: moved.movedAt,
+      noticeQueued: moved.noticeQueued,
+      warning: moved.warning,
+    }
+  }
+
   let rows: AdminRow[]
   try {
     const results = await adminDb.batch(
-      instant === null ? [update] : [update, q`SELECT admin_lead_reschedule(${id}, ${instant}::timestamptz) AS event_id`],
+      instant === null || movesMeeting ? [update] : [update, q`SELECT admin_lead_reschedule(${id}, ${instant}::timestamptz) AS event_id`],
     )
     rows = results[0]
   } catch (err: unknown) {
@@ -192,14 +220,6 @@ export async function updateLead(id: string, payload: LeadPayload) {
   const saved = rows[0]
   if (saved) await syncLeadContact(id, payload, saved)
 
-  if (linked?.meet_url && instant !== null && new Date(linked.starts_at).getTime() !== new Date(instant).getTime()) {
-    const sync = await syncMeetingAfterEdit(linked.id, { timeChanged: true, notifyClient: true }).catch((err) => {
-      console.error('[Hovory] Srovnání schůzky po přesunu selhalo:', (err as Error).message)
-      return null
-    })
-    if (sync?.warning) console.error('[Hovory]', sync.warning)
-  }
-
   revalidatePath('/dashboard/calls')
   // Termín se mohl posunout i v kalendáři.
   if (instant !== null) revalidatePath('/dashboard/calendar')
@@ -207,7 +227,10 @@ export async function updateLead(id: string, payload: LeadPayload) {
     reminder_day_before_sent: saved?.reminder_day_before_sent,
     reminder_2h_before_sent: saved?.reminder_2h_before_sent,
     updated_at: saved?.updated_at,
-  } as unknown as Pick<ClientLead, 'reminder_day_before_sent' | 'reminder_2h_before_sent' | 'updated_at'>
+    meetingMove,
+  } as unknown as Pick<ClientLead, 'reminder_day_before_sent' | 'reminder_2h_before_sent' | 'updated_at'> & {
+    meetingMove: LeadMeetingMove | null
+  }
 }
 
 /**
@@ -258,9 +281,22 @@ export async function moveLeadFromWaiting(id: string) {
  * v kalendáři (`deleteCalendarEvent`): jeden příkaz a schůzka zmizí i z Google
  * Kalendáře. Zrcadlová událost konzultace z klientského prostoru se tudy
  * nemaže, patří rezervaci (`consultation_slots`). Audit 2026-11-24, #9.
+ *
+ * Schůzku s Meetem ruší služba (R-177): zprávu o zrušení dostanou hosté jen
+ * na výslovné přání (`notifyClient`), jinak se jim nic nepošle.
  */
-export async function deleteLead(id: string) {
+export async function deleteLead(id: string, options: { notifyClient?: boolean } = {}) {
   await requireAuth()
+  const meetings = await adminDb<{ id: string }>`
+    SELECT e.id::text AS id
+      FROM client_leads l JOIN calendar_events e ON e.id = l.calendar_event_id
+     WHERE l.id = ${id} AND (to_jsonb(e) ->> 'meet_url') IS NOT NULL
+       AND (to_jsonb(e) ->> 'consultation_slot_id') IS NULL
+  `
+  if (meetings[0]) {
+    await cancelMeeting(meetings[0].id, { notify: options.notifyClient === true })
+    revalidatePath('/dashboard/calendar')
+  }
   const rows = (await sql`
     WITH ld AS (
       DELETE FROM client_leads WHERE id = ${id}

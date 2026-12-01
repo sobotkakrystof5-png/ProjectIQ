@@ -229,7 +229,7 @@ Jedna migrace v SC01 (případně druhá v SC04 pro SQL konzultací), idempotent
 |---|---|---|---|
 | plán | hotovo | 2026-12-01 | Tento dokument, prompty, R-177 |
 | SC01 | hotovo | 2026-12-01 | Migrace 162 (testovací Neon, produkce ne; 161 má Workspace), služba `lib/admin/meetings/`, Kalendář na službě, 18 testů. Zrušení nemaže lead. Hlavní host jediný má lead (unikáty 051); `lead_before` pro Zpět. Prohlížeč neověřen |
-| SC02 | čeká | | |
+| SC02 | hotovo | 2026-12-01 | `MeetingForm` + `domluvitSchuzku` → `scheduleFromContext`; Kalendář (nová), Hovory, Kontakt, Poptávky, AI asistent, okno e-mailu. Hovory posouvají/ruší službou, zpráva jen na přání. Okno e-mailu nic neposílá hned. Převod existující události v kalendáři zůstal na `makeEventMeeting`. 10 nových testů. Za přihlášením neověřeno, našeptávač s daty neověřen |
 | SC03 | čeká | | |
 | SC04 | čeká | | |
 | SC05 | čeká | | |
