@@ -923,6 +923,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-01 (výpis faktur otevíral vždy poslední řádek)
+- **fix** Klik na libovolnou fakturu ve výpisu otevřel vždy poslední řádek (202304, Křivánek). Odkaz řádku byl přes `::after`
+  roztažený na `<tr class="relative">`; kde prohlížeč `position: relative` na řádku tabulky nebere (Safari), roztáhl se přes
+  celou tabulku a nahoře zůstal poslední. Teď je `relative` každá buňka a odkaz ji pokrývá sama (skrytý odkaz `data-row-link`
+  bez fokusu, v titulku dál skutečný odkaz). Platí pro všechny výpisy adminu přes `DataTable`. Soubor: `components/admin/data-table.tsx`.
+  Ověřeno: `tsc`, testy `components/admin`, vygenerované CSS, simulace kliků v Chromu. V Safari a na produkci neověřeno.
+
 ### 2026-12-01 (Z10 — RD15 Workspace)
 - **chore** **Na produkci** 2026-12-01: Z10 (landing `4f26c59` a RD15 `91f706c`) po rebase na R-175 pushnuté na `main` `5644174..91f706c` (souhlas Kryštofa), nasazení `dpl_9Tp6…` Ready. Před pushem `tsc`, celá sada 2715 prošlo, `npm run build`. Veřejně: `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni`, `/podminky`, `/ochrana-udaju`, `robots.txt`, `sitemap.xml` 200, `/dashboard` a `/w` 307, nový titulek a obrázek pro sdílení 200, bez běhových chyb. Lighthouse a přihlášený Workspace na produkci nikdo neviděl.
 - **fix** RD15 přihlášený vizuální průchod (Z10): 25 obrazovek Workspace (Dnes, Poptávky, Kalendář, Zákazníci, Peníze se záložkami, Návody, Nastavení se 14 částmi, Účet, `/r`) na 390/768/1280/1440 px světle i tmavě, automaticky + snímky; bez přetečení a nálezu kontrastu. Opraveno: písmo 11 → 12 px ve 20 souborech `components/ws` (spodní lišta, štítky skupin, kalendář, nová poptávka, návody, onboarding), tlačítka a odkazy kontaktu u zákazníka 36 → 44 px (`customer-contact-actions.tsx`, `quick-booking.tsx`, `booking-form.tsx`, `web-integration.tsx`), seznam zákazníků na 1280/1440 px (panel Komu napsat vedle až od 1536 px, užší pevné sloupce, telefon se zkrátí, odkaz jména 44 px). Bez migrace v repu.

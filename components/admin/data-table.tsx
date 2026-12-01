@@ -102,12 +102,16 @@ function HeaderCell<T>({ column, sort }: { column: AdminColumn<T>; sort?: { para
 }
 
 /**
- * Odkaz řádku je roztažený přes celý řádek (`after:absolute after:inset-0`).
- * Tlačítka, odkazy a pole v ostatních buňkách proto musí ležet nad ním,
+ * Odkaz řádku pokrývá každou buňku zvlášť (buňka je `relative`, odkaz
+ * `absolute inset-0`). Dřív byl jeden odkaz roztažený přes `<tr>`, jenže
+ * `position: relative` na řádku tabulky Safari nebere jako ohraničení —
+ * odkazy se pak roztáhly přes celou tabulku a každý klik otevřel poslední
+ * řádek. Tlačítka, odkazy a pole v buňkách musí ležet nad odkazem řádku,
  * jinak klik na „Zaplaceno" otevře detail místo akce.
  */
 const ABOVE_ROW_LINK =
-  '[&_a]:relative [&_a]:z-[1] [&_button]:relative [&_button]:z-[1] [&_input]:relative [&_input]:z-[1] ' +
+  '[&_a:not([data-row-link])]:relative [&_a:not([data-row-link])]:z-[1] ' +
+  '[&_button]:relative [&_button]:z-[1] [&_input]:relative [&_input]:z-[1] ' +
   '[&_select]:relative [&_select]:z-[1] [&_label]:relative [&_label]:z-[1]'
 
 /** Karta jednoho řádku na telefonu — stejná data, jiné rozložení. */
@@ -208,13 +212,14 @@ export function DataTable<T>({
                 {rows.map((row) => {
                   const rowHref = href?.(row)
                   return (
-                    <tr key={rowKey(row)} className="relative border-t border-navy-100 transition-colors first:border-t-0 hover:bg-navy-50/60">
+                    <tr key={rowKey(row)} className="border-t border-navy-100 transition-colors first:border-t-0 hover:bg-navy-50/60">
                       {selection && <td className={cn('px-3 py-2.5 align-top', ABOVE_ROW_LINK)}>{selection.cell(row)}</td>}
                       {columns.map((column) => (
                         <td
                           key={column.key}
                           className={cn(
                             'px-3 py-2.5 text-sm text-ink align-top',
+                            rowHref && 'relative',
                             column.align === 'right' && 'text-right',
                             column.className,
                             rowHref && column.key !== titleKey && ABOVE_ROW_LINK,
@@ -228,7 +233,20 @@ export function DataTable<T>({
                               {column.cell(row)}
                             </Link>
                           ) : (
-                            column.cell(row)
+                            <>
+                              {/* Klik kamkoli do buňky otevře řádek; pro klávesnici a čtečky je odkaz jen v titulku. */}
+                              {rowHref && (
+                                <Link
+                                  href={rowHref}
+                                  prefetch={false}
+                                  tabIndex={-1}
+                                  aria-hidden="true"
+                                  data-row-link=""
+                                  className="absolute inset-0"
+                                />
+                              )}
+                              {column.cell(row)}
+                            </>
                           )}
                         </td>
                       ))}
