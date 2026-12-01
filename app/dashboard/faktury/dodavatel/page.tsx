@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { IssuerForm } from '@/components/admin/invoices/issuer-form'
 import { InvoiceEmailTemplateForm } from '@/components/admin/invoices/email-template-form'
-import { getInvoiceEmailTemplate, getIssuerSettings } from '@/app/dashboard/finance/invoice-actions'
+import { getInvoiceEmailTemplate, getIssuerSettings } from '@/lib/admin/invoice-queries'
 
 // Profil dodavatele (AD12): údaje, které se dosud opisovaly do každé faktury
 // v cizím nástroji. Na doklad jdou jako snímek, takže změna tady se starších

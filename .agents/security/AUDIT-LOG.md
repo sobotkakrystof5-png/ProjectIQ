@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-01 — review: Z4, audit bez rozhodnutí (F5 strop těla, K2, J2)
+Spouštěč: před commitem (`web-security-review`)
+Rozsah: `next.config.mjs` (`bodySizeLimit`), nové routy `app/api/invoices/archiv`, `app/api/projects/nova`, `app/api/ws/[business]/faktury/prijata`, `components/{InvoiceUploadModal,ProjectForm}.tsx`, `components/ws/money/forms.tsx`, `lib/portal/{money,overview}.ts`, `.npmrc`.
+Výsledek: 0 chyb. Routy: bez přihlášení 401, bez nebo s cizím `Origin` 403, tělo nad 4 MB 413 (čte se se stropem i bez `content-length`), Workspace routa odmítne byznys ve formuláři jiný než v adrese a účet a právo zápisu ověřují tytéž akce jako dřív (test `pdf-upload-routes`). Logika uložení faktury a zakázky se nezměnila, jen cesta.
+Opraveno: audit #28 (strop 5 MB pro všechny server actions → 1 MB), #32 malá část (prostor polykal `42501` — chybějící GRANT teď spadne viditelně), #22 (`legacy-peer-deps` pryč, `npm ci` bez ERESOLVE, `npm audit` 0).
+Zůstává: obrázek novinky jde server actionou (base64 do ~820 kB, pod stropem 1 MB). CSP beze změny, bez migrace, bez nové env.
+
 ## 2026-11-30 — review: klientský prostor Z2, limit pokusů o přihlášení a víc firem
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: `lib/portal/auth-limits.ts`, `app/klient/actions.ts` (`signInClient`, `createAccountFromInvite`, `requestPasswordReset`, `switchClientSpace`, `signOutClient`), `lib/portal/context.ts` (výběr prostoru, `otherSpaceOfProject`), `app/klient/prostor/**`, `lib/portal/client-space-invite.ts` (`newSpace`), `components/admin/portal-access-card.tsx`.

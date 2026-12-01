@@ -10,7 +10,7 @@ import {
 import { InvoiceUploadModal } from '@/components/InvoiceUploadModal'
 import { usePdfDrop } from '@/lib/use-pdf-drop'
 import { deleteInvoice } from '@/app/dashboard/finance/invoice-actions'
-import type { InvoiceArchiveData, InvoiceListItem, InvoiceProjectOption } from '@/app/dashboard/finance/invoice-actions'
+import type { InvoiceArchiveData, InvoiceListItem, InvoiceProjectOption } from '@/lib/admin/invoice-queries'
 import type { InvoiceFormState } from '@/components/InvoiceFields'
 import { isInvoiceOverdue } from '@/lib/invoice-status'
 import { formatMoney } from '@/lib/money-currency'

@@ -6,7 +6,7 @@ import { InvoiceUploadModal } from '@/components/InvoiceUploadModal'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { usePdfDrop } from '@/lib/use-pdf-drop'
-import type { InvoiceProjectOption } from '@/app/dashboard/finance/invoice-actions'
+import type { InvoiceProjectOption } from '@/lib/admin/invoice-queries'
 
 /**
  * Jediné klientské místo evidence faktur (AD07): přetažení PDF na obrazovku

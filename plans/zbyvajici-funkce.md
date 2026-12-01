@@ -319,9 +319,9 @@ z telefonu i Word v Dokumentech (KP24). Zbývá jen:
 |---|---|---|---|
 | Z0 | HOTOVO | | všechna doporučení přijatá 2026-11-30 (R-171, R-172) |
 | Z1 | HOTOVO | `ace8f68` | větev `ws/faktury-zapis`, na produkci ne; checklist na Dnes odpadl (profil nehlídá) |
-| Z2 | TODO | | |
+| Z2 | HOTOVO | `b5aa6ca` | na produkci 2026-12-01 (R-173, DECISIONS #074), bez migrace |
 | Z3 | HOTOVO | `633cd07` | na produkci i s migrací 156; JSON místo ZIP, bez „Zpět" |
-| Z4 | TODO | | |
+| Z4 | HOTOVO | `ff5913d`…  | větev `fix/audit-z4`; G2, G3, H2, F5, J2, J3, K2 (malá část), K3 — detail v `ukoly-z-auditu.md` → Stav |
 | Z5 | TODO | | |
 | Z6 | TODO | | |
 | Z7 | TODO | | |

@@ -3,11 +3,7 @@ import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
-import {
-  getStartupProject,
-  getStartupImprovements,
-  getStartupChangelog,
-} from '../startup-actions'
+import { getStartupProject, getStartupImprovements, getStartupChangelog } from '@/lib/admin/startup-queries'
 import { StartupProjectEditor } from '@/components/StartupProjectEditor'
 import { WaitlistPanel } from '@/components/admin/startup/waitlist-panel'
 import { loadWaitlistDbUrl } from '@/lib/admin/waitlist-secret'

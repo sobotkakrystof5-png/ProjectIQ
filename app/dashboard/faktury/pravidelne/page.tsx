@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { RecurringManager } from '@/components/admin/invoices/recurring-manager'
-import { getInvoiceProjectOptions, getIssuerSettings } from '@/app/dashboard/finance/invoice-actions'
+import { getInvoiceProjectOptions, getIssuerSettings } from '@/lib/admin/invoice-queries'
 import { isDraftsReady, listRecurring } from '@/lib/admin/invoice-drafts'
 import { requireAdminPage } from '@/lib/auth'
 

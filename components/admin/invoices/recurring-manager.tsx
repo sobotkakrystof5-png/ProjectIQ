@@ -11,7 +11,7 @@ import { Card } from '@/components/admin/card'
 import { saveRecurringInvoice, toggleRecurringInvoice } from '@/app/dashboard/faktury/koncepty-actions'
 import { periodLabel } from '@/lib/admin/invoice-draft-schema'
 import type { RecurringInvoice } from '@/lib/admin/invoice-drafts'
-import type { InvoiceProjectOption } from '@/app/dashboard/finance/invoice-actions'
+import type { InvoiceProjectOption } from '@/lib/admin/invoice-queries'
 import { INVOICE_CURRENCIES } from '@/lib/invoice-constants'
 import { formatMoney } from '@/lib/money-currency'
 

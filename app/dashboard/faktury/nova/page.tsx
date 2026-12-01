@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { IssueInvoiceForm } from '@/components/admin/invoices/issue-form'
-import { getInvoiceProjectOptions, getIssuerSettings } from '@/app/dashboard/finance/invoice-actions'
+import { getInvoiceProjectOptions, getIssuerSettings } from '@/lib/admin/invoice-queries'
 import { loadCorrectionSource, loadIssueDraft, type CorrectionSource, type IssueDraft } from '@/lib/admin/invoice-issue'
 import { DEFAULT_DUE_DAYS, replacementNote } from '@/lib/admin/invoice-issue-schema'
 import { getDraft, isDraftsReady } from '@/lib/admin/invoice-drafts'

@@ -4,9 +4,9 @@ import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { requireAuth } from '@/lib/auth'
 import { adminDb, type AdminQuery } from '@/lib/admin/db'
-import { ledgerSql, withLedger } from '@/lib/admin/ledger'
+import { ledgerSql } from '@/lib/admin/ledger'
 import { getPragueTodayISO } from '@/lib/prague-time'
-import type { Cost, CostType, CostCategory } from '@/lib/types'
+import type { CostType, CostCategory } from '@/lib/types'
 
 export type CostPayload = {
   name: string
@@ -22,61 +22,6 @@ function revalidateCostPaths(projectId: string | null) {
   revalidatePath('/dashboard/profil')
   revalidatePath('/dashboard/finance')
   if (projectId) revalidatePath(`/dashboard/${projectId}`)
-}
-
-const COST_COLUMNS = `
-  id::text, name, amount::float AS amount, cost_type, category, description,
-  project_id::text, source_finance_transaction_id::text, created_at::text
-`
-
-/**
- * Náklady pro přehled ve Financích. Strop 500 je v praxi „všechno" (nákladů
- * jsou desítky) — jen aby v adminu nezůstal výpis, který roste bez konce (AD07).
- * Obrazovka Náklady si bere stránky přes `lib/admin/costs.ts`.
- *
- * Archivovaný náklad (AD13) ve výpisu není: už neběží, ale jeho historie
- * v ledgeru zůstává.
- */
-export async function getCosts(): Promise<Cost[]> {
-  await requireAuth()
-  const [rows] = await withLedger((L) =>
-    adminDb.batch([
-      {
-        text: `
-          SELECT ${COST_COLUMNS}
-          FROM costs
-          WHERE ${L.costsActive()}
-          ORDER BY cost_type, created_at DESC
-          LIMIT 500
-        `,
-        params: [],
-      },
-    ]),
-  )
-  return rows as unknown as Cost[]
-}
-
-/**
- * Náklady jedné zakázky — pro panel na detailu zakázky. Zdroj pravdy pro
- * Náklady u probíhajících zakázek (na rozdíl od `estimated_costs`, což
- * je jen orientační odhad při zakládání).
- */
-export async function getProjectCosts(projectId: string): Promise<Cost[]> {
-  await requireAuth()
-  const [rows] = await withLedger((L) =>
-    adminDb.batch([
-      {
-        text: `
-          SELECT ${COST_COLUMNS}
-          FROM costs
-          WHERE project_id = $1 AND ${L.costsActive()}
-          ORDER BY created_at DESC
-        `,
-        params: [projectId],
-      },
-    ]),
-  )
-  return rows as unknown as Cost[]
 }
 
 export async function createCost(payload: CostPayload) {

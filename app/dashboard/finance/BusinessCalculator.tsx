@@ -5,7 +5,7 @@ import {
   Calculator, TrendingUp, TrendingDown, Scale, Percent,
   AlertCircle, CheckCircle2, BadgeCheck,
 } from 'lucide-react'
-import type { BusinessOverview } from './byznys-actions'
+import type { BusinessOverview } from '@/lib/admin/business-overview'
 import { foreignLabel } from '@/lib/money-currency'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'

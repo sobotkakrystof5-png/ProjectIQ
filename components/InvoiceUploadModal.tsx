@@ -10,7 +10,7 @@ import {
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import type { InvoiceAiExtract } from '@/lib/types'
-import type { InvoiceListItem, InvoiceProjectOption } from '@/app/dashboard/finance/invoice-actions'
+import type { InvoiceListItem, InvoiceProjectOption } from '@/lib/admin/invoice-queries'
 
 /** Převede existující fakturu do stavu formuláře. */
 function invoiceToForm(invoice: InvoiceListItem): InvoiceFormState {

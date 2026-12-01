@@ -6,7 +6,7 @@ import { toast } from '@/components/ui/toast'
 import { Pencil, Trash2, Loader2 } from 'lucide-react'
 import { InvoiceUploadModal } from '@/components/InvoiceUploadModal'
 import { deleteInvoice } from '@/app/dashboard/finance/invoice-actions'
-import type { InvoiceDetail, InvoiceProjectOption } from '@/app/dashboard/finance/invoice-actions'
+import type { InvoiceDetail, InvoiceProjectOption } from '@/lib/admin/invoice-queries'
 
 /** Úprava a smazání faktury z jejího detailu. Formulář je tentýž jako v archivu Financí. */
 export function InvoiceDetailActions({

@@ -5,7 +5,7 @@ import { withLedger, type LedgerSql } from './ledger'
 import { DEFAULT_LEAD_ORIGIN, LEAD_ORIGINS, toLeadOrigin } from '@/lib/lead-origins'
 import type { TableParams } from '@/lib/admin-table'
 import { invoiceSql } from '@/lib/invoice-status'
-import type { InvoiceProjectOption, InvoiceRegistryItem } from '@/app/dashboard/finance/invoice-actions'
+import type { InvoiceProjectOption, InvoiceRegistryItem } from '@/lib/admin/invoice-queries'
 import { likeContains } from '@/lib/security/sql'
 
 /**

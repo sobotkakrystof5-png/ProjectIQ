@@ -24,7 +24,7 @@ vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
 import { setAdminDbForTests, type AdminDriver } from '@/lib/admin/db'
 import { ledgerCurrencyState, ledgerSql, resetLedgerCurrencyForTests } from '@/lib/admin/ledger'
 import { insertInvoice, syncInvoiceTransaction, invoiceSyncQueries, type InvoiceInput } from '@/lib/invoices'
-import { getBusinessIncome } from '@/app/dashboard/finance/finance-actions'
+import { getBusinessIncome } from '@/lib/admin/finance-queries'
 import { loadMonthMoney } from '@/lib/admin-today-queries'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
@@ -386,8 +386,8 @@ describe('uložení faktury je jedna transakce', () => {
  */
 describe('žádný součet nad ledgerem bez měny', () => {
   const SOUBORY = [
-    'app/dashboard/finance/finance-actions.ts',
-    'app/dashboard/finance/byznys-actions.ts',
+    'lib/admin/finance-queries.ts',
+    'lib/admin/business-overview.ts',
     'lib/admin-today-queries.ts',
     'lib/admin/invoices.ts',
   ]
