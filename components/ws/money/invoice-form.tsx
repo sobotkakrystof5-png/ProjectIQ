@@ -17,6 +17,7 @@ import type { getInvoiceOptions, Invoice } from '@/lib/ws/money/data'
 import type { InvoiceItem, Party } from '@/lib/ws/money/schema'
 import { invoiceTotal } from '@/lib/ws/money/calculations'
 import { formatMoney } from '@/lib/ws/money'
+import { formatDayShort, pragueParts } from '@/lib/ws/time'
 
 const selectClass='min-h-11 w-full rounded-chip border bg-surface px-3 text-[15px] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 const blankParty:Party={name:'',address:'',ico:'',dic:'',email:'',bank:''}
@@ -47,18 +48,33 @@ function addDays(day:string,count:number) {
   return date.toISOString().slice(0,10)
 }
 
-export function InvoiceForm({slug,today,options,closeHref,jobId,customerId}:{slug:string;today:string;options:Options;closeHref:string;jobId?:string;customerId?:string}) {
+type Visit=Options['visits'][number]
+const visitItem=(visit:Visit):InvoiceItem=>({description:visit.title,quantity:1,unitPrice:visit.paid??visit.price??0,vatRate:0})
+function visitLabel(visit:Visit) {
+  const amount=visit.paid??visit.price
+  return formatDayShort(pragueParts(visit.startsAt).date)+' · '+visit.title
+    +(visit.paid!==null?' · zaplaceno '+formatMoney(visit.paid,{currency:visit.currency as 'CZK'|'EUR'}):amount!==null?' · '+formatMoney(amount,{currency:visit.currency as 'CZK'|'EUR'}):'')
+}
+
+export function InvoiceForm({slug,today,options,closeHref,jobId,customerId,visitId}:{slug:string;today:string;options:Options;closeHref:string;jobId?:string;customerId?:string;visitId?:string}) {
   const router=useRouter(),formRef=useRef<HTMLFormElement>(null)
   const {run,pending}=useWsAction()
   const initialJob=options.jobs.find(item=>item.id===jobId)
-  const initialCustomer=options.customers.find(item=>item.id===(initialJob?.customerId??customerId))
+  // Z karty zákaznice se předvybere poslední hotová návštěva bez faktury: položka, cena i platba se převezmou (161).
+  const initialVisit=initialJob?undefined:options.visits.find(item=>item.id===visitId)
+    ??(customerId?options.visits.find(item=>item.customerId===customerId&&item.done):undefined)
+  const initialCustomer=options.customers.find(item=>item.id===(initialJob?.customerId??initialVisit?.customerId??customerId))
   const [buyer,setBuyer]=useState<Party>({...blankParty,name:initialCustomer?.name??'',email:initialCustomer?.email??''})
   const [customer,setCustomer]=useState<string|null>(initialCustomer?.id??null)
   const [job,setJob]=useState<string|null>(initialJob?.id??null)
-  const [currency,setCurrency]=useState<'CZK'|'EUR'>(initialJob?.currency==='EUR'?'EUR':'CZK')
-  const [items,setItems]=useState<InvoiceItem[]>([{
+  const [visit,setVisit]=useState<string|null>(initialVisit?.id??null)
+  const [currency,setCurrency]=useState<'CZK'|'EUR'>((initialJob??initialVisit)?.currency==='EUR'?'EUR':'CZK')
+  const [items,setItems]=useState<InvoiceItem[]>(initialVisit?[visitItem(initialVisit)]:[{
     description:initialJob?.title??'',quantity:1,unitPrice:initialJob?.price??0,vatRate:0,
   }])
+  const customerVisits=job||!customer?[]:options.visits.filter(item=>item.customerId===customer)
+  // Návštěva jiného zákazníka se po změně zákazníka nepošle.
+  const activeVisit=customerVisits.find(item=>item.id===visit)??null
   const [dueDays,setDueDays]=useState(14)
   const [vat,setVat]=useState(options.profile.vatPayer)
   const profileReady=Boolean(options.profile.name.trim()&&options.profile.address.trim()&&/^\d{8}$/.test(options.profile.ico)&&(!options.profile.vatPayer||options.profile.dic.trim())&&options.profile.registry.trim())
@@ -81,6 +97,14 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId}:{slu
     setItems([{description:selected.title,quantity:1,unitPrice:selected.price??0,vatRate:0}])
   }
 
+  function selectVisit(id:string) {
+    const selected=customerVisits.find(item=>item.id===id)
+    setVisit(selected?.id??null)
+    if(!selected)return
+    setCurrency(selected.currency==='EUR'?'EUR':'CZK')
+    setItems([visitItem(selected)])
+  }
+
   function selectCustomer(value:string) {
     const selected=customerOptions.find(option=>option.value===value)?.customer
     setCustomer(selected?.id??null)
@@ -100,7 +124,7 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId}:{slu
     if(!form||!profileReady||!form.reportValidity())return
     const data=new FormData(form)
     const payload={
-      slug,jobId:job,customerId:customer,
+      slug,jobId:job,appointmentId:activeVisit?.id??null,customerId:customer,
       issuer:{...options.profile,email:'',vatPayer:vat},counterparty:buyer,
       issuedOn:String(data.get('issuedOn')||today),suppliedOn:String(data.get('suppliedOn')||today),
       dueOn:String(data.get('dueOn')||addDays(today,dueDays)),currency,items,note:String(data.get('note')??''),
@@ -140,6 +164,13 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId}:{slu
         disabled={Boolean(job)} placeholder="Začněte psát jméno" onChange={event=>selectCustomer(event.target.value)} onBlur={matchTypedCustomer}/>
       <datalist id="invoice-customers">{customerOptions.map(item=><option key={item.customer.id} value={item.value}/>)}</datalist>
     </Field>
+    {customerVisits.length>0&&<Field label="Za návštěvu">
+      <select className={selectClass} value={activeVisit?.id??''} onChange={event=>selectVisit(event.target.value)}>
+        <option value="">Bez návštěvy</option>
+        {customerVisits.map(item=><option key={item.id} value={item.id}>{visitLabel(item)}</option>)}
+      </select>
+    </Field>}
+    {activeVisit&&activeVisit.paid!==null&&<p role="status" className="-mt-2 text-sm text-quiet">Návštěva je zaplacená. Když faktura sedí na korunu, rovnou se označí jako zaplacená a příjem se nezapíše dvakrát.</p>}
     <PartyFields title="Odběratel" value={buyer} onChange={party=>{setBuyer(party);if(party.name!==buyer.name)setCustomer(null)}}/>
     {!customer&&buyer.name.trim()!==''&&<p role="status" className="-mt-2 text-sm text-quiet">Faktura nebude u žádného zákazníka. Vyberte ho ze seznamu výše, pokud ho máte v Zákaznících.</p>}
 

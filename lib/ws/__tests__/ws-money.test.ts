@@ -183,6 +183,62 @@ describe('Peníze: transakce pod RLS',()=>{
   await wsDb(ctx)`INSERT INTO ws.transactions(account_id,business_id,kind,amount,currency,occurred_on,job_id,appointment_id) VALUES(${ctx.accountId},${A.business},'income',1000,'CZK','2026-10-10',${job},${appointment})`
   const [r]=await wsDb(ctx)`SELECT count(*)::int AS n FROM ws.transactions WHERE account_id=${ctx.accountId} AND job_id=${job}`
   expect(r.n).toBe(1)
+ })})
+describe('Peníze: faktura za návštěvu bez zakázky (161)',()=>{
+ const visit=async(day:string,status='completed')=>{
+  const [{id}]=await wsDb(ctx)`INSERT INTO ws.appointments(account_id,business_id,staff_id,customer_id,starts_at,ends_at,status) VALUES(${ctx.accountId},${A.business},${A.staff},${A.customer},${day+' 10:00+01'},${day+' 11:00+01'},${status}) RETURNING id`
+  return String(id)
+ }
+ const visitPaid=(appointment:string,amount:number)=>wsDb(ctx)`INSERT INTO ws.transactions(account_id,business_id,kind,amount,currency,occurred_on,category,appointment_id,customer_id) VALUES(${ctx.accountId},${A.business},'income',${amount},'CZK','2026-11-20','visit',${appointment},${A.customer})`
+ const incomes=async(appointment:string,invoice:string)=>(await wsDb(ctx)`SELECT id,invoice_id,appointment_id FROM ws.transactions WHERE account_id=${ctx.accountId} AND kind='income' AND (appointment_id=${appointment} OR invoice_id=${invoice})`)
+ it('zaplacená návštěva: faktura se stejnou částkou je rovnou zaplacená a příjem je jeden',async()=>{
+  const a=await visit('2026-11-20');await visitPaid(a,1000)
+  const id=await issueInvoice(ctx,biz,input({appointmentId:a}))
+  const invoice=(await getInvoice(ctx,biz,id))!
+  expect(invoice.paidOn).toBe('2026-11-20');expect(invoice.status).toBe('paid')
+  const rows=await incomes(a,id);expect(rows).toHaveLength(1);expect(rows[0].invoice_id).toBe(id)
+  // Pozdější „Zapsat platbu" nic nepřidá.
+  await payInvoice(ctx,biz,id,'2026-11-21','card');expect(await incomes(a,id)).toHaveLength(1)
+ })
+ it('faktura zaplacená dřív: „Hotovo, zaplaceno" stejnou částkou příjem nezdvojí',async()=>{
+  const a=await visit('2026-11-21','confirmed')
+  const id=await issueInvoice(ctx,biz,input({appointmentId:a}))
+  await payInvoice(ctx,biz,id,'2026-11-21','cash')
+  await visitPaid(a,1000)
+  const rows=await incomes(a,id);expect(rows).toHaveLength(1);expect(rows[0].appointment_id).toBe(a)
+ })
+ it('jiná částka u návštěvy a faktury se nesloučí potichu',async()=>{
+  const a=await visit('2026-11-22');await visitPaid(a,650)
+  const id=await issueInvoice(ctx,biz,input({appointmentId:a}))
+  expect((await getInvoice(ctx,biz,id))!.paidOn).toBeNull()
+  await expect(payInvoice(ctx,biz,id,'2026-11-22','card')).rejects.toThrow(/money_payment_mismatch/)
+  const b=await visit('2026-11-23','confirmed')
+  const paid=await issueInvoice(ctx,biz,input({appointmentId:b}));await payInvoice(ctx,biz,paid,'2026-11-23','card')
+  await expect(visitPaid(b,650)).rejects.toThrow(/money_payment_mismatch/)
+ })
+ it('návštěva dostane jen jednu platnou fakturu a zrušená ani cizí nejde',async()=>{
+  const a=await visit('2026-11-24')
+  await issueInvoice(ctx,biz,input({appointmentId:a}))
+  await expect(issueInvoice(ctx,biz,input({appointmentId:a}))).rejects.toThrow(/money_visit_invoiced/)
+  const cancelled=await visit('2026-11-25','cancelled')
+  await expect(issueInvoice(ctx,biz,input({appointmentId:cancelled}))).rejects.toThrow(/money_visit_not_found/)
+  await expect(issueInvoice(ctxB,{id:B.business},input({appointmentId:a,customerId:null}))).rejects.toThrow()
+ })
+ it('Zpět u převzaté platby návštěvy příjem zachová a jen ho odpojí',async()=>{
+  const a=await visit('2026-11-26','confirmed');await visitPaid(a,1000)
+  const id=await issueInvoice(ctx,biz,input({appointmentId:a,items:[{description:'Střih',quantity:1,unitPrice:900,vatRate:0}]}))
+  await wsDb(ctx)`UPDATE ws.transactions SET amount=900 WHERE account_id=${ctx.accountId} AND appointment_id=${a}`
+  await payInvoice(ctx,biz,id,'2026-11-26','card')
+  await undoInvoicePayment(ctx,biz,id)
+  const rows=await incomes(a,id);expect(rows).toHaveLength(1);expect(rows[0].invoice_id).toBeNull()
+ })
+ it('formulář nabídne návštěvu bez faktury s převzatou cenou, vyfakturovanou už ne',async()=>{
+  const a=await visit('2026-11-27');await visitPaid(a,1000)
+  let v=(await getInvoiceOptions(ctx,biz)).visits.find(x=>x.id===a)
+  expect(v).toMatchObject({customerId:A.customer,done:true,paid:1000})
+  await issueInvoice(ctx,biz,input({appointmentId:a}))
+  v=(await getInvoiceOptions(ctx,biz)).visits.find(x=>x.id===a)
+  expect(v).toBeUndefined()
  })
 })
 describe('PDF a síť',()=>{

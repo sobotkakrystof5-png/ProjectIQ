@@ -24,7 +24,7 @@ export const itemSchema = z.object({
  unitPrice: amountSchema, vatRate: z.union([z.literal(0), z.literal(12), z.literal(21)]),
 })
 export const issueSchema = z.object({
- slug: text(60).min(1), jobId: z.string().uuid().nullable(), customerId: z.string().uuid().nullable(),
+ slug: text(60).min(1), jobId: z.string().uuid().nullable(), appointmentId: z.string().uuid().nullable().optional(), customerId: z.string().uuid().nullable(),
  issuer: partySchema.extend({ vatPayer: z.boolean(), registry: registrySchema }), counterparty: partySchema,
  issuedOn: dateSchema, suppliedOn: dateSchema, dueOn: dateSchema, currency: currencySchema,
  items: z.array(itemSchema).min(1).max(50), note: text(2000),

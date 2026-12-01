@@ -63,6 +63,9 @@ async function guard<T>(name: string, c: Ctx, op: () => Promise<Result<T>>): Pro
     if (res.ok) revalidatePath(`/w/${c.business.slug}`, 'layout')
     return res
   } catch (e) {
+    // Zaplacená faktura za tuhle návštěvu má jinou částku (161): druhý příjem nevznikne, ať to člověk opraví.
+    if (e instanceof Error && e.message.includes('money_payment_mismatch'))
+      return fail('Návštěva už má zaplacenou fakturu na jinou částku. Zapište stejnou částku jako na faktuře.')
     console.error(name, { accountId: c.ctx.accountId, error: e instanceof Error ? e.message : 'unknown' })
     return fail(FAILED)
   }

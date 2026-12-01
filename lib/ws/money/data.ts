@@ -107,7 +107,7 @@ export async function saveIssuerProfile(ctx:WsContext,profile:IssuerProfile) {
  await wsDb(ctx)`UPDATE ws.accounts SET invoice_profile=${JSON.stringify(profile)}::jsonb WHERE id=${ctx.accountId}`
 }
 export async function getInvoiceOptions(ctx:WsContext,business:Biz) {
- const [accounts,customers,jobs,services,messages]=await wsDb(ctx).batch([
+ const [accounts,customers,jobs,services,messages,visits]=await wsDb(ctx).batch([
   q`SELECT name,ico,invoice_profile FROM ws.accounts WHERE id=${ctx.accountId}`,
  q`SELECT id,name,email,phone FROM ws.customers WHERE account_id=${ctx.accountId} AND ended_at IS NULL ORDER BY name LIMIT 500`,
  q`SELECT j.id,j.title,j.customer_id,j.price,j.currency FROM ws.jobs j JOIN ws.stages s ON s.account_id=j.account_id AND s.business_id=j.business_id AND s.id=j.stage_id
@@ -116,12 +116,24 @@ export async function getInvoiceOptions(ctx:WsContext,business:Biz) {
  ORDER BY j.updated_at DESC LIMIT 100`,
   q`SELECT id,name,price,currency FROM ws.services WHERE account_id=${ctx.accountId} AND business_id=${business.id} AND active=true ORDER BY position,name LIMIT 200`,
   q`SELECT enabled FROM ws.message_settings WHERE account_id=${ctx.accountId} AND business_id=${business.id} AND type='invoice'`,
+  // Návštěvy bez faktury za posledních 90 dní: faktura z nich převezme položku, cenu a zaplacení (161).
+  q`SELECT a.id,a.customer_id,a.starts_at,a.status,s.name AS service_name,s.price AS service_price,COALESCE(s.currency,'CZK') AS currency,
+   (SELECT t.amount FROM ws.transactions t WHERE t.account_id=a.account_id AND t.business_id=a.business_id AND t.appointment_id=a.id AND t.kind='income' AND t.invoice_id IS NULL ORDER BY t.created_at LIMIT 1) AS paid_amount
+  FROM ws.appointments a LEFT JOIN ws.services s ON s.account_id=a.account_id AND s.id=a.service_id
+  WHERE a.account_id=${ctx.accountId} AND a.business_id=${business.id} AND a.kind='visit' AND a.status IN ('confirmed','completed')
+   AND a.customer_id IS NOT NULL AND a.starts_at>now()-interval '90 days' AND a.starts_at<now()+interval '1 day'
+   AND NOT EXISTS(SELECT 1 FROM ws.invoices i WHERE i.account_id=a.account_id AND i.appointment_id=a.id AND i.direction='issued' AND i.status<>'cancelled')
+   AND NOT EXISTS(SELECT 1 FROM ws.requests r WHERE r.account_id=a.account_id AND r.id=a.request_id AND r.is_test)
+  ORDER BY a.starts_at DESC LIMIT 200`,
  ])
  const account=accounts[0]
  const profile=issuerProfileFrom(account)
  return {profile,customers:customers.map(r=>({id:String(r.id),name:String(r.name),email:String(r.email??'')})),
  jobs:jobs.map(r=>({id:String(r.id),title:String(r.title),customerId:r.customer_id?String(r.customer_id):null,price:r.price===null?null:Number(r.price),currency:String(r.currency)})),
  services: services.map(r=>({id:String(r.id),name:String(r.name),price:r.price===null?null:Number(r.price),currency:String(r.currency)})),
+ visits: visits.map(r=>({id:String(r.id),customerId:String(r.customer_id),startsAt:new Date(r.starts_at as string|Date).toISOString(),done:r.status==='completed',
+  title:r.service_name?String(r.service_name):'Návštěva',price:r.service_price===null||r.service_price===undefined?null:Number(r.service_price),
+  paid:r.paid_amount===null||r.paid_amount===undefined?null:Number(r.paid_amount),currency:String(r.currency)})),
  emailReady:Boolean(process.env.WS_EMAIL_FROM&&process.env.RESEND_API_KEY&&(messages[0]?.enabled??true))}
 }
 export async function monthMetrics(ctx:WsContext,business:Biz,from:string,to:string,all=false) {

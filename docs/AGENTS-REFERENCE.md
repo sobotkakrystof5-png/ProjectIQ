@@ -275,6 +275,7 @@ Pravidla schématu:
 | 091 | RD09: `sessions`, `session_attendees` a `requests.session_id` pro skupinové lekce s kapacitou 2–30 míst. Aplikovaná na produkci 2026-10-19 a na testovací DB |
 | 099 | R-077: `ws.business_by_public_slug` vrací byznys jen pro účet s aspoň jedním řádkem `ws.subscriptions` (dokončený Checkout); objednávací stránka `/r` a widget podle slugu pro nedokončenou registraci = 404. Aplikovaná: ne |
 | 141 | R-154: přihlášení Workspace přes Supabase. `accounts.clerk_org_id` nepovinné, `members_one_owner_per_user` (jeden vlastněný účet na člověka), `ws.member_account(user_id)`, `ws.business_scope_for_user(user_id, slug)` (vrací i `role`), `account_invites` (RLS, kód jen jako HMAC) s `account_invite_preview` a `redeem_account_invite`, systémová `signup_permits` (bez RLS, místo e-mailu HMAC), `purge_closed_accounts_with_members()`. Aplikovaná: ne |
+| 161 | RD15: `invoices.appointment_id` (faktura za návštěvu, jedna platná vystavená na návštěvu), `ws.money_issue` zaplacenou návštěvu se stejnou částkou rovnou převezme, `ws.money_pay` a trigger `money_adopt_visit` slučují platbu návštěvy a faktury i bez zakázky. Aplikovaná na testovací DB 2026-12-01 |
 
 ### GDPR, vzhled a PWA (S18, R-054)
 
