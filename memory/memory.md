@@ -50,7 +50,7 @@ skutečná nabídka (Otevřené problémy) a první měsíční vyhodnocení, a�
 Na produkci od 2026-11-25 (`718e985`) A1–A3, B1, C0–C3, E1, E3, E4, E6, E7, F1–F4, G1, H1, I1, J1. **Z4–Z7 hotové 2026-12-01
 na větvi `fix/audit-z5`** (worktree `.claude/worktrees/audit-z5`, v ní sloučené `fix/audit-z4`, `admin/fronta-odkladu`
 a `admin/schuzka-ucast`): zbytek auditu, fronta odkladu `admin_deferred` (migrace 158) a potvrzení účasti `/schuzka/[token]`
-(migrace 157, R-174). Migrace 157 a 158 na produkci od 2026-12-01 (souhlas Kryštofa), kód jde na `main` týž den.
+(migrace 157, R-174). **Na produkci od 2026-12-01 (`69984ce`, `dpl_EwZo…`)** i s migracemi 157 a 158; za přihlášením neověřeno.
 Zbývá R5 (heslo databáze waitlistu otočí Kryštof). Další sezení podle plánu: Z10, Z8, Z9, Z11.
 
 **Admin konzole (produkce):** `/dashboard` a portál `/p/[token]`; deploy z `main`, produkce běží od 2026-11-14 na **`8210f04`** (celá modernizace AD00–AD18 + klientský prostor + Workspace + landing). `/alteno` a `/hub` zanikly a přesměrovávají (R-087, R-088). Popis: `docs/admin/AGENTS-ADMIN.md`. Ověřeno po nasazení (veřejně, bez přihlášení): `/` 200 (landing), `/login` 200, `/h/<token>` 404 (tj. **102 i 106 na produkci jsou**), `/p/<token>` 404, `/dashboard` 307 na `/login`, cron 401, veřejná API 405 na GET, `/w/prihlaseni` a `/klient/prihlaseni` 200. **Za přihlášením okem nikdo nic neviděl.**
@@ -921,6 +921,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 ### 2026-12-01 (Z5, Z6, Z7)
+- **chore** **Na produkci** 2026-12-01: Z4–Z7 jedním pushem `f81c18e..69984ce` (souhlas Kryštofa), nasazení `dpl_EwZo…` Ready.
+  Veřejně: `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard` 307, `/schuzka/<nesmysl>` a `/p/<nesmysl>` 404
+  s `noindex`, crony bez klíče 401; minutový spouštěč zapisuje `reminders_tick_at`, 30 min bez běhových chyb. Za přihlášením nikdo neviděl.
 - **db** Migrace 157 a 158 **aplikované na produkci** 2026-12-01 (souhlas Kryštofa; `scripts/apply-migration.js` s připojením vlastníka,
   v `public.schema_migrations`, otisky sedí na soubory). Ověřeno čtením: 5 sloupců `attendance*`, trigger zapnutý, 9 budoucích
   schůzek s Meetem dostalo token, `admin_deferred` prázdná a `admin_app` do ní smí. Testovací Neon ne.
