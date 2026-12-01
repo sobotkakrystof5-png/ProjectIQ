@@ -18,7 +18,10 @@ import { adminEmail } from '@/lib/lead-origins'
  * Řádek se zamkne (`… _sent = true`) v tomtéž dotazu, který ho vybere, takže dva
  * souběžné běhy nepošlou nic dvakrát. **Když e-mail neodejde, příznak se vrátí**
  * a další běh to zkusí znovu (dřív se `false` z `sendBrandedEmail` počítalo
- * jako úspěch); pokusy přirozeně skončí s koncem okna.
+ * jako úspěch); pokusy přirozeně skončí s koncem okna. *
+ * **Konzultace, která je schůzkou s hosty** (R-177, SC04), tudy nejde: klient
+ * dostane připomínky z `meeting_reminders` (`lib/admin/meeting-reminders.ts`)
+ * a Kryštof z kontaktu v Hovorech níž — nic nepřijde dvakrát.
  */
 
 const LEAD_ACTION_LABEL: Record<string, string> = {
@@ -145,9 +148,27 @@ async function sendLeadReminder(lead: LeadRow, type: 'day_before' | '2h_before')
 
 export type UpcomingResult = { day_before: number; two_hours: number; lead_day_before: number; lead_two_hours: number; errors: number }
 
+/** Je v databázi tabulka hostů schůzek (migrace 162)? */
+async function hasMeetingGuests(): Promise<boolean> {
+  const rows = (await sql`SELECT to_regclass('public.meeting_guests') IS NOT NULL AS ok`) as { ok: boolean }[]
+  return rows[0]?.ok === true
+}
+
 export async function processUpcomingReminders(): Promise<UpcomingResult> {
+  const guests = await hasMeetingGuests()
   const [dayBeforeSlots, twoHourSlots, leadDayBefore, leadTwoHour] = (await Promise.all([
-    sql`
+    guests
+      ? sql`
+        UPDATE consultation_slots cs
+        SET reminder_day_before_sent = true
+        FROM projects p
+        WHERE cs.project_id = p.id
+          AND cs.reminder_day_before_sent = false
+          AND cs.scheduled_at BETWEEN now() + interval '20 hours' AND now() + interval '24 hours'
+          AND NOT EXISTS (SELECT 1 FROM meeting_guests g WHERE g.event_id = cs.calendar_event_id)
+        RETURNING cs.id, cs.client_email, p.client_name, cs.scheduled_at, cs.channel, cs.meeting_link
+      `
+      : sql`
       UPDATE consultation_slots cs
       SET reminder_day_before_sent = true
       FROM projects p
@@ -156,7 +177,18 @@ export async function processUpcomingReminders(): Promise<UpcomingResult> {
         AND cs.scheduled_at BETWEEN now() + interval '20 hours' AND now() + interval '24 hours'
       RETURNING cs.id, cs.client_email, p.client_name, cs.scheduled_at, cs.channel, cs.meeting_link
     `,
-    sql`
+    guests
+      ? sql`
+        UPDATE consultation_slots cs
+        SET reminder_2h_before_sent = true
+        FROM projects p
+        WHERE cs.project_id = p.id
+          AND cs.reminder_2h_before_sent = false
+          AND cs.scheduled_at BETWEEN now() + interval '30 minutes' AND now() + interval '2 hours'
+          AND NOT EXISTS (SELECT 1 FROM meeting_guests g WHERE g.event_id = cs.calendar_event_id)
+        RETURNING cs.id, cs.client_email, p.client_name, cs.scheduled_at, cs.channel, cs.meeting_link
+      `
+      : sql`
       UPDATE consultation_slots cs
       SET reminder_2h_before_sent = true
       FROM projects p

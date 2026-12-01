@@ -97,3 +97,32 @@ ${manage ? p(`Přesunout nebo zrušit ji můžete nejpozději 24 hodin předem $
 
   return { subject: consultationSubject(input.kind, input.startsAt), text, html }
 }
+
+/**
+ * Pozvánka na konzultaci jako na schůzku (R-177, D-S5, SC04). Termín, tlačítko
+ * Připojit se, `.ics` a odkaz na potvrzení účasti doplní `renderMeetingEmail`;
+ * tady je jen předmět a úvod. Úvod termín neopakuje, ať po přesunu nelže.
+ * Téma napsal klient — v HTML ho escapuje `renderMeetingEmail`.
+ */
+export function consultationInvite(input: { startsAt: string; topic: string; manageUrl: string | null }): {
+  subject: string
+  intro: string
+} {
+  const topic = input.topic.trim().slice(0, 1000)
+  const manage = safeJoinUrl(input.manageUrl)?.startsWith('https:') ? input.manageUrl : null
+  return {
+    subject: consultationSubject('booked', input.startsAt),
+    intro: [
+      'Dobrý den,',
+      '',
+      'děkuji za rezervaci konzultace. Spojíme se přes Google Meet, odkaz najdete níže a nic instalovat nemusíte.',
+      ...(topic ? ['', `O čem: ${topic}`] : []),
+      '',
+      manage
+        ? `Přesunout nebo zrušit ji můžete nejpozději 24 hodin předem ve vašem prostoru: ${manage}`
+        : 'Kdybyste potřebovali termín změnit, dejte mi prosím vědět.',
+      '',
+      'Těším se na vás.',
+    ].join('\n'),
+  }
+}

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyBearerApiKey, verifyCronSecret } from '@/lib/api-auth'
 import { processDueReminders } from '@/lib/admin/meeting-reminders'
-import { sendOverdueInvites } from '@/lib/admin/meetings'
+import { adoptLegacyConsultations, purgeConsultationSnapshots, sendOverdueInvites } from '@/lib/admin/meetings'
 import { remindForgottenTimers } from '@/lib/admin/work-time'
 import { flushDueSummaries } from '@/lib/admin/client-summary/store'
 import { processUpcomingReminders } from '@/lib/admin/upcoming-reminders'
@@ -57,6 +57,16 @@ async function run(req: NextRequest) {
       console.error('[cron] meeting-reminders: odeslání shrnutí selhalo', (err as Error).message)
       return 0
     })
+    // Konzultace rezervované před SC04 se jednou převezmou jako schůzky
+    // (host, připomínky z meeting_reminders) — dřív, než je vezme starý systém níž.
+    const adopted = await adoptLegacyConsultations().catch((err) => {
+      console.error('[cron] meeting-reminders: převzetí konzultací selhalo', (err as Error).message)
+      return 0
+    })
+    // Snímek zrušené konzultace pro „Zpět" smí ležet nejvýš hodinu (DECISIONS #079).
+    await purgeConsultationSnapshots().catch((err) => {
+      console.error('[cron] meeting-reminders: úklid snímků konzultací selhal', (err as Error).message)
+    })
     // Připomínky konzultací a akcí v Hovorech den a 2 h předem (R-171, E5).
     const upcoming = await processUpcomingReminders().catch((err) => {
       console.error('[cron] meeting-reminders: připomínky konzultací selhaly', (err as Error).message)
@@ -67,7 +77,7 @@ async function run(req: NextRequest) {
       console.error('[cron] meeting-reminders: hlídání účasti selhalo', (err as Error).message)
       return 0
     })
-    return NextResponse.json({ success: true, ...reminders, invites, timers, summaries, deferred, upcoming, unconfirmed })
+    return NextResponse.json({ success: true, ...reminders, invites, timers, summaries, deferred, adopted, upcoming, unconfirmed })
   } catch (e) {
     console.error('cron.meeting-reminders: odeslání selhalo', { error: e instanceof Error ? e.message : 'unknown' })
     return NextResponse.json({ success: false, error: 'Reminders failed' }, { status: 500 })

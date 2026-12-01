@@ -1337,3 +1337,18 @@ Platí výsledek prvního běhu. Audit produkce pouštět jednou, ne v cyklu.
   o zrušení nese id hosta.
 - Findings: žádné k opravě. Přijaté riziko (tokeny hostů ve snímku v prohlížeči po dobu toastu) v DECISIONS #078.
 - Left open: migrace 162 jen na testovacím Neonu, produkce ne; po ní `node scripts/admin-create-role.js` (práva `admin_app`), `portal_app` právo nemá.
+
+## 2026-12-01 — Review SC04: konzultace z klientského prostoru jako schůzka (R-177, D-S5)
+- Scope: migrace 163 (`admin_consultation_move`/`_cancel`/`_restore`, `admin_slot_ensure_event`, `consultation_cancel`),
+  `lib/admin/consultations.ts`, `lib/admin/consultation-email.ts`, `lib/admin/meetings/{service,consultation}.ts`,
+  `lib/admin/upcoming-reminders.ts`, `app/api/cron/meeting-reminders/route.ts`.
+- Vstupy: žádný nový veřejný vstup ani server action. Přesun a zrušení adminem jdou přes existující akce kalendáře
+  (`requireAuth` + Zod); id rezervace čte server z události. Klient mění dál jen přes `portal.*_consultation` (24 h, limity).
+- Oprávnění: nové funkce `REVOKE … FROM PUBLIC`, `EXECUTE` jen `admin_app`; `portal_app` je nedostane.
+- „Zpět" po zrušení: rezervace se vrací ze snímku v databázi (`consultation_cancellations.slot`, do 10 min), prohlížeč posílá jen
+  id události — vložení rezervace z dat prohlížeče by šlo podvrhnout. Snímek s tématem a e-mailem po hodině vynuluje spouštěč.
+- E-mail: host u odkazu `/p` jen e-mail zakázky (adresa z formuláře se nikomu nepíše, audit 2026-11-15). Téma od klienta jde
+  do úvodu pozvánky a `renderMeetingEmail` ho v HTML escapuje; odkaz na prostor jen `https:`.
+- SQL: jen parametry, hlídací test `sql-guard` bez nové výjimky. Žádný nový secret, `NEXT_PUBLIC_` ani změna CSP.
+- Findings: žádné k opravě. Přijaté riziko (snímek s osobními údaji hodinu, konzultace bez Meetu bez zprávy o přesunu) v DECISIONS #079.
+- Left open: migrace 163 nikde aplikovaná; po ní `node scripts/admin-create-role.js`.
