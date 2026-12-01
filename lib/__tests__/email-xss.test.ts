@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Cizí text (jméno z formuláře, odpověď klienta) končí v HTML e-mailu. Test hlídá, že
 // z něj nevznikne značka ani atribut a že odkaz dostane jen http(s) adresa.
-const sendMail = vi.fn()
-vi.mock('nodemailer', () => ({ default: { createTransport: () => ({ sendMail }) }, createTransport: () => ({ sendMail }) }))
 
 import { sendBrandedEmail, sendPlainEmail } from '@/lib/email'
 

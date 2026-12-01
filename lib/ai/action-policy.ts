@@ -12,6 +12,12 @@ import { CONFIDENCE_FLOOR, type Action, type Suggestion } from '@/lib/ai/suggest
  * „Vyfakturuj…" je od R-117 `auto`: připraví jen koncept ve Fakturách › Ke
  * schválení. Číslo z řady a odeslání přijdou až tam, kliknutím.
  *
+ * Od R-171 (rozhodnutí R2 z auditu) čeká na klepnutí i **změna e-mailu nebo
+ * telefonu** u kontaktu, zakázky a termínu: od R-141 se propíše do budoucích
+ * schůzek, takže by připomínky a SMS mohly odejít jinam bez jediného klepnutí.
+ * A **„zapamatuj si"**: paměť jde potichu do každého dalšího promptu, takže
+ * podstrčená věta by přežila chat, ve kterém se objevila.
+ *
  * Soubor je čistý (bez databáze), aby ho šlo testovat a aby z něj prohlížeč
  * uměl říct, co se stane.
  */
@@ -27,6 +33,13 @@ export function actionClass(action: Action): ActionClass {
       // „Hotovo" a „Zaplaceno" pošlou klientovi děkovný e-mail s dotazníkem
       // (AD16, R-102). To je zpráva ven — tu pouští člověk.
       return action.status === 'done' || action.status === 'paid' ? 'confirm' : 'auto'
+    case 'update_contact':
+    case 'update_event':
+      return action.email !== null || action.phone !== null ? 'confirm' : 'auto'
+    case 'update_project':
+      return action.clientEmail !== null || action.clientPhone !== null ? 'confirm' : 'auto'
+    case 'remember':
+      return 'confirm'
     default:
       return 'auto'
   }

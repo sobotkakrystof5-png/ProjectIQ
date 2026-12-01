@@ -1386,7 +1386,7 @@ Zdroj pravdy je `lib/types.ts` — obsahuje `Project`, `ClientMessage`, `Progres
 
 Veškerá email logika je centralizovaná v `lib/email.ts` (`sendBrandedEmail`/`sendPlainEmail`) — branded HTML layout (gradient header, card, CTA tlačítka). Nikdy nepiš novou HTML šablonu inline v server action — rozšiř `sendBrandedEmail`/`buildLayout`, pokud potřebuješ nový vizuální prvek.
 
-**Jedna odesílací schránka (AD02):** všechna pošta odchází z `VIZEON_GMAIL_USER`/`VIZEON_GMAIL_APP_PASSWORD` (info@vizeon.cz) — včetně poptávek z alteno.cz a prvotka.cz. Chybí-li dvojice kompletní, `lib/email.ts` spadne zpět na výchozí `GMAIL_USER` (nikdy nezkouší auth s nesedícím heslem). `sendBrandedEmail`/`sendPlainEmail` už nemají parametr `business`.
+**Jedna odesílací cesta (AD02, R-116, R-171):** všechna pošta adminu odchází přes Resend z vizeon.cz (`VIZEON_RESEND_API_KEY`, `lib/admin/vizeon-mail.ts`) — včetně poptávek z alteno.cz a prvotka.cz. Bez klíče `lib/email.ts` nic neodešle a vrátí `false`; Gmail SMTP a `nodemailer` odešly 2026-12-01. `sendBrandedEmail`/`sendPlainEmail` už nemají parametr `business`.
 
 - Cíl admin oznámení ber vždy z `adminEmail()` v `lib/lead-origins.ts` (`VIZEON_ADMIN_EMAIL`, záloha `ADMIN_EMAIL`) — nikdy nečti `process.env.ADMIN_EMAIL` přímo.
 - Selhání odeslání emailu **nikdy** nesmí shodit DB mutaci — `sendBrandedEmail`/`sendPlainEmail` interně chytají chyby a vrací `false`, voláno bez `await` na výsledek pokud na něm nic nezávisí.

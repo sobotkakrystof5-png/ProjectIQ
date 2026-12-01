@@ -3,11 +3,10 @@ import { sendBrandedEmail } from '../email'
 
 describe('sendBrandedEmail', () => {
   beforeEach(() => {
-    delete process.env.GMAIL_USER
-    delete process.env.GMAIL_APP_PASSWORD
+    delete process.env.VIZEON_RESEND_API_KEY
   })
 
-  it('returns false without sending when Gmail credentials are missing', async () => {
+  it('bez klíče Resendu nic neodejde a vrátí false', async () => {
     const result = await sendBrandedEmail({
       to: 'klient@example.com',
       subject: 'Test',

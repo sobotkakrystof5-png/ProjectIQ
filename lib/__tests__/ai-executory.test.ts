@@ -404,6 +404,27 @@ describe('co se provede samo (R-111)', () => {
     expect(autoRunIndexes({ suggestion: plan([contact, done, contact]), untrustedContext: false })).toEqual([0, 2])
   })
 
+  it('změna e-mailu nebo telefonu a „zapamatuj si" čekají na klepnutí (R-171, D1, D2)', () => {
+    const ref = { id: null, hint: 'Novák' }
+    const base = {
+      kind: 'update_contact', ref, companyName: null, contactName: null, phone: null, email: null, leadStatus: 'warm',
+      nextAction: null, nextActionDate: null, nextActionTime: null, nextActionType: null, estimatedValue: null,
+    } as Action
+    expect(actionClass(base)).toBe('auto')
+    expect(actionClass({ ...base, phone: '777 000 111' } as Action)).toBe('confirm')
+    expect(actionClass({ ...base, email: 'a@b.cz' } as Action)).toBe('confirm')
+    const project = {
+      kind: 'update_project', project: ref, clientName: null, clientEmail: null, clientPhone: null, serviceType: null,
+      description: 'x', price: null, deadline: null,
+    } as Action
+    expect(actionClass(project)).toBe('auto')
+    expect(actionClass({ ...project, clientEmail: 'a@b.cz' } as Action)).toBe('confirm')
+    const event = { kind: 'update_event', event: { id: null, hint: 'x' }, title: 'Nový', note: null, contactName: null, phone: null, email: null } as Action
+    expect(actionClass(event)).toBe('auto')
+    expect(actionClass({ ...event, phone: '777' } as Action)).toBe('confirm')
+    expect(actionClass({ kind: 'remember', scope: 'global', project: null, memoryKind: 'summary', text: 'x' } as Action)).toBe('confirm')
+  })
+
   it('s textem od klienta v kontextu se nic neprovede samo', () => {
     expect(autoRunIndexes({ suggestion: plan([contact]), untrustedContext: true })).toEqual([])
   })

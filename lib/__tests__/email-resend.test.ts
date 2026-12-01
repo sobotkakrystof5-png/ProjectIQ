@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// R-116: s VIZEON_RESEND_API_KEY jde pošta z lib/email.ts přes Resend, ne přes Gmail.
-const sendMail = vi.fn()
-vi.mock('nodemailer', () => ({ default: { createTransport: () => ({ sendMail }) }, createTransport: () => ({ sendMail }) }))
+// R-116: pošta z lib/email.ts jde jen přes Resend z vizeon.cz. Gmail záloha odešla (R-171, J4).
 
 import { sendInvoiceEmail, sendPlainEmail } from '@/lib/email'
 
@@ -11,21 +9,17 @@ describe('lib/email přes Resend (R-116)', () => {
 
   beforeEach(() => {
     vi.stubEnv('VIZEON_RESEND_API_KEY', 're_test')
-    vi.stubEnv('GMAIL_USER', 'x@example.com')
-    vi.stubEnv('GMAIL_APP_PASSWORD', 'heslo')
     fetchMock.mockReset().mockResolvedValue(new Response(JSON.stringify({ id: 'e_1' }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
-    sendMail.mockReset()
   })
   afterEach(() => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
   })
 
-  it('obyčejný e-mail odejde přes Resend z vizeon.cz a Gmail se nevolá', async () => {
+  it('obyčejný e-mail odejde přes Resend z vizeon.cz', async () => {
     const ok = await sendPlainEmail({ to: 'klient@example.cz', subject: 'Ukázky', text: 'Dobrý den' })
     expect(ok).toBe(true)
-    expect(sendMail).not.toHaveBeenCalled()
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('https://api.resend.com/emails')
     const body = JSON.parse(init.body)
@@ -58,11 +52,9 @@ describe('lib/email přes Resend (R-116)', () => {
     expect(await sendPlainEmail({ to: 'k@example.cz', subject: 'A', text: 'B' })).toBe(false)
   })
 
-  it('bez klíče zůstává záložní Gmail', async () => {
+  it('bez klíče nic neodejde a vrátí false (žádná záloha přes Gmail)', async () => {
     vi.stubEnv('VIZEON_RESEND_API_KEY', '')
-    sendMail.mockResolvedValue({})
-    expect(await sendPlainEmail({ to: 'k@example.cz', subject: 'A', text: 'B' })).toBe(true)
+    expect(await sendPlainEmail({ to: 'k@example.cz', subject: 'A', text: 'B' })).toBe(false)
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(sendMail).toHaveBeenCalledOnce()
   })
 })

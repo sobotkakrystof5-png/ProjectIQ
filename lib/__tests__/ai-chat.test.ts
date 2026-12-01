@@ -107,7 +107,8 @@ describe('nové druhy akcí', () => {
     if (action.kind !== 'update_contact') return
     expect(action.phone).toBe('777 123 456')
     expect(action.email).toBeNull()
-    expect(actionClass(action)).toBe('auto')
+    // Změna telefonu jde do budoucích schůzek a SMS (R-141) → až po klepnutí (R-171, D1).
+    expect(actionClass(action)).toBe('confirm')
     expect(actionLines(action).map((l) => l.label)).toEqual(['Kontakt', 'Telefon', 'Stav'])
   })
 

@@ -1,58 +1,13 @@
-import type { Transporter } from 'nodemailer'
 import { sendVizeonMail, vizeonMailConfigured } from '@/lib/admin/vizeon-mail'
 import { escapeHtml, linkifyHtml, safeHttpUrl } from '@/lib/security/html'
-import { errorSummary } from '@/lib/security/log-safe'
-
-// Jeden byznys = jedna odesílací schránka (AD02, R-088). Pošta jde z vlastní
-// schránky info@vizeon.cz (VIZEON_GMAIL_USER + VIZEON_GMAIL_APP_PASSWORD);
-// sdílený GMAIL_USER je záloha pro případ, že dvojice chybí. Dřív se účet
-// vybíral podle byznysu — poptávky z alteno.cz proto odcházely z jiné adresy
-// než z vizeon.cz. Transporter držíme per účet, aby se nemíchaly údaje.
-type EmailAccount = 'vizeon' | 'default'
-
-const transporters: Partial<Record<EmailAccount, Transporter>> = {}
-
-function credentials(): { account: EmailAccount; user: string; pass: string } | null {
-  // Vlastní schránka se použije jen když je nastavená CELÁ dvojice user+pass —
-  // dokud chybí VIZEON_GMAIL_APP_PASSWORD, radši spadneme zpět na výchozí
-  // funkční účet než zkoušet auth s nesedícím heslem (jistý fail u Gmailu).
-  if (process.env.VIZEON_GMAIL_USER && process.env.VIZEON_GMAIL_APP_PASSWORD) {
-    return { account: 'vizeon', user: process.env.VIZEON_GMAIL_USER, pass: process.env.VIZEON_GMAIL_APP_PASSWORD }
-  }
-  const user = process.env.GMAIL_USER
-  const pass = process.env.GMAIL_APP_PASSWORD
-  if (!user || !pass) return null
-  return { account: 'default', user, pass }
-}
-
-async function getTransporter(): Promise<{ transporter: Transporter; from: string } | null> {
-  const creds = credentials()
-  if (!creds) {
-    // Bez tohohle logu je "chybí GMAIL_USER/GMAIL_APP_PASSWORD" k nerozeznání
-    // od "Google odmítl přihlášení" (ten padá až v catch bloku níž) — obojí
-    // se navenek projeví stejně, jako že email prostě nikdy nedorazil.
-    console.error('[Email] Chybí přihlašovací údaje odesílací schránky — email se neodeslal.')
-    return null
-  }
-
-  const account = creds.account
-  if (!transporters[account]) {
-    const nodemailer = await import('nodemailer')
-    transporters[account] = nodemailer.createTransport({
-      service: 'gmail',
-      auth: { user: creds.user, pass: creds.pass.replace(/\s/g, '') },
-    })
-  }
-  return { transporter: transporters[account]!, from: `ZakazIQ <${creds.user}>` }
-}
 
 // Odesílatel automatických upozornění (zvonek, připomínky) přes Resend.
 const NOTIFY_FROM = 'ZakazIQ <info@vizeon.cz>'
 
 /**
- * Jediná cesta ven (R-116). Je-li nastavený `VIZEON_RESEND_API_KEY`, jde e-mail
- * přes Resend z domény vizeon.cz; Gmail SMTP zůstal jen jako záloha, protože
- * od 2026-08 odmítá heslo aplikace (535 BadCredentials) a nic neodcházelo.
+ * Jediná cesta ven (R-116): Resend z domény vizeon.cz (`VIZEON_RESEND_API_KEY`).
+ * Záloha přes Gmail SMTP a balíček `nodemailer` odešly (R-171, audit J4):
+ * od 2026-08 Gmail odmítal heslo aplikace a nic přes něj neodcházelo.
  */
 async function deliver(mail: {
   to: string
@@ -62,34 +17,21 @@ async function deliver(mail: {
   from?: string
   attachments?: { filename: string; content: Buffer; contentType?: string }[]
 }): Promise<boolean> {
-  if (vizeonMailConfigured()) {
-    const res = await sendVizeonMail({
-      to: mail.to,
-      subject: mail.subject,
-      html: mail.html,
-      text: mail.text ?? '',
-      from: mail.from,
-      attachments: mail.attachments,
-    })
-    if (!res.ok) console.error('[Email] Selhání odesílání (Resend):', res.error)
-    return res.ok
-  }
-  const mailer = await getTransporter()
-  if (!mailer) return false
-  try {
-    await mailer.transporter.sendMail({
-      from: mailer.from,
-      to: mail.to,
-      subject: mail.subject,
-      ...(mail.text ? { text: mail.text } : {}),
-      html: mail.html,
-      ...(mail.attachments?.length ? { attachments: mail.attachments } : {}),
-    })
-    return true
-  } catch (err) {
-    console.error('[Email] Selhání odesílání:', errorSummary(err))
+  if (!vizeonMailConfigured()) {
+    // Bez tohohle logu by „chybí klíč" vypadalo stejně jako e-mail, který nikdy nedorazil.
+    console.error('[Email] Chybí VIZEON_RESEND_API_KEY — e-mail se neodeslal.')
     return false
   }
+  const res = await sendVizeonMail({
+    to: mail.to,
+    subject: mail.subject,
+    html: mail.html,
+    text: mail.text ?? '',
+    from: mail.from,
+    attachments: mail.attachments,
+  })
+  if (!res.ok) console.error('[Email] Selhání odesílání (Resend):', res.error)
+  return res.ok
 }
 
 export interface EmailField {

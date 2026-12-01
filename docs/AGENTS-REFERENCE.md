@@ -141,7 +141,7 @@ Kompletní a komentovaný seznam je v **`.env.example`** — to je zdroj pravdy,
 | Workspace klíče webů | `WS_KEY_PEPPER` (min. 32 znaků, jen server) — pepř pro HMAC tajných klíčů napojení, hash klíčů rate limitu a (odvozeným klíčem) podpis odkazů v e-mailech. Bez něj tajné klíče nejde vytvořit ani ověřit (API 503) a e-maily s odkazy nevzniknou. Změna zneplatní klíče i odeslané odkazy |
 | Workspace e-maily | `WS_EMAIL_FROM` (adresa na doméně ověřené v Resendu, např. `rezervace@zakaziq.cz`; bez ní fronta nic neodešle), `RESEND_API_KEY` (sdílený s adminem), `RESEND_WEBHOOK_SECRET` (`/api/resend/webhook`, bez něj 503), `CRON_SECRET` (`/api/cron/ws-email`, `/api/cron/ws-gdpr`) |
 | Workspace platby | `STRIPE_SECRET_KEY` (omezený `rk_…`, jen server), `STRIPE_WEBHOOK_SECRET` (`/api/stripe/webhook`, bez něj 503), `STRIPE_PRICE_MONTHLY` (cena 249 Kč), `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (zatím nepoužitý). Postup `docs/workspace/SETUP.md` → Stripe |
-| Emaily | `VIZEON_RESEND_API_KEY` (pošta adminu přes Resend, R-116), `VIZEON_ADMIN_EMAIL`; záloha `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `VIZEON_GMAIL_USER`, `VIZEON_GMAIL_APP_PASSWORD` (jen když chybí klíč Resendu); `RESEND_API_KEY` (jen waitlist launch emaily ve Startupu) |
+| Emaily | `VIZEON_RESEND_API_KEY` (veškerá pošta adminu přes Resend, R-116; Gmail záloha odešla 2026-12-01, R-171), `VIZEON_ADMIN_EMAIL`; `RESEND_API_KEY` (jen waitlist launch emaily ve Startupu) |
 | Konzultace | `ADMIN_PHONE`, `GOOGLE_MEET_LINK`, `TEAMS_MEETING_LINK` |
 | Veřejná API | `VIZEON_API_KEY`, `ALTENO_API_KEY`, `ALTENO_LEAD_WEBHOOK_SECRET`, `N8N_API_KEY`, `VIZEON_AGENT_API_KEY`, `GROWTH_OS_API_KEY`, `INVOICES_API_KEY`; schůzky s Meet (R-112): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY`, `VIZEON_RESEND_API_KEY`, `VIZEON_EMAIL_FROM`, `VIZEON_RESEND_WEBHOOK_SECRET` (`/api/resend/vizeon`, doručení e-mailů z adminu, R-146, bez něj 503); připomínky schůzek (R-137): `ODORIK_API_USER`, `ODORIK_API_PASSWORD`, `ODORIK_SMS_SENDER` (SMS, bez nich jen e-mail), `MEETING_REMINDERS_SECRET` (`/api/cron/meeting-reminders`, volá ho každou minutu pg_cron v Supabase, klíč i ve Vault) |
 | Crony | `CRON_SECRET` |
@@ -167,11 +167,7 @@ SUPABASE_PUBLISHABLE_KEY= # veřejný klíč (sb_publishable_…); service_role 
 
 VIZEON_RESEND_API_KEY=    # pošta adminu přes Resend z vizeon.cz (`sendVizeonMail`, R-116)
 
-GMAIL_USER=               # Záložní odesílací účet (R-116), jen když chybí VIZEON_RESEND_API_KEY
-GMAIL_APP_PASSWORD=       # App password (Google Account → Security → App passwords)
 
-VIZEON_GMAIL_USER=        # info@vizeon.cz — záložní odesílací schránka VIZEONu (R-116; hlavní je Resend)
-VIZEON_GMAIL_APP_PASSWORD= # App password pro VIZEON_GMAIL_USER. Chybí-li, VIZEON emaily spadnou zpět na GMAIL_USER
 VIZEON_ADMIN_EMAIL=       # info@vizeon.cz — cíl admin notifikací pro VIZEON (nezávislé na přihlašovacím ADMIN_EMAIL)
 
 ADMIN_PHONE=               # Telefon pro WhatsApp/hovor, bez mezery a bez + (např. 420601234567)
