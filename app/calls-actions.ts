@@ -11,6 +11,7 @@ import { ensureContact } from '@/lib/admin/contacts'
 import { absorbIntoContact } from '@/lib/admin/contact-sync'
 import { notifyClientOfProjectChange } from '@/app/actions'
 import { pragueDateTimeToISO } from '@/lib/prague-time'
+import { syncMeetingAfterEdit } from '@/lib/admin/meetings'
 import { deleteGoogleEvent } from '@/lib/admin/google/calendar'
 import type { ClientLead, LeadNote, LeadStatus, LeadActionType } from '@/lib/types'
 
@@ -144,6 +145,28 @@ export async function updateLead(id: string, payload: LeadPayload) {
               old.email AS old_email, old.phone AS old_phone, old.contact_id::text AS contact_id
   `
 
+  // Termín propojený s kalendářem (R-171, rozhodnutí R3 z auditu, E2):
+  // konzultaci z klientského prostoru se v Hovorech nepřesouvá — posunula by se
+  // jen zrcadlová událost, rezervace a Meet ne. Schůzka s Meetem se po přesunu
+  // srovná stejně jako z kalendáře (Google, připomínky, zpráva klientovi).
+  let linked: { id: string; starts_at: string | Date; meet_url: string | null; slot: string | null } | undefined
+  if (instant !== null) {
+    try {
+      ;[linked] = await adminDb<{ id: string; starts_at: string | Date; meet_url: string | null; slot: string | null }>`
+        SELECT e.id::text, e.starts_at,
+               to_jsonb(e) ->> 'meet_url' AS meet_url,
+               to_jsonb(e) ->> 'consultation_slot_id' AS slot
+          FROM client_leads l JOIN calendar_events e ON e.id = l.calendar_event_id
+         WHERE l.id = ${id}
+      `
+    } catch (err) {
+      if ((err as { code?: string })?.code !== '42703') throw err
+    }
+    if (linked?.slot && new Date(linked.starts_at).getTime() !== new Date(instant).getTime()) {
+      throw new Error('Konzultaci z klientského prostoru přesuňte v kalendáři, ať se posune i rezervace a odkaz na schůzku.')
+    }
+  }
+
   let rows: AdminRow[]
   try {
     const results = await adminDb.batch(
@@ -168,6 +191,14 @@ export async function updateLead(id: string, payload: LeadPayload) {
 
   const saved = rows[0]
   if (saved) await syncLeadContact(id, payload, saved)
+
+  if (linked?.meet_url && instant !== null && new Date(linked.starts_at).getTime() !== new Date(instant).getTime()) {
+    const sync = await syncMeetingAfterEdit(linked.id, { timeChanged: true, notifyClient: true }).catch((err) => {
+      console.error('[Hovory] Srovnání schůzky po přesunu selhalo:', (err as Error).message)
+      return null
+    })
+    if (sync?.warning) console.error('[Hovory]', sync.warning)
+  }
 
   revalidatePath('/dashboard/calls')
   // Termín se mohl posunout i v kalendáři.

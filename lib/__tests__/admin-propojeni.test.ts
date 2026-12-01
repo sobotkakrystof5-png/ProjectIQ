@@ -27,6 +27,8 @@ vi.mock('@/lib/admin/contacts', () => ({ ensureContact: vi.fn(async () => null) 
 vi.mock('@/app/actions', () => ({ notifyClientOfProjectChange: vi.fn() }))
 const googleDeleted: string[] = []
 vi.mock('@/lib/admin/google/calendar', () => ({ deleteGoogleEvent: async (id: string) => void googleDeleted.push(id) }))
+const meetingSynced = vi.fn(async (..._a: unknown[]) => ({ warning: null, noticeQueued: true }))
+vi.mock('@/lib/admin/meetings', () => ({ syncMeetingAfterEdit: (...a: unknown[]) => meetingSynced(...a) }))
 
 import { deleteLead, updateLead } from '@/app/calls-actions'
 import { sql } from '@/lib/db'
@@ -178,6 +180,48 @@ describe('přesun termínu v Hovorech', () => {
     `, [event.id])
     return { leadId: lead.id, eventId: event.id }
   }
+
+  it('schůzku s Meetem po přesunu srovná jako kalendář: Google, připomínky, zpráva klientovi (E2)', async () => {
+    await db.exec(`ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS meet_url text`)
+    const { leadId, eventId } = await leadWithEvent()
+    await db.query(`UPDATE calendar_events SET meet_url = 'https://meet.google.com/abc' WHERE id = $1`, [eventId])
+    meetingSynced.mockClear()
+
+    await updateLead(leadId, payload({ notes: 'jen poznámka' }))
+    expect(meetingSynced).not.toHaveBeenCalled()
+
+    await updateLead(leadId, payload({ next_action_date: '2026-11-21', next_action_time: '14:30' }))
+    expect(meetingSynced).toHaveBeenCalledWith(eventId, { timeChanged: true, notifyClient: true })
+    await db.exec(`UPDATE calendar_events SET meet_url = NULL`)
+  })
+
+  it('konzultaci z klientského prostoru v Hovorech nepřesune (E2, R3)', async () => {
+    const project = await one<{ id: string }>(`INSERT INTO projects (client_name) VALUES ('Novák') RETURNING id::text AS id`)
+    const slot = await one<{ id: string }>(
+      `INSERT INTO consultation_slots (project_id, scheduled_at) VALUES ($1, '2026-11-20T08:00:00Z') RETURNING id::text AS id`,
+      [project.id],
+    )
+    const event = await one<{ id: string }>(
+      `INSERT INTO calendar_events (title, starts_at, ends_at, consultation_slot_id)
+       VALUES ('Konzultace', '2026-11-20T08:00:00Z', '2026-11-20T08:30:00Z', $1) RETURNING id::text AS id`,
+      [slot.id],
+    )
+    const eventId = event.id
+    const lead = await one<{ id: string }>(
+      `INSERT INTO client_leads (company_name, next_action_date, next_action_time, calendar_event_id)
+       VALUES ('Novák', '2026-11-20', '09:00', $1) RETURNING id::text AS id`,
+      [eventId],
+    )
+    const leadId = lead.id
+
+    await expect(updateLead(leadId, payload({ next_action_date: '2026-11-21', next_action_time: '14:30' }))).rejects.toThrow(
+      /v kalendáři/,
+    )
+    const after = await one<{ h: string }>(`SELECT to_char(starts_at AT TIME ZONE 'UTC', 'HH24:MI') AS h FROM calendar_events WHERE id = $1`, [eventId])
+    expect(after.h).toBe('08:00')
+    // Úprava bez změny času projde.
+    await updateLead(leadId, payload({ notes: 'Volala.' }))
+  })
 
   it('přepíše čas i v kalendáři a nechá termín stejně dlouhý', async () => {
     const { leadId, eventId } = await leadWithEvent()
