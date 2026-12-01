@@ -199,7 +199,7 @@ ZakazIQ Workspace je SaaS pro obory péče o tělo, které pracují na objednáv
 
 Next.js 16 App Router (Turbopack) · React 19 · TypeScript strict · Tailwind CSS + shadcn/ui (`components/ui/`) · Neon Postgres (`@neondatabase/serverless`) · Supabase Auth (admin, klientský prostor i Workspace, R-105/R-107/R-154) · Stripe Billing · Resend + React Email · Zod + react-hook-form · Framer Motion · Lucide (`strokeWidth={1.5}`) · Vitest · Vercel (+ Cron).
 
-- Nové závislosti jen s důvodem zapsaným do `memory/memory.md` → Rozhodnutí.
+- Nové závislosti jen s důvodem zapsaným jako rozhodnutí do `memory/rozhodnuti.md` (+ řádek v rejstříku `memory.md`).
 - UI kit stojí na Radix UI (`@radix-ui/react-*`), `class-variance-authority`, `cmdk` (⌘K) a `react-day-picker` (kalendář) — R-028.
 - E-maily Workspace jdou přes Resend (B7). Admin posílá přes Resend z vizeon.cz (R-116, nahrazuje R-004; Gmail SMTP jen záloha) — `lib/email.ts` Workspace nepoužívá.
 - Upgrade Next.js na 15 není součást výstavby, je to samostatný krok po spuštění.
@@ -836,7 +836,7 @@ Zprávy česky, *co a proč*. Nic nepushovat na `main` bez souhlasu (push = prod
 
 ## Paměť projektu (pro všechny AI nástroje)
 
-Kontinuita mezi sezeními žije ve složce `memory/` (R-013) — sdílená paměť mezi sezeními a agenty. **Rozhodnutí, které není zapsané v `memory/memory.md` → Rozhodnutí, neexistuje.**
+Kontinuita mezi sezeními žije ve složce `memory/` (R-013) — sdílená paměť mezi sezeními a agenty. **Rozhodnutí, které není zapsané v `memory/rozhodnuti.md` (s řádkem v rejstříku `memory/memory.md`), neexistuje.**
 
 | Soubor | Co v něm je |
 |--------|-------------|

@@ -17,13 +17,14 @@
 | [`../docs/admin/AGENTS-ADMIN.md`](../docs/admin/AGENTS-ADMIN.md) | Popis kódu admin konzole: stack, DB model a katalog tabulek, struktura, server actions, routy, API, crony, stránky, e-maily, bezpečnost, UX, poznámky pro AI (R-042) | Sezení, které mění admin konzoli | Při změně admin kódu |
 | [`index.md`](index.md) | Tahle mapa | Každý AI nástroj | Nový dokument / nová oblast |
 | [`pravidla.md`](pravidla.md) | Meta-pravidla paměti — co kam, kdy, formát | Každý AI nástroj | Zřídka |
-| [`memory.md`](memory.md) | Živý stav, rozhodnutí s důvody, otevřené problémy, changelog | Každý AI nástroj | **Po každé dokončené změně** |
+| [`memory.md`](memory.md) | Živý stav, rejstřík rozhodnutí, otevřené problémy, changelog posledního dne | Každý AI nástroj | **Po každé dokončené změně** |
+| [`rozhodnuti.md`](rozhodnuti.md) | Rozhodnutí `R-xxx` v plném znění (proč, důsledek, nahrazení); nenačítá se automaticky (R-171) | Než změníš něco, čeho se rozhodnutí týká | Nové nebo upřesněné rozhodnutí |
 | `archiv/` | Starší části changelogu: `2026-11.md`, `2026-10.md`, `2026-06-az-09.md` (viz pravidla §4) | Při pátrání v historii | Při archivaci |
 | [`../.env.example`](../.env.example) | Zdroj pravdy pro env proměnné | — | Nová env proměnná |
 | [`../.claude/security/STATE.md`](../.claude/security/STATE.md) | Bezpečnostní stav: hlavičky, CSP, threat model, DNS, otevřené položky; vedle `DECISIONS.md`, `CSP-LOG.md`, `AUDIT-LOG.md` (R-029) | Sezení, které sahá na hlavičky, CSP, proxy, API, vstupy | Se každou bezpečnostní změnou |
 | [`../.agents/security/STATE.md`](../.agents/security/STATE.md) | Identická kopie `.claude/security/`, včetně záznamů a kontrolního skriptu | Codex a další agenti | Při synchronizaci s `.claude/security/` |
 | [`../docs/FINANCE_SYSTEM_PLAN.md`](../docs/FINANCE_SYSTEM_PLAN.md) | Plán finance/faktury/daně — **hotový** (fáze 0–8), zafixovaná rozhodnutí a daňové parametry 2026 | Při práci na Financích/fakturách/daních | Jen když se mění daňová pravidla |
-| [`../docs/workspace/PLAN.md`](../docs/workspace/PLAN.md) | Produktový a designový plán Workspace — zdroj pravdy pro rozsah (export z Claude Docs; při rozporu platí Rozhodnutí v memory.md) | Při každém sezení Workspace | Novým exportem, když se změní plán |
+| [`../docs/workspace/PLAN.md`](../docs/workspace/PLAN.md) | Produktový a designový plán Workspace — zdroj pravdy pro rozsah (export z Claude Docs; při rozporu platí rozhodnutí v `rozhodnuti.md`) | Při každém sezení Workspace | Novým exportem, když se změní plán |
 | [`../docs/workspace/REDESIGN-APP-PLAN.md`](../docs/workspace/REDESIGN-APP-PLAN.md) | Implementační plán redesignu Workspace RD00–RD16; schválený rozsah, stav, rozhodnutí a zbývající ověření | Při každém sezení redesignu Workspace | Po každém dokončeném RD |
 | [`../docs/admin/MODERNIZACE-ADMIN-PLAN.md`](../docs/admin/MODERNIZACE-ADMIN-PLAN.md) | Plán modernizace admin konzole AD00–AD18: úklid nepoužívaných sekcí, jeden byznys se třemi zdroji poptávek, zrušení Hubu, vzhled na Dílky, rychlost, entita kontaktu, zakázka jako jediná pravda, vystavování faktur, zisk na zakázku, AI asistent, paměť projektu, hodnocení a předání; rozhodnutí, rizika a tabulka stavu (R-081–R-090) | Při každém sezení modernizace adminu | Po každém dokončeném AD |
 | [`../docs/admin/GROWTH-OS-PLAN.md`](../docs/admin/GROWTH-OS-PLAN.md) | Propojení Growth OS (vizeon-autopilot: AI hovory, ukázky, Resend) s adminem: fronta Hovory › Od asistenta, Google Meet, e-mail jedním klikem, kontrakt `/api/public/outreach`, kroky a otevřené otázky (R-112) | Každé sezení na hovorech od asistenta | Po každém kroku |
@@ -66,7 +67,7 @@
 | Chci… | Podívej se |
 |-------|-----------|
 | Zjistit, na čem se naposledy pracovalo | `memory.md` → Aktuální stav, Changelog |
-| Pochopit, proč je něco udělané „divně" | `memory.md` → Rozhodnutí; pak komentář v kódu / migraci |
+| Pochopit, proč je něco udělané „divně" | rejstřík v `memory.md` → plné znění v `rozhodnuti.md`; pak komentář v kódu / migraci |
 | Modální okno, panel zprava, viditelný focus, vypnutý pohyb | `components/ui/{dialog,sheet}.tsx`, `components/ui/portal.tsx`, `app/globals.css` (`:focus-visible`, `prefers-reduced-motion`), `docs/admin/AGENTS-ADMIN.md` → Dokončení sjednocení (AD18), R-104 |
 | Vzhled denních obrazovek adminu (panel, štítek sekce, tóny, plochy 44 px) | `components/admin/card.tsx`, `lib/admin-status.ts`, `components/ui/{badge,button}.tsx`, barvy kalendáře `components/SmartCalendar.tsx` (`CHANNEL_TONE`, `KIND_TONE`) + `lib/ws/staff-colors.ts`, `docs/admin/AGENTS-ADMIN.md` → Denní obrazovky v Dílkách, R-103 (AD17) |
 | Výpis v adminu (řazení, stránkování, filtry) | `lib/admin-table.ts`, `components/admin/{data-table,pagination,table-search}.tsx`, dotazy `lib/admin/{invoices,costs,leads,projects,waitlist}.ts` (AD07) |

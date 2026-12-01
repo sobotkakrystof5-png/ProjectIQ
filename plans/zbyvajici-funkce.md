@@ -322,9 +322,9 @@ z telefonu i Word v Dokumentech (KP24). Zbývá jen:
 | Z2 | HOTOVO | `b5aa6ca` | na produkci 2026-12-01 (R-173, DECISIONS #074), bez migrace |
 | Z3 | HOTOVO | `633cd07` | na produkci i s migrací 156; JSON místo ZIP, bez „Zpět" |
 | Z4 | HOTOVO | `ff5913d`…  | větev `fix/audit-z4`; G2, G3, H2, F5, J2, J3, K2 (malá část), K3 — detail v `ukoly-z-auditu.md` → Stav |
-| Z5 | TODO | | |
-| Z6 | TODO | | |
-| Z7 | TODO | | |
+| Z5 | HOTOVO | `afde1b0`, `a0c12c8`, `7065b47`, `246fdae`, `fa64577` | větev `fix/audit-z5`, nenasazeno; C1/C2, D1–D2, E2, E5, I2, J4; R5 dělá Kryštof |
+| Z6 | HOTOVO | `8fc7289` | fronta `admin_deferred`, migrace 158 (aplikována: ne), DECISIONS #076; sloučené do `fix/audit-z5` |
+| Z7 | HOTOVO | `13ad7c0` | `/schuzka/[token]`, migrace 157 (aplikována: ne), R-174, DECISIONS #075; sloučené do `fix/audit-z5` |
 | Z8 | TODO | | |
 | Z9 | TODO (repo autopilota) | | |
 | Z10 | TODO | | |

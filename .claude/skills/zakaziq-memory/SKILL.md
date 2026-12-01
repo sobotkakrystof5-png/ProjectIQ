@@ -1,6 +1,6 @@
 ---
 name: zakaziq-memory
-description: Paměťový systém projektu ZakazIQ ve složce memory/ (index.md, pravidla.md, memory.md) a rituál začátku a konce sezení S00–S19. Použij na začátku každého sezení Claude Code, na jeho konci, kdykoli padne rozhodnutí (technické, produktové, designové), když narazíš na otevřenou otázku, a když se uživatel ptá, kde projekt je nebo co se dělalo minule.
+description: Paměťový systém projektu ZakazIQ ve složce memory/ (index.md, pravidla.md, memory.md, rozhodnuti.md) a rituál začátku a konce sezení S00–S19. Použij na začátku každého sezení Claude Code, na jeho konci, kdykoli padne rozhodnutí (technické, produktové, designové), když narazíš na otevřenou otázku, a když se uživatel ptá, kde projekt je nebo co se dělalo minule.
 ---
 
 # Paměť projektu ZakazIQ
@@ -15,7 +15,7 @@ je jen rituál kolem nich.** Bezpečnostní stav má vlastní složku `.claude/s
 | `memory/index.md` | mapa: kde co najít | nový dokument / nová oblast |
 | `memory/pravidla.md` | co se kam zapisuje, kdy a v jakém formátu | zřídka |
 | `memory/memory.md` → 1. Aktuální stav | snímek: fáze, tabulka sezení S00–S19, rozpracované, další krok | přepisuje se |
-| `memory/memory.md` → 2. Rozhodnutí | `R-xxx` + proč + důsledek | jen přidávat; změna = nový záznam, starý „Nahrazeno" |
+| `memory/rozhodnuti.md` (+ řádek v `memory.md` → 2. Rozhodnutí — rejstřík) | `R-xxx` + proč + důsledek | jen přidávat; změna = nový záznam, starý „Nahrazeno" |
 | `memory/memory.md` → 3. Otevřené problémy | co je potřeba rozhodnout / opravit a co to blokuje | rozhodnuto → smazat a zapsat jako `R-xxx` |
 | `memory/memory.md` → 4. Changelog | co se stalo, nejnovější nahoře, po dnech | jen přidávat |
 
@@ -34,7 +34,7 @@ Stará struktura `.claude/memory/` (STATE, DECISIONS, SESSION-LOG, OPEN-QUESTION
 ## Během sezení
 
 - Rozhodnutí, které by příští sezení mohlo udělat jinak (knihovna, tvar tabulky, pojmenování,
-  výjimka z pravidla), hned zapiš jako nové `R-xxx` do Rozhodnutí.
+  výjimka z pravidla), hned zapiš jako nové `R-xxx` do `memory/rozhodnuti.md` a jeden řádek do rejstříku v `memory.md`.
 - Otázku, kterou nemůžeš rozhodnout sám, zapiš do Otevřených problémů a v sezení použij
   nejbezpečnější vratnou variantu; řekni to.
 - Po každé dokončené změně (typicky commit) záznam do Changelogu — ne až na konci sezení.

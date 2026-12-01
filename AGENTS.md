@@ -5,7 +5,7 @@ Platí pro Codex, Claude Code, Cursor, Copilot i lidi. Závaznou součástí je 
 ## Komunikace a protokol sezení
 
 - Česky, stručně, věcně (i komentáře, commity, paměť); rozuměj překlepům. Na začátku řekni záměr, průběžně důležitá zjištění, na konci výsledek, skutečné ověření a zbývající kroky.
-- Před prací čti [index](memory/index.md), [živý stav a rozhodnutí](memory/memory.md), [pravidla paměti](memory/pravidla.md), plán oblasti a její skilly; zkontroluj větev a `git status`. Codex musí paměť otevřít výslovně, `@soubor` z CLAUDE.md ji neimportuje.
+- Před prací čti [index](memory/index.md), [živý stav a rejstřík rozhodnutí](memory/memory.md) (plné znění v [rozhodnuti.md](memory/rozhodnuti.md) podle úlohy), [pravidla paměti](memory/pravidla.md), plán oblasti a její skilly; zkontroluj větev a `git status`. Codex musí paměť otevřít výslovně, `@soubor` z CLAUDE.md ji neimportuje.
 - Navazuj na rozpracované, čti dotčený kód, dokonči a ověř zadání. Cizí změny nepřepisuj, nevracej ani nestaguj. Běžné vratné kroky v zadání nevyžadují další souhlas; mimo zadání schval nové produktové rozhodnutí, změnu rozhodnutí v paměti, destruktivní operaci či deploy. Dřívější souhlas platí dál.
 - Skutečné migrace, seed a změny externích služeb jen s výslovným zadáním/souhlasem; příprava SQL a PGlite bez dalšího schválení. `.env.local` může mířit na produkční Neon.
 - Každou dokončenou změnu zapiš do changelogu; podle potřeby aktualizuj stav, rozhodnutí a problémy. Technická fakta oprav v referenci, nové dokumenty v indexu; paměť patří do stejného commitu. Historie a stav žijí pouze v `memory/`.

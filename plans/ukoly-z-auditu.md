@@ -278,12 +278,12 @@ Podrobnosti v [`README.md`](README.md) → Kam projekt posunout.
 |---|---|---|---|---|
 | A | A1–A3 | HOTOVO | `18446e4` | na produkci 2026-11-25 (`718e985`), CI na `main` zelená |
 | B | B1 | HOTOVO | `174ec26` | Preview se session `aal1` neověřené |
-| C | C0–C3 | ČÁSTEČNĚ | `4750480` | hotovo vše kromě částí čekajících na R1 (stav „Zaplaceno" = Peníze dorazily, smazání doplatku při odškrtnutí) |
-| D | D1–D2 | ČEKÁ (R2) | | |
-| E | E1–E7 | ČÁSTEČNĚ | `ba5210a` | E1, E3, E4, E6, E7 hotové; E2 čeká na R3, E5 na R4 |
+| C | C0–C3 | HOTOVO | `4750480`, `246fdae` | zbytek podle R1 v Z5 2026-12-01: „Zaplaceno" jedním klikem = Peníze dorazily + doplatek, Zpět i odškrtnutí doplatek smaže |
+| D | D1–D2 | HOTOVO | `afde1b0` | Z5 2026-12-01: e-mail a telefon kontaktu, zakázky a termínu a „zapamatuj si" až po klepnutí (DECISIONS #032, #034, #051) |
+| E | E1–E7 | HOTOVO | `ba5210a`, `7065b47`, `a0c12c8` | E2 a E5 v Z5 2026-12-01 (přesun v Hovorech přes `syncMeetingAfterEdit`, připomínky každou minutu) |
 | F | F1–F5 | HOTOVO | `c775e0c`, `9224267` | F1–F4 hotové (DECISIONS #053), F1: otočit heslo (R5); F5 Z4 2026-12-01: PDF přes 3 routy, strop server actions 1 MB; nahrání faktury naživo neověřené |
 | G | G1–G3 | HOTOVO | `2f849c4`, `ff5913d`, `8dc42fb` | G1 hotové; G3 uložení zakázky jednou dávkou, G2 Přehled detailu jedním požadavkem (+ hlavička, 2 kola místo ~12) — Z4 2026-12-01 |
 | H | H1–H2 | HOTOVO | `2f849c4`, `4ce352b` | H1 hotové; H2 Z4 2026-12-01 (`formatMoney` v `lib/money-currency.ts`, nula telefonu ve Workspace) |
-| I | I1–I2 | ČÁSTEČNĚ | `a40aebe` | I1 hotové; I2 čeká na R6 |
-| J | J1–J4 | ČÁSTEČNĚ | `a059eae`, `ad748af` | J1 jen připnutí verzí (Chromium 156 chce ověření PDF na Preview); J2, J3 hotové Z4 2026-12-01 (rezervace na `/p` ručně neověřená); J4 je v Z5 (R7) |
-| K | K1–K3 | ČÁSTEČNĚ | `ff5913d`, K3: viz changelog | K2 malá část hotová (`42501` v prostoru); 56 pojistek ve 38 souborech zbývá. K3 Z4 2026-12-01 (čtení z `'use server'` do `lib/admin/*`). K1 dělá Z6 |
+| I | I1–I2 | HOTOVO | `a40aebe`, viz changelog 2026-12-01 | I2 v Z5: `memory/rozhodnuti.md`, rejstřík, archiv; `memory.md` 4541 → ~960 řádků (otevřené problémy se nearchivují) |
+| J | J1–J4 | HOTOVO | `a059eae`, `ad748af`, `afde1b0`, `fa64577` | J1 jen připnutí verzí (Chromium 156 chce ověření PDF na Preview); J2, J3 hotové Z4 2026-12-01 (rezervace na `/p` ručně neověřená); J4 v Z5: jen Resend, `nodemailer` pryč |
+| K | K1–K3 | ČÁSTEČNĚ | `ff5913d`, K3: viz changelog | K2 malá část hotová (`42501` v prostoru); 56 pojistek ve 38 souborech zbývá. K3 Z4 2026-12-01 (čtení z `'use server'` do `lib/admin/*`). K1 hotové v Z6 (`8fc7289`, fronta `admin_deferred`, migrace 158) |
