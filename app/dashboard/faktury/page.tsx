@@ -24,6 +24,7 @@ import { parseTableParams, tableHref, tableLinks } from '@/lib/admin-table'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { isInvoiceOverdue } from '@/lib/invoice-status'
 import type { InvoiceRegistryItem } from '@/app/dashboard/finance/invoice-actions'
+import { formatMoney } from '@/lib/money-currency'
 
 /**
  * Evidence faktur. Záměrně ukazuje doklady ze všech zdrojů poptávek —
@@ -36,14 +37,11 @@ import type { InvoiceRegistryItem } from '@/app/dashboard/finance/invoice-action
 
 const PATH = '/dashboard/faktury'
 
-function money(amount: number, currency: string): string {
-  return new Intl.NumberFormat('cs-CZ', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount)
-}
 
 /** Součty po měnách vedle sebe — koruny a eura se nesčítají (R-011). */
 function sums(totals: CurrencyTotal[], pick: (t: CurrencyTotal) => number): string {
-  const parts = totals.filter((t) => pick(t) !== 0).map((t) => money(pick(t), t.currency))
-  return parts.length ? parts.join(' · ') : money(0, totals[0]?.currency ?? 'CZK')
+  const parts = totals.filter((t) => pick(t) !== 0).map((t) => formatMoney(pick(t), t.currency))
+  return parts.length ? parts.join(' · ') : formatMoney(0, totals[0]?.currency ?? 'CZK')
 }
 
 function formatDay(value: string | null): React.ReactNode {
@@ -139,7 +137,7 @@ function columns(today: string): AdminColumn<InvoiceRegistryItem>[] {
       align: 'right',
       cell: (invoice) => (
         <span className="whitespace-nowrap font-num font-semibold tabular-nums">
-          {money(invoice.amount, invoice.currency)}
+          {formatMoney(invoice.amount, invoice.currency)}
         </span>
       ),
     },

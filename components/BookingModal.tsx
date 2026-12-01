@@ -2,8 +2,6 @@
 
 import { useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
   Phone, Monitor, Video,
@@ -41,6 +39,8 @@ const formSchema = z.object({
   path: ['channelOtherText'],
 })
 type FormValues = z.infer<typeof formSchema>
+type FieldErrors = Partial<Record<keyof FormValues, string>>
+const EMPTY: FormValues = { clientWish: '', clientEmail: '', channel: 'meet', channelOtherText: '' }
 
 interface BookingModalProps {
   token: string
@@ -109,12 +109,17 @@ export function BookingModal({ token, freeSlots, today, isOpen, onClose }: Booki
   const [serverError, setServerError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
 
-  const { register, handleSubmit, formState: { errors, isSubmitting }, reset, watch } = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: { channel: 'meet' },
-  })
+  // Bez react-hook-form (Z4, J3): čtyři pole stačí držet ve stavu a ověřit
+  // stejným Zod schématem při odeslání.
+  const [values, setValues] = useState<FormValues>(EMPTY)
+  const [errors, setErrors] = useState<FieldErrors>({})
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
+    setValues((current) => ({ ...current, [key]: value }))
+    setErrors((current) => ({ ...current, [key]: undefined }))
+  }
 
-  const selectedChannel = watch('channel')
+  const selectedChannel = values.channel
 
   const resetModal = useCallback(() => {
     setSelectedDay(null)
@@ -122,29 +127,45 @@ export function BookingModal({ token, freeSlots, today, isOpen, onClose }: Booki
     setSlotError(null)
     setServerError(null)
     setSuccess(false)
-    reset()
-  }, [reset])
+    setValues(EMPTY)
+    setErrors({})
+  }, [])
 
   function handleClose() {
     onClose()
     setTimeout(resetModal, 350) // after exit animation
   }
 
-  const onSubmit = handleSubmit(async (data) => {
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (isSubmitting) return
+    const parsed = formSchema.safeParse(values)
+    if (!parsed.success) {
+      const next: FieldErrors = {}
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0] as keyof FormValues
+        next[key] ??= issue.message
+      }
+      setErrors(next)
+      return
+    }
     if (!selectedStart) {
       setSlotError('Vyberte prosím den a čas konzultace.')
       return
     }
     setSlotError(null)
     setServerError(null)
+    setIsSubmitting(true)
     try {
-      const res = await submitConsultation(token, { ...data, scheduledAt: selectedStart })
+      const res = await submitConsultation(token, { ...parsed.data, scheduledAt: selectedStart })
       if (res.success) setSuccess(true)
       else setServerError(res.error ?? 'Rezervace se nepovedla. Zkuste to prosím znovu.')
     } catch {
       setServerError('Rezervace se nepovedla. Zkuste to prosím znovu.')
+    } finally {
+      setIsSubmitting(false)
     }
-  })
+  }
 
   return (
     <Dialog open={isOpen} onOpenChange={open => { if (!open) handleClose() }}>
@@ -193,7 +214,8 @@ export function BookingModal({ token, freeSlots, today, isOpen, onClose }: Booki
                   Co potřebujete zlepšit / jaké je vaše přání?
                 </label>
                 <textarea
-                  {...register('clientWish')}
+                  value={values.clientWish}
+                  onChange={(e) => set('clientWish', e.target.value)}
                   rows={3}
                   maxLength={1000}
                   placeholder="Popište, co konkrétně potřebujete probrat…"
@@ -205,7 +227,7 @@ export function BookingModal({ token, freeSlots, today, isOpen, onClose }: Booki
                   )}
                 />
                 {errors.clientWish && (
-                  <p className="text-xs text-danger mt-1">{errors.clientWish.message}</p>
+                  <p className="text-xs text-danger mt-1">{errors.clientWish}</p>
                 )}
               </div>
 
@@ -216,7 +238,8 @@ export function BookingModal({ token, freeSlots, today, isOpen, onClose }: Booki
                 </label>
                 <input
                   type="email"
-                  {...register('clientEmail')}
+                  value={values.clientEmail}
+                  onChange={(e) => set('clientEmail', e.target.value)}
                   placeholder="vas@email.cz"
                   className={cn(
                     'w-full border border-navy-100 rounded-chip px-3 py-2.5 text-sm text-ink',
@@ -226,7 +249,7 @@ export function BookingModal({ token, freeSlots, today, isOpen, onClose }: Booki
                   )}
                 />
                 {errors.clientEmail && (
-                  <p className="text-xs text-danger mt-1">{errors.clientEmail.message}</p>
+                  <p className="text-xs text-danger mt-1">{errors.clientEmail}</p>
                 )}
               </div>
 
@@ -252,8 +275,10 @@ export function BookingModal({ token, freeSlots, today, isOpen, onClose }: Booki
                       >
                         <input
                           type="radio"
+                          name="channel"
                           value={ch.id}
-                          {...register('channel')}
+                          checked={isActive}
+                          onChange={() => set('channel', ch.id)}
                           className="sr-only"
                         />
                         <Icon
@@ -267,18 +292,19 @@ export function BookingModal({ token, freeSlots, today, isOpen, onClose }: Booki
                   })}
                 </div>
                 {errors.channel && (
-                  <p className="text-xs text-danger mt-1">{errors.channel.message}</p>
+                  <p className="text-xs text-danger mt-1">{errors.channel}</p>
                 )}
                 {selectedChannel === 'other' && (
                   <div className="mt-2">
                     <input
                       type="text"
                       placeholder="Napište, co vám vyhovuje…"
-                      {...register('channelOtherText')}
+                      value={values.channelOtherText ?? ''}
+                      onChange={(e) => set('channelOtherText', e.target.value)}
                       className="w-full px-3.5 py-2.5 text-sm rounded-chip border border-navy-100 bg-surface placeholder:text-quiet focus:outline-none focus:ring-2 focus:ring-navy-300"
                     />
                     {errors.channelOtherText && (
-                      <p className="text-xs text-danger mt-1">{errors.channelOtherText.message}</p>
+                      <p className="text-xs text-danger mt-1">{errors.channelOtherText}</p>
                     )}
                   </div>
                 )}

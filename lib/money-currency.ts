@@ -34,9 +34,28 @@ export function toForeignTotals(
     .sort((a, b) => b.amount - a.amount)
 }
 
-/** „1 200 EUR" — částka v dané měně, bez přepočtu. */
-export function formatMoney(amount: number, currency: string): string {
-  return new Intl.NumberFormat('cs-CZ', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount)
+const formatters = new Map<string, Intl.NumberFormat>()
+
+/**
+ * „1 200 Kč", „1 200,50 Kč", „1 200 EUR" — částka v dané měně, bez přepočtu.
+ * Jediné pravidlo pro admin i klientský prostor (Z4, H2, audit #13): celé
+ * částky bez haléřů, jinak vždy dvě desetinná místa. Dřív seznam faktur
+ * zaokrouhloval na koruny, detail ukazoval haléře a prostor měl vlastní kopii.
+ */
+export function formatMoney(amount: number, currency: string = BASE_CURRENCY): string {
+  const whole = Math.round(amount * 100) % 100 === 0
+  const key = `${currency}:${whole}`
+  let f = formatters.get(key)
+  if (!f) {
+    f = new Intl.NumberFormat('cs-CZ', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: whole ? 0 : 2,
+      maximumFractionDigits: 2,
+    })
+    formatters.set(key, f)
+  }
+  return f.format(amount)
 }
 
 /** „mimo součet: 1 200 EUR · 300 USD" — jeden řádek pod korunovým číslem. */

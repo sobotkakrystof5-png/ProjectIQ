@@ -10,7 +10,6 @@ import {
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import type { InvoiceAiExtract } from '@/lib/types'
-import { createInvoice, updateInvoice } from '@/app/dashboard/finance/invoice-actions'
 import type { InvoiceListItem, InvoiceProjectOption } from '@/app/dashboard/finance/invoice-actions'
 
 /** Převede existující fakturu do stavu formuláře. */
@@ -77,7 +76,12 @@ export function InvoiceUploadModal({
     setError(null)
     setIsSaving(true)
     const fd = invoiceFormToFormData(form, file, removePdf, aiExtracted)
-    const result = invoice ? await updateInvoice(invoice.id, fd) : await createInvoice(fd)
+    if (invoice) fd.set('id', invoice.id)
+    // PDF do 4 MB chodí přes route handler — server actions mají strop 1 MB (Z4, F5).
+    const result: { error?: string } = await fetch('/api/invoices/archiv', { method: 'POST', body: fd })
+      .then((res) => res.json() as Promise<{ success: boolean; error?: string }>)
+      .then((json) => (json.success ? {} : { error: json.error ?? 'Fakturu se nepodařilo uložit.' }))
+      .catch(() => ({ error: 'Spojení se nepodařilo. Zkuste to prosím znovu.' }))
     setIsSaving(false)
 
     if (result.error) {

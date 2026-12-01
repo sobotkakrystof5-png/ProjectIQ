@@ -13,14 +13,8 @@ import { deleteInvoice } from '@/app/dashboard/finance/invoice-actions'
 import type { InvoiceArchiveData, InvoiceListItem, InvoiceProjectOption } from '@/app/dashboard/finance/invoice-actions'
 import type { InvoiceFormState } from '@/components/InvoiceFields'
 import { isInvoiceOverdue } from '@/lib/invoice-status'
+import { formatMoney } from '@/lib/money-currency'
 
-function formatAmount(amount: number, currency: string) {
-  return new Intl.NumberFormat('cs-CZ', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amount)
-}
 
 function formatDate(value: string | null) {
   if (!value) return '—'
@@ -100,7 +94,7 @@ function InvoiceRow({
       )}
 
       <span className="text-sm font-semibold text-ink shrink-0 tabular-nums">
-        {formatAmount(invoice.amount, invoice.currency)}
+        {formatMoney(invoice.amount, invoice.currency)}
       </span>
 
       <button
@@ -215,7 +209,7 @@ export function InvoiceArchive({
                 {paidLabel ?? `Zaplacené · ${data.year}`}
               </span>
               <span className="font-num text-xs font-semibold tabular-nums text-ink">
-                {formatAmount(data.paidTotal, 'CZK')}
+                {formatMoney(data.paidTotal, 'CZK')}
               </span>
             </div>
             {data.paid.length === 0 ? (
@@ -248,7 +242,7 @@ export function InvoiceArchive({
                 )}
               </span>
               <span className="font-num text-xs font-semibold tabular-nums text-signal-ink">
-                {formatAmount(data.outstandingTotal, 'CZK')}
+                {formatMoney(data.outstandingTotal, 'CZK')}
               </span>
             </div>
             {data.outstanding.length === 0 ? (

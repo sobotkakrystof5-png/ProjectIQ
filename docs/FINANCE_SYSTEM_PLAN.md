@@ -284,7 +284,7 @@ Vznikla ve Fázi 4, v původním návrhu nebyla. Bez ní nejde rozlišit transak
 
 > **Strop PDF je 4 MB, ne 5 MB.** Vercel odmítne request s tělem nad 4,5 MB dřív, než se kód vůbec spustí — u souboru mezi 4,5 a 5 MB by uživatel dostal platformní 413 bez vysvětlení. 4 MB nechává rezervu na multipart overhead a chybu hlásí appka vlastními slovy. Konstanta je v `lib/invoice-constants.ts` (samostatný soubor, protože ji potřebují i klientské komponenty a `lib/invoices.ts` tahá `lib/db.ts`).
 >
-> **Server actions mají zvednutý `bodySizeLimit` na 5 MB** (`next.config.mjs`) — výchozí 1 MB by propustilo jen ty nejmenší PDF.
+> **PDF faktur chodí přes route handlery** (`/api/invoices/archiv`, `/api/projects/nova`, Workspace `/api/ws/[business]/faktury/prijata`) se stropem 4 MB; server actions mají od Z4 (F5) strop těla 1 MB.
 >
 > **Převzetí příjmu místo druhého zápisu (migrace 056).** Zaplacená zakázka a faktura na tutéž zakázku jsou dvě cesty ke stejným penězům — Past č. 2. `syncInvoiceTransaction` proto nejdřív hledá příjem, který zakázka už do ledgeru zapsala se **stejnou částkou** a který si zatím nezabrala jiná faktura. Když ho najde, převezme ho (naváže a přepne do přiznané linie) místo aby založil druhý. Nová dvojice sloupců to rozlišuje:
 > - `invoices.finance_transaction_id` — která transakce fakturu v ledgeru zastupuje

@@ -1,5 +1,6 @@
 import 'server-only'
-import { adminDb } from '@/lib/admin/db'
+import { constPart, runPart, type BatchPart } from '@/lib/admin/batch-parts'
+import { adminDb, q } from '@/lib/admin/db'
 import { stripMarkers } from '@/lib/ai/markers'
 import { hasRedactionMarker, redactSensitive } from '@/lib/project-activity'
 import { MEMORY_KINDS, MEMORY_TEXT_MAX, type MemoryKind, type MemoryScope, type MemorySource } from './types'
@@ -127,15 +128,25 @@ export async function saveMemory(input: {
 
 /** Co o tomhle víme. Nepotvrzené je mezi nimi — poznat ho jde podle `confirmedBy`. */
 export async function listMemory(scope: MemoryScope, refId: string | null, limit = 50): Promise<MemoryRow[]> {
-  if (!(await memoryAvailable())) return []
-  const rows = await adminDb`
-    SELECT id, scope, ref_id, kind, text, source, model, created_at, valid_until, confirmed_by
-    FROM project_memory
-    WHERE scope = ${scope} AND ref_id IS NOT DISTINCT FROM ${refId}::uuid AND valid_until > now()
-    ORDER BY confirmed_by IS NULL DESC, created_at DESC
-    LIMIT ${limit}
-  `
-  return rows.map((r) => toRow(r as Record<string, unknown>))
+  return runPart(listMemoryPart(scope, refId, await memoryAvailable(), limit))
+}
+
+/** Věty paměti jako část společné dávky (Z4, G2). Bez migrace 111 nic. */
+export function listMemoryPart(scope: MemoryScope, refId: string | null, available: boolean, limit = 50): BatchPart<MemoryRow[]> {
+  if (!available) return constPart([])
+  return {
+    queries: [
+      q`SELECT id, scope, ref_id, kind, text, source, model, created_at, valid_until, confirmed_by
+        FROM project_memory
+        WHERE scope = ${scope} AND ref_id IS NOT DISTINCT FROM ${refId}::uuid AND valid_until > now()
+        ORDER BY confirmed_by IS NULL DESC, created_at DESC
+        LIMIT ${limit}`,
+    ],
+    map: ([rows]) => rows.map((r) => toRow(r as Record<string, unknown>)),
+    onError: (err) => {
+      throw err
+    },
+  }
 }
 
 /** Potvrzení návrhu: od teď platí tři roky a v UI přestane být označený. */

@@ -91,10 +91,12 @@ const nextConfig = {
     // data neukážou — jen při prostém listování tam a zpět.
     staleTimes: { dynamic: 30, static: 180 },
     serverActions: {
-      // PDF faktury chodí server actionou jako FormData. Výchozí 1 MB by
-      // propustilo jen ty nejmenší. Strop aplikace je 4 MB (MAX_PDF_BYTES
-      // v lib/invoice-constants.ts), tady je rezerva na multipart overhead.
-      bodySizeLimit: '5mb',
+      // Strop platí pro všechny server actions, i veřejné bez přihlášení
+      // (audit #28). PDF faktur do 4 MB proto od Z4 (F5) chodí přes route
+      // handlery s `readFormDataLimited`: /api/invoices/archiv,
+      // /api/projects/nova a /api/ws/[business]/faktury/prijata. Největší
+      // zbylé tělo je obrázek novinky (600 kB, v base64 asi 820 kB).
+      bodySizeLimit: '1mb',
     },
   },
   // Staré adresy adminu (dva inboxy, sekce /alteno) — seznam v

@@ -13,6 +13,7 @@ import { dismissInvoiceDraft, restoreInvoiceDraft, saveDraftEmail } from '@/app/
 import { DRAFT_SOURCE_LABELS, draftGaps, gapsSentence, periodLabel } from '@/lib/admin/invoice-draft-schema'
 import type { InvoiceDraft } from '@/lib/admin/invoice-drafts'
 import { KIND_LABELS, formatPercent } from '@/lib/admin/invoice-kinds'
+import { formatMoney } from '@/lib/money-currency'
 
 /**
  * Faktury › Ke schválení (R-117). Koncepty, které se připravily samy
@@ -56,9 +57,6 @@ export function DraftsPanel({ drafts }: { drafts: InvoiceDraft[] }) {
   )
 }
 
-function money(amount: number, currency: string): string {
-  return new Intl.NumberFormat('cs-CZ', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount)
-}
 
 function DraftRow({ draft }: { draft: InvoiceDraft }) {
   const router = useRouter()
@@ -189,7 +187,7 @@ function DraftRow({ draft }: { draft: InvoiceDraft }) {
       </div>
 
       <p className="font-num text-[17px] font-semibold tabular-nums text-ink lg:w-32 lg:text-right">
-        {money(draft.total, draft.currency)}
+        {formatMoney(draft.total, draft.currency)}
       </p>
 
       <div className="flex flex-wrap items-center gap-2">

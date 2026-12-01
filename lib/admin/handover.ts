@@ -1,5 +1,6 @@
 import 'server-only'
-import { adminDb, batchTolerant, q } from '@/lib/admin/db'
+import { runPart, type BatchPart } from '@/lib/admin/batch-parts'
+import { adminDb, q, type AdminRow } from '@/lib/admin/db'
 import { loadIssuerProfile } from '@/lib/admin/invoice-issue'
 import { redactSensitive } from '@/lib/project-activity'
 import { getPragueTodayISO } from '@/lib/prague-time'
@@ -89,23 +90,36 @@ export function prefillHandover(input: {
 /** Dokument zakázky — uložený, nebo předvyplněný z toho, co o ní víme. */
 export async function loadHandover(projectId: string): Promise<HandoverState | null> {
   if (!UUID.test(projectId)) return null
+  return runPart(handoverPart(projectId, await handoverAvailable()))
+}
 
-  const [projectRows, invoiceRows] = await batchTolerant([
-    q`SELECT client_name, description,
-             to_jsonb(projects) ->> 'handover' AS handover,
-             to_jsonb(projects) ->> 'handover_issued_at' AS handover_issued_at
-        FROM projects WHERE id = ${projectId} LIMIT 1`,
-    q`SELECT items FROM invoices
-       WHERE project_id = ${projectId} AND items IS NOT NULL
-       ORDER BY issued_on DESC, created_at DESC LIMIT 1`,
-  ])
+/**
+ * Totéž jako část společné dávky detailu zakázky (Z4, G2). `available`
+ * (sloupec z migrace 112) se zjišťuje zvlášť a drží v paměti procesu.
+ */
+export function handoverPart(projectId: string, available: boolean): BatchPart<HandoverState | null> {
+  return {
+    queries: [
+      q`SELECT client_name, description,
+               to_jsonb(projects) ->> 'handover' AS handover,
+               to_jsonb(projects) ->> 'handover_issued_at' AS handover_issued_at
+          FROM projects WHERE id = ${projectId} LIMIT 1`,
+      q`SELECT items FROM invoices
+         WHERE project_id = ${projectId} AND items IS NOT NULL
+         ORDER BY issued_on DESC, created_at DESC LIMIT 1`,
+    ],
+    map: ([projectRows, invoiceRows]) => handoverFromRows(projectRows, invoiceRows, available),
+    onError: () => null,
+    tolerant: true,
+  }
+}
 
+function handoverFromRows(projectRows: AdminRow[], invoiceRows: AdminRow[], available: boolean): HandoverState | null {
   const project = projectRows[0] as
     | { client_name: string; description: string | null; handover: string | null; handover_issued_at: string | null }
     | undefined
   if (!project) return null
 
-  const available = await handoverAvailable()
   const saved = parseDoc(project.handover)
   const rawItems = invoiceRows[0]?.items
   const invoiceItems = Array.isArray(rawItems)

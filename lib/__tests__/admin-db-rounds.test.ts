@@ -75,3 +75,23 @@ describe('kola do databáze — admin po AD06', () => {
     expect(probe.waves()).toBe(2)
   })
 })
+
+describe('detail zakázky — Přehled (Z4, G2)', () => {
+  beforeEach(() => probe.reset())
+
+  it('záložka Přehled je jeden požadavek se všemi kartami', async () => {
+    const { loadProjectOverview } = await import('@/lib/admin/project-overview')
+    // Příznaky migrací 111 a 112 se zjistí jednou za běh procesu — tady předem.
+    await loadProjectOverview({ id: '00000000-0000-4000-8000-000000000001', project_type: 'client' }, null)
+    probe.reset()
+    await loadProjectOverview(
+      { id: '00000000-0000-4000-8000-000000000001', project_type: 'client' },
+      '00000000-0000-4000-8000-000000000002',
+    )
+    expect(probe.rounds()).toBe(1)
+    expect(probe.waves()).toBe(1)
+    // prostor 3 + etapy 2 + služby 2 + web 3 + obrázky 3 + dokumenty 2 + špendlíky 1
+    // + fakta 7 + paměť 2 + předávací dokument 2
+    expect(probe.queries().length).toBeLessThanOrEqual(27)
+  })
+})
