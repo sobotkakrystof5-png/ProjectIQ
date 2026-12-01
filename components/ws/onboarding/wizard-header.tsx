@@ -33,7 +33,7 @@ export function WizardHeader({ step }: { step: 1 | 2 }) {
                   !current && !done && 'border border-navy-800 text-navy-300',
                 )}
               >
-                <span className="font-num text-[11px]">{s.n}</span>
+                <span className="font-num text-[12px]">{s.n}</span>
                 {s.label}
               </li>
             )

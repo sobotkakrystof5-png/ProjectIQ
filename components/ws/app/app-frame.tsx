@@ -235,7 +235,7 @@ export function AppFrame(props: AppFrameProps) {
                       href={href}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'flex flex-1 flex-col items-center justify-center gap-1 rounded-chip text-[11px] font-medium',
+                        'flex flex-1 flex-col items-center justify-center gap-1 rounded-chip text-[12px] font-medium',
                         active ? 'text-navy-700 dark:text-navy-200' : 'text-quiet',
                         focusRing,
                       )}
@@ -313,7 +313,7 @@ function FrameBell({ slug, chrome }: { slug: string; chrome: Promise<FrameChrome
 
 function sideItemClass(active: boolean) {
   return cn(
-    'flex min-h-11 w-[72px] flex-col items-center justify-center gap-1 rounded-chip px-1 py-2.5 text-[11px] font-medium leading-none transition-colors duration-200 ease-zq xl:w-full xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-sm xl:leading-normal',
+    'flex min-h-11 w-[72px] flex-col items-center justify-center gap-1 rounded-chip px-1 py-2.5 text-[12px] font-medium leading-none transition-colors duration-200 ease-zq xl:w-full xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-sm xl:leading-normal',
     active ? 'bg-navy-700 text-white' : 'text-navy-200 hover:bg-navy-800 hover:text-white',
   )
 }

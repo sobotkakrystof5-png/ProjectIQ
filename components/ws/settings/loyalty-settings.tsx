@@ -214,7 +214,7 @@ export function LoyaltySettings({
       </fieldset>
 
       <div className="flex flex-col gap-2 lg:sticky lg:top-6 lg:self-start">
-        <p className="font-num text-[11px] uppercase tracking-[0.08em] text-quiet">Náhled</p>
+        <p className="font-num text-[12px] uppercase tracking-[0.08em] text-quiet">Náhled</p>
         <LoyaltyCard
           customer="Váš zákazník"
           business={businessName}

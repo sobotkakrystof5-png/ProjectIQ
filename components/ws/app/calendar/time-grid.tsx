@@ -552,7 +552,7 @@ export function TimeGrid({
                             <span className="block truncate text-[12px] font-semibold leading-tight">{it.title}</span>
                           </> : (
                             // krátký termín (30 min): název přednostně, čas za ním na stejném řádku
-                            <span className="block truncate text-[11px] leading-tight">
+                            <span className="block truncate text-[12px] leading-tight">
                               <span className="font-semibold">{it.title}</span> <span className="font-num text-[10px] opacity-80">{it.time}</span>
                             </span>
                           )}

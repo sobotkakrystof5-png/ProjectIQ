@@ -13,12 +13,12 @@ const TONE: Record<SegmentKey, string> = {
 
 export function SegmentBadge({ segment, className }: { segment: SegmentKey | null; className?: string }) {
   if (!segment) {
-    return <span className={cn('font-num text-[11px] uppercase tracking-[0.08em] text-quiet', className)}>Bez návštěvy</span>
+    return <span className={cn('font-num text-[12px] uppercase tracking-[0.08em] text-quiet', className)}>Bez návštěvy</span>
   }
   return (
     <span
       className={cn(
-        'inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 font-num text-[11px] uppercase tracking-[0.08em]',
+        'inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 font-num text-[12px] uppercase tracking-[0.08em]',
         TONE[segment],
         className,
       )}

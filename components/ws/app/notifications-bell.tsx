@@ -56,7 +56,7 @@ export function NotificationsBell({
       <PopoverContent align="end" className="max-h-[min(560px,80vh)] w-[min(360px,calc(100vw-32px))] overflow-y-auto p-2">
         {news.length > 0 && (
           <section aria-label="Co je nového" className="mb-1 border-b border-navy-100 pb-2">
-            <p className="px-2 pb-1 pt-1.5 font-num text-[11px] uppercase tracking-[0.08em] text-quiet">Co je nového</p>
+            <p className="px-2 pb-1 pt-1.5 font-num text-[12px] uppercase tracking-[0.08em] text-quiet">Co je nového</p>
             <ul className="flex flex-col">
               {news.map((n) => (
                 <li key={n.id}>
@@ -66,7 +66,7 @@ export function NotificationsBell({
             </ul>
           </section>
         )}
-        <p className="px-2 pb-1 pt-1.5 font-num text-[11px] uppercase tracking-[0.08em] text-quiet">Upozornění</p>
+        <p className="px-2 pb-1 pt-1.5 font-num text-[12px] uppercase tracking-[0.08em] text-quiet">Upozornění</p>
         {items.length === 0 ? (
           <p className="px-2 py-6 text-center text-[15px] text-quiet">Žádná upozornění. Nová poptávka se ukáže tady.</p>
         ) : (

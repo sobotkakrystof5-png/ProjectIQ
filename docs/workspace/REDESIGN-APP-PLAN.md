@@ -161,7 +161,7 @@ Pořadí je doporučené. Po RD04 jsou RD05–RD06, RD10–RD13 na sobě nezávi
 | RD16 | Zákazníci: kontakt a e-mail jedním klikem | M | 089 (typy šablon) | D-10 | hotovo v kódu 2026-10-18 (telefon/e-mail v kartě, doplnění kontaktu a bezpečný návrh sloučení duplicity, 5 šablon, osobní zprávy lze poslat i po odhlášení z nabídek, nabídky jen se souhlasem; fronta s 60 s „Zpět“, při chybějícím transportu bezpečný `mailto:`. Migrace 089 aplikována 2026-10-19. Ověřeno: `npm test` 570 + 1 přeskočený, `tsc`, `next build --webpack`; `build:check` blokuje sandbox při vytváření procesu/portu. Bezpečnostní kontrola po opravě vkládání adresy do `mailto:` bez otevřených nálezů. Odeslání na přihlášeném Preview s Resend transportem neověřeno.) |
 | RD13 | Nastavení: 5 sekcí, funkce podle oboru, autosave | M | — | — | hotovo v kódu 2026-10-18 (pět částí Firma/Nabídka/Objednávky/Zákazníci/Komunikace, staré cesty přesměrovávají, majitel může upravovat, automatické ukládání/přepínače nabízejí „Zpět“, barva pracovníka a checklist začátku na Dnes po byznysech. Bez migrace. Ověřeno: `npm test` 570 + 1 přeskočený, `tsc`, `next build --webpack`; přihlášený vizuální průchod neověřen.) |
 | RD14 | Návody | M | — | D-2 | hotovo v kódu 2026-10-19: 11 průvodců v 7 tématech, kroky s odkazy, délka čtení, vyhledávání a kontextová nápověda v záhlaví. Typovaný obsah v repu, bez migrace. Celá sada testů, typy a Webpack build prošly; přihlášené Preview neověřeno. |
-| RD15 | Vizuální sjednocení + závěrečné ověření | M | — | — | rozpracováno: k Dílky přidána specifikace Taste + Impeccable; podle R-067 přepracována kalendářová scéna Landing, společná kostra Workspace a Dnes. Lokálně prohlédnuty šířky 390, 768, 1280 a 1440 px; Workspace v dočasném náhledu se vzorovými daty, včetně tmavého režimu a zadokovaného detailu. Testy 588 + 1 přeskočený a izolovaný Webpack build prošly; `build:check` blokuje lokální port Turbopacku. Zbývá průchod přihlášenou aplikací po těchto změnách a dotyk na skutečném zařízení |
+| RD15 | Vizuální sjednocení + závěrečné ověření | M | — | — | rozpracováno (Z10, 2026-12-01): **přihlášený průchod** na testovacím Neonu (účet `+rd15`, byznys `testovaci-salon`): 25 obrazovek × 390/768/1280/1440 px × světle/tmavě automaticky (stav stránky, vodorovné přetečení, kontrast proti skutečné vrstvě pod textem, písmo, plochy, konzole) + snímky. Bez přetečení a bez nálezu kontrastu i v tmavém režimu. Opraveno: písmo 11 px → 12 px (spodní lišta, štítky skupin, kalendář, poptávka), tlačítka kontaktu 36 → 44 px, seznam zákazníků na 1280/1440 px (panel Komu napsat vedle seznamu až od 1536 px, užší pevné sloupce, telefon se zkrátí, jméno 44 px). Zbývá: průchod tokem poptávka → potvrzení → zakázka → faktura → zaplaceno → razítko, test s člověkem (úkoly níž), měření rychlosti proti RD00, dotyk na skutečném zařízení |
 
 Stav se po každém sezení přepíše tady (`hotovo YYYY-MM-DD`, co zbylo) a v `memory/memory.md`.
 
@@ -236,3 +236,15 @@ Rozpady „podle skupin, služeb a zdroje“ jsem do SQL nepřesouval: počítaj
 Příčiny: `WsRoot` importoval celý Framer Motion (43 kB gz v každé stránce), teď `LazyMotion` s `m` a funkcemi načítanými až po vykreslení (`lib/ws/motion-features.ts`), a `app-frame` importoval cmdk jen kvůli zkratce ⌘K (hook je teď v `components/ui/use-command-shortcut.ts`, paleta se načte v klidu nebo při prvním otevření). Stráží to `ws-bundle-guard.test.ts`. Graf je obyčejné SVG (žádná knihovna) a `@dnd-kit` je jen na stránkách Nastavení, takže tam se nic neměnilo.
 
 **Neprovedeno z RD03:** (1) čas po kliknutí na Neonu a s přihlášením (chybí testovací větev a přihlášení), (2) optimistické akce (potvrzení poptávky, zaplacení faktury, razítko): dělají vlastní stavy rozhraní, které bez ověření s přihlášením nejde bezpečně dodělat naslepo, vhodnější je RD04, kde se seznamy stejně přepracovávají, (3) začátek každé server action má pořád 3 dotazy za sebou (účet, byznys, předplatné); po přesunu do `fra1` to jsou jednotky milisekund, tak jsem na ~25 místech nic nepřepisoval, (4) cache dat účtu, protože měření ji neukázalo jako nutnou.
+
+## Test „člověk, který aplikaci neviděl“ (RD15, krok 6)
+
+Připraveno 2026-12-01 (Z10). Dá Kryštof někomu z cílovky (salon), kdo ZakazIQ nikdy neviděl. Telefon, přihlášení
+do zkušebního byznysu, bez nápovědy. Měří se čas a kde se člověk zasekl; agent nic nevysvětluje předem.
+
+1. **Přidejte službu** „Lakování nehtů gelem“ na 45 minut za 450 Kč. *Hotovo, když* je služba v Nastavení › Služby i na objednávací stránce.
+2. **Potvrďte rezervaci**, která čeká na Dnes (vyberte jí čas, pokud ho nemá). *Hotovo, když* je termín v Kalendáři jako potvrzený.
+3. **Vystavte fakturu** zákaznici z potvrzené rezervace a označte ji jako zaplacenou. *Hotovo, když* je faktura v Penězích › Faktury jako zaplacená.
+
+Zapsat: čas každého úkolu, místa, kde člověk váhal nebo se vracel, a co řekl nahlas. Výsledek do tabulky stavu (RD15) a do paměti.
+

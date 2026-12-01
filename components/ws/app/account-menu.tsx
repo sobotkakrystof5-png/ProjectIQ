@@ -113,7 +113,7 @@ export function AccountSheetSection({ links, pathname }: { links: AccountLink[];
   const [, startSignOut] = useTransition()
   return (
     <section aria-label="Účet" className="mt-auto flex flex-col gap-1 border-t pt-3">
-      <p className="px-3 pb-1 font-num text-[11px] uppercase tracking-[0.08em] text-quiet">Účet</p>
+      <p className="px-3 pb-1 font-num text-[12px] uppercase tracking-[0.08em] text-quiet">Účet</p>
       {links.map((l) => {
         const Icon = ACCOUNT_ICONS[l.key]
         const active = linkActive(pathname, l)

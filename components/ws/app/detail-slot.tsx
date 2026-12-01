@@ -585,7 +585,7 @@ function notHere(title: string, closeHref: string) {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-3">
-      <dt className="font-num text-[11px] uppercase leading-6 tracking-[0.08em] text-quiet">{label}</dt>
+      <dt className="font-num text-[12px] uppercase leading-6 tracking-[0.08em] text-quiet">{label}</dt>
       <dd className="min-w-0 text-ink">{children}</dd>
     </div>
   )

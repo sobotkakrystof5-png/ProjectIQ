@@ -153,7 +153,7 @@ function HandledRow({ item: r, today, href }: { item: RequestListItem; today: st
       )}
       <span
         className={cn(
-          'shrink-0 rounded-full px-3 py-1 font-num text-[11px] uppercase tracking-[0.06em]',
+          'shrink-0 rounded-full px-3 py-1 font-num text-[12px] uppercase tracking-[0.06em]',
           r.status === 'declined' ? 'bg-danger/10 text-danger' : 'bg-navy-100 text-navy-900 dark:bg-navy-800 dark:text-navy-50',
         )}
       >

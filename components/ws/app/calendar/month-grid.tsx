@@ -38,7 +38,7 @@ export function MonthGrid({
     <div className="overflow-hidden rounded-panel border bg-surface">
       <div className="grid grid-cols-7 border-b">
         {WEEKDAYS.map((w) => (
-          <div key={w} className="py-2 text-center font-num text-[11px] uppercase tracking-[0.06em] text-quiet">
+          <div key={w} className="py-2 text-center font-num text-[12px] uppercase tracking-[0.06em] text-quiet">
             {w}
           </div>
         ))}
@@ -77,7 +77,7 @@ export function MonthGrid({
                     <li
                       key={`${e.kind}-${e.id}`}
                       className={cn(
-                        'flex min-w-0 items-center gap-1.5 rounded-[6px] px-1 text-[11px] leading-5',
+                        'flex min-w-0 items-center gap-1.5 rounded-[6px] px-1 text-[12px] leading-5',
                         e.kind === 'request' && 'border border-dashed border-signal-line bg-signal-bg text-signal-ink',
                       )}
                     >
@@ -86,7 +86,7 @@ export function MonthGrid({
                       <span className="truncate">{e.title}</span>
                     </li>
                   ))}
-                  {list.length > SHOWN && <li className="px-1 font-num text-[11px] text-quiet">+{list.length - SHOWN} další</li>}
+                  {list.length > SHOWN && <li className="px-1 font-num text-[12px] text-quiet">+{list.length - SHOWN} další</li>}
                 </ul>
                 {requests > 0 && <span className="sr-only">{requests} nových poptávek</span>}
               </Link>

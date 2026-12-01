@@ -103,7 +103,7 @@ export function BookingForm({
                 setName(customer.name)
                 setCustomer(null)
               }}
-              className="inline-flex min-h-9 shrink-0 items-center rounded-full px-3 text-sm font-semibold text-navy-700 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-navy-200"
+              className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sm font-semibold text-navy-700 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-navy-200"
             >
               Změnit
             </button>

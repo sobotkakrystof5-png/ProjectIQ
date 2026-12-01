@@ -93,7 +93,7 @@ export function WeekCalendar({
           <div key={day} className="flex justify-center pb-2">
             <span
               className={cn(
-                'inline-flex min-h-7 items-center rounded-full px-2 font-num text-[11px] uppercase tracking-[0.04em]',
+                'inline-flex min-h-7 items-center rounded-full px-2 font-num text-[12px] uppercase tracking-[0.04em]',
                 day === today ? 'bg-navy-700 text-white' : 'text-quiet',
               )}
             >

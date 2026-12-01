@@ -36,7 +36,7 @@ export function CustomerSummary({
         <div className="flex flex-wrap items-center gap-2">
           <h3 data-ws-private-value className="min-w-0 text-xl font-semibold tracking-[-0.02em]">{card.name}</h3>
           {card.segment && (
-            <span className="rounded-full bg-navy-50 px-2.5 py-1 font-num text-[11px] uppercase tracking-[0.08em] text-navy-700 dark:bg-navy-800 dark:text-navy-200">
+            <span className="rounded-full bg-navy-50 px-2.5 py-1 font-num text-[12px] uppercase tracking-[0.08em] text-navy-700 dark:bg-navy-800 dark:text-navy-200">
               {SEGMENT_LABELS[card.segment]}
             </span>
           )}
@@ -59,7 +59,7 @@ export function CustomerSummary({
         <Stat label="Návštěvy" value={plural(card.visits, ['návštěva', 'návštěvy', 'návštěv'])} />
         <Stat label="Naposledy" value={card.lastVisit ? formatRelativeDay(pragueParts(card.lastVisit).date, today) : 'zatím ne'} />
         <div className="col-span-2 rounded-chip border px-3 py-2.5">
-          <dt className="font-num text-[11px] uppercase tracking-[0.08em] text-quiet">Příští termín</dt>
+          <dt className="font-num text-[12px] uppercase tracking-[0.08em] text-quiet">Příští termín</dt>
           <dd className="mt-0.5 text-[15px]">
             {card.nextVisit ? (
               <>
@@ -108,7 +108,7 @@ export function CustomerSummary({
 function Stat({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
     <div className={cn('rounded-chip border px-3 py-2.5', className)}>
-      <dt className="font-num text-[11px] uppercase tracking-[0.08em] text-quiet">{label}</dt>
+      <dt className="font-num text-[12px] uppercase tracking-[0.08em] text-quiet">{label}</dt>
       <dd className="mt-0.5 font-num text-[15px] text-ink">{value}</dd>
     </div>
   )

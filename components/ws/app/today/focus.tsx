@@ -85,7 +85,7 @@ export function TodayFocus({
         return (
           <div className="flex flex-col items-start gap-3 rounded-chip border border-danger/30 bg-danger/5 p-3">
             <div>
-              <p className="font-num text-[11px] font-medium uppercase tracking-[0.08em] text-danger">Po splatnosti</p>
+              <p className="font-num text-[12px] font-medium uppercase tracking-[0.08em] text-danger">Po splatnosti</p>
               <p className="mt-1.5 text-[15px] font-semibold leading-snug text-ink">
                 Faktura <span className="font-num">{i.number}</span> · <span data-ws-private-value>{i.customer_name}</span>
               </p>

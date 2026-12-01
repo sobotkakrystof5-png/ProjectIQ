@@ -166,21 +166,21 @@ export function CustomerContactActions({
       <ul className="flex min-w-0 max-w-full flex-col gap-0.5 text-[15px]">
         {phone && (
           <li>
-            <a href={`tel:${phone}`} className="inline-flex min-h-9 items-center gap-2 whitespace-nowrap text-ink underline-offset-4 hover:underline">
+            <a href={`tel:${phone}`} className="inline-flex min-h-11 max-w-full items-center gap-2 whitespace-nowrap text-ink underline-offset-4 hover:underline">
               <Phone aria-hidden size={16} strokeWidth={1.5} className="shrink-0 text-quiet" />
-              <span className="font-num text-sm">{formatPhone(phone)}</span>
+              <span className="truncate font-num text-sm">{formatPhone(phone)}</span>
             </a>
           </li>
         )}
         {email && (
           <li className="flex min-w-0 flex-wrap items-center gap-2">
-            {encodedEmail ? <a href={`mailto:${encodedEmail}`} className="inline-flex min-h-9 max-w-full items-center gap-2 text-ink underline-offset-4 hover:underline">
+            {encodedEmail ? <a href={`mailto:${encodedEmail}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-ink underline-offset-4 hover:underline">
               <Mail aria-hidden size={16} strokeWidth={1.5} className="shrink-0 text-quiet" />
               <span className="truncate">{email}</span>
-            </a> : <span className="inline-flex min-h-9 max-w-full items-center gap-2 text-ink">
+            </a> : <span className="inline-flex min-h-11 max-w-full items-center gap-2 text-ink">
               <Mail aria-hidden size={16} strokeWidth={1.5} className="shrink-0 text-quiet" /><span className="truncate">{email}</span>
             </span>}
-            {encodedEmail && <Button type="button" variant="outline" className="min-h-9 px-3 text-sm" onClick={openMessage}>Napsat e-mail</Button>}
+            {encodedEmail && <Button type="button" variant="outline" className="min-h-11 px-3 text-sm" onClick={openMessage}>Napsat e-mail</Button>}
           </li>
         )}
       </ul>
@@ -189,8 +189,8 @@ export function CustomerContactActions({
 
       {(!phone || !email) && (
         <div className="flex flex-wrap gap-2">
-          {!phone && <Button type="button" variant="outline" className="min-h-9 px-3 text-sm" onClick={() => { setAdding('phone'); setValue('') }}>+ Přidat telefon</Button>}
-          {!email && <Button type="button" variant="outline" className="min-h-9 px-3 text-sm" onClick={() => { setAdding('email'); setValue('') }}>+ Přidat e-mail</Button>}
+          {!phone && <Button type="button" variant="outline" className="min-h-11 px-3 text-sm" onClick={() => { setAdding('phone'); setValue('') }}>+ Přidat telefon</Button>}
+          {!email && <Button type="button" variant="outline" className="min-h-11 px-3 text-sm" onClick={() => { setAdding('email'); setValue('') }}>+ Přidat e-mail</Button>}
         </div>
       )}
 

@@ -76,7 +76,7 @@ export function SuggestionChips({
   }
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <p className="font-num text-[11px] uppercase tracking-[0.08em] text-quiet">{heading}</p>
+      <p className="font-num text-[12px] uppercase tracking-[0.08em] text-quiet">{heading}</p>
       <ul className="flex flex-wrap gap-2">
         {advice.suggestions.map((s) => (
           <li key={`${s.day}-${s.minutes}`}>

@@ -296,7 +296,7 @@ export function WebIntegration({
           {origins.length > 0 ? (
             <ul className="flex flex-wrap gap-2">
               {origins.map((o) => (
-                <li key={o} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-navy-50 pl-3.5 pr-1 font-num text-[13px] text-navy-900">
+                <li key={o} className="inline-flex min-h-11 items-center gap-1 rounded-full bg-navy-50 pl-3.5 pr-1 font-num text-[13px] text-navy-900">
                   {o}
                   <button
                     type="button"

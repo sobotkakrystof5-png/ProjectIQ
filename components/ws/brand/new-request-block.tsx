@@ -40,7 +40,7 @@ export function NewRequestBlock({
         className,
       )}
     >
-      <div className="flex items-center gap-2 font-num text-[11px] font-medium uppercase tracking-[0.08em]">
+      <div className="flex items-center gap-2 font-num text-[12px] font-medium uppercase tracking-[0.08em]">
         {appear && <LiveDot />}
         <span>Nová poptávka</span>
         {start ? (

@@ -38,7 +38,7 @@ export function GuideLibrary({
           {selected.guides.map((guide) => (
             <article key={guide.id} id={guide.id} className="scroll-mt-24 rounded-panel border bg-surface p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between gap-3">
-                <p className="font-num text-[11px] uppercase tracking-[0.08em] text-quiet">NÁVOD · {guide.minutes} min</p>
+                <p className="font-num text-[12px] uppercase tracking-[0.08em] text-quiet">NÁVOD · {guide.minutes} min</p>
                 <Link href={`/w/${slug}/${guide.steps.find((step) => step.href !== undefined)?.href ?? ''}`} className={buttonVariants({ variant: 'outline' })}>
                   Otevřít obrazovku
                 </Link>

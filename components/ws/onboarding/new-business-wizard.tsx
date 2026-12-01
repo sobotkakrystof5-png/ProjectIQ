@@ -220,7 +220,7 @@ function Preview({ industry }: { industry: IndustrySummary }) {
             {industry.fields.map((f) => (
               <li key={f.label} className="flex justify-between gap-3 border-t border-navy-100 py-2 text-[13px]">
                 <span>{f.label}</span>
-                <span className="font-num text-[11px] text-quiet">{FIELD_TYPES[f.type]}</span>
+                <span className="font-num text-[12px] text-quiet">{FIELD_TYPES[f.type]}</span>
               </li>
             ))}
           </ul>

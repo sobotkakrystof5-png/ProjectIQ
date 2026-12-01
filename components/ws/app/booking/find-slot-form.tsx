@@ -100,7 +100,7 @@ export function FindSlotForm({
           <p className="text-[15px] text-quiet">V nejbližších dnech nevidíme žádný volný čas. Zkuste jinou službu nebo pracovníka.</p>
         ) : advice ? (
           <>
-            <p className="font-num text-[11px] uppercase tracking-[0.08em] text-quiet">Nejbližší volné časy</p>
+            <p className="font-num text-[12px] uppercase tracking-[0.08em] text-quiet">Nejbližší volné časy</p>
             <ul className="flex flex-wrap gap-2">
               {advice.suggestions.map((s) => (
                 <li key={`${s.day}-${s.minutes}`}>

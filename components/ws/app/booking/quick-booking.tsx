@@ -150,8 +150,8 @@ export function QuickBooking({
 
       {canCreateGroupSessions ? (
         <div className="flex rounded-full border p-1" aria-label="Typ termínu">
-          <button type="button" onClick={() => setGroupMode(false)} aria-pressed={!groupMode} className={`min-h-9 flex-1 rounded-full px-3 text-sm font-semibold ${groupMode ? 'text-quiet' : 'bg-navy-700 text-white'}`}>Rezervace</button>
-          <button type="button" onClick={() => { setGroupMode(true); if (serviceIds.length > 1) setServiceIds(serviceIds.slice(0, 1)); setPicked(null); setText('') }} aria-pressed={groupMode} className={`min-h-9 flex-1 rounded-full px-3 text-sm font-semibold ${groupMode ? 'bg-navy-700 text-white' : 'text-quiet'}`}>Skupinová lekce</button>
+          <button type="button" onClick={() => setGroupMode(false)} aria-pressed={!groupMode} className={`min-h-11 flex-1 rounded-full px-3 text-sm font-semibold ${groupMode ? 'text-quiet' : 'bg-navy-700 text-white'}`}>Rezervace</button>
+          <button type="button" onClick={() => { setGroupMode(true); if (serviceIds.length > 1) setServiceIds(serviceIds.slice(0, 1)); setPicked(null); setText('') }} aria-pressed={groupMode} className={`min-h-11 flex-1 rounded-full px-3 text-sm font-semibold ${groupMode ? 'bg-navy-700 text-white' : 'text-quiet'}`}>Skupinová lekce</button>
         </div>
       ) : null}
 

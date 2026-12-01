@@ -332,7 +332,7 @@ function Editor({
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        <p className="font-num text-[11px] uppercase tracking-[0.08em] text-quiet">Náhled s ukázkovými údaji</p>
+        <p className="font-num text-[12px] uppercase tracking-[0.08em] text-quiet">Náhled s ukázkovými údaji</p>
         <p className="text-sm text-ink">
           <span className="text-quiet">Předmět: </span>
           {preview.subject}

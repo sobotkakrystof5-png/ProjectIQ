@@ -68,7 +68,7 @@ export default async function CustomersPage(
     <PageShell>
       <PageHeader title="Zákazníci" accent="se vracejí." help={<HelpLink slug={business.slug} topic="zakaznici-a-vernost" guide="kontakt-zakaznika" />} />
 
-      <div data-detail-grid className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div data-detail-grid className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-4">
           <PillNav
             label="Skupiny zákazníků"
@@ -164,7 +164,7 @@ function stepText(step: NextStep, today: string): string {
   }
 }
 
-const ROW_GRID = 'grid grid-cols-[minmax(0,1.5fr)_128px_72px_104px_96px_minmax(0,1.2fr)] gap-3'
+const ROW_GRID = 'grid grid-cols-[minmax(0,1.4fr)_104px_64px_96px_88px_minmax(0,1.3fr)] gap-3'
 
 function CustomerTable({ items, today, hrefFor, slug, businessName }: { items: CustomerListItem[]; today: string; hrefFor: (id: string) => string; slug: string; businessName: string }) {
   const lastText = (d: Date | null) => (d ? formatRelativeDay(pragueParts(d).date, today) : '—')
@@ -174,7 +174,7 @@ function CustomerTable({ items, today, hrefFor, slug, businessName }: { items: C
       <div className="hidden md:block">
         <div
           aria-hidden
-          className={cn(ROW_GRID, 'border-b px-5 py-3 font-num text-[11px] uppercase tracking-[0.08em] text-quiet')}
+          className={cn(ROW_GRID, 'border-b px-5 py-3 font-num text-[12px] uppercase tracking-[0.08em] text-quiet')}
         >
           <span>Jméno</span>
           <span>Skupina</span>
@@ -190,7 +190,7 @@ function CustomerTable({ items, today, hrefFor, slug, businessName }: { items: C
               <li key={c.id} className="border-b last:border-b-0">
                 <div className={cn(ROW_GRID, 'min-h-[60px] items-center px-5 py-3')}>
                   <span className="min-w-0">
-                    <Link href={hrefFor(c.id)} scroll={false} className="block truncate text-[15px] font-semibold text-ink underline-offset-4 hover:underline"><span data-ws-private-value>{c.name}</span></Link>
+                    <Link href={hrefFor(c.id)} scroll={false} className="flex min-h-11 items-center truncate text-[15px] font-semibold text-ink underline-offset-4 hover:underline"><span data-ws-private-value>{c.name}</span></Link>
                   </span>
                   <span>
                     <SegmentBadge segment={c.segment} />

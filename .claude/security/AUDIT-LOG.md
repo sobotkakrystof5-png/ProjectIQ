@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-01 — incident: testovací uživatel v Supabase založený mimo hook (Z10)
+Spouštěč: přihlášený průchod RD15 na testovacím Neonu
+Rozsah: Supabase projekt `zakaziq` (produkční přihlašování), `auth.users` a `auth.identities`
+Výsledek: se souhlasem Kryštofa vložen jeden uživatel (`sobotkakrystof5+rd15@gmail.com`, id `68040753-…`) přímo SQL přes Supabase MCP. Hook `before_user_created` se tím obešel (pouští jen pozvánky z produkční DB). Heslo vygenerované lokálně, do Supabase šel jen bcrypt otisk; heslo leží jen v ignorovaném `.env.local` worktree. Uživatel nemá v produkční DB žádné členství (ws ani portal), takže v produkci nic neotevře.
+Nálezy: obejití hooku jde jen s přístupem k databázi Supabase (MCP / dashboard), ne z aplikace.
+Opraveno: —
+Zůstává: uživatele smazat po RD15 a SP06 (Otevřené problémy v `memory/memory.md`).
+
 ## 2026-12-01 — review: Z4, audit bez rozhodnutí (F5 strop těla, K2, J2)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: `next.config.mjs` (`bodySizeLimit`), nové routy `app/api/invoices/archiv`, `app/api/projects/nova`, `app/api/ws/[business]/faktury/prijata`, `components/{InvoiceUploadModal,ProjectForm}.tsx`, `components/ws/money/forms.tsx`, `lib/portal/{money,overview}.ts`, `.npmrc`.

@@ -124,7 +124,7 @@ export function CustomerDetail({
           )}
         </Stat>
         <div className="col-span-2 rounded-chip border px-3 py-2.5">
-          <dt className="font-num text-[11px] uppercase tracking-[0.08em] text-quiet">Příští termín</dt>
+          <dt className="font-num text-[12px] uppercase tracking-[0.08em] text-quiet">Příští termín</dt>
           <dd className="mt-0.5 text-[15px]">
             {c.nextVisit ? (
               <Link href={termHref(c.nextVisit.id)} scroll={false} className="underline-offset-4 hover:underline">
@@ -237,7 +237,7 @@ export function CustomerDetail({
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="rounded-chip border px-3 py-2.5">
-      <dt className="font-num text-[11px] uppercase tracking-[0.08em] text-quiet">{label}</dt>
+      <dt className="font-num text-[12px] uppercase tracking-[0.08em] text-quiet">{label}</dt>
       <dd className="mt-0.5 font-num text-[15px] text-ink">{children}</dd>
     </div>
   )
