@@ -328,28 +328,6 @@ export async function prepareProjectDoneDraft(projectId: string): Promise<string
   return id
 }
 
-/**
- * Pro `after()` po změně stavu: počká na „Zpět" (stejný odklad jako e-mail
- * klientovi) a teprve pak koncept připraví — `prepareProjectDoneDraft` si
- * stav zakázky přečte znovu. Chyba se jen zaloguje, změnu stavu nezruší.
- */
-export async function prepareProjectDoneDraftLater(projectId: string, delayMs: number): Promise<void> {
-  await new Promise(resolve => setTimeout(resolve, delayMs))
-  try {
-    const id = await prepareProjectDoneDraft(projectId)
-    if (id) {
-      await createNotification({
-        type: 'invoice_draft',
-        title: 'Faktura ke schválení',
-        body: 'Zakázka je hotová, koncept faktury na to, co zbývá, čeká ve Fakturách.',
-        link: '/dashboard/faktury',
-      })
-    }
-  } catch (err) {
-    console.error('[Faktury] Koncept k hotové zakázce se nepodařilo připravit.', err instanceof Error ? err.message : String(err))
-  }
-}
-
 /** „Kavárna U Mostu — Nový web" → „Nový web". Bez popisu prázdné. */
 function projectDescription(label: string | null): string {
   if (!label) return ''

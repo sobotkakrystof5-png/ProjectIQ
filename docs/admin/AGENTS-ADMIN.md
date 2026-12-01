@@ -327,6 +327,7 @@ Detail sloupců hledej v příslušné migraci a v `lib/types.ts` — tady je je
 | `costs` | 011, 012, 013, 060 | Náklady — firemní (`/dashboard/naklady`) i osobní fixní (`/dashboard/finance`), volitelná vazba na projekt |
 | `project_surveys` | 016, 046, **106**, **118** | Dotazník spokojenosti (`/h/[token]`, `projects.survey_token`) — max 1 na zakázku. Od AD11 visí na `project_id`; `completed_project_id` je jen odkaz do archivu. Je to **odpověď** klienta, proto razítka odeslání nesou `projects.survey_*` (AD16). Od 118 (R-119): `nps` 0–10, `rating_result/communication/schedule/value` 1–5, `improve_text`, `publish_mode` (`named`/`anonymous`/`private`, drží `consent`), `reviewer_role`, `completed_at` (řádek vzniká už známkou), `detractor_alerted_at`, `followed_up_at`, `google_review_clicked_at`; staré `rating_*` nejsou povinné. `admin_settings.google_review_url`. |
 | `notifications` | 018 | In-app notifikace (`/dashboard/notifications`) |
+| `admin_deferred` | 158 | Fronta odložených zpráv kvůli „Zpět" (Z6): záměr, `send_after`, stav `pending`/`sending`/`sent`/`cancelled`/`failed`, pokusy. `payload` jen id; odkaz pozvánky do prostoru zašifrovaný a po doručení smazaný. Hotové řádky maže denní cron po 30 dnech. Popis v sekci „Odklad kvůli Zpět (Z6)" |
 | `client_requests` | 092 | Požadavky klientů z portálu `/p/[token]` (text nebo přepis hlasu, shrnutí a zadání od AI, stav nové/hotovo/zahozeno); audio se neukládá |
 | `invoices` | 053, 056, **107**, **108**, 132, 140 | Faktury. Archiv cizích PDF (AI přepis, vazba na transakci) **i doklady vystavené tady** (AD12): `direction` (`issued`/`received`), `pdf_generated`, `items`, `issuer` (snímek dodavatele), `client_address`, `supplied_on`, `vat_total`, `number_seq`, `cancelled_at`, `sent_at`, `client_contact` (e-mail a telefon odběratele vytištěné na faktuře, zamčené po vystavení; `client_email` je dál jen „kam poslat“ a měnit se smí, R-153). Vystavená tady = `number_seq IS NOT NULL`. Unikátnost čísla je částečná (`WHERE direction='issued'`), aby přijatá faktura mohla nést číslo dodavatele |
 | `admin_settings` | **107** | Jeden řádek pro celý admin (`id boolean PK CHECK (id)`): `invoice_sequences` (řada čísel po letech) a `issuer_profile` (údaje dodavatele) |
@@ -1583,6 +1584,36 @@ jen seznam. Okno „Poslat e-mail" bere adresátovi z Hovorů chybějící e-mai
 `new - area of zakaziq/prompty/admin/growth-os-email-z-hovoru.md`.
 
 Test: `lib/__tests__/admin-kontakt-jeden-zdroj.test.ts`.
+
+## Odklad kvůli „Zpět" (Z6)
+
+E-mail nebo upozornění, které čeká na „Zpět", **nesmí čekat jen v paměti** (`after()` se
+`setTimeout`): když funkce skončí dřív, zpráva neodejde nikdy. Cesta je
+`deferAfterUndo({ kind, refId, delayMs, payload })` z `lib/admin/deferred-jobs.ts`:
+
+1. **Záměr** jde do `admin_deferred` (migrace 158, `lib/admin/deferred.ts`) se `send_after`
+   = teď + odklad. Čekající záměr se stejným klíčem (`kind:refId`) jen posune čas a dostane
+   nový payload — dvě rychlé změny = jedna zpráva.
+2. **`after()`** počká na odklad a zkusí řádek zabrat (`processDeferred`: jeden UPDATE
+   `pending` → `sending` s podmínkou `send_after <= now()`).
+3. **Minutový spouštěč** `/api/cron/meeting-reminders` (pg_cron, R-137) doručí, co `after()`
+   nestihl (`processDueDeferredJobs`, záměry po čase aspoň 20 s, 30 s rozpočet souběžně
+   s připomínkami); denní `send-reminders` je pojistka a maže hotové řádky po 30 dnech.
+4. **„Zpět"** záměr zruší (`cancelDeferred`) a každá obsluha si stav přečte z databáze znovu.
+   Chyba = další pokus za minutu, po 3 pokusech `failed` + upozornění `deferred_failed`; řádek
+   visící v `sending` přes 10 minut se znovu neposílá.
+
+Druhy a obsluha (`DEFERRED_HANDLERS`): `project_email` (změna stavu jedním klikem a dokončení
+formulářem; hotová zakázka dostane místo zprávy dotazník), `survey_request` (uzavření),
+`invoice_draft_done` (koncept faktury k hotové zakázce), `detractor_alert` (známka 0–6 bez
+dokončeného dotazníku), `phase_email` (hotová etapa), `portal_invite` (pozvánka do prostoru;
+odkaz s kódem zná paměť `after()`, pro spouštěč zašifrovaný `GOOGLE_TOKEN_KEY` — bez klíče ho
+spouštěč po 2 minutách označí jako neodeslaný s výzvou poslat znovu), `google_event_delete`
+(smazaná schůzka zmizí z Googlu, když ji „Zpět" neobnovilo). Bez migrace 158 jede kód postaru
+(záložní čekání v paměti). Pozvánky na schůzku (`calendar_events.invite_status`) a shrnutí
+schůzky (`meeting_summaries.send_at`) mají vlastní frontu už dřív. Nové `after()` s čekáním
+bez zapsaného záměru zastaví `lib/__tests__/admin-odklad-guard.test.ts`; frontu hlídá
+`admin-fronta-odkladu.test.ts`. Bezpečnost `.claude/security/DECISIONS.md` #076.
 
 ## Schůzky přes Google Meet z kalendáře a připomínky klientovi (R-137)
 

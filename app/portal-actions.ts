@@ -13,6 +13,7 @@ import {
   submitSurveyAnswers,
 } from '@/lib/admin/survey-answers'
 import { alertDetractor, notifySurveySubmitted } from '@/lib/admin/survey-notify'
+import { deferAfterUndo } from '@/lib/admin/deferred-jobs'
 import { createNotification } from '@/lib/notifications'
 import { projectPath, adminEmail } from '@/lib/lead-origins'
 import { clientRequestSchema, REQUEST_KIND_LABELS } from '@/lib/client-requests'
@@ -268,13 +269,10 @@ export async function saveSurveyScore(token: string, nps: number): Promise<Surve
   // Nízká známka: když klient formulář nedokončí, Kryštof se to dozví i tak.
   // Po odkladu se znovu ověří, že známka pořád platí a formulář neodešel
   // (to pak upozorní odeslání, i s textem klienta).
+  // Záměr jde do fronty (Z6): když `after()` nedoběhne, upozornění pošle
+  // minutový spouštěč. Opakovaná známka jen posune čas téhož záměru.
   if (parsed.data.nps <= 6) {
-    const surveyId = res.surveyId
-    after(async () => {
-      await new Promise((resolve) => setTimeout(resolve, DETRACTOR_ALERT_DELAY_MS))
-      const alert = await claimDetractorAlert(surveyId, { onlyUnfinished: true })
-      if (alert) await alertDetractor(alert.answer, alert.project)
-    })
+    await deferAfterUndo({ kind: 'detractor_alert', refId: res.surveyId, delayMs: DETRACTOR_ALERT_DELAY_MS })
   }
   return { success: true }
 }

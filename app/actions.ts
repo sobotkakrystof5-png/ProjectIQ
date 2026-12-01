@@ -6,11 +6,13 @@ import { after } from 'next/server'
 import { requireAuth } from '@/lib/auth'
 import { sql } from '@/lib/db'
 import { getPublicUrl } from '@/lib/utils'
-import { sendBrandedEmail, type EmailCta } from '@/lib/email'
+import { sendBrandedEmail } from '@/lib/email'
 import { STATUS_LABELS, STATUS_ORDER, type ProjectStatus, type ProjectType } from '@/lib/types'
 import { createNotification } from '@/lib/notifications'
-import { SURVEY_SEND_DELAY_MS, sendSurveyRequest } from '@/lib/admin/surveys'
-import { prepareProjectDoneDraftLater } from '@/lib/admin/invoice-drafts'
+import { SURVEY_SEND_DELAY_MS } from '@/lib/admin/surveys'
+import { cancelDeferred } from '@/lib/admin/deferred'
+import { deferAfterUndo } from '@/lib/admin/deferred-jobs'
+import { sendProjectChangeEmail } from '@/lib/admin/project-email'
 import {
   LEAD_ORIGINS, LEADS_INBOX_PATH, DEFAULT_LEAD_ORIGIN, adminEmail, projectPath, toLeadOrigin,
   type LeadOrigin,
@@ -145,34 +147,6 @@ export async function notifyClientOfProjectChange(
   // `after()` ho pustí po odeslání odpovědi. `sendBrandedEmail` nikdy
   // nevyhodí výjimku (vrací false a loguje), takže se nemá co ztratit.
   after(() => sendProjectChangeEmail(project, changeType))
-}
-
-type ProjectChangeMail = {
-  client_name: string
-  client_email: string | null
-  status: ProjectStatus
-  progress: number
-  project_url: string | null
-  public_token: string
-}
-
-/** Samotné odeslání zprávy o změně — bez kontroly přihlášení, volá se z `after()`. */
-async function sendProjectChangeEmail(project: ProjectChangeMail, changeType: 'created' | 'updated'): Promise<void> {
-  if (!project.client_email) return
-  const ctas: EmailCta[] = []
-  if (project.project_url) ctas.push({ label: 'Zobrazit živou verzi', href: project.project_url })
-  ctas.push({ label: 'Otevřít přehled projektu', href: getPublicUrl(project.public_token), primary: false })
-  await sendBrandedEmail({
-    to: project.client_email,
-    subject: changeType === 'created' ? 'Váš projekt byl založen – ZakazIQ' : 'Aktualizace vašeho projektu – ZakazIQ',
-    heading: changeType === 'created' ? 'Váš projekt byl založen' : 'Váš projekt byl aktualizován',
-    intro: `Dobrý den, ${project.client_name}, právě jsme aktualizovali stav vašeho projektu.`,
-    fields: [
-      { label: 'Stav', value: STATUS_LABELS[project.status] },
-      { label: 'Postup', value: `${project.progress}%` },
-    ],
-    ctas,
-  })
 }
 
 /** Zakázka se zakládá rovnou jako uzavřená (AD11) — dřív to byla kopie v Dokončených. */
@@ -444,7 +418,7 @@ export async function updateProject(
 
   const saved = rows[0] as { public_token: string; progress: number }
   const publicToken = saved.public_token
-  const changeMail: ProjectChangeMail = {
+  const changeMail = {
     client_name: payload.client_name, client_email: payload.client_email, status: payload.status,
     progress: Number(saved.progress), project_url: payload.project_url, public_token: publicToken,
   }
@@ -452,23 +426,18 @@ export async function updateProject(
   // a uzavření (R-119) — dřív odešla jen zpráva „projekt byl aktualizován".
   // Po odkladu na „Zpět" se stav čte znovu; když dotazník neodejde (už
   // odešel, vlastní projekt, bez e-mailu), pošle se obvyklá zpráva.
+  // Záměr se zapíše do fronty (Z6), takže zprávu doručí i minutový spouštěč,
+  // když `after()` nedoběhne.
   const finishing =
     (payload.status === 'done' || payload.status === 'paid') && oldStatus !== 'done' && oldStatus !== 'paid'
   if (finishing) {
-    after(async () => {
-      await new Promise((resolve) => setTimeout(resolve, SURVEY_SEND_DELAY_MS))
-      const current = await sql`SELECT status FROM projects WHERE id = ${id} LIMIT 1`
-      const now = current[0] as { status: ProjectStatus } | undefined
-      if (!now) return
-      if ((now.status === 'done' || now.status === 'paid') && (await sendSurveyRequest(id))) return
-      await sendProjectChangeEmail({ ...changeMail, status: now.status }, 'updated')
-    })
+    await deferAfterUndo({ kind: 'project_email', refId: id, delayMs: SURVEY_SEND_DELAY_MS, payload: { mode: 'update' } })
   } else {
     await notifyClientOfProjectChange(changeMail, 'updated')
   }
 
   if (oldStatus && oldStatus !== payload.status && payload.status === 'done') {
-    after(() => prepareProjectDoneDraftLater(id, STAGE_EMAIL_DELAY_MS))
+    await deferAfterUndo({ kind: 'invoice_draft_done', refId: id, delayMs: STAGE_EMAIL_DELAY_MS })
   }
 
   if (oldStatus && oldStatus !== payload.status) {
@@ -688,7 +657,7 @@ export async function setProjectStatus(
 
   // Hotová zakázka → koncept faktury na doplatek ve Fakturách › Ke schválení
   // (R-117). Až po odkladu, aby ho „Zpět" stihlo nezaložit; nic neodchází.
-  if (status === 'done') after(() => prepareProjectDoneDraftLater(projectId, STAGE_EMAIL_DELAY_MS))
+  if (status === 'done') await deferAfterUndo({ kind: 'invoice_draft_done', refId: projectId, delayMs: STAGE_EMAIL_DELAY_MS })
 
   after(() => createNotification({
     type: 'project_status_changed',
@@ -697,35 +666,13 @@ export async function setProjectStatus(
     link: projectPath(projectId),
   }))
 
+  // „Hotovo" a „Zaplaceno" jsou konec práce — tam místo zprávy o změně
+  // stavu odchází děkovný e-mail s dotazníkem (AD16). Dvě zprávy během
+  // patnácti vteřin by byly jen hluk; když dotazník neodejde (už odešel,
+  // vlastní projekt, zakázka bez e-mailu), pošle se obvyklá zpráva. Záměr
+  // jde do fronty (Z6); doručení si stav přečte znovu a po „Zpět" mlčí.
   if (p.client_email) {
-    const to = p.client_email
-    const ctas: EmailCta[] = []
-    if (p.project_url) ctas.push({ label: 'Zobrazit živou verzi', href: p.project_url })
-    ctas.push({ label: 'Otevřít přehled projektu', href: getPublicUrl(p.public_token), primary: false })
-    // „Hotovo" a „Zaplaceno" jsou konec práce — tam místo zprávy o změně
-    // stavu odchází děkovný e-mail s dotazníkem (AD16). Dvě zprávy během
-    // patnácti vteřin by byly jen hluk; když dotazník neodejde (už odešel,
-    // vlastní projekt, zakázka bez e-mailu), pošle se obvyklá zpráva.
-    const finishing = status === 'done' || status === 'paid'
-    after(async () => {
-      await new Promise((resolve) => setTimeout(resolve, STAGE_EMAIL_DELAY_MS))
-      const current = await sql`SELECT status, progress FROM projects WHERE id = ${projectId} LIMIT 1`
-      const now = current[0] as { status: ProjectStatus; progress: number } | undefined
-      // Zakázka mezitím zmizela, nebo se stav vrátil („Zpět") — e-mail neodejde.
-      if (!now || now.status !== status) return
-      if (finishing && (await sendSurveyRequest(projectId))) return
-      await sendBrandedEmail({
-        to,
-        subject: 'Aktualizace vašeho projektu – ZakazIQ',
-        heading: 'Váš projekt byl aktualizován',
-        intro: `Dobrý den, ${p.client_name}, právě jsme aktualizovali stav vašeho projektu.`,
-        fields: [
-          { label: 'Stav', value: STATUS_LABELS[status] },
-          { label: 'Postup', value: `${now.progress}%` },
-        ],
-        ctas,
-      })
-    })
+    await deferAfterUndo({ kind: 'project_email', refId: projectId, delayMs: STAGE_EMAIL_DELAY_MS, payload: { mode: 'stage', status } })
   }
 
   revalidatePath(PROJECTS_PATH)
@@ -739,6 +686,9 @@ export async function undoProjectStatus(projectId: string, previousStatus: Proje
   if (!PROJECT_UUID.test(projectId)) throw new Error('Zakázka nenalezena')
   if (!STATUS_ORDER.includes(previousStatus)) throw new Error('Neznámý stav zakázky.')
   await sql`UPDATE projects SET status = ${previousStatus}, updated_at = now() WHERE id = ${projectId}`
+  // Odložený e-mail i koncept faktury se zruší rovnou ve frontě (Z6).
+  await cancelDeferred('project_email', projectId)
+  await cancelDeferred('invoice_draft_done', projectId)
   revalidatePath(PROJECTS_PATH)
   revalidatePath(projectPath(projectId))
 }

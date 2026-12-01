@@ -38,6 +38,7 @@ const TYPE_META: Record<NotificationType, { icon: React.ElementType; color: stri
   client_message:        { icon: MessageSquarePlus, color: ICON, label: 'Zpráva od klienta' },
   work_item:             { icon: ListChecks, color: ICON, label: 'Proces' },
   work_timer:            { icon: Timer,             color: ICON, label: 'Stopky běží' },
+  deferred_failed:       { icon: MailWarning,       color: ICON, label: 'Odložená zpráva neodešla' },
   client_upload:         { icon: Paperclip,         color: ICON, label: 'Podklady od klienta' },
   meeting_reminder_failed: { icon: Calendar,       color: ICON, label: 'Připomínka schůzky' },
   voice_cost_cap:        { icon: Mic,               color: ICON, label: 'Diktování' },
