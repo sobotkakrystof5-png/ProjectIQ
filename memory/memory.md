@@ -928,7 +928,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   roztažený na `<tr class="relative">`; kde prohlížeč `position: relative` na řádku tabulky nebere (Safari), roztáhl se přes
   celou tabulku a nahoře zůstal poslední. Teď je `relative` každá buňka a odkaz ji pokrývá sama (skrytý odkaz `data-row-link`
   bez fokusu, v titulku dál skutečný odkaz). Platí pro všechny výpisy adminu přes `DataTable`. Soubor: `components/admin/data-table.tsx`.
-  Ověřeno: `tsc`, testy `components/admin`, vygenerované CSS, simulace kliků v Chromu. V Safari a na produkci neověřeno.
+  Ověřeno: `tsc`, testy `components/admin`, vygenerované CSS, simulace kliků v Chromu. **Na produkci** od 2026-12-01
+  (`67941ee`, `dpl_DKWt…` Ready; `/`, `/login` 200, `/dashboard/faktury` 307). Klik za přihlášením a v Safari neověřený.
 
 ### 2026-12-01 (Z10 — RD15 Workspace)
 - **chore** **Na produkci** 2026-12-01: Z10 (landing `4f26c59` a RD15 `91f706c`) po rebase na R-175 pushnuté na `main` `5644174..91f706c` (souhlas Kryštofa), nasazení `dpl_9Tp6…` Ready. Před pushem `tsc`, celá sada 2715 prošlo, `npm run build`. Veřejně: `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni`, `/podminky`, `/ochrana-udaju`, `robots.txt`, `sitemap.xml` 200, `/dashboard` a `/w` 307, nový titulek a obrázek pro sdílení 200, bez běhových chyb. Lighthouse a přihlášený Workspace na produkci nikdo neviděl.
