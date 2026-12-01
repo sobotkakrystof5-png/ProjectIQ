@@ -6,7 +6,7 @@ import {
   Newspaper, ExternalLink, Check, CheckCheck, RefreshCw, Loader2, AlertTriangle, Inbox,
 } from 'lucide-react'
 import { markTaxNewsRead, markAllTaxNewsRead, refreshTaxNews } from '@/app/dashboard/finance/tax-news-actions'
-import type { TaxNewsData, TaxNewsItem } from '@/app/dashboard/finance/tax-news-actions'
+import type { TaxNewsData, TaxNewsItem } from '@/lib/admin/tax-news-queries'
 import { safeHttpUrl } from '@/lib/security/html'
 import { TAX_NEWS_SOURCE_LABELS } from '@/lib/types'
 

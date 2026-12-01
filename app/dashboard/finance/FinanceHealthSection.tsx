@@ -3,7 +3,7 @@
 import { Activity, TrendingUp, TrendingDown, Wallet, Percent } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { toneVariant, type AdminTone } from '@/lib/admin-status'
-import type { FinanceHealthOverview } from './finance-actions'
+import type { FinanceHealthOverview } from '@/lib/admin/finance-queries'
 
 const MONTHS_SHORT = ['Led', 'Úno', 'Bře', 'Dub', 'Kvě', 'Čer', 'Čec', 'Srp', 'Zář', 'Říj', 'Lis', 'Pro']
 

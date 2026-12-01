@@ -5,7 +5,7 @@ import {
   Sparkles, TrendingUp, TrendingDown, Scale, Percent,
   Tag, RefreshCw, CheckCircle2, AlertTriangle, XCircle, Info,
 } from 'lucide-react'
-import type { MonthSummary, FinanceHealthOverview, AllTimeSummary } from './finance-actions'
+import type { MonthSummary, FinanceHealthOverview, AllTimeSummary } from '@/lib/admin/finance-queries'
 
 type Scenario = 'income' | 'expense'
 type Recurrence = 'onetime' | 'monthly'

@@ -65,7 +65,7 @@ describe('připojení k databázi waitlistu', () => {
   })
 
   it('čtecí akce a typ projektu připojení do prohlížeče nevracejí', () => {
-    const actions = readFileSync('app/dashboard/startup/startup-actions.ts', 'utf8')
+    const actions = readFileSync('lib/admin/startup-queries.ts', 'utf8')
     // Ve výpisech projektu jen příznak, nikdy samotný sloupec.
     for (const m of actions.matchAll(/SELECT[\s\S]*?FROM startup_projects/g)) {
       if (/has_waitlist_db/.test(m[0])) expect(m[0]).not.toMatch(/,\s*waitlist_db_url\s*,/)

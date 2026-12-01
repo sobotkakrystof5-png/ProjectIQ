@@ -119,6 +119,9 @@ function executedSqlInterpolations(): Finding[] {
 const REVIEWED: Record<string, string[]> = {
   // Sloupec a měna z `ledgerSql()` (has = existuje sloupec), jinak konstanty.
   'app/costs-actions.ts': ['lifecycle', 'lifecycleValues', 'maHistorii'],
+  // `updateProject` (Z4, G3): sloupec `income_origin` jen podle `ledgerSql().has` (konstanty),
+  // `remaining` je výraz složený z `extraDepositsSql('p')` a `invoicePaymentsSql('p')` (kód).
+  'app/actions.ts': ['origin', 'originValue', 'remaining'],
   'app/dashboard/finance/business-income-actions.ts': ['originCol', 'originVal'],
   // Výpisy adminu: `params.orderBy` je z whitelistu v `parseTableParams` (Object.hasOwn),
   // `where`/`filter.sql` skládají konstanty a `$n`, hodnoty jdou do `params`.
@@ -130,7 +133,7 @@ const REVIEWED: Record<string, string[]> = {
   'lib/admin/waitlist.ts': ['filter', 'params.orderBy'],
   'lib/ws/admin/clients.ts': ['params.orderBy'],
   // `invoiceColumns(L)` = sloupce podle `ledgerSql()`; L je objekt z kódu, ne vstup.
-  'app/dashboard/finance/invoice-actions.ts': ['invoiceColumns(L)'],
+  'lib/admin/invoice-queries.ts': ['invoiceColumns(L)'],
   // Tabulka a podmínka z konstanty BILLING_TARGETS, klíč a sloupec z pevného seznamu polí.
   'lib/admin/contact-sync.ts': ['table', 'key', 'where', 'col', "same(col, '$3::text')", "same(`coalesce(${col}, '')`, '$2::text')", 'meetingPhone'],
   'lib/admin/agent-leads.ts': ['open'],

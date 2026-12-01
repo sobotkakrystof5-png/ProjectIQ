@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { adminDb, type AdminQuery } from '@/lib/admin/db'
 import { ledgerSql, type LedgerSql } from '@/lib/admin/ledger'
 import { projectPath } from '@/lib/lead-origins'
-import type { InvoiceListItem, InvoiceRegistryItem } from '@/app/dashboard/finance/invoice-actions'
+import type { InvoiceListItem, InvoiceRegistryItem } from '@/lib/admin/invoice-queries'
 import type { InvoiceAiExtract } from '@/lib/types'
 import {
   MAX_PDF_BYTES, MAX_PDF_LABEL, INVOICE_INCOME_CATEGORY,

@@ -8,15 +8,11 @@ import { FinanceHealthSection } from './FinanceHealthSection'
 import { ScenarioSection } from './ScenarioSection'
 import { BusinessSection } from './BusinessSection'
 import { BusinessCalculator } from './BusinessCalculator'
-import { getBusinessOverview } from './byznys-actions'
-import {
-  getTransactions,
-  getRecurringCashFlow, getFinanceHealthOverview, getMonthSummary, getAllTimeSummary,
-  getBusinessIncome,
-} from './finance-actions'
-import { getCosts } from '@/app/costs-actions'
-import { getInvoices, getInvoiceProjectOptions } from './invoice-actions'
-import { getTaxNews } from './tax-news-actions'
+import { getBusinessOverview } from '@/lib/admin/business-overview'
+import { getTransactions, getRecurringCashFlow, getFinanceHealthOverview, getMonthSummary, getAllTimeSummary, getBusinessIncome } from '@/lib/admin/finance-queries'
+import { getCosts } from '@/lib/admin/cost-queries'
+import { getInvoices, getInvoiceProjectOptions } from '@/lib/admin/invoice-queries'
+import { getTaxNews } from '@/lib/admin/tax-news-queries'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { loadBusinessPaymentsPanel } from '@/lib/admin/project-payments'
 

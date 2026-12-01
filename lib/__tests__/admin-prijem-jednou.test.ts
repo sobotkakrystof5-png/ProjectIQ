@@ -36,13 +36,8 @@ vi.mock('@/lib/db', () => ({
 import { setAdminDbForTests } from '@/lib/admin/db'
 import { resetLedgerCurrencyForTests } from '@/lib/admin/ledger'
 import { insertInvoice, type InvoiceInput } from '@/lib/invoices'
-import {
-  adoptPayment,
-  getInvoiceDetail,
-  getPaymentCandidates,
-  keepPaymentsSeparate,
-  setInvoicePaid,
-} from '@/app/dashboard/finance/invoice-actions'
+import { adoptPayment, keepPaymentsSeparate, setInvoicePaid } from '@/app/dashboard/finance/invoice-actions'
+import { getInvoiceDetail, getPaymentCandidates } from '@/lib/admin/invoice-queries'
 import { resetIssuingReadyForTests } from '@/lib/admin/invoice-issue'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { pgliteAdminDriver } from './helpers/admin-pglite'

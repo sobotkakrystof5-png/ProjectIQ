@@ -3,11 +3,7 @@ import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
-import {
-  getPersonalProject,
-  getPersonalProjectImprovements,
-  getPersonalProjectChangelog,
-} from '../projekty-actions'
+import { getPersonalProject, getPersonalProjectImprovements, getPersonalProjectChangelog } from '@/lib/admin/personal-project-queries'
 import { PersonalProjectEditor } from '@/components/PersonalProjectEditor'
 
 interface Props {

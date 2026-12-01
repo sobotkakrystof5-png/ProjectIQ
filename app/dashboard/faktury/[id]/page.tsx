@@ -8,8 +8,8 @@ import {
   ArrowLeft, Ban, Download, FileText, ExternalLink, Sparkles, AlertTriangle, Clock, Landmark, Paperclip,
 } from 'lucide-react'
 import { itemTotals } from '@/lib/invoice-pdf/totals'
-import { getInvoiceDetail, getInvoiceProjectOptions, getPaymentCandidates } from '@/app/dashboard/finance/invoice-actions'
-import type { InvoiceDetail } from '@/app/dashboard/finance/invoice-actions'
+import { getInvoiceDetail, getInvoiceProjectOptions, getPaymentCandidates } from '@/lib/admin/invoice-queries'
+import type { InvoiceDetail } from '@/lib/admin/invoice-queries'
 import { InvoiceDetailActions } from '@/components/InvoiceDetailActions'
 import { IssuedInvoiceActions } from '@/components/admin/invoices/issued-actions'
 import { PaymentMatch } from '@/components/admin/invoices/payment-match'

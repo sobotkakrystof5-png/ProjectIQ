@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Plus } from 'lucide-react'
 import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { EmptyState } from '@/components/ws/brand'
-import { getPersonalProjects } from './projekty-actions'
+import { getPersonalProjects } from '@/lib/admin/personal-project-queries'
 import { PersonalProjectCard } from '@/components/PersonalProjectCard'
 
 export default async function ProjektyPage() {

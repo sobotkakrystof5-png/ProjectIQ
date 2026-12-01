@@ -281,9 +281,9 @@ Podrobnosti v [`README.md`](README.md) → Kam projekt posunout.
 | C | C0–C3 | ČÁSTEČNĚ | `4750480` | hotovo vše kromě částí čekajících na R1 (stav „Zaplaceno" = Peníze dorazily, smazání doplatku při odškrtnutí) |
 | D | D1–D2 | ČEKÁ (R2) | | |
 | E | E1–E7 | ČÁSTEČNĚ | `ba5210a` | E1, E3, E4, E6, E7 hotové; E2 čeká na R3, E5 na R4 |
-| F | F1–F5 | ČÁSTEČNĚ | `c775e0c` | F1–F4 hotové (DECISIONS #053), F1: otočit heslo (R5); F5 zatím ne (riziko rozbití nahrání faktury) |
-| G | G1–G3 | ČÁSTEČNĚ | `2f849c4` | G1 hotové; G2, G3 TODO |
-| H | H1–H2 | ČÁSTEČNĚ | `2f849c4` | H1 hotové; H2 TODO |
+| F | F1–F5 | HOTOVO | `c775e0c`, `9224267` | F1–F4 hotové (DECISIONS #053), F1: otočit heslo (R5); F5 Z4 2026-12-01: PDF přes 3 routy, strop server actions 1 MB; nahrání faktury naživo neověřené |
+| G | G1–G3 | HOTOVO | `2f849c4`, `ff5913d`, `8dc42fb` | G1 hotové; G3 uložení zakázky jednou dávkou, G2 Přehled detailu jedním požadavkem (+ hlavička, 2 kola místo ~12) — Z4 2026-12-01 |
+| H | H1–H2 | HOTOVO | `2f849c4`, `4ce352b` | H1 hotové; H2 Z4 2026-12-01 (`formatMoney` v `lib/money-currency.ts`, nula telefonu ve Workspace) |
 | I | I1–I2 | ČÁSTEČNĚ | `a40aebe` | I1 hotové; I2 čeká na R6 |
-| J | J1–J4 | ČÁSTEČNĚ | `a059eae` | J1 jen připnutí verzí (Chromium 156 chce ověření PDF na Preview); J2, J3 TODO; J4 čeká na R7 |
-| K | K1–K3 | TODO | | |
+| J | J1–J4 | ČÁSTEČNĚ | `a059eae`, `ad748af` | J1 jen připnutí verzí (Chromium 156 chce ověření PDF na Preview); J2, J3 hotové Z4 2026-12-01 (rezervace na `/p` ručně neověřená); J4 je v Z5 (R7) |
+| K | K1–K3 | ČÁSTEČNĚ | `ff5913d`, K3: viz changelog | K2 malá část hotová (`42501` v prostoru); 56 pojistek ve 38 souborech zbývá. K3 Z4 2026-12-01 (čtení z `'use server'` do `lib/admin/*`). K1 dělá Z6 |

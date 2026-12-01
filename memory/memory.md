@@ -2,7 +2,7 @@
 
 > Co se děje, proč je to takhle a co se stalo. Formát a pravidla zápisu: [`pravidla.md`](pravidla.md). Stručné instrukce: [`../AGENTS.md`](../AGENTS.md); technická fakta: [`../docs/AGENTS-REFERENCE.md`](../docs/AGENTS-REFERENCE.md).
 >
-> **Poslední aktualizace:** 2026-11-30 · **Klientský prostor: limit pokusů o přihlášení a víc firem pro jednoho člověka** (R-173). Předchozí: 2026-11-30 · **Shrnutí schůzky se připraví samo a jde poslat i z Macu** (R-169). Předchozí: 2026-11-28 · **Pozvánka do prostoru už při potvrzení poptávky** (R-161): „Potvrdit jako
+> **Poslední aktualizace:** 2026-12-01 · **Z4 — audit bez rozhodnutí** (G2, G3, H2, F5, J2, J3, K2 část, K3; větev `fix/audit-z4`). Předchozí: 2026-11-30 · **Klientský prostor: limit pokusů o přihlášení a víc firem pro jednoho člověka** (R-173). Předchozí: 2026-11-30 · **Shrnutí schůzky se připraví samo a jde poslat i z Macu** (R-169). Předchozí: 2026-11-28 · **Pozvánka do prostoru už při potvrzení poptávky** (R-161): „Potvrdit jako
 > zakázku" založí klientovi prostor a pošle pozvánku vázanou na e-mail z poptávky; přístup si vytvoří jen s tím e-mailem
 > a přihlásí se jen s ním (migrace 146). Na produkci od 2026-11-28 (`bb40df2`) i s migrací 146; naostro potvrzení poptávky nikdo nezkusil.
 >
@@ -673,6 +673,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 **Rozhodnutí:** `nodemailer` 10.1.2 se používá pro `lib/email.ts`; `.npmrc` nastavuje `legacy-peer-deps=true`, protože NextAuth 4 deklaruje volitelný peer Nodemailer 7 pro EmailProvider. Aplikace používá jen CredentialsProvider.
 **Proč:** Nodemailer 7 obsahoval high zranitelnost; Vercel `npm install` bez resolveru odmítl neshodu peer rozsahu.
 **Důsledek:** instalace ignoruje peer rozsahy obecně; při změnách auth/e-mailů znovu ověřit kompatibilitu. Tailwind 3 high nálezy zůstávají, Tailwind 4 je samostatná major migrace.
+**Upřesněno:** Z4 (2026-12-01) — `legacy-peer-deps` z `.npmrc` odešel; next-auth v repu od R-105 není a `npm ci` projde bez něj.
 
 ### R-057 · Redesign Landing a Workspace: kalendář, příběh poptávky, produktové kapitoly (2026-10-17)
 **Rozhodnutí:** nový vizuální směr kombinuje (1) kalendář jako hlavní produktovou plochu, (2) jednu ovladatelnou příběhovou ukázku poptávky na Landing od přijetí po termín, zákazníka a peníze a (3) několik výrazných produktových kapitol. Rozložení a hierarchie se mění, barvy, logo a vizuální identita Dílky zůstávají. Příběhové ukázky na Landing jdou ovládat scrollováním a kliknutím a nepřehrávají se opakovaně automaticky. Směr 4 (přepínání oborů) a 5 (pracovní nástroj jako samostatný vizuální koncept) nebyly vybrány. Backend, produktová pravidla a neodsouhlasené funkce jsou mimo rozsah.
@@ -2779,6 +2780,31 @@ držen v jednom prostoru.
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+
+### 2026-12-01 (Z4 — audit bez rozhodnutí)
+- **fix** G3: `updateProject` zapisuje zakázku, datum platby, linii příjmů, zálohu a doplatek jednou dávkou
+  `adminDb.batch` (na Neonu transakce), příjmy `INSERT … SELECT … WHERE NOT EXISTS` + `ON CONFLICT DO NOTHING`.
+  Když spadne zápis příjmu, zakázka se neuloží (test). Soubory: `app/actions.ts`, testy `admin-zalohy`, `admin-after-emails`.
+- **fix** K2 (malá část): `lib/portal/{money,overview}.ts` už nepolykají `42501` — chybějící GRANT pro `portal_app`
+  se ukáže chybou, ne prázdnými penězi. Zbylých 56 pojistek pro migrace zůstává.
+- **perf** G2: záložka Přehled detailu zakázky jedním požadavkem (dřív přes deset ve třech vlnách). Loadery prostoru,
+  etap, služeb, poptávek z webu, obrázků, dokumentů, špendlíků, paměti a předávacího dokumentu mají i podobu části
+  dávky (`lib/admin/batch-parts.ts`), skládá je `lib/admin/project-overview.ts`; kontakt pro paměť jde v první dávce
+  stránky. Strop v `admin-db-rounds.test.ts`. `MemoryCard` bere data z dávky (prop `data`), karta kontaktu čte jako dřív.
+- **fix** H2: jeden `formatMoney` v `lib/money-currency.ts` (celé částky bez haléřů, jinak dvě místa) pro seznam
+  i detail faktury, formuláře faktur, archiv a klientský prostor; Workspace `normalizePhone` bere „0777 123 456".
+  Dnes a Finance teď u necelých částek ukazují haléře. Test `format-sjednoceni`.
+- **fix** F5: server actions mají strop těla 1 MB (dřív 5 MB pro všechny včetně veřejných, audit #28). PDF faktur
+  chodí přes `POST /api/invoices/archiv`, `POST /api/projects/nova` (`createProjectRecord`) a Workspace
+  `POST /api/ws/[business]/faktury/prijata`. Test `pdf-upload-routes`. Nahrání faktury v prohlížeči neověřené.
+- **chore** J2, J3: z `.npmrc` pryč `legacy-peer-deps` (upřesňuje R-056), `npm ci` bez ERESOLVE, `npm audit` 0;
+  `BookingModal` (rezervace na `/p`) bez `react-hook-form` a `@hookform/resolvers`. Rezervaci ručně nikdo nezkusil.
+- **refactor** K3: čtecí funkce `get*` ze souborů `'use server'` (faktury, finance, náklady, startup, osobní projekty,
+  daňové novinky, přehled podnikání, poznámky) přesunuté do `lib/admin/*-queries.ts`; v akcích zůstaly zápisy a čtení,
+  která volá prohlížeč (`getProjectIssueDraft`, `getMeetingReadiness`, `getMeetingStatus`, `getLeadNotes`,
+  `listClientSpaceProjects`, `loadCalendarMonth`).
+- **chore** Větev `fix/audit-z4` (worktree `.claude/worktrees/audit-z4`), bez migrace, bez nové env. Z5–Z7 dělá souběžně
+  sezení zakaziq-78. AUDIT-LOG 2026-12-01.
 
 ### 2026-11-30 (Z3 — GDPR kontaktu v adminu)
 - **feat** Karta kontaktu má „Žádost o údaje nebo výmaz": **Stáhnout údaje** (JSON se vším, co admin o člověku drží:

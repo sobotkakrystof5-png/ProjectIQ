@@ -3,14 +3,6 @@
 import { revalidatePath } from 'next/cache'
 import { requireAuth } from '@/lib/auth'
 import { sql } from '@/lib/db'
-import type { ProjectNote } from '@/lib/types'
-
-export async function getProjectNotes(projectId: string): Promise<ProjectNote[]> {
-  await requireAuth()
-  return (await sql`
-    SELECT * FROM project_notes WHERE project_id = ${projectId} ORDER BY created_at DESC
-  `) as unknown as ProjectNote[]
-}
 
 export async function addProjectNote(projectId: string, author: string, content: string) {
   await requireAuth()

@@ -11,12 +11,8 @@ import {
   TrendingUp, TrendingDown, Scale, ArrowUpRight, ArrowDownRight,
 } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
-import {
-  createTransaction, deleteTransaction, setTransactionDeclared,
-  createRecurringCashFlow, deleteRecurringCashFlow, generateRecurringTransactions,
-  type FinanceTransaction, type TransactionType,
-  type RecurringCashFlow, type RecurringFrequency, type MonthSummary,
-} from './finance-actions'
+import { createTransaction, deleteTransaction, setTransactionDeclared, createRecurringCashFlow, deleteRecurringCashFlow, generateRecurringTransactions } from './finance-actions'
+import type { FinanceTransaction, TransactionType, RecurringCashFlow, RecurringFrequency, MonthSummary } from '@/lib/admin/finance-queries'
 import type { Cost } from '@/lib/types'
 import { BASE_CURRENCY } from '@/lib/money-currency'
 import {

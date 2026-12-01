@@ -1,5 +1,4 @@
-'use server'
-
+import 'server-only'
 import { adminDb, q } from '@/lib/admin/db'
 import { toForeignTotals, withLedger, type ForeignTotal } from '@/lib/admin/ledger'
 import { getAdminSession } from '@/lib/auth'
@@ -7,16 +6,6 @@ import { getAdminSession } from '@/lib/auth'
 async function requireAuth() {
   const session = await getAdminSession()
   if (!session) throw new Error('Unauthorized')
-}
-
-export interface BusinessOverview {
-  income: number
-  expenses: number
-  profit: number
-  marginPct: number
-  annualFixedCosts: number
-  /** Příjmy v cizí měně — vedle korun, nikdy v nich (R-048, AD13). */
-  foreign: ForeignTotal[]
 }
 
 // Skutečná výkonnost byznysu, vycházející z reálně zaznamenaných transakcí (žádné odhady/projekce):
@@ -30,6 +19,17 @@ export interface BusinessOverview {
 //   označen jako 'personal' — takže osobní útraty (i když omylem uložené do `costs`) se nepočítají.
 // annualFixedCosts zůstává projekcí (fixed_monthly*12 + fixed_annual, bez 'personal' nákladů) — používá
 // se jen pro "co kdybych vydělal navíc" simulaci pokrytí fixních nákladů, ne pro reálné Výdaje.
+
+export interface BusinessOverview {
+  income: number
+  expenses: number
+  profit: number
+  marginPct: number
+  annualFixedCosts: number
+  /** Příjmy v cizí měně — vedle korun, nikdy v nich (R-048, AD13). */
+  foreign: ForeignTotal[]
+}
+
 export async function getBusinessOverview(): Promise<BusinessOverview> {
   await requireAuth()
 

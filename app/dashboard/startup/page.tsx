@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Plus } from 'lucide-react'
 import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { EmptyState } from '@/components/ws/brand'
-import { getStartupProjects } from './startup-actions'
+import { getStartupProjects } from '@/lib/admin/startup-queries'
 import { StartupProjectCard } from '@/components/StartupProjectCard'
 
 export default async function StartupPage() {

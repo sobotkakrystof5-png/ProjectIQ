@@ -31,7 +31,8 @@ vi.mock('@/lib/db', () => ({
 
 import { setAdminDbForTests } from '@/lib/admin/db'
 import { resetLedgerCurrencyForTests } from '@/lib/admin/ledger'
-import { createCost, deleteCost, getCosts, updateCost } from '@/app/costs-actions'
+import { createCost, deleteCost, updateCost } from '@/app/costs-actions'
+import { getCosts } from '@/lib/admin/cost-queries'
 import type { CostCategory } from '@/lib/types'
 import { generateRecurringCostTransactionsInternal } from '@/lib/recurring-transactions'
 import { loadCostsScreen } from '@/lib/admin/costs'

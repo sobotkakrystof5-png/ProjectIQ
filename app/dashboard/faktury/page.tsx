@@ -23,7 +23,7 @@ import {
 import { parseTableParams, tableHref, tableLinks } from '@/lib/admin-table'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { isInvoiceOverdue } from '@/lib/invoice-status'
-import type { InvoiceRegistryItem } from '@/app/dashboard/finance/invoice-actions'
+import type { InvoiceRegistryItem } from '@/lib/admin/invoice-queries'
 import { formatMoney } from '@/lib/money-currency'
 
 /**
