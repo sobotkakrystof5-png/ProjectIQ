@@ -102,7 +102,15 @@ CREATE TABLE calendar_events (
   event_type text NOT NULL DEFAULT 'manual' CHECK (event_type IN ('manual', 'block')),
   lead_origin text, project_id uuid,
   lead_id uuid REFERENCES client_leads(id) ON DELETE SET NULL,
+  consultation_slot_id uuid,
   created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE projects (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), client_name text NOT NULL, client_email text, client_phone text,
+  service_type text, description text, status text NOT NULL DEFAULT 'new', source text, lead_origin text,
+  created_at timestamptz NOT NULL DEFAULT now(), lead_confirmed boolean NOT NULL DEFAULT false,
+  contact_id uuid REFERENCES contacts(id) ON DELETE SET NULL,
+  lead_pending boolean GENERATED ALWAYS AS (source IS NOT NULL AND source <> 'manual' AND NOT lead_confirmed) STORED
 );
 ALTER TABLE client_leads ADD COLUMN calendar_event_id uuid REFERENCES calendar_events(id) ON DELETE SET NULL;
 CREATE UNIQUE INDEX calendar_events_lead_id_key ON calendar_events (lead_id) WHERE lead_id IS NOT NULL;

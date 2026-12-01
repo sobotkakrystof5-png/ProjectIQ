@@ -6,7 +6,14 @@ import { z } from 'zod'
 import { requireAuth } from '@/lib/auth'
 import {
   INVITE_DELAY_MS,
+  addGuest,
   applyMeetingSettings,
+  assignRecording,
+  listMeetings,
+  recordingMeetingSuggestions,
+  removeGuest,
+  resendInvite,
+  restoreGuest,
   convertEventToMeeting,
   convertToMeeting,
   createMeeting,
@@ -24,6 +31,8 @@ import {
   type ArrangedResult,
   type MeetingSetupResult,
   type ConvertMeetingResult,
+  type MeetingListItem,
+  type RecordingMeeting,
   type ScheduleResult,
 } from '@/lib/admin/meetings'
 import { loadMeetingStatus, planReminders, remindersAvailable, TICK_STALE_MS, type MeetingStatus } from '@/lib/admin/meeting-reminders'
@@ -464,4 +473,127 @@ export async function domluvitSchuzku(raw: unknown): Promise<MeetingFormActionRe
   revalidatePath('/dashboard/kontakty')
   revalidatePath(LEADS_INBOX_PATH)
   return result
+}
+
+// ─── Panel schůzky všude (R-177, SC03) ───────────────────────────────────────
+
+export type MeetingPanelData = MeetingListItem & {
+  /** Proběhla? Po schůzce se hosté nepřidávají a ukazuje se nahrávka. */
+  past: boolean
+}
+
+/** Panel schůzky: čas, Meet, hosté s účastí, zakázka, kontakt, nahrávky. `null` = není to schůzka. */
+export async function getMeetingPanel(eventId: string): Promise<MeetingPanelData | null> {
+  await requireAuth()
+  if (!UUID.test(eventId)) return null
+  const [meeting] = await listMeetings({ from: '1970-01-01T00:00:00Z', to: '9999-01-01T00:00:00Z', eventId })
+  if (!meeting) return null
+  return { ...meeting, past: new Date(meeting.endsAt).getTime() <= Date.now() }
+}
+
+function revalidateMeetings() {
+  revalidate()
+  revalidatePath('/dashboard/schuzky')
+  revalidatePath('/dashboard/kontakty')
+}
+
+const panelGuestSchema = z.object({
+  eventId: z.string().regex(UUID, 'Schůzka nenalezena.'),
+  guest: z.union([
+    z.object({ contactId: z.string().regex(UUID, 'Kontakt nenalezen.') }).strict(),
+    z
+      .object({
+        name: z.string().trim().max(120, 'Jméno může mít nejvýš 120 znaků.').nullable(),
+        email: z.string().trim().max(254).email('E-mail hosta nejde přečíst. Zkontrolujte ho prosím.').nullable(),
+        phone: z.string().trim().max(40).nullable(),
+      })
+      .strict(),
+  ]),
+})
+
+/**
+ * „Přidat kontakt" ke schůzce: pozvánka odejde jen jemu za 15 s, do té doby
+ * „Zpět" (`undoAddMeetingGuest`). Ostatním hostům se nic neposílá.
+ */
+export async function addMeetingGuest(raw: unknown): Promise<{ ok: true; guestId: string; inviteQueued: boolean } | { ok: false; error: string }> {
+  await requireAuth()
+  const parsed = panelGuestSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
+  if (!(await guestsAvailable())) return { ok: false, error: 'Databáze čeká na aktualizaci. Zkuste to prosím za chvíli.' }
+  const result = await addGuest(parsed.data.eventId, parsed.data.guest, { sendInvite: true })
+  if (result.ok) revalidateMeetings()
+  return result
+}
+
+/** „Zpět" po přidání hosta: dokud pozvánka neodešla, host zmizí a nic nedostane. */
+export async function undoAddMeetingGuest(guestId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAuth()
+  if (!UUID.test(guestId)) return { ok: false, error: 'Host nenalezen.' }
+  const result = await removeGuest(guestId, { notify: false })
+  if (!result.ok) return result
+  revalidateMeetings()
+  return result.mode === 'deleted' ? { ok: true } : { ok: false, error: 'Pozvánka už odešla, host zůstal odebraný bez zprávy.' }
+}
+
+/**
+ * Odebere hosta. Kdo pozvánku dostal, zůstane v historii a na přání mu po 15 s
+ * odejde zpráva o zrušení; „Zpět" (`restoreMeetingGuest`) ho vrátí.
+ */
+export async function removeMeetingGuest(
+  guestId: string,
+  notify: boolean,
+): Promise<{ ok: true; mode: 'deleted' | 'removed'; noticeQueued: boolean } | { ok: false; error: string }> {
+  await requireAuth()
+  if (!UUID.test(guestId)) return { ok: false, error: 'Host nenalezen.' }
+  const result = await removeGuest(guestId, { notify: notify === true })
+  if (result.ok) revalidateMeetings()
+  return result
+}
+
+export async function restoreMeetingGuest(guestId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAuth()
+  if (!UUID.test(guestId)) return { ok: false, error: 'Host nenalezen.' }
+  const result = await restoreGuest(guestId)
+  if (result.ok) revalidateMeetings()
+  return result
+}
+
+/** „Poslat znovu" jednomu hostovi. */
+export async function resendGuestInviteAction(guestId: string): Promise<{ ok: boolean; error?: string }> {
+  await requireAuth()
+  if (!UUID.test(guestId)) return { ok: false, error: 'Host nenalezen.' }
+  const status = await resendInvite(guestId)
+  revalidateMeetings()
+  if (status === 'sent') return { ok: true }
+  return { ok: false, error: status === 'skipped' ? 'Host nemá e-mail, nebo schůzka nemá text pozvánky.' : 'E-mail se nepodařilo odeslat.' }
+}
+
+/** Nahrávka Voice ke schůzce (`eventId = null` odpojí). Cizí id neprojde. */
+export async function assignRecordingToMeeting(
+  voiceId: string,
+  eventId: string | null,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAuth()
+  if (!UUID.test(voiceId) || (eventId !== null && !UUID.test(eventId))) return { ok: false, error: 'Nahrávka nebo schůzka nenalezena.' }
+  const result = await assignRecording(voiceId, eventId)
+  if (result === 'ok') {
+    revalidatePath('/dashboard/schuzky')
+    return { ok: true }
+  }
+  return {
+    ok: false,
+    error:
+      result === 'no-meeting'
+        ? 'Tahle schůzka nenalezena.'
+        : result === 'unavailable'
+          ? 'Databáze čeká na aktualizaci. Zkuste to prosím za chvíli.'
+          : 'Nahrávka nenalezena.',
+  }
+}
+
+/** Schůzky, ke kterým nahrávka nejspíš patří (do tří hodin od začátku). */
+export async function recordingSuggestions(voiceId: string): Promise<RecordingMeeting[]> {
+  await requireAuth()
+  if (!UUID.test(voiceId)) return []
+  return recordingMeetingSuggestions(voiceId)
 }

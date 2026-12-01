@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-01 — review: jednotné schůzky SC03, sekce Schůzky a panel schůzky (R-177)
+Spouštěč: před commitem (`web-security-review`)
+Rozsah: server actions `getMeetingPanel`, `addMeetingGuest`, `undoAddMeetingGuest`, `removeMeetingGuest`, `restoreMeetingGuest`, `resendGuestInviteAction`, `assignRecordingToMeeting`, `recordingSuggestions` (`app/meeting-actions.ts`), `listMeetings` (`lib/admin/meetings/service.ts`), `lib/admin/meetings/recordings.ts`, komponenty `components/admin/meetings/{meeting-panel,meeting-list,recording-meeting}.tsx`, `app/dashboard/schuzky/page.tsx`.
+Výsledek: 0 chyb. Akce za `requireAuth`, id jen podle UUID, host přes Zod (striktní objekt, délky, e-mail), SQL jen parametry; skládaný text `listMeetings` je jen kód (pevná podmínka, `ASC`/`DESC`, limit číslo 1–500) a je zapsaný v REVIEWED hlídače `sql-guard`. Přiřazení nahrávky projde jen k události s `meet_url`. Poznámka hosta k účasti se vykresluje jako text. Žádná nová env, tabulka ani veřejná routa.
+Nálezy: `limit` by s `NaN` dal neplatné SQL (jen vnitřní volání).
+Opraveno: pojistka `Number.isFinite` v `listMeetings`.
+Zůstává: —
+
 ## 2026-12-01 — review: jednotné schůzky SC02, jeden formulář všude (R-177)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: server action `domluvitSchuzku` (`app/meeting-actions.ts`), `lib/admin/meetings/{entry,form}.ts`, rozšíření `createMeeting`/`convertToMeeting`, `updateLead`/`deleteLead` (`app/calls-actions.ts`), `sendLeadEmail` bez šablony Schůzka, `lib/admin/web-lead-handoff.ts` (`webLeadForMeeting`), komponenty `components/admin/meetings/*`.

@@ -24,7 +24,16 @@ export function durationText(ms: number | null): string {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
-export function VoiceMeetingsList({ meetings, activeId }: { meetings: MeetingListItem[]; activeId: string | null }) {
+export function VoiceMeetingsList({
+  meetings,
+  activeId,
+  title,
+}: {
+  meetings: MeetingListItem[]
+  activeId: string | null
+  /** Nadpis karty (Schůzky › Proběhlé: „Nahrávky bez schůzky"). */
+  title?: string
+}) {
   if (!meetings.length) {
     return (
       <EmptyState
@@ -35,11 +44,12 @@ export function VoiceMeetingsList({ meetings, activeId }: { meetings: MeetingLis
   }
   return (
     <Card className="self-start p-0">
+      {title && <h2 className="border-b border-navy-100 px-4 py-3 font-num text-xs font-medium uppercase tracking-[0.12em] text-quiet">{title}</h2>}
       <ul className="divide-y divide-navy-100">
         {meetings.map((m) => (
           <li key={m.id}>
             <Link
-              href={`${MEETINGS_PATH}?schuzka=${m.id}`}
+              href={`${MEETINGS_PATH}?pohled=probehle&schuzka=${m.id}`}
               aria-current={m.id === activeId ? 'page' : undefined}
               className={`flex min-h-14 flex-col gap-0.5 px-4 py-3 hover:bg-navy-50 ${m.id === activeId ? 'bg-navy-50' : ''}`}
             >
@@ -61,9 +71,12 @@ export function VoiceMeetingDetail({
   meeting,
   aiReady,
   portal = null,
+  meetingSlot = null,
 }: {
   meeting: MeetingDetail
   aiReady: boolean
+  /** Schůzka, ke které nahrávka patří, nebo Přiřadit ke schůzce (R-177, SC03). */
+  meetingSlot?: React.ReactNode
   /** Klientský prostor kontaktu (KP21): zakázky a dřív odeslané shrnutí. */
   portal?: PortalState | null
 }) {
@@ -82,6 +95,7 @@ export function VoiceMeetingDetail({
             </div>
             <MeetingActions id={meeting.id} title={meeting.title} />
           </div>
+          {meetingSlot}
           <MeetingContact id={meeting.id} contactId={meeting.contactId} contactName={meeting.contactName} />
           {meeting.status === 'recording' && (
             <p className="text-sm text-quiet">Schůzka ještě běží, nebo se Mac neozval s koncem. Přepis přibývá průběžně.</p>

@@ -34,6 +34,8 @@ import {
 } from '@/components/ui/dialog'
 import { AdminEventModal, type EditableEvent } from './AdminEventModal'
 import { MeetingReschedule } from '@/components/admin/meeting-reschedule'
+import { MeetingPanel } from '@/components/admin/meetings/meeting-panel'
+import { MeetingDialog } from '@/components/admin/meetings/meeting-form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Toolbar } from '@/components/ws/app/toolbar'
@@ -44,7 +46,7 @@ import { ContactActions } from '@/components/admin/contact-actions'
 import { mailtoHref } from '@/lib/contacts/href'
 import {
   addIsoDays, getDaysInMonth, getMonthStartOffset, isoWeekday,
-  pragueDayOf, pragueMinutesOf, toMondayFirst,
+  pragueDayOf, pragueMinutesOf, pragueWallClockToISO, toMondayFirst,
 } from '@/lib/prague-time'
 import { loadCalendarMonth } from '@/app/calendar-actions'
 import type {
@@ -789,6 +791,9 @@ function EventDetailModal({
   // (ten kalendář pro spárované řádky záměrně nekreslí, R-010). Bez tohohle
   // řádku šlo z detailu volat jen u plánovaných hovorů.
   const contact = lead === undefined ? event.meta.contact : undefined
+  // Schůzka s Meetem: detail je společný panel (R-177, SC03), hosté, Přidat
+  // kontakt, Posunout a Zrušit. Bez migrace 162 zůstane starý detail.
+  const panelMeeting = isManualEvent && Boolean(event.meta.meetingLink && event.meta.meetingLink !== '#')
 
   async function handleDelete() {
     // Žádné „opravdu smazat?" — smaže se hned a toast nabídne „Zpět" (AGENTS.md → B9).
@@ -939,6 +944,17 @@ function EventDetailModal({
               </div>
             )}
 
+            {panelMeeting ? (
+              <MeetingPanel
+                eventId={event.id}
+                showJoin={false}
+                onChanged={onDeleted}
+                onClosed={() => {
+                  onDeleted()
+                  onClose()
+                }}
+                fallback={
+                  <>
             {event.meta.inviteNote && (
               <div className="flex flex-wrap items-center gap-3">
                 <p className={cn('text-xs', event.meta.inviteResend ? 'text-danger' : 'text-quiet')}>
@@ -965,6 +981,68 @@ function EventDetailModal({
               </div>
             )}
 
+
+            {/* Přesun o kus nebo zrušení jedním kliknutím, klient dostane zprávu. */}
+            {isManualEvent && (
+              <MeetingReschedule
+                eventId={event.id}
+                startsAt={event.startsAt}
+                meeting={event.meta.meeting}
+                onChanged={() => {
+                  onDeleted()
+                  onClose()
+                }}
+              />
+            )}
+
+                  </>
+                }
+              />
+            ) : (
+              <>
+            {event.meta.inviteNote && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p className={cn('text-xs', event.meta.inviteResend ? 'text-danger' : 'text-quiet')}>
+                  {event.meta.inviteNote}
+                </p>
+                {event.meta.inviteResend && <ResendInviteButton eventId={event.id} />}
+              </div>
+            )}
+
+            {event.meta.attendanceText && (
+              <div
+                className={cn(
+                  'flex flex-col gap-1',
+                  event.meta.attendance === 'reschedule' && 'rounded-chip border border-signal-line bg-signal-bg p-3',
+                )}
+              >
+                <p className={cn('text-xs', event.meta.attendance === 'reschedule' ? 'text-signal-ink' : 'text-quiet')}>
+                  {event.meta.attendanceText}
+                  {event.meta.attendance === 'unconfirmed' && event.meta.contact?.phone && ' Zavolejte mu, jestli přijde.'}
+                </p>
+                {event.meta.attendanceMessage && (
+                  <p className="whitespace-pre-line text-xs text-ink">„{event.meta.attendanceMessage}"</p>
+                )}
+              </div>
+            )}
+
+
+            {/* Přesun o kus nebo zrušení jedním kliknutím, klient dostane zprávu. */}
+            {isManualEvent && (
+              <MeetingReschedule
+                eventId={event.id}
+                startsAt={event.startsAt}
+                meeting={event.meta.meeting}
+                onChanged={() => {
+                  onDeleted()
+                  onClose()
+                }}
+              />
+            )}
+
+              </>
+            )}
+
             {/* Událost s klientem, kterému zatím nic nepřišlo: pozvánka jedním klikem do úpravy. */}
             {event.meta.invite === 'missing' && (
               <div className="flex flex-wrap items-center gap-3 rounded-chip border border-signal-line bg-signal-bg p-3">
@@ -979,19 +1057,6 @@ function EventDetailModal({
             )}
 
             {event.meta.meeting && <MeetingReminders eventId={event.id} />}
-
-            {/* Přesun o kus nebo zrušení jedním kliknutím, klient dostane zprávu. */}
-            {isManualEvent && (
-              <MeetingReschedule
-                eventId={event.id}
-                startsAt={event.startsAt}
-                meeting={event.meta.meeting}
-                onChanged={() => {
-                  onDeleted()
-                  onClose()
-                }}
-              />
-            )}
 
             {/* Description */}
             {event.meta.description && (
@@ -1653,6 +1718,7 @@ export function SmartCalendar({
   initialRange,
   today,
   defaultView = 'month',
+  meetingsOnly = false,
 }: {
   initial: CalendarData
   /** Okno, které přišlo se stránkou (AD08). */
@@ -1664,8 +1730,15 @@ export function SmartCalendar({
    * (R-110). Okno `windowFor(today)` pokrývá aktuální týden vždy.
    */
   defaultView?: ViewMode
+  /**
+   * Sekce Schůzky (R-177, SC03): jen schůzky s Meetem a konzultace, klik do
+   * volného času a „Nová schůzka" otevřou formulář schůzky. Data i akce jsou
+   * tytéž jako v hlavním kalendáři, takže změna je vidět v obou.
+   */
+  meetingsOnly?: boolean
 }) {
   const router = useRouter()
+  const [newMeeting, setNewMeeting] = useState<{ open: boolean; startsAt?: string }>({ open: false })
 
   const [view, setView] = useState<ViewMode>(defaultView)
   const [anchor, setAnchor] = useState(() => (defaultView === 'month' ? startOfMonthIso(today) : today))
@@ -1679,7 +1752,12 @@ export function SmartCalendar({
   const [loaded, setLoaded] = useState<DayRange[]>([initialRange])
   const [isLoading, startLoading] = useTransition()
 
-  const unified = useMemo(() => buildUnified(data), [data])
+  const unified = useMemo(() => {
+    const all = buildUnified(data)
+    return meetingsOnly
+      ? all.filter((ev) => ev.kind === 'consultation' || (ev.kind === 'manual' && Boolean(ev.meta.meetingLink)))
+      : all
+  }, [data, meetingsOnly])
 
   // Souhrn pozvánek jen za nadcházející schůzky v zobrazeném období:
   // u proběhlých už nic udělat nejde.
@@ -1773,8 +1851,13 @@ export function SmartCalendar({
   }, [])
 
   const handleClickSlot = useCallback((dateStr: string, hour: number) => {
+    if (meetingsOnly) {
+      const [y, mo, d] = dateStr.split('-').map(Number)
+      setNewMeeting({ open: true, startsAt: pragueWallClockToISO(y, mo, d, hour, 0) })
+      return
+    }
     setCreateModal({ open: true, date: dateStr, hour })
-  }, [])
+  }, [meetingsOnly])
 
   /** Po změně v kalendáři se přečte znovu jen zobrazený měsíc. */
   const reloadCurrent = useCallback(() => {
@@ -1825,7 +1908,7 @@ export function SmartCalendar({
           <h2 className="ml-1 text-base font-semibold text-ink">{headerTitle()}</h2>
         </div>
 
-        <div className="flex items-center gap-2 sm:ml-auto">
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           {/* Zobrazení: pilulky v jednom pouzdře jako v kalendáři Workspace. */}
           <div className="flex gap-1 rounded-full bg-navy-50 p-1" role="group" aria-label="Zobrazení kalendáře">
             {(['month', 'week', 'day'] as ViewMode[]).map(v => (
@@ -1845,10 +1928,17 @@ export function SmartCalendar({
           </div>
 
           {/* Jedna hlavní akce obrazovky. */}
-          <Button onClick={() => setCreateModal({ open: true })}>
-            <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
-            Přidat
-          </Button>
+          {meetingsOnly ? (
+            <Button onClick={() => setNewMeeting({ open: true })}>
+              <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+              Nová schůzka
+            </Button>
+          ) : (
+            <Button onClick={() => setCreateModal({ open: true })}>
+              <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+              Přidat
+            </Button>
+          )}
         </div>
       </Toolbar>
 
@@ -1954,6 +2044,17 @@ export function SmartCalendar({
         stránky a formulář navždy držel „dnes 10:00"; klik na slot v 11:00
         se do něj nepropsal. Animaci si od AD18 řeší Radix sám.
       */}
+      {meetingsOnly && (
+        <MeetingDialog
+          open={newMeeting.open}
+          onOpenChange={(open) => setNewMeeting((prev) => ({ ...prev, open }))}
+          context={{ kind: 'schuzky' }}
+          initial={newMeeting.startsAt ? { startsAt: newMeeting.startsAt } : undefined}
+          onDone={() => reloadCurrent()}
+          onReload={reloadCurrent}
+        />
+      )}
+
       {createModal.open && (
         <AdminEventModal
           onClose={handleCreateClose}

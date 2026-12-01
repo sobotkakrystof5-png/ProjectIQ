@@ -19,7 +19,7 @@ import {
   type ResolvedGuest,
   type SendInviteResult,
 } from './guests'
-import { guestsAvailable } from './schema'
+import { guestsAvailable, voiceLinkAvailable } from './schema'
 import { adoptConsultationEvent, consultationSlotOf, consultationSqlAvailable } from './consultation'
 
 /**
@@ -1225,55 +1225,113 @@ export async function hasGuests(eventId: string): Promise<boolean> {
 
 // ─── Výpis ───────────────────────────────────────────────────────────────────
 
+/** Nahrávka ZakazIQ Voice přiřazená ke schůzce (D-S7). */
+export type MeetingRecording = { id: string; title: string | null; startedAt: string; hasSummary: boolean }
+
 export type MeetingListItem = {
   id: string
   title: string
   startsAt: string
   endsAt: string
   meetUrl: string
+  /** Poznámka ke schůzce (popis události). */
+  note: string | null
   source: string | null
   contactId: string | null
+  /** Jméno hlavního kontaktu (kořen sloučených). */
+  contactName: string | null
   projectId: string | null
+  /** „firma · druh práce", nebo `null`. */
+  projectName: string | null
   leadId: string | null
+  /** Konzultace z klientského prostoru nebo odkazu `/p`. */
+  consultation: boolean
   guests: MeetingGuest[]
+  recordings: MeetingRecording[]
 }
 
-/**
- * Schůzky s Meetem v okně `[from, to)` jedním kolem (R-092): pro Schůzky,
- * Kontakt, Dnes a AI asistenta. Filtr kontaktu bere hlavní kontakt i hosty.
- * Bez migrace 162 prázdno.
- */
-export async function listMeetings(filter: {
+export type MeetingListFilter = {
   from: string
   to: string
   contactId?: string | null
   projectId?: string | null
-}): Promise<MeetingListItem[]> {
+  /** Jen tahle událost (panel schůzky). */
+  eventId?: string | null
+  /** Proběhlé se čtou od nejnovější. */
+  order?: 'asc' | 'desc'
+  limit?: number
+}
+
+/**
+ * Schůzky s Meetem v okně `[from, to)` jedním kolem (R-092): pro Schůzky,
+ * Kontakt, Dnes, AI asistenta i panel schůzky. Filtr kontaktu bere hlavní
+ * kontakt i hosty. Nahrávky Voice jen s migracemi 139 a 162. Bez migrace 162 prázdno.
+ */
+export async function listMeetings(filter: MeetingListFilter): Promise<MeetingListItem[]> {
   if (!(await guestsAvailable())) return []
+  const withVoice = await voiceLinkAvailable()
   const where = `e.meet_url IS NOT NULL AND e.starts_at >= $1::timestamptz AND e.starts_at < $2::timestamptz
     AND ($3::uuid IS NULL OR e.contact_id = $3::uuid
          OR EXISTS (SELECT 1 FROM meeting_guests x WHERE x.event_id = e.id AND x.contact_id = $3::uuid AND x.removed_at IS NULL))
-    AND ($4::uuid IS NULL OR e.project_id = $4::uuid)`
-  const params = [filter.from, filter.to, filter.contactId ?? null, filter.projectId ?? null]
-  const [events, guests] = await adminDb.batch([
+    AND ($4::uuid IS NULL OR e.project_id = $4::uuid)
+    AND ($5::uuid IS NULL OR e.id = $5::uuid)`
+  const order = filter.order === 'desc' ? 'DESC' : 'ASC'
+  const wanted = Number.isFinite(filter.limit) ? Math.trunc(filter.limit as number) : 500
+  const limit = Math.min(Math.max(wanted, 1), 500)
+  // Okno událostí je v každém dotazu stejné (pořadí i limit), ať hosté
+  // a nahrávky patří přesně k vráceným schůzkám.
+  const scoped = `SELECT e.id FROM calendar_events e WHERE ${where} ORDER BY e.starts_at ${order}, e.id LIMIT ${limit}`
+  const params = [filter.from, filter.to, filter.contactId ?? null, filter.projectId ?? null, filter.eventId ?? null]
+  const queries: AdminQuery[] = [
     {
-      text: `SELECT e.id::text AS id, e.title, e.starts_at, e.ends_at, e.meet_url, e.source,
-                    e.contact_id::text AS contact_id, e.project_id::text AS project_id, e.lead_id::text AS lead_id
-               FROM calendar_events e WHERE ${where}
-              ORDER BY e.starts_at LIMIT 500`,
+      text: `SELECT e.id::text AS id, e.title, e.description, e.starts_at, e.ends_at, e.meet_url, e.source,
+                    e.contact_id::text AS contact_id, cr.display_name AS contact_name,
+                    e.project_id::text AS project_id,
+                    nullif(concat_ws(' · ', nullif(p.client_name, ''), nullif(p.service_type, '')), '') AS project_name,
+                    e.lead_id::text AS lead_id, e.consultation_slot_id IS NOT NULL AS consultation
+               FROM calendar_events e
+               LEFT JOIN contacts c ON c.id = e.contact_id
+               LEFT JOIN contacts cr ON cr.id = coalesce(c.merged_into, c.id)
+               LEFT JOIN projects p ON p.id = e.project_id
+              WHERE e.id IN (${scoped})
+              ORDER BY e.starts_at ${order}, e.id`,
       params,
     },
     {
-      text: `SELECT ${GUEST_COLUMNS} FROM meeting_guests g JOIN calendar_events e ON e.id = g.event_id
-              WHERE ${where} AND g.removed_at IS NULL
+      text: `SELECT ${GUEST_COLUMNS} FROM meeting_guests g
+              WHERE g.event_id IN (${scoped}) AND g.removed_at IS NULL
               ORDER BY g.created_at, g.id`,
       params,
     },
-  ])
+  ]
+  if (withVoice) {
+    queries.push({
+      text: `SELECT v.id::text AS id, v.calendar_event_id::text AS event_id, v.title, v.started_at,
+                    v.summary IS NOT NULL AS has_summary
+               FROM voice_meetings v
+              WHERE v.calendar_event_id IN (${scoped})
+              ORDER BY v.started_at`,
+      params,
+    })
+  }
+  const [events, guests, voice = []] = await adminDb.batch(queries)
   const byEvent = new Map<string, MeetingGuest[]>()
   for (const raw of guests) {
     const g = guestFromRow(raw as Parameters<typeof guestFromRow>[0])
     byEvent.set(g.eventId, [...(byEvent.get(g.eventId) ?? []), g])
+  }
+  const recordings = new Map<string, MeetingRecording[]>()
+  for (const v of voice) {
+    const key = String(v.event_id)
+    recordings.set(key, [
+      ...(recordings.get(key) ?? []),
+      {
+        id: String(v.id),
+        title: (v.title as string | null) ?? null,
+        startedAt: new Date(v.started_at as string).toISOString(),
+        hasSummary: v.has_summary === true || v.has_summary === 't',
+      },
+    ])
   }
   return events.map((e) => ({
     id: String(e.id),
@@ -1281,10 +1339,15 @@ export async function listMeetings(filter: {
     startsAt: new Date(e.starts_at as string).toISOString(),
     endsAt: new Date(e.ends_at as string).toISOString(),
     meetUrl: String(e.meet_url),
+    note: (e.description as string | null) ?? null,
     source: (e.source as string | null) ?? null,
     contactId: (e.contact_id as string | null) ?? null,
+    contactName: (e.contact_name as string | null) ?? null,
     projectId: (e.project_id as string | null) ?? null,
+    projectName: (e.project_name as string | null) ?? null,
     leadId: (e.lead_id as string | null) ?? null,
+    consultation: e.consultation === true || e.consultation === 't',
     guests: byEvent.get(String(e.id)) ?? [],
+    recordings: recordings.get(String(e.id)) ?? [],
   }))
 }

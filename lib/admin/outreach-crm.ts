@@ -292,7 +292,7 @@ export async function loadContacts(filter: ContactFilter, q: string | undefined,
 
 // ─── Detail klienta ──────────────────────────────────────────────────────────
 
-export type ClientMeeting = { startsAt: string; meetUrl: string | null; inviteStatus: string | null }
+export type ClientMeeting = { eventId: string; title: string; startsAt: string; meetUrl: string | null; inviteStatus: string | null }
 
 export type ContactScreen = {
   lead: ContactDetail
@@ -337,7 +337,7 @@ export async function loadContact(id: string): Promise<ContactScreen | null> {
       params: [lead.externalId],
     },
     {
-      text: `SELECT starts_at, meet_url, invite_status FROM calendar_events
+      text: `SELECT id::text AS id, title, starts_at, meet_url, invite_status FROM calendar_events
               WHERE outreach_lead_id = $1::uuid
               ORDER BY (starts_at >= now()) DESC, abs(extract(epoch FROM starts_at - now()))
               LIMIT 1`,
@@ -350,7 +350,7 @@ export async function loadContact(id: string): Promise<ContactScreen | null> {
     calls: calls.map((r) => toCallView(obj(r.row))),
     emails: emails.map((r) => toEmailView(obj(r.row))),
     meeting: m && iso(m.starts_at)
-      ? { startsAt: iso(m.starts_at) as string, meetUrl: str(m.meet_url), inviteStatus: str(m.invite_status) }
+      ? { eventId: String(m.id), title: String(m.title), startsAt: iso(m.starts_at) as string, meetUrl: str(m.meet_url), inviteStatus: str(m.invite_status) }
       : null,
   }
 }

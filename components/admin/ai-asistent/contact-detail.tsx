@@ -6,6 +6,7 @@ import { ContactActions } from '@/components/admin/contact-actions'
 import { OutreachLeadActions } from '@/components/admin/outreach-lead-actions'
 import { SendEmailButton } from '@/components/admin/send-email-button'
 import { ArrangedMeetingButton } from '@/components/admin/arranged-meeting'
+import { MeetingPanelButton } from '@/components/admin/meetings/meeting-panel'
 import type { MeetingReadiness } from '@/components/admin/schedule-meeting-dialog'
 import { CallCard } from '@/components/admin/ai-asistent/call-card'
 import { OpenContactButton } from '@/components/admin/ai-asistent/open-contact-button'
@@ -130,6 +131,8 @@ export function ContactDetailView({
                   Připojit se
                 </a>
               )}
+              {/* Hosté, Přidat kontakt, Posunout a Zrušit: tentýž detail jako v kalendáři (R-177, SC03). */}
+              {data.meeting.meetUrl && <MeetingPanelButton eventId={data.meeting.eventId} title={data.meeting.title} />}
             </div>
           )}
 

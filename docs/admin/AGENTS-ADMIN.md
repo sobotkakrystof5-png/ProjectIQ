@@ -1725,6 +1725,35 @@ staré cesty (`lib/admin/meetings/legacy.ts`) smaže SC05.
   se stavem „odešla", připomínky, co poslal starý systém, `skipped`), stejně tak `moveMeeting`/`cancelMeeting`
   před změnou (`adoptConsultationEvent`). Snímky starší hodiny maže `purgeConsultationSnapshots` (spouštěč).
   Bez migrace 163 admin konzultaci nepřesune (hláška) a zruší ji bez zápisu do limitů.
+- **Panel schůzky všude (SC03):** `MeetingPanel` / `MeetingPanelBody` / `MeetingPanelDialog` /
+  `MeetingPanelButton` (`components/admin/meetings/meeting-panel.tsx`): čas, Připojit se (nová karta,
+  `noopener`), hosté s účastí a stavem pozvánky, **Přidat kontakt** (našeptávač nebo nový kontakt →
+  `addMeetingGuest` → `addGuest`, pozvánka jen jemu, 15 s „Zpět" = `undoAddMeetingGuest`), Odebrat
+  (`removeMeetingGuest`, kdo pozvánku dostal, dostane zprávu o zrušení; „Zpět" = `restoreMeetingGuest`,
+  u hosta bez odeslané pozvánky se přidá znovu), Poslat znovu (`resendGuestInviteAction`), Posunout
+  a Zrušit (`meeting-reschedule.tsx`; u konzultace zatím ne, SC05), kontakt, zakázka, poznámka, po schůzce
+  nahrávky. Data `getMeetingPanel(id)` = `listMeetings({ eventId })`; obyčejná událost nebo databáze bez 162
+  vrátí `null` a detail v kalendáři ukáže starou podobu (`fallback`). Kde: detail události `SmartCalendar`
+  (Kalendář, Dnes, Hovory, Schůzky), Hovory u kontaktu se schůzkou („Schůzka <čas>" místo „Domluvit schůzku"),
+  karta kontaktu (sekce Schůzky: nadcházející a 20 proběhlých), AI asistent u firmy se schůzkou
+  (`ClientMeeting` nese `eventId` a `title`).
+- **`listMeetings` (SC03):** filtr `from`, `to`, `contactId` (hlavní i host), `projectId`, `eventId`, `order`, `limit`
+  (max 500); jedno kolo dávky, okno událostí stejné pro hosty i nahrávky. Vrací i `note`, `contactName`, `projectName`
+  („firma · druh práce"), `consultation` a `recordings` (nahrávky Voice přes `voice_meetings.calendar_event_id`,
+  jen když sonda `voiceLinkAvailable` sloupec najde).
+- **Sekce Schůzky (SC03, `app/dashboard/schuzky/`, `?pohled=`):** *Nadcházející* (dnes až +120 dní, skupiny
+  Dnes / Tento týden / Později z `lib/admin/meetings/group.ts`, účast a Připojit se u řádku, klik = panel),
+  *Kalendář* (`SmartCalendar meetingsOnly`: jen schůzky s Meetem a konzultace, klik do volného času a „Nová
+  schůzka" otevřou `MeetingDialog` s kontextem `schuzky`; stejná data jako hlavní kalendář), *Proběhlé* (schůzky
+  za rok s nahrávkou, „Nahrávky bez schůzky", vpravo detail nahrávky z Voice). Odkaz `?schuzka=<nahrávka>` bez
+  pohledu vede do Proběhlých. Hlavní akce „Nová schůzka" je v hlavičce, v Kalendáři v liště kalendáře.
+- **Nahrávka u schůzky (SC03, D-S7):** `lib/admin/meetings/recordings.ts` — `meetingOfRecording`,
+  `recordingMeetingSuggestions` (schůzky s Meetem do 3 h od nahrávky, napřed se stejným kontaktem),
+  `assignRecording(voiceId, eventId | null)` (jen událost s `meet_url`; nahrávka bez kontaktu převezme hlavní
+  kontakt schůzky), `recordingsWithoutMeeting`. Akce `assignRecordingToMeeting`, `recordingSuggestions`. Detail
+  nahrávky má nahoře `RecordingMeetingLink` (schůzka + Detail schůzky + Odpojit, nebo Přiřadit ke schůzce),
+  panel schůzky odkazuje na nahrávku (`?pohled=probehle&schuzka=`). Nové nahrávky se ke schůzce samy nepřiřazují
+  (jednorázově to udělala jen migrace 162).
 
 ## Schůzky přes Google Meet z kalendáře a připomínky klientovi (R-137)
 

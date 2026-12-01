@@ -13,6 +13,7 @@ import type { LeadPayload } from '@/app/calls-actions'
 import type { SortDir } from '@/lib/admin-table'
 import { LeadEmailDialog, type LeadEmailReadiness } from '@/components/LeadEmailDialog'
 import { MeetingButton } from '@/components/admin/meetings/meeting-button'
+import { MeetingPanelButton } from '@/components/admin/meetings/meeting-panel'
 import { undoMoveCalendarEvent } from '@/app/calendar-actions'
 import { meetingWhen } from '@/lib/admin/meeting-email'
 import { cn, formatDate } from '@/lib/utils'
@@ -706,7 +707,14 @@ function LeadDetailRow({
               context={{ at: pragueDateTimeToISO(lead.next_action_date, lead.next_action_time) }}
               emptyHint="Kontakt nemá telefon ani e-mail. Doplňte je úpravou kontaktu a zavoláte jedním klikem."
             />
-            {/* Schůzka s Google Meet jedním formulářem pro celý admin (R-177). */}
+            {/* Schůzka s Google Meet jedním formulářem pro celý admin (R-177); domluvená má společný detail (SC03). */}
+            {meetingAt && lead.calendar_event_id ? (
+              <MeetingPanelButton
+                eventId={lead.calendar_event_id}
+                title={`Schůzka: ${lead.company_name}`}
+                label={`Schůzka ${meetingWhen(meetingAt)}`}
+              />
+            ) : (
             <MeetingButton
               context={{ kind: 'hovory', leadId: lead.id }}
               initial={{
@@ -722,6 +730,7 @@ function LeadDetailRow({
                 ],
               }}
             />
+            )}
           </div>
         </div>
 

@@ -124,8 +124,9 @@ const REVIEWED: Record<string, string[]> = {
     "target.guestId ? 'AND guest_id = $4' : migrated ? 'AND guest_id IS NULL' : ''",
     'recipient',
   ],
-  // `notSent` a `where` jsou konstantní podmínky s `$n`; hodnoty (id, okno, kontakt, zakázka) v `params`.
-  'lib/admin/meetings/service.ts': ['notSent', 'where'],
+  // `notSent` a `scoped` (podmínka `where` s `$n`) jsou konstantní kód; hodnoty (id, okno, kontakt, zakázka,
+  // událost) v `params`. `order` je jen 'ASC' / 'DESC', limit v `scoped` je číslo omezené na 1–500 (SC03).
+  'lib/admin/meetings/service.ts': ['notSent', 'scoped', 'order'],
   // Sloupec a měna z `ledgerSql()` (has = existuje sloupec), jinak konstanty.
   'app/costs-actions.ts': ['lifecycle', 'lifecycleValues', 'maHistorii'],
   // `updateProject` (Z4, G3): sloupec `income_origin` jen podle `ledgerSql().has` (konstanty),

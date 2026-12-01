@@ -37,9 +37,10 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 **SC01 hotové 2026-12-01** (v kódu, na produkci ne): migrace 162 (hosté, aplikovaná: jen testovací Neon), služba `lib/admin/meetings/`, Kalendář
 na ní. **SC02 hotové 2026-12-01** (v kódu): jeden formulář `MeetingForm` a akce `domluvitSchuzku` pro Kalendář, Hovory, Kontakt,
 Poptávky, AI asistenta a okno e-mailu; Hovory posouvají a ruší službou, zprávu klientovi jen na přání. Za přihlášením neověřeno.
-**SC04 hotové 2026-12-01** (v kódu, větev `admin/schuzky-konzultace`, worktree `.claude/worktrees/schuzky-konzultace`, ke sloučení
-do `admin/schuzky-jednotne`): konzultace z prostoru je schůzka, admin ji posune i zruší; migrace 163 (aplikovaná: nikde).
-Další krok SC03 (sekce Schůzky, potřebuje sloučenou `admin/schuzky-jedna-karta`), pak SC05 (napojí konzultaci v panelu).
+**SC04 hotové 2026-12-01** (v kódu, sloučené z `admin/schuzky-konzultace`): konzultace z prostoru je schůzka, admin ji posune
+i zruší; migrace 163 (aplikovaná: nikde). **SC03 hotové 2026-12-01** (v kódu): panel schůzky všude (Připojit se, hosté, Přidat
+kontakt, Posunout, Zrušit, nahrávka), Schůzky se třemi pohledy (Nadcházející, Kalendář, Proběhlé). `admin/schuzky-jedna-karta`
+je sloučená bez změny kódu (nahradilo ji R-170). Za přihlášením neověřeno. Další krok SC05 (konzultace v panelu, Dnes, úklid).
 
 **Rozpracováno — navrhovač nabídek (R-147, od 2026-11-25):** plán `docs/admin/NABIDKY-PLAN.md`, větev
 `admin/navrhovac-nabidek` (worktree `.claude/worktrees/navrhovac-nabidek`). N0 hotové (cenová pravidla
@@ -369,6 +370,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
+- [ ] **Sekce Schůzky a panel SC03 (R-177) — projít za přihlášením:** Schůzky (tři pohledy), detail schůzky v Kalendáři, Hovorech,
+  Kontaktu a AI asistentovi na 390 a 1280 px; Přidat kontakt → pozvánka jen jemu, Zpět; Odebrat po pozvánce → zpráva o zrušení;
+  Přiřadit nahrávku ke schůzce. Nové nahrávky se ke schůzce samy nepřiřazují (jen migrace 162 jednorázově) · od 2026-12-01
 - [ ] **Konzultace jako schůzka SC04 (R-177, D-S5) — migrace 163 a průchod:** 163 je jen v repu (PGlite dvakrát), na testovacím
   Neonu ani produkci ne; jde **po 162** a s kódem SC04 nebo po něm (kód bez ní konzultaci nepřesune, hláška). Po ní
   `node scripts/admin-create-role.js`. V UI zatím jen přes `moveCalendarEvent`/`deleteCalendarEvent` s id zrcadlové události —
@@ -966,6 +970,21 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-01 (SC03 — sekce Schůzky a panel schůzky všude, R-177)
+- **chore** `admin/schuzky-jedna-karta` (`ac38491`, jedna karta „Shrnutí pro klienta") sloučená do `admin/schuzky-jednotne`
+  **bez změny kódu** (`git merge -s ours`): totéž už dělá R-170 v `main` (na produkci) a obě verze si odporovaly (samostatný
+  koncept `clientDraft` proti jedinému shrnutí). Rozhodl Kryštof 2026-12-01. Pak sloučené SC04 (`admin/schuzky-konzultace`, `91cf25a`).
+- **feat** Panel schůzky `components/admin/meetings/meeting-panel.tsx` (Připojit se, hosté s účastí a pozvánkou, Přidat kontakt,
+  Odebrat a Poslat znovu se Zpět, Posunout a Zrušit, zakázka, kontakt, nahrávka) v detailu kalendáře (i Dnes, Hovory), v Hovorech,
+  na kartě kontaktu (sekce Schůzky) a u firmy v AI asistentovi. Akce `getMeetingPanel`, `addMeetingGuest`, `undoAddMeetingGuest`,
+  `removeMeetingGuest`, `restoreMeetingGuest`, `resendGuestInviteAction`, `assignRecordingToMeeting`, `recordingSuggestions`
+  (`app/meeting-actions.ts`, Zod, `requireAuth`). Sekce Schůzky `?pohled=nadchazejici|kalendar|probehle`
+  (`app/dashboard/schuzky/page.tsx`, `SmartCalendar meetingsOnly`, `components/admin/meetings/{meeting-list,recording-meeting}.tsx`).
+  `listMeetings` umí zakázku, jednu událost, pořadí a nahrávky jedním kolem; `lib/admin/meetings/{recordings,group}.ts`. Bez migrace.
+- **chore** Ověřeno: `npx tsc --noEmit`, nový test `admin-schuzky-sekce` (10), testy schůzek, Voice, KP21 a `components` (274),
+  vzhled na dočasné stránce s vymyšlenými daty 390/768/1280/1440 px (bez přetečení po opravě mřížky Proběhlých a lišty
+  kalendáře, plochy ≥ 44 px, focus v panelu, Escape zavírá, konzole bez chyb; stránka smazaná). Za přihlášením a se
+  skutečnými daty neověřeno.
 ### 2026-12-01 (SC04 — konzultace z klientského prostoru jako schůzka, R-177)
 - **feat** Rezervace konzultace s Meetem (`/klient` i `/p`) převede zrcadlovou událost službou (`convertToMeeting`, `source = 'prostor'`):
   host (člen prostoru, u `/p` jen e-mail zakázky), pozvánka `consultationInvite` s `.ics` a odkazem na účast, připomínky

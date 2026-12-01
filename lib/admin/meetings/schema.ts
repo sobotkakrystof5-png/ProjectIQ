@@ -31,3 +31,25 @@ export async function guestsAvailable(): Promise<boolean> {
 export function resetGuestsProbeForTests(): void {
   known = false
 }
+
+/**
+ * Umí databáze nahrávku Voice u schůzky (`voice_meetings.calendar_event_id`,
+ * migrace 139 + 162)? Bez ní výpisy schůzek nahrávky prostě neukážou.
+ */
+let voiceKnown = false
+
+export async function voiceLinkAvailable(): Promise<boolean> {
+  if (voiceKnown) return true
+  try {
+    await adminDb`SELECT calendar_event_id FROM voice_meetings LIMIT 0`
+    voiceKnown = true
+    return true
+  } catch (err) {
+    if (isMissingSchema(err)) return false
+    throw err
+  }
+}
+
+export function resetVoiceProbeForTests(): void {
+  voiceKnown = false
+}

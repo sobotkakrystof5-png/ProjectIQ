@@ -7,6 +7,8 @@ import { Badge } from '@/components/ui/badge'
 import { ContactActions } from '@/components/admin/contact-actions'
 import { SendEmailButton } from '@/components/admin/send-email-button'
 import { MeetingButton } from '@/components/admin/meetings/meeting-button'
+import { MeetingGroups } from '@/components/admin/meetings/meeting-list'
+import { listMeetings } from '@/lib/admin/meetings'
 import { loadMailReadiness } from '@/lib/admin/mail-readiness'
 import { ContactForm } from '@/components/admin/contacts/contact-form'
 import { MergeButton, UnmergeButton } from '@/components/admin/contacts/merge-actions'
@@ -59,8 +61,20 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
   const { id } = await props.params
   if (!UUID.test(id)) notFound()
 
-  const [detail, readiness] = await Promise.all([loadContactDetail(id), loadMailReadiness()])
+  const now = Date.now()
+  const [detail, readiness, meetings] = await Promise.all([
+    loadContactDetail(id),
+    loadMailReadiness(),
+    // Schůzky kontaktu (R-177, SC03): hlavní kontakt i host, dva roky zpět a rok dopředu.
+    listMeetings({
+      from: new Date(now - 730 * 86_400_000).toISOString(),
+      to: new Date(now + 365 * 86_400_000).toISOString(),
+      contactId: id,
+    }),
+  ])
   if (detail === null) notFound()
+  const upcomingMeetings = meetings.filter((m) => new Date(m.endsAt).getTime() > now)
+  const pastMeetings = meetings.filter((m) => new Date(m.endsAt).getTime() <= now).reverse().slice(0, 20)
 
   const { contact, merged, occurrences, candidates } = detail
 
@@ -182,6 +196,18 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
             />
           )}
           {contact.merged_into === null && <ResearchSection contactId={contact.id} />}
+
+          <Section title="Schůzky" hint="Schůzky s Google Meet, kde je tenhle člověk hostem. Klik otevře detail.">
+            <div className="rounded-box border border-navy-100 bg-surface px-3 py-2">
+              <MeetingGroups
+                groups={[
+                  { label: 'Nadcházející', meetings: upcomingMeetings },
+                  { label: 'Proběhlé', meetings: pastMeetings },
+                ]}
+                empty={<p className="px-1 py-3 text-sm text-quiet">Zatím žádná. Domluvíte ji tlačítkem Domluvit schůzku nahoře.</p>}
+              />
+            </div>
+          </Section>
 
           {/* Paměť kontaktu (AD15): co o něm víme z historie a co si k němu někdo zapsal. */}
           <MemoryCard scope="contact" refId={contact.id} />
