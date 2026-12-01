@@ -353,11 +353,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-173** · Klientský prostor: vlastní limit pokusů o přihlášení, víc firem pro jednoho člověka (2026-11-30)
 - **R-174** · Potvrzení účasti na schůzce odkazem, stav drží databáze (2026-12-01)
 - **R-175** · Přesun a zrušení schůzky jedním kliknutím se zprávou klientovi (2026-12-01)
+- **R-176** · Každá poptávka z webu má kontakt a jde rovnou do Hovorů nebo na schůzku (2026-12-01)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Poptávka do Hovorů a na schůzku (R-176) — projít:** zkušební poptávka z vizeon.cz s gmailem → kontakt v Kontaktech;
+  Do Hovorů → řádek v Hovorech s poznámkou a hovor v kalendáři; druhá poptávka → Naplánovat schůzku na vlastní e-mail → Meet,
+  pozvánka, řádek v Hovorech s textem poptávky; poptávka s termínem z objednávky → schůzka na tomtéž termínu bez kolize; 390 a 1280 px · od 2026-12-01
 - [ ] **Z4–Z7 naostro (R-171, R-174):** ~~push na `main` a migrace 157 a 158~~ (2026-12-01). Projít: zkušební schůzka na vlastní e-mail → odkaz v pozvánce → Potvrdit účast → značka v kalendáři; Potřebuji jiný termín
   → zvonek; přesun schůzky → starý odkaz 404; rychlé Zaplaceno u zakázky → doplatek v Podnikání, Zpět → zmizí; zpráva klientovi
   po změně stavu odejde i po zavření stránky (fronta); připomínka konzultace den předem; nahrání PDF faktury přes nové routy
@@ -934,6 +938,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-01 (poptávka → kontakt, Hovory, schůzka, R-176)
+- **feat** Každá poptávka z webu (formulář i objednávka) hned po příjmu založí nebo najde kontakt s telefonem a e-mailem
+  a naváže ho na poptávku (`linkWebLeadContact` v `after()`), dřív jen poptávka s webem firmy. Karta poptávky má „Do Hovorů"
+  (den a čas, hovor pak i v kalendáři) a „Naplánovat schůzku" (okno kalendáře předvyplněné, Meet zapnutý; termín z objednávky
+  se upraví, nezakládá druhý). Poptávka se přesune: smaže se a její text jde do poznámky řádku v Hovorech. Soubory:
+  `lib/admin/web-lead-handoff.ts`, `app/web-lead-actions.ts`, `lib/web-leads.ts`, `components/LeadCard.tsx`,
+  `components/AdminEventModal.tsx` (`prefill`, `onSaved`), test `lib/__tests__/poptavka-do-hovoru.test.ts` (8). Bez migrace.
+  Ověřeno: `tsc`, celá sada 2724 prošlo, `npm run build:check`. Za přihlášením a s Google Meet neověřeno, na produkci není.
 ### 2026-12-01 (Z10 — RD15 tok poptávka → faktura)
 - **fix** Panel faktury ve Workspace ukazuje stav (Čeká na platbu · splatnost, Po splatnosti, Zaplacená, Stornovaná) — dřív jen
   číslo, jméno a částku. Výběr „Hotová zakázka" ve formuláři faktury jen tehdy, když je hotová nezafakturovaná zakázka (salony Zakázky

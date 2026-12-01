@@ -40,6 +40,26 @@ interface AdminEventModalProps {
   defaultHour?: number   // pre-fill the start hour
   /** Úprava existující události — formulář se předvyplní a uloží se jako změna. */
   editing?: EditableEvent
+  /**
+   * Nová událost předvyplněná odjinud (schůzka z poptávky z webu). Volba
+   * druhu se nenabízí a „Zpět" u schůzky nechá událost i řádek v Hovorech
+   * (jen zruší Meet a pozvánku), aby se text poptávky neztratil.
+   */
+  prefill?: EventPrefill
+  /** Po uložení, před zavřením okna. Chyby si ošetří volající. */
+  onSaved?: (eventId: string) => Promise<void>
+}
+
+export type EventPrefill = {
+  title: string
+  description: string | null
+  contactName: string | null
+  phone: string | null
+  email: string | null
+  startsAt?: string // ISO
+  endsAt?: string   // ISO
+  /** Otevřít se „Schůzka přes Google Meet? Ano". */
+  meeting?: boolean
 }
 
 export type EditableEvent = {
@@ -162,13 +182,13 @@ function inviteStatusText(status: string | null): string {
   }
 }
 
-export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, editing }: AdminEventModalProps) {
+export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, editing, prefill, onSaved }: AdminEventModalProps) {
   const today = getPragueTodayISO()
   const initDate = defaultDate ?? today
   const initHour = defaultHour ?? 10
 
-  const [title, setTitle] = useState(editing?.title ?? '')
-  const [description, setDescription] = useState(editing?.description ?? '')
+  const [title, setTitle] = useState(editing?.title ?? prefill?.title ?? '')
+  const [description, setDescription] = useState(editing?.description ?? prefill?.description ?? '')
   const [eventType, setEventType] = useState<FormType>(editing?.type ?? 'manual')
   // Volno pro klienty (KP14): den, od–do, délka konzultace, opakování.
   const [avDay, setAvDay] = useState(initDate)
@@ -177,14 +197,16 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
   const [avSlot, setAvSlot] = useState<number>(CONSULTATION_DEFAULT_MINUTES)
   const [avRepeat, setAvRepeat] = useState(false)
   const [avUntil, setAvUntil] = useState('')
-  const [contactName, setContactName] = useState(editing?.contactName ?? '')
-  const [phone, setPhone] = useState(editing?.phone ?? '')
-  const [email, setEmail] = useState(editing?.email ?? '')
+  const [contactName, setContactName] = useState(editing?.contactName ?? prefill?.contactName ?? '')
+  const [phone, setPhone] = useState(editing?.phone ?? prefill?.phone ?? '')
+  const [email, setEmail] = useState(editing?.email ?? prefill?.email ?? '')
+  const startIso = editing?.startsAt ?? prefill?.startsAt
+  const endIso = editing?.endsAt ?? prefill?.endsAt
   const [startsAt, setStartsAt] = useState(
-    editing ? isoToLocalValue(editing.startsAt) : toLocalDatetimeValue(initDate, initHour),
+    startIso ? isoToLocalValue(startIso) : toLocalDatetimeValue(initDate, initHour),
   )
   const [endsAt, setEndsAt] = useState(
-    editing ? isoToLocalValue(editing.endsAt) : toLocalDatetimeValue(initDate, initHour + 1),
+    endIso ? isoToLocalValue(endIso) : toLocalDatetimeValue(initDate, initHour + 1),
   )
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -211,7 +233,9 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
   // ─── Schůzka přes Google Meet (R-137) ───
   const existingMeeting = editing?.meeting ?? null
   const [readiness, setReadiness] = useState<MeetingReadiness | null>(null)
-  const [meetingOn, setMeetingOn] = useState(editing?.startAsMeeting === true && !existingMeeting)
+  const [meetingOn, setMeetingOn] = useState(
+    (editing?.startAsMeeting === true || (!editing && prefill?.meeting === true)) && !existingMeeting,
+  )
   const [subjectEdited, setSubjectEdited] = useState<string | null>(null)
   const [introEdited, setIntroEdited] = useState<string | null>(null)
   const [demoUrl, setDemoUrl] = useState('')
@@ -355,8 +379,9 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
           })
           if (!res.ok) { setError(res.error); return }
           const clientErr = await applyForClient(res.eventId)
+          await onSaved?.(res.eventId)
           close(true)
-          announceInvite(res.eventId, 'delete')
+          announceInvite(res.eventId, prefill ? 'revert' : 'delete')
           if (clientErr) toast.error(clientErr)
           return
         }
@@ -376,6 +401,7 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
         if (!editing) {
           const created = await createCalendarEvent(payload)
           const clientErr = await applyForClient(created.id)
+          if (created.id) await onSaved?.(created.id)
           close(true)
           if (clientErr) toast.error(clientErr)
           return
@@ -397,11 +423,13 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
         if (settingUp) {
           const res = await makeEventMeeting({ eventId: editing.id, draft })
           if (!res.ok) { setError(res.error); return }
+          await onSaved?.(editing.id)
           close(true)
           announceInvite(res.eventId, 'revert')
           if (clientErr) toast.error(clientErr)
           return
         }
+        await onSaved?.(editing.id)
         close(true)
         if (clientErr) toast.error(clientErr)
         else if (update.warning) toast.error(update.warning)
@@ -458,7 +486,7 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Event type selector */}
-        {!editing && <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {!editing && !prefill && <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {EVENT_TYPES.map(({ id, label, description: desc, icon: Icon }) => (
             <button
               key={id}
