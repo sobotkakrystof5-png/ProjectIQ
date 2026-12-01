@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge'
 import { AddMemoryForm, DraftBadge, DraftControls, ForgetButton } from '@/components/admin/memory/memory-controls'
-import { contactOfProject, factLines, loadFacts } from '@/lib/admin/memory/facts'
+import { contactOfProject, factLines, loadFacts, type AdminFacts } from '@/lib/admin/memory/facts'
 import { listMemory, memoryAvailable, type MemoryRow } from '@/lib/admin/memory/store'
 import { MEMORY_KIND_LABELS, MEMORY_SOURCE_LABELS, type MemoryScope } from '@/lib/admin/memory/types'
 import { formatDate } from '@/lib/utils'
@@ -40,15 +40,16 @@ function Row({ row, scope, refId }: { row: MemoryRow; scope: MemoryScope; refId:
   )
 }
 
-export async function MemoryCard({
-  scope,
-  refId,
-  className,
-}: {
-  scope: Extract<MemoryScope, 'project' | 'contact'>
-  refId: string
-  className?: string
-}) {
+/** Co karta potřebuje. Detail zakázky to načte ve své dávce (Z4, G2), karta kontaktu sama. */
+export type MemoryCardData = {
+  contactId: string | null
+  facts: AdminFacts
+  rows: MemoryRow[]
+  aboutContact: MemoryRow[]
+  available: boolean
+}
+
+async function loadMemoryCard(scope: 'project' | 'contact', refId: string): Promise<MemoryCardData> {
   // Fakta se u zakázky počítají za jejího klienta — zakázka sama žádnou
   // historii nemá, tu má člověk.
   const contactId = scope === 'contact' ? refId : await contactOfProject(refId)
@@ -58,6 +59,21 @@ export async function MemoryCard({
     scope === 'project' && contactId !== null ? listMemory('contact', contactId) : Promise.resolve([]),
     memoryAvailable(),
   ])
+  return { contactId, facts, rows, aboutContact, available }
+}
+
+export async function MemoryCard({
+  scope,
+  refId,
+  className,
+  data,
+}: {
+  scope: Extract<MemoryScope, 'project' | 'contact'>
+  refId: string
+  className?: string
+  data?: MemoryCardData
+}) {
+  const { contactId, facts, rows, aboutContact, available } = data ?? (await loadMemoryCard(scope, refId))
   const lines = factLines(facts)
 
   return (

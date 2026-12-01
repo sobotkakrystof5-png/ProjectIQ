@@ -1,4 +1,5 @@
 import 'server-only'
+import { runPart, type BatchPart } from '@/lib/admin/batch-parts'
 import { sql } from '@/lib/db'
 import { adminDb, q } from '@/lib/admin/db'
 import { sendVizeonMail, type SendResult, type VizeonMail } from '@/lib/admin/vizeon-mail'
@@ -29,39 +30,46 @@ function missingSchema(err: unknown): boolean {
  * a čekající pozvánky. Chyba čtení nesmí shodit detail zakázky, proto se tu
  * chytá a karta se pak jen neukáže.
  */
-export async function loadProjectPortalAccess(projectId: string): Promise<ProjectPortalAccess | null> {
-  try {
-    const [clients, members, pending] = await adminDb.batch([
+export function loadProjectPortalAccessPart(projectId: string): BatchPart<ProjectPortalAccess | null> {
+  return {
+    queries: [
       q`SELECT c.id, c.name FROM portal.projects p JOIN portal.clients c ON c.id = p.client_id WHERE p.id = ${projectId}`,
       q`SELECT id, name, email, created_at FROM portal.members
         WHERE client_id = (SELECT client_id FROM portal.projects WHERE id = ${projectId}) AND removed_at IS NULL ORDER BY created_at`,
       q`SELECT id, email, created_at, expires_at FROM portal.invites
         WHERE client_id = (SELECT client_id FROM portal.projects WHERE id = ${projectId}) AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now()
         ORDER BY created_at DESC`,
-    ])
-    const client = clients[0] as { id: string; name: string } | undefined
-    if (!client) return { available: true, client: null, members: [], pending: [] }
-    return {
-      available: true,
-      client: { id: String(client.id), name: String(client.name) },
-      members: (members as { id: string; name: string | null; email: string | null; created_at: unknown }[]).map((m) => ({
-        id: String(m.id),
-        name: m.name,
-        email: m.email,
-        since: iso(m.created_at),
-      })),
-      pending: (pending as { id: string; email: string; created_at: unknown; expires_at: unknown }[]).map((i) => ({
-        id: String(i.id),
-        email: String(i.email),
-        createdAt: iso(i.created_at),
-        expiresAt: iso(i.expires_at),
-      })),
-    }
-  } catch (err) {
-    if (missingSchema(err)) return { available: false, client: null, members: [], pending: [] }
-    console.error('[portal] stav prostoru u zakázky se nenačetl:', err instanceof Error ? err.name : 'unknown')
-    return null
+    ],
+    map: ([clients, members, pending]) => {
+      const client = clients[0] as { id: string; name: string } | undefined
+      if (!client) return { available: true, client: null, members: [], pending: [] }
+      return {
+        available: true,
+        client: { id: String(client.id), name: String(client.name) },
+        members: (members as { id: string; name: string | null; email: string | null; created_at: unknown }[]).map((m) => ({
+          id: String(m.id),
+          name: m.name,
+          email: m.email,
+          since: iso(m.created_at),
+        })),
+        pending: (pending as { id: string; email: string; created_at: unknown; expires_at: unknown }[]).map((i) => ({
+          id: String(i.id),
+          email: String(i.email),
+          createdAt: iso(i.created_at),
+          expiresAt: iso(i.expires_at),
+        })),
+      }
+    },
+    onError: (err) => {
+      if (missingSchema(err)) return { available: false, client: null, members: [], pending: [] }
+      console.error('[portal] stav prostoru u zakázky se nenačetl:', err instanceof Error ? err.name : 'unknown')
+      return null
+    },
   }
+}
+
+export async function loadProjectPortalAccess(projectId: string): Promise<ProjectPortalAccess | null> {
+  return runPart(loadProjectPortalAccessPart(projectId))
 }
 
 export type PortalInviteDelivery = {

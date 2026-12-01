@@ -1,4 +1,5 @@
 import 'server-only'
+import { runPart, type BatchPart } from '@/lib/admin/batch-parts'
 import { batchTolerant, q, type AdminQuery, type AdminRow } from '@/lib/admin/db'
 import { stripMarkers } from '@/lib/ai/markers'
 
@@ -213,9 +214,31 @@ function assemble(scope: 'contact' | 'global', contactId: string | null, rows: A
  * Jedna dávka = jedno kolo do databáze (R-092).
  */
 export async function loadFacts(contactId: string | null): Promise<AdminFacts> {
+  return runPart(factsPart(contactId))
+}
+
+/** Totéž jako část společné dávky obrazovky (Z4, G2). */
+export function factsPart(contactId: string | null): BatchPart<AdminFacts> {
   const forContact = typeof contactId === 'string' && UUID.test(contactId)
-  const rows = await batchTolerant(forContact ? contactQueries(contactId as string) : globalQueries())
-  return assemble(forContact ? 'contact' : 'global', forContact ? (contactId as string) : null, rows)
+  return {
+    queries: forContact ? contactQueries(contactId as string) : globalQueries(),
+    map: (rows) => assemble(forContact ? 'contact' : 'global', forContact ? (contactId as string) : null, rows),
+    onError: (err) => {
+      throw err
+    },
+    tolerant: true,
+  }
+}
+
+/** Dotaz na kontakt zakázky pro společnou dávku; výsledek přečte `contactIdFrom`. */
+export function contactOfProjectQuery(projectId: string): AdminQuery {
+  return q`SELECT coalesce(c.merged_into, c.id)::text AS id
+    FROM projects p JOIN contacts c ON c.id = p.contact_id
+    WHERE p.id = ${projectId} LIMIT 1`
+}
+
+export function contactIdFrom(rows: AdminRow[] | undefined): string | null {
+  return str(rows?.[0]?.id)
 }
 
 /** Kontakt navázaný na zakázku. `null` = zakázka ho nemá (nebo chybí migrace 104). */

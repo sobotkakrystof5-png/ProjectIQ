@@ -1,4 +1,5 @@
 import 'server-only'
+import { runPart, type BatchPart } from '@/lib/admin/batch-parts'
 import { randomUUID } from 'node:crypto'
 import { adminDb } from '@/lib/admin/db'
 import { chatStorageConfigured, deleteStoredFiles, putObject } from '@/lib/chat/storage'
@@ -37,9 +38,9 @@ export interface AdminDocumentsState {
 
 export type DocResult<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
-export async function loadAdminDocuments(projectId: string): Promise<AdminDocumentsState | null> {
-  try {
-    const [docs, portal] = await adminDb.batch([
+export function loadAdminDocumentsPart(projectId: string): BatchPart<AdminDocumentsState | null> {
+  return {
+    queries: [
       {
         text: `SELECT d.id::text, d.project_id::text, d.kind, d.title, d.mime, d.size_bytes, d.note, d.visible,
                       d.uploaded_by, d.member_id::text, COALESCE(NULLIF(btrim(m.name), ''), split_part(m.email, '@', 1)) AS member_name, d.created_at
@@ -48,29 +49,36 @@ export async function loadAdminDocuments(projectId: string): Promise<AdminDocume
         params: [projectId],
       },
       { text: 'SELECT 1 AS ok FROM portal.projects WHERE id = $1', params: [projectId] },
-    ])
-    return {
-      items: docs.map((r) => ({
-        id: String(r.id),
-        projectId: String(r.project_id),
-        kind: r.kind as DocumentKind,
-        title: String(r.title),
-        mime: String(r.mime),
-        sizeBytes: Number(r.size_bytes),
-        note: (r.note as string | null) ?? null,
-        visible: Boolean(r.visible),
-        uploadedBy: r.uploaded_by as 'admin' | 'client',
-        memberId: (r.member_id as string | null) ?? null,
-        memberName: (r.member_name as string | null) ?? null,
-        createdAt: new Date(r.created_at as string).toISOString(),
-      })),
-      inPortal: portal.length > 0,
-      storageConfigured: chatStorageConfigured(),
-    }
-  } catch (err) {
-    if (TOLERATED.has(pgCode(err) ?? '')) return null
-    throw err
+    ],
+    map: ([docs, portal]) => {
+      return {
+        items: docs.map((r) => ({
+          id: String(r.id),
+          projectId: String(r.project_id),
+          kind: r.kind as DocumentKind,
+          title: String(r.title),
+          mime: String(r.mime),
+          sizeBytes: Number(r.size_bytes),
+          note: (r.note as string | null) ?? null,
+          visible: Boolean(r.visible),
+          uploadedBy: r.uploaded_by as 'admin' | 'client',
+          memberId: (r.member_id as string | null) ?? null,
+          memberName: (r.member_name as string | null) ?? null,
+          createdAt: new Date(r.created_at as string).toISOString(),
+        })),
+        inPortal: portal.length > 0,
+        storageConfigured: chatStorageConfigured(),
+      }
+    },
+    onError: (err) => {
+      if (TOLERATED.has(pgCode(err) ?? '')) return null
+      throw err
+    },
   }
+}
+
+export async function loadAdminDocuments(projectId: string): Promise<AdminDocumentsState | null> {
+  return runPart(loadAdminDocumentsPart(projectId))
 }
 
 export interface AdminDocumentUpload {
@@ -153,25 +161,34 @@ export interface AdminPin {
 }
 
 /** Komentáře klienta do obrázků zakázky (pro špendlíky v kartě Obrázky a náhled v Procesu). */
-export async function loadProjectPins(projectId: string): Promise<AdminPin[]> {
-  try {
-    const rows = await adminDb<Record<string, unknown>>`
-      SELECT p.work_item_id::text, p.media_id::text, p.x, p.y, w.body, w.status
-      FROM portal.work_item_pins p
-      JOIN portal.work_items w ON w.client_id = p.client_id AND w.id = p.work_item_id
-      WHERE w.project_id = ${projectId}
-      ORDER BY w.created_at
-    `
-    return rows.map((r) => ({
-      workItemId: String(r.work_item_id),
-      mediaId: String(r.media_id),
-      x: Number(r.x),
-      y: Number(r.y),
-      body: String(r.body),
-      status: String(r.status),
-    }))
-  } catch (err) {
-    if (TOLERATED.has(pgCode(err) ?? '')) return []
-    throw err
+export function loadProjectPinsPart(projectId: string): BatchPart<AdminPin[]> {
+  return {
+    queries: [
+      {
+        text: `SELECT p.work_item_id::text, p.media_id::text, p.x, p.y, w.body, w.status
+               FROM portal.work_item_pins p
+               JOIN portal.work_items w ON w.client_id = p.client_id AND w.id = p.work_item_id
+               WHERE w.project_id = $1
+               ORDER BY w.created_at`,
+        params: [projectId],
+      },
+    ],
+    map: ([rows]) =>
+      rows.map((r) => ({
+        workItemId: String(r.work_item_id),
+        mediaId: String(r.media_id),
+        x: Number(r.x),
+        y: Number(r.y),
+        body: String(r.body),
+        status: String(r.status),
+      })),
+    onError: (err) => {
+      if (TOLERATED.has(pgCode(err) ?? '')) return []
+      throw err
+    },
   }
+}
+
+export async function loadProjectPins(projectId: string): Promise<AdminPin[]> {
+  return runPart(loadProjectPinsPart(projectId))
 }

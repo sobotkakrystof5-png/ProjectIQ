@@ -42,15 +42,13 @@ import { WebKeyPanel } from '@/components/admin/web-key-panel'
 import { MediaPanel } from '@/components/admin/media/media-panel'
 import { loadAdminMedia } from '@/lib/admin/project-media'
 import { DocumentsPanel } from '@/components/admin/documents/documents-panel'
-import { loadAdminDocuments, loadProjectPins } from '@/lib/admin/project-documents'
+import { loadProjectPins } from '@/lib/admin/project-documents'
 import { adminMediaUrl } from '@/lib/project-media/model'
 import { pinPreviews } from '@/lib/project-documents/model'
 import { WebLeadsChart } from '@/components/client-web/web-leads-chart'
 import { loadProjectWebLeads } from '@/lib/client-web/keys'
 import { buildWebEnvBlock, buildWebSnippet, buildWebTestCommand } from '@/lib/client-web/setup'
-import { loadProjectPortalAccess } from '@/lib/portal/project-access'
 import { ProjectPhasesCard } from '@/components/admin/phases/project-phases-card'
-import { loadProjectPhases, loadServices } from '@/lib/admin/phases'
 import { getProjectInvoices } from '@/app/dashboard/finance/invoice-actions'
 import { BillingBar } from '@/components/admin/invoices/billing-bar'
 import { Button } from '@/components/ui/button'
@@ -66,7 +64,9 @@ import { buildClaudeCodePrompt, requestRiskSignals, type ClientRequestRow } from
 import { describeSignals } from '@/lib/ai/untrusted'
 import { LEAD_ORIGINS, projectPath, toLeadOrigin } from '@/lib/lead-origins'
 import { buildJourney, journeySqlText, type JourneyFacts } from '@/lib/admin/journey'
-import { loadHandover } from '@/lib/admin/handover'
+import type { HandoverState } from '@/lib/admin/handover'
+import { loadProjectOverview } from '@/lib/admin/project-overview'
+import { contactIdFrom, contactOfProjectQuery } from '@/lib/admin/memory/facts'
 import { formatDate, getPublicUrl, cn } from '@/lib/utils'
 import type {
   Project, ProjectStatus, ClientMessage, ProgressUpdate, ClientFeedback, ConsultationSlot, ProjectNote,
@@ -121,13 +121,15 @@ export async function ProjectDetailView({
   // Záložky Aktivita a Fakturace čtou přes sdílené funkce (faktury a náklady
   // mají svoje mapování v `invoice-actions`/`costs-actions`), takže jim zbývá
   // druhá vlna — přepisuje je AD12/AD13.
-  const [projectRows, requestCount, processCount, journeyRows, ...tabRows] = await batchTolerant([
+  const [projectRows, requestCount, processCount, journeyRows, contactRows, ...tabRows] = await batchTolerant([
     q`SELECT * FROM projects WHERE id = ${projectId} LIMIT 1`,
     q`SELECT count(*)::int AS count FROM client_requests WHERE project_id = ${projectId} AND status = 'new'`,
     // Proces (KP19): co čeká na přijetí. Bez migrace 150 prázdno.
     q`SELECT count(*)::int AS count FROM portal.work_items WHERE project_id = ${projectId} AND status = 'pending' AND proposed_by = 'client'`,
     // Průvodka nečte nic nového, jen se ptá, co už v databázi je (AD11).
     { text: journeySqlText(), params: [projectId] },
+    // Kontakt zakázky pro Paměť na Přehledu — ať druhá dávka nemusí čekat na další kolo (G2).
+    contactOfProjectQuery(projectId),
     ...tabQueries(tab, projectId),
   ])
   if (!projectRows.length) notFound()
@@ -226,7 +228,7 @@ export async function ProjectDetailView({
       </nav>
 
       <div className="space-y-4">
-        {tab === 'prehled' && <OverviewTab project={project} />}
+        {tab === 'prehled' && <OverviewTab project={project} contactId={contactIdFrom(contactRows)} />}
         {tab === 'aktivita' && <ActivityTab project={project} />}
         {tab === 'pozadavky' && <RequestsTab project={project} rows={tabRows[0] ?? []} />}
         {tab === 'zpravy' && <MessagesTab project={project} rows={tabRows} />}
@@ -291,23 +293,13 @@ function surveyState(project: Project): string {
   return 'Dotazník klientovi za chvíli odejde.'
 }
 
-async function OverviewTab({ project }: { project: Project }) {
+async function OverviewTab({ project, contactId }: { project: Project; contactId: string | null }) {
   const publicUrl = getPublicUrl(project.public_token)
-  // Klientský prostor (KP11): kdo v něm je a kdo čeká na pozvánku. Vlastní projekt nemá koho zvát.
-  const personal = project.project_type === 'personal'
-  const [portalAccess, phases, services, webLeads, media, documents, mediaPins] = await Promise.all([
-    personal ? null : loadProjectPortalAccess(project.id),
-    // Etapy (KP12). `null` = migrace 121 ještě neběžela — karta se neukáže.
-    loadProjectPhases(project.id),
-    loadServices(),
-    // Poptávky z webu klienta (KP17). `null` = migrace 126 ještě neběžela.
-    personal ? null : loadProjectWebLeads(project.id),
-    // Obrázky projektu (KP23). `null` = migrace 154 ještě neběžela — karta se neukáže.
-    personal ? null : loadAdminMedia(project.id),
-    // Dokumenty a podklady (KP24). `null` = migrace 155 ještě neběžela.
-    personal ? null : loadAdminDocuments(project.id),
-    personal ? [] : loadProjectPins(project.id),
-  ])
+  // Jedna dávka na celou záložku (Z4, G2): prostor (KP11), etapy (KP12),
+  // poptávky z webu (KP17), obrázky (KP23), dokumenty (KP24), paměť (AD15)
+  // a předávací dokument (AD16).
+  const { portalAccess, phases, services, webLeads, media, documents, mediaPins, handover, memory } =
+    await loadProjectOverview(project, contactId)
 
   return (
     <>
@@ -328,10 +320,10 @@ async function OverviewTab({ project }: { project: Project }) {
       </Card>
 
       {/* Paměť zakázky (AD15): čísla z historie klienta a věty, které si k ní někdo zapsal. */}
-      <MemoryCard scope="project" refId={project.id} className={CARD_CLASS} />
+      <MemoryCard scope="project" refId={project.id} className={CARD_CLASS} data={memory} />
 
       {/* Předávací dokument (AD16). */}
-      <HandoverBlock project={project} />
+      <HandoverBlock project={project} state={handover} />
 
       <Card>
         <CardHead
@@ -451,8 +443,7 @@ async function WebLeadsBlock({ projectId, data }: { projectId: string; data: Non
 }
 
 /** Karta předávacího dokumentu. Bez migrace 112 se jen nedají uložit změny. */
-async function HandoverBlock({ project }: { project: Project }) {
-  const state = await loadHandover(project.id)
+function HandoverBlock({ project, state }: { project: Project; state: HandoverState | null }) {
   if (!state) return null
   return (
     <Card>

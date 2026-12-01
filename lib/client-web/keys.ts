@@ -1,4 +1,5 @@
 import 'server-only'
+import { runPart, type BatchPart } from '@/lib/admin/batch-parts'
 import { timingSafeEqual } from 'crypto'
 import { sql } from '@/lib/db'
 import { adminDb } from '@/lib/admin/db'
@@ -110,10 +111,9 @@ export type ProjectWebLeads = {
 }
 
 /** Karta v detailu zakázky. `null` = migrace 126 ještě neběžela. */
-export async function loadProjectWebLeads(projectId: string): Promise<ProjectWebLeads | null> {
-  try {
-    // Jedno kolo do databáze (R-092): klíč, měsíce a poslední události.
-    const [keys, months, last] = await adminDb.batch([
+export function loadProjectWebLeadsPart(projectId: string): BatchPart<ProjectWebLeads | null> {
+  return {
+    queries: [
       {
         text: `SELECT prefix, created_at, last_used_at FROM project_web_keys
                WHERE project_id = $1 AND revoked_at IS NULL LIMIT 1`,
@@ -135,17 +135,25 @@ export async function loadProjectWebLeads(projectId: string): Promise<ProjectWeb
                FROM project_web_events WHERE project_id = $1`,
         params: [projectId],
       },
-    ])
-    const k = keys[0] as { prefix: string; created_at: Date | string; last_used_at: Date | string | null } | undefined
-    const l = last[0] as { last_event: Date | string | null; last_test: Date | string | null } | undefined
-    return {
-      key: k ? { prefixMask: maskWebKey(k.prefix), createdAt: iso(k.created_at) ?? '', lastUsedAt: iso(k.last_used_at) } : null,
-      stats: buildWebLeadStats(months as { month: unknown; poptavky: unknown; objednavky: unknown }[]),
-      lastEventAt: iso(l?.last_event),
-      lastTestAt: iso(l?.last_test),
-    }
-  } catch (err) {
-    if (missing(err)) return null
-    throw err
+    ],
+    map: ([keys, months, last]) => {
+      // Jedno kolo do databáze (R-092): klíč, měsíce a poslední události.
+      const k = keys[0] as { prefix: string; created_at: Date | string; last_used_at: Date | string | null } | undefined
+      const l = last[0] as { last_event: Date | string | null; last_test: Date | string | null } | undefined
+      return {
+        key: k ? { prefixMask: maskWebKey(k.prefix), createdAt: iso(k.created_at) ?? '', lastUsedAt: iso(k.last_used_at) } : null,
+        stats: buildWebLeadStats(months as { month: unknown; poptavky: unknown; objednavky: unknown }[]),
+        lastEventAt: iso(l?.last_event),
+        lastTestAt: iso(l?.last_test),
+      }
+    },
+    onError: (err) => {
+      if (missing(err)) return null
+      throw err
+    },
   }
+}
+
+export async function loadProjectWebLeads(projectId: string): Promise<ProjectWebLeads | null> {
+  return runPart(loadProjectWebLeadsPart(projectId))
 }

@@ -1,4 +1,5 @@
 import 'server-only'
+import { runPart, type BatchPart } from '@/lib/admin/batch-parts'
 import { adminDb, q, type AdminRow } from '@/lib/admin/db'
 import {
   SUGGESTED_SERVICES,
@@ -54,20 +55,27 @@ function toServices(serviceRows: AdminRow[], phaseRows: AdminRow[]): ServiceTemp
 }
 
 /** Všechny služby s etapami, v pořadí z Nastavení. `null` = migrace 121 chybí. */
-export async function loadServices(options: { activeOnly?: boolean } = {}): Promise<ServiceTemplate[] | null> {
-  try {
-    const [services, phases] = await adminDb.batch([
+export function loadServicesPart(options: { activeOnly?: boolean } = {}): BatchPart<ServiceTemplate[] | null> {
+  return {
+    queries: [
       options.activeOnly
         ? q`SELECT id, name, active FROM service_templates WHERE active ORDER BY position, lower(name)`
         : q`SELECT id, name, active FROM service_templates ORDER BY position, lower(name)`,
       q`SELECT service_id, name, client_description, typical_days, client_tasks
         FROM service_phase_templates ORDER BY service_id, position`,
-    ])
-    return toServices(services, phases)
-  } catch (err) {
-    if (isMissingMigration(err)) return null
-    throw err
+    ],
+    map: ([services, phases]) => {
+      return toServices(services, phases)
+    },
+    onError: (err) => {
+      if (isMissingMigration(err)) return null
+      throw err
+    },
   }
+}
+
+export async function loadServices(options: { activeOnly?: boolean } = {}): Promise<ServiceTemplate[] | null> {
+  return runPart(loadServicesPart(options))
 }
 
 export async function createService(name: string): Promise<string> {
@@ -167,19 +175,26 @@ function toPhases(phaseRows: AdminRow[], taskRows: AdminRow[]): ProjectPhase[] {
 }
 
 /** Etapy zakázky s úkoly. `null` = migrace 121 chybí. */
-export async function loadProjectPhases(projectId: string): Promise<ProjectPhase[] | null> {
-  try {
-    const [phases, tasks] = await adminDb.batch([
+export function loadProjectPhasesPart(projectId: string): BatchPart<ProjectPhase[] | null> {
+  return {
+    queries: [
       q`SELECT id, position, name, client_description, due_date, status, done_at
         FROM project_phases WHERE project_id = ${projectId} ORDER BY position`,
       q`SELECT id, phase_id, body, client_done_at
         FROM project_phase_tasks WHERE project_id = ${projectId} ORDER BY phase_id, position`,
-    ])
-    return toPhases(phases, tasks)
-  } catch (err) {
-    if (isMissingMigration(err)) return null
-    throw err
+    ],
+    map: ([phases, tasks]) => {
+      return toPhases(phases, tasks)
+    },
+    onError: (err) => {
+      if (isMissingMigration(err)) return null
+      throw err
+    },
   }
+}
+
+export async function loadProjectPhases(projectId: string): Promise<ProjectPhase[] | null> {
+  return runPart(loadProjectPhasesPart(projectId))
 }
 
 /** Má zakázka etapy? Bez migrace 121 ne — pak platí ruční % jako dřív. */

@@ -1,4 +1,5 @@
 import 'server-only'
+import { runPart, type BatchPart } from '@/lib/admin/batch-parts'
 import { randomUUID } from 'node:crypto'
 import { adminDb } from '@/lib/admin/db'
 import { chatStorageConfigured, deleteStoredFiles, putObject, sniffMime } from '@/lib/chat/storage'
@@ -51,9 +52,9 @@ export interface AdminMediaState {
   storageConfigured: boolean
 }
 
-export async function loadAdminMedia(projectId: string): Promise<AdminMediaState | null> {
-  try {
-    const [project, media, portal] = await adminDb.batch([
+export function loadAdminMediaPart(projectId: string): BatchPart<AdminMediaState | null> {
+  return {
+    queries: [
       { text: 'SELECT project_url, snapshot_auto, snapshot_requested_at FROM projects WHERE id = $1', params: [projectId] },
       {
         text: `SELECT id::text, kind, caption, sort_order, visible, width, height, size_bytes, created_at, source_url
@@ -61,32 +62,39 @@ export async function loadAdminMedia(projectId: string): Promise<AdminMediaState
         params: [projectId],
       },
       { text: 'SELECT 1 AS ok FROM portal.projects WHERE id = $1', params: [projectId] },
-    ])
-    const p = project[0]
-    if (!p) return null
-    return {
-      items: media.map((r) => ({
-        id: String(r.id),
-        kind: r.kind as MediaKind,
-        caption: (r.caption as string | null) ?? null,
-        sortOrder: Number(r.sort_order),
-        visible: Boolean(r.visible),
-        width: r.width === null ? null : Number(r.width),
-        height: r.height === null ? null : Number(r.height),
-        sizeBytes: Number(r.size_bytes),
-        createdAt: new Date(r.created_at as string).toISOString(),
-        sourceUrl: (r.source_url as string | null) ?? null,
-      })),
-      snapshotAuto: Boolean(p.snapshot_auto),
-      projectUrl: (p.project_url as string | null) ?? null,
-      snapshotRequestedAt: p.snapshot_requested_at ? new Date(p.snapshot_requested_at as string).toISOString() : null,
-      inPortal: portal.length > 0,
-      storageConfigured: chatStorageConfigured(),
-    }
-  } catch (err) {
-    if (TOLERATED.has(pgCode(err) ?? '')) return null
-    throw err
+    ],
+    map: ([project, media, portal]) => {
+      const p = project[0]
+      if (!p) return null
+      return {
+        items: media.map((r) => ({
+          id: String(r.id),
+          kind: r.kind as MediaKind,
+          caption: (r.caption as string | null) ?? null,
+          sortOrder: Number(r.sort_order),
+          visible: Boolean(r.visible),
+          width: r.width === null ? null : Number(r.width),
+          height: r.height === null ? null : Number(r.height),
+          sizeBytes: Number(r.size_bytes),
+          createdAt: new Date(r.created_at as string).toISOString(),
+          sourceUrl: (r.source_url as string | null) ?? null,
+        })),
+        snapshotAuto: Boolean(p.snapshot_auto),
+        projectUrl: (p.project_url as string | null) ?? null,
+        snapshotRequestedAt: p.snapshot_requested_at ? new Date(p.snapshot_requested_at as string).toISOString() : null,
+        inPortal: portal.length > 0,
+        storageConfigured: chatStorageConfigured(),
+      }
+    },
+    onError: (err) => {
+      if (TOLERATED.has(pgCode(err) ?? '')) return null
+      throw err
+    },
   }
+}
+
+export async function loadAdminMedia(projectId: string): Promise<AdminMediaState | null> {
+  return runPart(loadAdminMediaPart(projectId))
 }
 
 export type MediaResult<T = object> = ({ ok: true } & T) | { ok: false; error: string; code?: string }
