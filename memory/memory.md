@@ -385,7 +385,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - [ ] **GDPR kontaktu (Z3) — průchod naživo:** na produkci od 2026-11-30 (`633cd07`) i s migrací 156. Projít na zkušebním
   kontaktu se zakázkou, schůzkou s Meetem a fakturou: Stáhnout údaje (JSON), Smazat na žádost → zakázka „Smazaný klient",
   částky a faktura beze změny, schůzka zmizí z Google Kalendáře; první běh retence v cronu `client-retention` · od 2026-11-30
-- [ ] **Cílovka péče o tělo (R-168) — co dál:** (1) landing mluví obecně o „poptávkách" a „zakázkách"; přepsat hero a sekce na rezervace pro salony (vlastní sezení, `humanize-text-cs`), (2) rozhodnout kolonky o zdraví a souhlas před ošetřením (masáže, fyzio, tetování, čl. 9 GDPR), (3) ukázková data `scripts/ws-seed.mjs` jsou kadeřnictví, další obory nemají, (4) Zakázky jsou pro salony skoro zbytečné, zvážit je u nových oborů úplně schovat · od 2026-11-30
+- [ ] **Cílovka péče o tělo (R-168) — co dál:** ~~(1) landing na rezervace pro salony~~ (Z10 2026-12-01: hero, Jak to funguje, Napojení, patička, ceník, ukázky bez řemesel), (2) rozhodnout kolonky o zdraví a souhlas před ošetřením (masáže, fyzio, tetování, čl. 9 GDPR), (3) ukázková data `scripts/ws-seed.mjs` jsou kadeřnictví, další obory nemají, (4) Zakázky jsou pro salony skoro zbytečné, zvážit je u nových oborů úplně schovat · od 2026-11-30
 - [ ] **Shrnutí samo a odeslání z Macu (R-169) — projít naostro:** na produkci od 2026-11-30 (`cfc4b05`). Zkušební schůzka
   aspoň 20 slov s přiřazeným kontaktem → do pár minut shrnutí a předvyplněná zpráva na Macu i v adminu → Poslat e-mailem
   na vlastní adresu z Macu, Zkopírovat pro WhatsApp, Otevřít WhatsApp. Od R-170 jedno shrnutí: úprava v adminu, Poslat do klientského prostoru u schůzky · od 2026-11-30
@@ -829,7 +829,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   do dotazu, takže na typu sloupce už to nestojí; platí pro `/p`, `/h` i obě místa
   v `app/portal-actions.ts`. Ověřeno na dev serveru (404 pro nesmysl i pro `abc' OR '1'='1`).
 - [ ] **Výpadek 2026-11-04 — dohledat:** ověřit, jestli během výpadku (nejpozději 10:38–14:35) nepropadla poptávka z vizeon.cz nebo alteno.cz (veřejné endpointy vracely chybu); přihlášený `/hub` po opravě ověřit okem · `.claude/security/AUDIT-LOG.md` · od 2026-11-04
-- [ ] **Landing — zbytek auditu R-078:** (1) na telefonu 390 px je v Jak to funguje úsek asi 3 100 px skoro bez obsahu (velké mezery mezi kroky), (2) žádná fotka, (3) ozdoby: tenké a čárkované čáry, stíny v klidu, modrá záře v hero, plovoucí navigace ve tvaru pilulky, (4) 21 velikostí písma a texty pod 13 px, (5) karty Funkce se stejným rámečkem · `components/marketing/` · od 2026-11-03
+- [ ] **Landing — fotka (zbytek auditu R-078):** body 1, 3, 4 a 5 hotové v Z10 (2026-12-01). Zbývá skutečná fotka z provozu salonu, až bude s licencí; vymyšlenou nebo stažený vzhled AI nepoužívat · `components/marketing/` · od 2026-11-03
 - [ ] **Vercel Hobby a komerční provoz (R-133, R-135):** podle podmínek Vercelu je Hobby jen pro nekomerční osobní použití. Při prvním platícím klientovi se jde na Cloudflare, přesun se dopředu nepřipravuje; do jeho dokončení běží placený provoz na Hobby. Pozor na PDF přes Chromium, crony a `after()` (R-135) · Kryštof · od 2026-11-03
 - [ ] **Přihlášení přes Supabase nikdo nezkusil naživo (R-105):** projekt `zakaziq` má
   **nula uživatelů**, takže se do adminu nepřihlásí nikdo, dokud účet nevznikne. Zbývá:
@@ -872,7 +872,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - [ ] **Průchod Preview 2026-10-31 — zbývá:** (1) služby ze šablon oboru nemají cenu (formulář faktury teď upozorní na cenu 0, ceny šablon nedoplněny); (2) ukázková data: `customer_segments` bez počtu a data návštěv, dokud je nepřepočítá cron `ws-segments` nebo Nastavení › Skupiny; (3) šířka 390 px neověřena (okno Chrome nejde zúžit, rámování blokuje CSP); (4) nové úpravy z 2026-10-31 (štítek času v kalendáři, skrytá šablona „Informace k zakázce“, upozornění ve formuláři faktury) ověřené jen testy a `tsc`, ne na Preview · od 2026-10-31
 - [ ] **Landing — oborové podstránky (návrh R-055, nestavět bez rozhodnutí):** `/pro/kadernictvi`, `/pro/kosmetika`, `/pro/remeslnici` (zámečnictví, studnařství, stavba), `/pro/autoservis`, `/pro/uklid`; likvidace azbestu spíš jako sekce u řemeslníků. Každá jen s obsahem, který je opravdu jiný: služby a kolonky ze šablony oboru (`lib/ws/templates/`), ukázka objednávky pro obor, vlastní dotazy. Bez skutečných zákazníků z oboru hrozí tenké stránky, proto začít 1–2 obory, kde budou první reference. `/cenik` samostatně nedává smysl (jedna cena, kotva stačí) · od 2026-10-17
 - [ ] **Landing — po nasazení na `zakaziq.cz`:** ověřit `curl` canonical/robots/sitemap na produkčním hostu (apex vs. www podle `NEXT_PUBLIC_APP_URL`), schéma v Rich Results Test, odeslat sitemapu do Google Search Console a Bing Webmaster Tools · od 2026-10-17
-- [ ] **Landing — kontrast drobných popisků:** Lighthouse přístupnost 96: popisky `text-navy-400` 11 px na bílé a texty v živé ukázce během animace (`opacity-75`, nájezd) nemají 4,5:1. Design Dílků, řešit s mockupem · `components/marketing/{live-demo,features}.tsx` · od 2026-10-17
+- [ ] **Landing — Lighthouse přístupnost nezměřená:** popisky 11 px a `opacity-75` jsou po Z10 pryč a vlastní měření kontrastu (Playwright, skutečná vrstva pod textem, 390 a 1440 px, `/` i `/podminky`) je bez nálezu. Lighthouse samotný neběžel (stažení `npx lighthouse` v sezení zamítnuté); cíl Z10 je ≥ 98, změřit v Chrome DevTools nebo PageSpeed po nasazení · od 2026-10-17
 
 - [ ] **RD02 — záložní postup po migraci 085:** 085 je aplikovaná (2026-10-18). `loadBusinessScopeSeparately` v `lib/ws/scope.ts` a test „před migrací 085“ smazat, až bude jisté, že 085 běží na každé databázi, kterou aplikace používá (včetně Preview, pokud má jinou) · od 2026-10-18
 - [ ] **RD03 — měření na Neonu:** migrace 086 je aplikovaná (2026-10-18). Znovu `EXPLAIN` se skutečnějšími daty a změřit čas po kliknutí; PGlite čísla (plán oddíl 9) jsou jen poměr · od 2026-10-18
@@ -924,6 +924,10 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-01 (Z10 — landing)
+- **feat** Landing podle auditu R-078 a cílovky R-168 (Z10): Jak to funguje pod 1024 px jako přepínač čtyř kroků nad jednou scénou (na 390 px 2 199 → 1 014 px, celá stránka 18 121 → ~17 100 px), od 1024 px přichycený příběh beze změny; pryč modrá záře v hero, plovoucí pilulka se stínem (přichycená lišta je plný pruh), tenký rámeček navigace a ozdobné čáry (příběh v hero, Funkce, výzva pod funkcemi, ceník, patička). Písmo z 21 velikostí na škálu 13 · 15 · 17 · 20 · 26 · 36 · 56 · 88 (nadpisy dál přes `AccentHeading`), nic pod 13 px, základ 17 px na kořeni landing. Texty na rezervace pro salony: H1 „Každá rezervace na svém místě.", perex, kroky, patička, ceník, SEO titulek, OG obrázek, brief; ukázky Poptávek a Zakázek bez řemesel. Hlídací test `components/marketing/__tests__/landing-vzhled.test.ts`. Soubory: `components/marketing/*`, `app/(marketing)/{layout,opengraph-image}.tsx`, `docs/landing/PROJECT-BRIEF.md`. Bez migrace.
+- **chore** Ověřeno: `tsc`, testy landing (12), snímky 390 a 1440 px, vlastní měření kontrastu bez nálezu, dotykové plochy ≥ 44 px (kromě odkazů v textu). Lighthouse neběžel. Bezpečnost beze změny (jen vzhled a texty, CSP nedotčená).
+
 ### 2026-12-01 (přesun a zrušení schůzky, R-175)
 - **chore** **Na produkci** 2026-12-01: push `b567bf4..b444231` (souhlas Kryštofa), nasazení `dpl_FwXj…` Ready. Veřejně: `/`, `/login`,
   `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard` a `/dashboard/calendar` 307, cron bez klíče 401, bez běhových chyb.
@@ -936,6 +940,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   `admin_deferred_kind_check` povoluje `meeting_cancel_notice`, `admin_app` smí vkládat; testovací Neon ne).
   Ověřeno: `tsc`, nový `admin-schuzka-presun.test.ts` (14), celá sada 2712 prošlo, `npm run build`,
   panel na dočasné stránce 390 px. Za přihlášením a se skutečným Googlem, Resendem a Odorikem neověřeno. DECISIONS #077.
+
 ### 2026-12-01 (Z5, Z6, Z7)
 - **chore** **Na produkci** 2026-12-01: Z4–Z7 jedním pushem `f81c18e..69984ce` (souhlas Kryštofa), nasazení `dpl_EwZo…` Ready.
   Veřejně: `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard` 307, `/schuzka/<nesmysl>` a `/p/<nesmysl>` 404

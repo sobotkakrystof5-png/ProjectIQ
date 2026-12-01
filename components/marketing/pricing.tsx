@@ -30,24 +30,24 @@ export function Pricing() {
               Všechny funkce za jednu cenu.
             </AccentHeading>
             <p className="flex items-baseline gap-3">
-              <span className="font-num text-[72px] font-medium leading-none tracking-[-0.05em] sm:text-[96px]">249</span>
-              <span className="text-xl text-navy-200 sm:text-2xl">
+              <span className="font-num text-[56px] font-medium leading-none tracking-[-0.05em] sm:text-[88px]">249</span>
+              <span className="text-[20px] text-navy-200 sm:text-[26px]">
                 <span className="font-num text-white">Kč</span> / měsíc
               </span>
             </p>
-            <p className="max-w-[420px] text-base leading-relaxed text-navy-200">
+            <p className="max-w-[420px] text-[17px] leading-relaxed text-navy-200">
               Konečná cena, nic se nepřipočítává. Kartu zadáte při registraci; první platba proběhne až po 14 dnech.
               Zrušíte kdykoli.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-col justify-center gap-8 border-t border-navy-800 px-5 py-12 sm:px-10 md:py-16 lg:border-l lg:border-t-0">
+        <div className="flex flex-col justify-center gap-8 bg-navy-900 px-5 py-12 sm:px-10 md:py-16">
           <div>
-            <h3 className="text-lg font-semibold text-white">Co je v ceně</h3>
+            <h3 className="text-[17px] font-semibold text-white">Co je v ceně</h3>
             <ul className="mt-5 flex flex-col gap-3.5">
               {PRICE_INCLUDES.map((item) => (
-                <li key={item} className="flex items-start gap-3 text-[19px] text-navy-50">
+                <li key={item} className="flex items-start gap-3 text-[20px] text-navy-50">
                   <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-navy-800">
                     <Check size={14} strokeWidth={1.5} className="text-navy-200" aria-hidden />
                   </span>
@@ -58,7 +58,7 @@ export function Pricing() {
           </div>
           <a
             href={CTA.href}
-            className="inline-flex min-h-[54px] items-center justify-center self-start rounded-full bg-white px-7 text-lg font-semibold text-navy-950 transition-colors duration-200 ease-zq hover:bg-navy-50 sm:text-[19px]"
+            className="inline-flex min-h-[54px] items-center justify-center self-start rounded-full bg-white px-7 text-[17px] font-semibold text-navy-950 transition-colors duration-200 ease-zq hover:bg-navy-50 sm:text-[20px]"
           >
             {CTA.label}
           </a>

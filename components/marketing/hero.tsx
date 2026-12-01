@@ -8,7 +8,7 @@ import { LiveDemo } from './live-demo'
 /** Stručný řádek z briefu; stejná fakta zůstávají i v ceníku. */
 const TRUST = ['14 dní zdarma', 'Kartu zadáte při registraci', 'Poté 249 Kč měsíčně', 'Zrušíte kdykoli'] as const
 
-/** Úvod Dílků s kalendářem a příběhem jedné ukázkové poptávky. */
+/** Úvod Dílků s kalendářem a příběhem jedné ukázkové rezervace (R-168). */
 export async function Hero() {
   // Stav přihlášení se čte na serveru (AD06): landing page díky tomu
   // nenačítá NextAuth v prohlížeči a nevolá /api/auth/session.
@@ -25,17 +25,18 @@ export async function Hero() {
           <div className="flex max-w-[860px] flex-col items-start gap-6">
             {/* Nadpis a perex bez nájezdu — jsou LCP prvek, nesmí čekat na animaci. */}
             <AccentHeading as="h1" size="hero" onDark>
-              Každá poptávka na svém místě.
+              Každá rezervace na svém místě.
             </AccentHeading>
-            <p className="max-w-[620px] text-[15px] font-normal leading-relaxed text-white sm:text-[17px]">
-              Objednávka z webu se zařadí do kalendáře a vy ji potvrdíte jedním
-              klikem. Ve stejné aplikaci máte zákazníky s věrnostními kartami,
-              zakázky, faktury i odhad daní, na telefonu i na počítači.
+            <p className="max-w-[620px] text-[17px] font-normal leading-relaxed text-white">
+              Zákaznice si termín vybere na vašem webu nebo přes odkaz
+              z Instagramu. Rezervace se zařadí do kalendáře a vy ji potvrdíte
+              jedním klikem. Věrnostní karty, faktury i odhad daní máte ve stejné
+              aplikaci, v telefonu i na počítači.
             </p>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3 animate-zq-rise [animation-delay:240ms]">
               <a
                 href={CTA.href}
-                className="inline-flex min-h-[54px] items-center rounded-full bg-white px-7 text-lg font-semibold text-navy-950 transition-colors duration-200 ease-zq hover:bg-navy-50 sm:text-[19px]"
+                className="inline-flex min-h-[54px] items-center rounded-full bg-white px-7 text-[17px] font-semibold text-navy-950 transition-colors duration-200 ease-zq hover:bg-navy-50 sm:text-[20px]"
               >
                 {CTA.label}
               </a>
@@ -43,7 +44,7 @@ export async function Hero() {
               {SIGNUP_OPEN && (
                 <a
                   href={SUPPORT_FORM_HREF}
-                  className="inline-flex min-h-[44px] items-center text-lg text-navy-100 underline decoration-navy-400 underline-offset-[6px] transition-colors hover:text-white hover:decoration-white"
+                  className="inline-flex min-h-[44px] items-center text-[17px] text-navy-100 underline decoration-navy-400 underline-offset-[6px] transition-colors hover:text-white hover:decoration-white"
                 >
                   Napište nám
                 </a>
@@ -51,7 +52,7 @@ export async function Hero() {
             </div>
             <ul
               aria-label="Podmínky zkušební doby"
-              className="flex flex-wrap gap-x-2.5 gap-y-1 text-[14px] leading-relaxed text-navy-200 animate-zq-rise [animation-delay:300ms]"
+              className="flex flex-wrap gap-x-2.5 gap-y-1 text-[15px] leading-relaxed text-navy-200 animate-zq-rise [animation-delay:300ms]"
             >
               {TRUST.map((label, i) => (
                 <li key={label} className="inline-flex items-center whitespace-nowrap">

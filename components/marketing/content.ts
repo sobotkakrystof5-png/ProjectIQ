@@ -67,7 +67,7 @@ export function trialCta(open: boolean = SIGNUP_OPEN): TrialCta {
         short: '14 dní zdarma',
         tiny: 'Zkusit zdarma',
         signInHref: ROUTES.signIn,
-        footerHeading: 'První poptávku můžete přijmout ještě dnes.',
+        footerHeading: 'První rezervaci můžete přijmout ještě dnes.',
       }
     : {
         href: `/#${TRY_ANCHOR}`,
@@ -132,7 +132,7 @@ export interface DemoRequest {
 /** Poptávky v cyklu. Každá míří na volné místo v DEMO_BOOKED. */
 export const DEMO_REQUESTS: readonly DemoRequest[] = [
   { name: 'Tereza Malá', service: 'Barvení + střih', when: 'pá 9:00', source: 'web', day: 4, row: 0 },
-  { name: 'Marek Dušek', service: 'Pánský střih', when: 'čt 16:00', source: 'e-shop', day: 3, row: 3 },
+  { name: 'Marek Dušek', service: 'Pánský střih', when: 'čt 16:00', source: 'odkaz', day: 3, row: 3 },
   { name: 'Jana Horáková', service: 'Dámský střih', when: 'út 10:30', source: 'web', day: 1, row: 1 },
   { name: 'Eva Krausová', service: 'Melír', when: 'po 10:30', source: 'QR kód', day: 0, row: 1 },
   { name: 'Petr Novák', service: 'Úprava vousů', when: 'st 9:00', source: 'web', day: 2, row: 0 },
@@ -149,11 +149,11 @@ export const STEPS = [
 ] as const
 
 export const MODULES = [
-  { n: '01', title: 'Poptávky', text: 'z webu, e-shopu, ručně' },
+  { n: '01', title: 'Poptávky', text: 'z webu, odkazu i QR kódu' },
   { n: '02', title: 'Kalendář a rezervace', text: 'služby, směny, blokace' },
   { n: '03', title: 'Zákazníci', text: 'historie, poznámky, skupiny' },
   { n: '04', title: 'Věrnostní karty', text: 'razítka a odměny' },
-  { n: '05', title: 'Zakázky', text: 'vlastní stavy a kolonky' },
+  { n: '05', title: 'Zakázky', text: 'víc sezení, svatby, balíčky' },
   { n: '06', title: 'Faktury', text: 'PDF a hlídání splatnosti' },
   { n: '07', title: 'Příjmy a výdaje', text: 'graf a přehled měsíce' },
   { n: '08', title: 'Daně', text: 'odhad a termíny' },
@@ -161,7 +161,7 @@ export const MODULES = [
 ] as const
 
 export const PRICE_INCLUDES = [
-  'Neomezené poptávky a zákazníci',
+  'Neomezené rezervace a zákazníci',
   'Kalendář a rezervace',
   'Věrnostní karty',
   'Faktury, příjmy, odhad daní',

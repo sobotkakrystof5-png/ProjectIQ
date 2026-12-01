@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef } from 'react'
 import { submitContactForm, type ContactFormState } from '../../app/(marketing)/actions'
 import { ROUTES, SIGNUP_OPEN, SUPPORT_EMAIL, SUPPORT_MAILTO, TRY_ANCHOR, TRY_MESSAGE } from './content'
 
-const inputClass = 'mt-2 min-h-[50px] w-full rounded-chip border border-navy-100 bg-surface px-4 text-base text-ink outline-none transition focus:border-navy-500 focus:ring-2 focus:ring-navy-100'
+const inputClass = 'mt-2 min-h-[50px] w-full rounded-chip border border-navy-100 bg-surface px-4 text-[17px] text-ink outline-none transition focus:border-navy-500 focus:ring-2 focus:ring-navy-100'
 const initialContactFormState: ContactFormState = { status: 'idle', message: '' }
 
 export function ContactForm() {
@@ -51,7 +51,7 @@ export function ContactForm() {
         <textarea ref={message} className={`${inputClass} min-h-32 resize-y py-3`} name="message" minLength={3} maxLength={3000} rows={5} required />
       </label>
 
-      <p id="contact-privacy" className="text-sm leading-relaxed text-quiet">
+      <p id="contact-privacy" className="text-[15px] leading-relaxed text-quiet">
         Jméno a e-mail použijeme jen k odpovědi na váš dotaz. Můžete nám také napsat na{' '}
         <a href={SUPPORT_MAILTO} className="text-navy-700 underline underline-offset-4 hover:text-navy-900">{SUPPORT_EMAIL}</a>.
         Podrobnosti najdete v{' '}
@@ -62,15 +62,15 @@ export function ContactForm() {
         <button
           type="submit"
           disabled={pending}
-          className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-navy-700 px-6 text-base font-semibold text-white transition-colors hover:bg-navy-800 disabled:cursor-wait disabled:opacity-70"
+          className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-navy-700 px-6 text-[17px] font-semibold text-white transition-colors hover:bg-navy-800 disabled:cursor-wait disabled:opacity-70"
         >
           {pending ? 'Odesílám…' : SIGNUP_OPEN ? 'Odeslat dotaz' : 'Odeslat'}
         </button>
-        <p className="text-sm text-quiet">Ozveme se do 24 hodin.</p>
+        <p className="text-[15px] text-quiet">Ozveme se do 24 hodin.</p>
       </div>
 
       {state.message ? (
-        <p role={state.status === 'error' ? 'alert' : 'status'} aria-live="polite" className={state.status === 'error' ? 'text-sm text-danger' : 'text-sm font-medium text-navy-800'}>
+        <p role={state.status === 'error' ? 'alert' : 'status'} aria-live="polite" className={state.status === 'error' ? 'text-[15px] text-danger' : 'text-[15px] font-medium text-navy-800'}>
           {state.message}
         </p>
       ) : null}

@@ -41,8 +41,8 @@ function Terminal() {
             key={line.label}
             className={cn('flex flex-col gap-1.5 transition-opacity duration-500 ease-zq', i < shown ? 'opacity-100' : 'opacity-0')}
           >
-            <span className="text-sm text-navy-200">{line.label}</span>
-            <code className="break-all font-num text-[16px] text-white">{line.code}</code>
+            <span className="text-[15px] text-navy-200">{line.label}</span>
+            <code className="break-all font-num text-[17px] text-white">{line.code}</code>
           </li>
         ))}
       </ol>
@@ -67,9 +67,9 @@ export function Connect() {
           <AccentHeading id="napojeni-title" as="h2" size="section">
             Web vám postavím a rovnou napojím.
           </AccentHeading>
-          <p className="max-w-[480px] text-[19px] leading-relaxed text-quiet">
+          <p className="max-w-[480px] text-[20px] leading-relaxed text-quiet">
             Když web nemáte, dostanete vlastní stránku pro objednání a QR kód na pult. Do hotového webu stačí vložit
-            jeden řádek kódu a jedním klikem si ověříte, že poptávky chodí.
+            jeden řádek kódu a jedním klikem si ověříte, že rezervace chodí.
           </p>
         </div>
         <Terminal />

@@ -12,7 +12,7 @@ const STEPS = [
     text: 'Na webu, přes odkaz nebo QR kód na pultu.',
   },
   {
-    title: 'Poptávka se ukáže v kalendáři',
+    title: 'Rezervace se ukáže v kalendáři',
     text: 'Jako čárkovaný blok. Hned vidíte, kam padne.',
   },
   {
@@ -150,13 +150,13 @@ function OrderScene({ fill }: { fill: number }) {
   return (
     <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_180px] sm:items-start">
       <div className="min-w-0">
-        <p className="text-sm text-quiet">Objednávka na webu salonu</p>
+        <p className="text-[15px] text-quiet">Objednávka na webu salonu</p>
         <div className="mt-5 grid gap-5">
           {ORDER_FIELDS.map((field, i) => {
             const state = fieldState(i, stage)
             return (
               <div key={field.label}>
-                <p className="text-sm font-medium text-quiet">{field.label}</p>
+                <p className="text-[15px] font-medium text-quiet">{field.label}</p>
                 {field.options.length > 0 ? (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {field.options.map((option) => (
@@ -203,7 +203,7 @@ function OrderScene({ fill }: { fill: number }) {
 function CalendarScene() {
   return (
     <div>
-      <p className="mb-4 text-sm text-quiet">Pracovní týden · čárkovaně zatím jen přání</p>
+      <p className="mb-4 text-[15px] text-quiet">Pracovní týden · čárkovaně zatím jen přání</p>
       <WeekGrid
         columns={[
           <Block key="po" top={66.67} height={33.33} name="Jana" time="11:00" state="Potvrzeno" />,
@@ -230,7 +230,7 @@ function ConfirmScene() {
   return (
     <div className="grid gap-5">
       <div>
-        <p className="mb-4 text-sm text-quiet">Pracovní týden</p>
+        <p className="mb-4 text-[15px] text-quiet">Pracovní týden</p>
         <WeekGrid
           columns={[
             <Block key="po" top={66.67} height={33.33} name="Jana" time="11:00" state="Potvrzeno" />,
@@ -242,7 +242,7 @@ function ConfirmScene() {
         />
       </div>
       <div className={cn('bg-ground p-4 sm:p-5 animate-zq-in', motion)}>
-        <p className="flex items-center gap-2 text-sm font-medium text-quiet">
+        <p className="flex items-center gap-2 text-[15px] font-medium text-quiet">
           <Check size={16} aria-hidden />
           E-mail zákaznici · odesláno
         </p>
@@ -259,10 +259,10 @@ function PaymentScene() {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className={cn('flex flex-col bg-navy-50 p-5 animate-zq-in', motion)}>
-        <span className="self-start rounded-full bg-navy-100 px-3 py-1 text-sm font-medium text-navy-800">
+        <span className="self-start rounded-full bg-navy-100 px-3 py-1 text-[15px] font-medium text-navy-800">
           Zaplaceno
         </span>
-        <p className="mt-6 font-num text-4xl font-semibold tracking-[-0.02em] text-ink">1 850 Kč</p>
+        <p className="mt-6 font-num text-[36px] font-semibold tracking-[-0.02em] text-ink">1 850 Kč</p>
         <p className="mt-2 text-[15px] text-quiet">Barvení + střih · Tereza Malá</p>
         <p className="mt-auto flex items-center gap-2 pt-6 text-[15px] text-navy-800">
           <Check size={16} aria-hidden />
@@ -270,7 +270,7 @@ function PaymentScene() {
         </p>
       </div>
       <div className={cn('bg-ground p-5 animate-zq-in', motion)}>
-        <p className="text-sm font-medium text-quiet">Věrnostní karta</p>
+        <p className="text-[15px] font-medium text-quiet">Věrnostní karta</p>
         <div className="mt-5 grid grid-cols-5 gap-2" aria-hidden>
           {[0, 1, 2, 3].map((i) => (
             <span key={i} className="flex aspect-square items-center justify-center rounded-full bg-navy-700 text-white">
@@ -305,10 +305,22 @@ function renderScene(step: number, fill: number) {
 /** 03 Jak to funguje: scroll vede kroky a vyplňování objednávky. Jedna poptávka se pak jen přesouvá dál, data se nepřepisují. Tlačítka vedou na krok, nic se nepřehrává samo. */
 export function HowItWorks() {
   const [pos, setPos] = useState(0)
+  // Pod 1024 px se scéna nepřichytává: kroky se přepínají tlačítky, ne scrollem (Z10).
+  const [wide, setWide] = useState(false)
+  const [picked, setPicked] = useState(0)
   const markers = useRef<(HTMLDivElement | null)[]>([])
   const reduced = useReducedMotion()
 
   useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)')
+    const sync = () => setWide(query.matches)
+    sync()
+    query.addEventListener('change', sync)
+    return () => query.removeEventListener('change', sync)
+  }, [])
+
+  useEffect(() => {
+    if (!wide) return
     let frame = 0
     const update = () => {
       frame = 0
@@ -328,10 +340,10 @@ export function HowItWorks() {
       window.removeEventListener('resize', onScroll)
       cancelAnimationFrame(frame)
     }
-  }, [])
+  }, [wide])
 
-  const step = Math.min(STEPS.length - 1, Math.floor(pos))
-  const fill = reduced ? 1 : Math.min(pos, 1)
+  const step = wide ? Math.min(STEPS.length - 1, Math.floor(pos)) : picked
+  const fill = !wide || reduced ? 1 : Math.min(pos, 1)
 
   const jump = (i: number) => {
     const el = markers.current[i]
@@ -351,23 +363,48 @@ export function HowItWorks() {
     >
       <SectionHead id="jak-title" title="Od objednávky po zaplacení." />
       <div className="story-layout relative mt-10 grid items-start gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-8">
-        <div className="order-2 lg:order-1">
+        {/* Telefon a tablet: čtyři kroky jako přepínač nad jednou scénou. */}
+        <ol className="grid gap-2 lg:hidden" aria-label="Kroky">
+          {STEPS.map((item, i) => (
+            <li key={item.title}>
+              <button
+                type="button"
+                onClick={() => setPicked(i)}
+                aria-pressed={step === i}
+                aria-controls="jak-scena"
+                className={cn(
+                  'flex min-h-12 w-full items-center gap-3 rounded-chip border px-4 text-left text-[17px] font-medium transition-colors duration-200',
+                  step === i ? 'border-navy-700 bg-navy-700 text-white' : 'border-navy-100 bg-surface text-ink hover:border-navy-300',
+                  focus,
+                  motion,
+                )}
+              >
+                <span className={cn('font-num text-[15px]', step === i ? 'text-navy-200' : 'text-quiet')}>
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                {item.title}
+              </button>
+            </li>
+          ))}
+        </ol>
+
+        <div className="order-2 hidden lg:order-1 lg:block">
           {STEPS.map((item, i) => (
             <div
               key={item.title}
               ref={(el) => {
                 markers.current[i] = el
               }}
-              className="flex min-h-[40vh] flex-col justify-center py-6 lg:min-h-[56vh] lg:py-8"
+              className="flex min-h-[56vh] flex-col justify-center py-8"
             >
-              <h3 className="text-2xl font-semibold leading-tight tracking-[-0.02em]">{item.title}</h3>
+              <h3 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{item.title}</h3>
               <p className="mt-3 text-[17px] leading-relaxed text-quiet">{item.text}</p>
               <button
                 type="button"
                 onClick={() => jump(i)}
                 aria-controls="jak-scena"
                 className={cn(
-                  'mt-3 inline-flex min-h-11 items-center self-start rounded-full text-base text-navy-700 underline underline-offset-4',
+                  'mt-3 inline-flex min-h-11 items-center self-start rounded-full text-[17px] text-navy-700 underline underline-offset-4',
                   focus,
                 )}
               >
@@ -377,19 +414,22 @@ export function HowItWorks() {
           ))}
         </div>
 
-        <div className="story-scene order-1 min-w-0 bg-surface text-ink lg:sticky lg:top-24 lg:order-2">
-          <div className="mb-6 flex items-center justify-between gap-3">
-            <span aria-live="polite" className="font-semibold">
-              {STEPS[step].title}
-            </span>
-            <span className="text-sm text-quiet">Ukázka</span>
+        <div className="story-scene min-w-0 rounded-box bg-surface p-5 text-ink sm:p-7 lg:sticky lg:top-24 lg:order-2">
+          <div className="mb-6">
+            <div className="flex items-center justify-between gap-3">
+              <span aria-live="polite" className="font-semibold">
+                {STEPS[step].title}
+              </span>
+              <span className="text-[15px] text-quiet">Ukázka</span>
+            </div>
+            <p className="mt-1 text-[15px] leading-snug text-quiet lg:hidden">{STEPS[step].text}</p>
           </div>
-          <div id="jak-scena" className="min-h-[400px]">
+          <div id="jak-scena" className="lg:min-h-[400px]">
             <div key={step} className={cn('animate-zq-rise', motion)}>
               {renderScene(step, fill)}
             </div>
           </div>
-          <p className="mt-4 text-sm text-quiet">
+          <p className="mt-4 text-[15px] text-quiet">
             Krok {step + 1} z {STEPS.length} · Fiktivní data
           </p>
         </div>

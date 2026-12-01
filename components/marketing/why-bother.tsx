@@ -67,7 +67,7 @@ const TONE: Record<Tone, { band: string; time: string; label: string; title: str
   soft: { band: 'bg-navy-50 text-ink', time: 'text-navy-500', label: 'text-quiet', title: 'text-ink', text: 'text-quiet' },
 }
 
-const caption = 'text-[14px] font-medium'
+const caption = 'text-[15px] font-medium'
 
 /** Kousek skutečného rozhraní k řešení. Jen ilustrace (text vedle říká totéž), proto aria-hidden. */
 function ArtifactView({ kind }: { kind: Artifact }) {
@@ -82,10 +82,10 @@ function ArtifactView({ kind }: { kind: Artifact }) {
           <p className="mt-2 text-[20px] font-semibold leading-tight">Tereza Malá</p>
           <p className="text-[15px] leading-snug">barvení + střih · z webu</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <span className="inline-flex min-h-11 items-center rounded-full bg-navy-700 px-5 text-[16px] font-semibold text-white">
+            <span className="inline-flex min-h-11 items-center rounded-full bg-navy-700 px-5 text-[17px] font-semibold text-white">
               Potvrdit termín
             </span>
-            <span className="inline-flex min-h-11 items-center rounded-full border border-signal-line px-5 text-[16px] font-medium">
+            <span className="inline-flex min-h-11 items-center rounded-full border border-signal-line px-5 text-[17px] font-medium">
               Jiný čas
             </span>
           </div>
@@ -103,7 +103,7 @@ function ArtifactView({ kind }: { kind: Artifact }) {
             <ArrowDown aria-hidden size={16} strokeWidth={1.5} className="mx-auto text-navy-500" />
             <div className="rounded-chip border-l-[3px] border-navy-700 bg-navy-100 px-4 py-3 text-navy-900">
               <p className="font-num text-[15px]">11:00–12:30</p>
-              <p className="text-[18px] font-semibold leading-snug">Tereza Malá</p>
+              <p className="text-[17px] font-semibold leading-snug">Tereza Malá</p>
               <p className="text-[15px]">barvení + střih</p>
             </div>
           </div>
@@ -117,7 +117,7 @@ function ArtifactView({ kind }: { kind: Artifact }) {
             <span className="rounded-full bg-navy-50 px-3 py-1 font-num text-[13px] text-navy-700">Zaplaceno</span>
           </div>
           <p className="mt-4 font-num text-[36px] leading-none tracking-[-0.03em]">
-            1 850 <span className="text-[18px] text-quiet">Kč</span>
+            1 850 <span className="text-[17px] text-quiet">Kč</span>
           </p>
           <p className="mt-3 text-[17px] font-semibold">Tereza Malá</p>
           <p className="text-[15px] text-quiet">barvení + střih</p>
@@ -132,7 +132,7 @@ function ArtifactView({ kind }: { kind: Artifact }) {
           </div>
           <p className="mt-3 text-[20px] font-semibold leading-tight">Jana</p>
           <p className="text-[15px] text-quiet">Dřív chodila každý měsíc.</p>
-          <span className="mt-4 inline-flex min-h-11 items-center rounded-full bg-navy-700 px-5 text-[16px] font-semibold text-white">
+          <span className="mt-4 inline-flex min-h-11 items-center rounded-full bg-navy-700 px-5 text-[17px] font-semibold text-white">
             Připravit zprávu
           </span>
         </div>
@@ -175,7 +175,7 @@ export function WhyBother() {
                 >
                   {m.when}
                 </p>
-                <h3 className={cn('mt-5 text-[24px] font-semibold leading-tight tracking-[-0.02em] sm:text-[28px]', t.title)}>
+                <h3 className={cn('mt-5 text-[26px] font-semibold leading-tight tracking-[-0.02em]', t.title)}>
                   {m.problem.title}
                 </h3>
                 <p className={cn('mt-2 max-w-[46ch] text-[17px] leading-relaxed', t.text)}>{m.problem.today}</p>
@@ -184,7 +184,7 @@ export function WhyBother() {
               <div className="flex min-w-0 flex-col gap-4">
                 <div>
                   <p className={cn(caption, t.label)}>Se ZakazIQ</p>
-                  <p className={cn('mt-2 text-[18px] font-semibold leading-snug', t.title)}>{m.solution}</p>
+                  <p className={cn('mt-2 text-[17px] font-semibold leading-snug', t.title)}>{m.solution}</p>
                 </div>
                 <div className="w-full max-w-[340px]">
                   <p className={cn(caption, 'mb-3', t.label)}>Ukázka</p>

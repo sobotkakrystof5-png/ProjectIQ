@@ -71,7 +71,7 @@ function NavLinks({ active, onDark, onNavigate }: { active: string | null; onDar
           onClick={onNavigate}
           aria-current={active === item.id ? 'location' : undefined}
           className={cn(
-            'inline-flex min-h-[40px] items-center rounded-full px-4 text-base transition-colors duration-200 ease-zq',
+            'inline-flex min-h-[44px] items-center rounded-full px-4 text-[17px] transition-colors duration-200 ease-zq',
             onDark
               ? active === item.id
                 ? 'bg-white text-navy-950'
@@ -90,7 +90,7 @@ function NavLinks({ active, onDark, onNavigate }: { active: string | null; onDar
 
 /**
  * Hlavička landing page. `variant="hero"` = uvnitř tmavého úvodu; po odjetí z něj se nahoře
- * přichytí kompaktní tmavá pilulka. `variant="page"` = právní stránky (vždy tmavý pruh).
+ * přichytí kompaktní tmavý pruh přes celou šířku (bez stínu, Z10). `variant="page"` = právní stránky (vždy tmavý pruh).
  */
 export function Header({ variant = 'hero', signedIn = false }: { variant?: 'hero' | 'page'; signedIn?: boolean }) {
   const sentinel = useRef<HTMLDivElement>(null)
@@ -123,7 +123,7 @@ export function Header({ variant = 'hero', signedIn = false }: { variant?: 'hero
     <div
       className={cn(
         'mx-auto flex max-w-[1200px] items-center justify-between gap-4',
-        compact ? 'rounded-full bg-navy-950/95 py-1.5 pl-4 pr-1.5 shadow-lg shadow-navy-950/20' : 'px-5 py-5 sm:px-7',
+        compact ? 'px-5 py-2 sm:px-7' : 'px-5 py-5 sm:px-7',
       )}
     >
       <Link href="/" className="inline-flex min-h-[44px] items-center rounded-full" aria-label="ZakazIQ, úvod">
@@ -131,16 +131,16 @@ export function Header({ variant = 'hero', signedIn = false }: { variant?: 'hero
       </Link>
 
       <nav aria-label="Hlavní" className="hidden lg:block">
-        <div className="flex gap-1 rounded-full border border-navy-200/15 bg-white/5 p-1">
+        <div className="flex gap-1">
           <NavLinks active={active} onDark />
         </div>
       </nav>
 
       <div className="flex items-center gap-1.5">
-        <SignInLink signedIn={signedIn} className="hidden min-h-[44px] items-center rounded-full px-4 text-base text-navy-100 transition-colors hover:text-white sm:inline-flex" />
+        <SignInLink signedIn={signedIn} className="hidden min-h-[44px] items-center rounded-full px-4 text-[17px] text-navy-100 transition-colors hover:text-white sm:inline-flex" />
         <a
           href={CTA.href}
-          className="inline-flex min-h-[44px] items-center rounded-full bg-white px-5 text-base font-semibold text-navy-950 transition-colors duration-200 ease-zq hover:bg-navy-50"
+          className="inline-flex min-h-[44px] items-center rounded-full bg-white px-5 text-[17px] font-semibold text-navy-950 transition-colors duration-200 ease-zq hover:bg-navy-50"
         >
           <span className="sm:hidden">{CTA.tiny}</span>
           <span className="hidden sm:inline">{CTA.short}</span>
@@ -170,7 +170,7 @@ export function Header({ variant = 'hero', signedIn = false }: { variant?: 'hero
       <div
         ref={pinnedBar}
         className={cn(
-          'fixed inset-x-0 top-3 z-40 px-3 transition-[opacity,transform] duration-300 ease-zq',
+          'fixed inset-x-0 top-0 z-40 bg-navy-950 transition-[opacity,transform] duration-300 ease-zq',
           pinned ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-4 opacity-0',
         )}
       >
@@ -188,12 +188,12 @@ export function Header({ variant = 'hero', signedIn = false }: { variant?: 'hero
                 key={item.id}
                 href={`/#${item.id}`}
                 onClick={() => setOpen(false)}
-                className="flex min-h-[48px] items-center rounded-chip px-4 text-lg text-navy-100 hover:bg-white/10"
+                className="flex min-h-[48px] items-center rounded-chip px-4 text-[17px] text-navy-100 hover:bg-white/10"
               >
                 {item.label}
               </a>
             ))}
-            <SignInLink signedIn={signedIn} className="flex min-h-[48px] items-center rounded-chip px-4 text-lg text-navy-100 hover:bg-white/10" />
+            <SignInLink signedIn={signedIn} className="flex min-h-[48px] items-center rounded-chip px-4 text-[17px] text-navy-100 hover:bg-white/10" />
           </nav>
         </div>
       )}

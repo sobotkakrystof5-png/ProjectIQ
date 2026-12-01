@@ -13,11 +13,11 @@ export function ContactSection() {
             {SIGNUP_OPEN ? 'Máte ještě nějaký dotaz?' : 'Chcete to vyzkoušet?'}
           </AccentHeading>
           {SIGNUP_OPEN ? (
-            <p className="max-w-[38ch] text-lg leading-relaxed text-quiet">
+            <p className="max-w-[38ch] text-[17px] leading-relaxed text-quiet">
               Napište ho sem a do 24 hodin vám odpovíme e-mailem.
             </p>
           ) : (
-            <p className="max-w-[38ch] text-lg leading-relaxed text-quiet">
+            <p className="max-w-[38ch] text-[17px] leading-relaxed text-quiet">
               Přístup do ZakazIQ teď dávám firmám postupně a nastavuji ho s nimi osobně. Napište, jakou
               máte firmu, a do 24 hodin se vám ozvu. Dotaz sem můžete napsat taky.
             </p>

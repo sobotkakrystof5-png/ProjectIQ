@@ -126,7 +126,7 @@ Pořadí: LP-D + sekce Proč to řešit (R-031). Čísla sekcí jsou proto posun
 
 ```
 Hlavička (v hero)
-Hero „Každá poptávka na svém místě.“ + střídmý motiv dílků + ovladatelný příběh v kalendáři
+Hero „Každá rezervace na svém místě.“ + střídmý motiv dílků + ovladatelný příběh v kalendáři
 Pás oborů
 01 Proč to řešit            (nové oproti LP-D)
 02 Co to umí                (#funkce)
@@ -154,7 +154,7 @@ Texty níže jsou návrh (prošly `zakaziq-ux-texty-cs` a `humanize-text-cs`). S
 **Texty:**
 
 - Štítek: „Ukázka · jedna poptávka od začátku do konce“.
-- **H1:** „Každá poptávka na svém místě.“
+- **H1:** „Každá rezervace na svém místě.“ (do 2026-12-01 „poptávka“, změněno podle R-168)
 - **Perex:** „ZakazIQ je přehled podnikání pro malé firmy. Poptávky z webu, kalendář, zákazníci a věrnostní karty, zakázky, faktury a odhad daní v jedné aplikaci pro telefon i počítač.“
 - **Hlavní tlačítko:** „Vyzkoušet 14 dní zdarma“ → `/w/registrace` (bílá pilulka).
 - **Vedlejší odkaz:** „Napište nám“ → `mailto:info@vizeon.cz` (textový odkaz `navy-200` s podtržením při hoveru, žádné druhé tlačítko).
@@ -205,7 +205,7 @@ Plní roli sekce „Proč to řešit“ z `PLAN.md`: problém a jeho řešení. 
 Čtyři ručně ovládané kroky bez časovaného přehrávání. Tlačítka přepínají odpovídající scénu, scroll vybírá krok podle jeho textu; po dokončení se nic nepřehrává znovu. Scéna je přichycená jen na široké, dostatečně vysoké obrazovce, na telefonu a tabletu zůstává v toku stránky.
 
 1. Zákazník se objedná na webu, přes odkaz nebo QR kód.
-2. Poptávka se ukáže v kalendáři jako čárkovaný blok.
+2. Rezervace se ukáže v kalendáři jako čárkovaný blok.
 3. Potvrdíte termín v aplikaci nebo z e-mailu a zákazník dostane potvrzení.
 4. Po návštěvě zapíšete platbu; příjem se ukáže v přehledu a podle nastavení přibude razítko.
 
@@ -271,7 +271,7 @@ zakaziq.cz/r/kadernictvi-lenka
 - Cena: **249 Kč** (mono, velké) + „/ měsíc“
 - Pod cenou: „Konečná cena, nic se nepřipočítává. Kartu zadáte při registraci; první platba proběhne až po 14 dnech. Zrušíte kdykoli.“ (nahrazuje `[DPH: DOPLNIT]` z mockupu, R-018, R-038)
 - **V ceně** (odrážky s Lucide `Check`, ne s „✓“ znakem):
-  - Neomezené poptávky a zákazníci
+  - Neomezené rezervace a zákazníci
   - Kalendář a rezervace
   - Věrnostní karty
   - Faktury, příjmy, odhad daní
@@ -307,7 +307,7 @@ Odpovědi o zkušební době a zrušení stojí na R-038 a `AGENTS.md` → B5 (b
 
 **Kompozice:** tmavá plocha `navy-950` s horními rohy 40 px. Nahoře velká výzva a tlačítko, pod tím sloupce odkazů, úplně dole řádek s copyrightem a nenápadným odkazem Admin.
 
-- Výzva: „První poptávku můžete přijmout ještě dnes.“ (R-078)
+- Výzva: „První rezervaci můžete přijmout ještě dnes.“ (R-078, R-168)
 - Tlačítko: „Vyzkoušet 14 dní zdarma“ → `/w/registrace`
 - Sloupec **Produkt:** Funkce (`#funkce`) · Ceník (`#cenik`) · Dotazy (`#dotazy`). Odkaz „Novinky“ z mockupu se vynechává, stránka neexistuje (vznikne v S15).
 - Sloupec **Právní:** Podmínky (`/podminky`) · Ochrana údajů (`/ochrana-udaju`) · Zpracovatelská smlouva (`/zpracovatelska-smlouva`)
@@ -343,7 +343,7 @@ Server action v `app/(marketing)/actions.ts` používá Zod limity délek, honey
 
 - Žádné fotky ani stock obrázky. Vizuál nesou ukázky aplikace, dílky a typografie.
 - Ilustrace jsou React/CSS komponenty, ne obrázky, takže se nenačítají a neposouvají layout. Každá má pevnou výšku nebo `aspect-ratio`, aby animace nezpůsobila CLS.
-- Jediný obrázek: **OG obrázek** 1200 × 630 (S05). Námět: tmavá plocha s polem dílků, logo, H1 „Každá poptávka na svém místě.“, vpravo výřez kalendáře s čárkovaným blokem nové poptávky. Generovat přes `next/og` (`opengraph-image.tsx`), písma Dílků, bez externího skriptu.
+- Jediný obrázek: **OG obrázek** 1200 × 630 (S05). Námět: tmavá plocha s polem dílků, logo, H1 „Každá rezervace na svém místě.“, vpravo výřez kalendáře s čárkovaným blokem nové poptávky. Generovat přes `next/og` (`opengraph-image.tsx`), písma Dílků, bez externího skriptu.
 - Favicon: znak loga (2×2 dílky na `navy-700`), řeší S05.
 
 ---

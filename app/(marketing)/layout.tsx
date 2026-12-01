@@ -24,7 +24,8 @@ export const metadata: Metadata = {
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
     <WsRoot fontClassName={wsFontVariables} className="overflow-x-clip">
-      <div data-page="landing">{children}</div>
+      {/* Základ 17 px = tělo na škále landing (Z10); prvky bez vlastní velikosti ho dědí. */}
+      <div data-page="landing" className="text-[17px]">{children}</div>
     </WsRoot>
   )
 }

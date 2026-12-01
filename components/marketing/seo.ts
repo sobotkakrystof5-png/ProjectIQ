@@ -11,7 +11,7 @@ import { PRICE_LABEL } from './content'
 export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.zakaziq.cz').replace(/\/+$/, '')
 
 export const SITE_NAME = 'ZakazIQ'
-export const SITE_TITLE = 'ZakazIQ · poptávky, kalendář a zákazníci na jednom místě'
+export const SITE_TITLE = 'ZakazIQ · rezervace, kalendář a zákazníci na jednom místě'
 export const SITE_DESCRIPTION =
   'Objednávka z vašeho webu se sama zařadí do kalendáře a potvrdíte ji jedním klikem. Pro kadeřnictví, kosmetiku, nehty, masáže a fyzioterapii. 249 Kč měsíčně.'
 

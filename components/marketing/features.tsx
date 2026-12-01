@@ -22,18 +22,18 @@ export function Features() {
         <div>
           <h3
             id="zakaznici-title"
-            className="text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[44px]"
+            className="text-[26px] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[36px]"
           >
             Každá zákaznice má svou kartu.
           </h3>
-          <p className="mt-5 max-w-[38ch] text-lg leading-relaxed text-quiet">
+          <p className="mt-5 max-w-[38ch] text-[17px] leading-relaxed text-quiet">
             Na kartě vidíte, kdy u vás byla, co si dávala a kolik razítek jí
             chybí do odměny. Když dlouho nepřijde, najdete ji v seznamu Komu
             napsat.
           </p>
           <a
             href="#ukazka-penize"
-            className="mt-5 inline-flex min-h-11 items-center rounded-full text-base font-semibold text-navy-700 underline underline-offset-4"
+            className="mt-5 inline-flex min-h-11 items-center rounded-full text-[17px] font-semibold text-navy-700 underline underline-offset-4"
           >
             A co po zaplacení?
           </a>
@@ -41,14 +41,14 @@ export function Features() {
         <div className="min-w-0">
           <div className="flex items-end justify-between gap-3">
             <div>
-              <p className="text-sm text-quiet">Karta zákaznice · ukázka</p>
-              <p className="mt-1 text-2xl font-semibold tracking-[-0.02em]">Tereza Malá</p>
+              <p className="text-[15px] text-quiet">Karta zákaznice · ukázka</p>
+              <p className="mt-1 text-[26px] font-semibold tracking-[-0.02em]">Tereza Malá</p>
             </div>
           </div>
           <div className="grid items-start gap-8 pt-6 sm:grid-cols-[1fr_1.2fr]">
             <div>
-              <p className="text-sm font-semibold text-quiet">Historie návštěv</p>
-              <ol className="mt-5 space-y-6 text-base">
+              <p className="text-[15px] font-semibold text-quiet">Historie návštěv</p>
+              <ol className="mt-5 space-y-6 text-[17px]">
                 <li>
                   <span className="font-num text-[13px] text-quiet">
                     9. 10. 2026 · 9:00
@@ -73,11 +73,11 @@ export function Features() {
                 business="Věrnostní karta"
               />
               <div className="mt-5">
-                <p className="text-sm font-semibold text-quiet">Kdy přibude razítko</p>
-                <p className="mt-2 text-lg font-semibold leading-snug text-navy-900">
+                <p className="text-[15px] font-semibold text-quiet">Kdy přibude razítko</p>
+                <p className="mt-2 text-[17px] font-semibold leading-snug text-navy-900">
                   Po návštěvě a zaznamenání platby.
                 </p>
-                <p className="mt-1 text-base leading-relaxed text-quiet">
+                <p className="mt-1 text-[17px] leading-relaxed text-quiet">
                   Podle nastavení věrnosti v byznysu. Nic se nepřidá samo.
                 </p>
               </div>
@@ -95,12 +95,12 @@ export function Features() {
           <div>
             <h3
               id="penize-title"
-              className="text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[44px]"
+              className="text-[26px] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[36px]"
             >
               Příjmy vidíte průběžně.
             </h3>
           </div>
-          <p className="max-w-[36ch] text-lg leading-relaxed text-navy-200">
+          <p className="max-w-[36ch] text-[17px] leading-relaxed text-navy-200">
             Platbu zapíšete k návštěvě a hned je v přehledu měsíce. Tam najdete
             i faktury, výdaje a odhad daní. Jednou za měsíc vám přehled přijde
             e-mailem.
@@ -109,29 +109,29 @@ export function Features() {
         <div className="mt-10 overflow-hidden bg-surface text-ink">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-navy-100 p-5 sm:px-8">
             <span className="font-semibold">Příjmy · říjen 2026</span>
-            <span className="text-sm text-quiet">
+            <span className="text-[15px] text-quiet">
               Ukázka s vymyšlenými částkami
             </span>
           </div>
           <div className="grid md:grid-cols-[1fr_1.25fr]">
             <div className="bg-navy-50 p-5 sm:p-8">
-              <p className="text-base text-quiet">
+              <p className="text-[17px] text-quiet">
                 Zaznamenaná platba za návštěvu
               </p>
-              <p className="mt-3 font-num text-[40px] tracking-[-0.04em] sm:text-[52px]">
-                1 850 <span className="text-xl text-quiet">Kč</span>
+              <p className="mt-3 font-num text-[36px] tracking-[-0.04em] sm:text-[56px]">
+                1 850 <span className="text-[20px] text-quiet">Kč</span>
               </p>
-              <p className="mt-3 text-base text-quiet">
+              <p className="mt-3 text-[17px] text-quiet">
                 Tereza Malá · barvení + střih
               </p>
-              <p className="mt-6 max-w-[34ch] border-t border-navy-200 pt-4 text-sm leading-relaxed text-quiet">
+              <p className="mt-6 max-w-[34ch] text-[15px] leading-relaxed text-quiet">
                 Příjem vzniká po zaznamenání platby. Samotné potvrzení termínu
                 příjmy nezvýší.
               </p>
             </div>
             <div className="p-5 sm:p-8">
               <p className="font-num text-[13px] text-quiet">9. ŘÍJNA 2026</p>
-              <dl className="mt-6 space-y-5 text-base">
+              <dl className="mt-6 space-y-5 text-[17px]">
                 <div className="flex justify-between gap-3 border-b border-navy-100 pb-5">
                   <dt>Návštěva</dt>
                   <dd className="font-medium">Barvení + střih</dd>

@@ -16,7 +16,7 @@ function Sample({ dark = false }: { dark?: boolean }) {
 const REQUEST_ROWS = [
   { title: 'Střih · pátek 9:00', state: 'Potvrzeno' },
   { title: 'Konzultace · středa 14:00', state: 'Potvrzeno' },
-  { title: 'Oprava zámku · pondělí', state: 'Vyřízeno' },
+  { title: 'Masáž zad · pondělí 17:00', state: 'Vyřízeno' },
 ]
 
 /** 01 Poptávky: nová poptávka z webu s potvrzením jedním klikem (tmavá karta). */
@@ -25,11 +25,11 @@ export function RequestsPreview() {
     <div aria-hidden className="flex flex-1 flex-col gap-2.5">
       <Sample dark />
       <div className="rounded-chip border-[1.5px] border-dashed border-signal-line bg-signal-bg p-4 text-signal-ink">
-        <div className="flex items-center justify-between gap-3 font-num text-[12px] font-medium uppercase tracking-[0.08em]">
+        <div className="flex items-center justify-between gap-3 font-num text-[13px] font-medium uppercase tracking-[0.08em]">
           <span>Nová poptávka</span>
           <span className="normal-case tracking-normal">dnes 10:40</span>
         </div>
-        <p className="mt-2 text-[18px] font-semibold leading-snug">Tereza Malá</p>
+        <p className="mt-2 text-[17px] font-semibold leading-snug">Tereza Malá</p>
         <p className="text-[15px] leading-snug opacity-80">Barvení + střih · z webu</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <span className="inline-flex min-h-10 items-center rounded-full bg-navy-700 px-4 text-[15px] font-semibold text-white">
@@ -77,7 +77,7 @@ export function CalendarPreview() {
   return (
     <div aria-hidden className="flex flex-1 flex-col gap-3">
       <Sample />
-      <div className="grid grid-cols-[28px_repeat(5,minmax(0,1fr))] font-num text-[12px] uppercase text-quiet">
+      <div className="grid grid-cols-[28px_repeat(5,minmax(0,1fr))] font-num text-[13px] uppercase text-quiet">
         <span />
         {DAYS.map((day) => (
           <span key={day} className="text-center">
@@ -88,7 +88,7 @@ export function CalendarPreview() {
       <div className="relative" style={{ height: HOURS.length * HOUR_PX }}>
         {HOURS.map((hour, i) => (
           <div key={hour} className="absolute inset-x-0 flex border-t border-navy-100" style={{ top: i * HOUR_PX }}>
-            <span className="w-7 pt-0.5 font-num text-[11px] text-quiet">{hour}</span>
+            <span className="w-7 pt-0.5 font-num text-[13px] text-quiet">{hour}</span>
           </div>
         ))}
         <div className="absolute inset-y-0 left-7 right-0">
@@ -103,13 +103,13 @@ export function CalendarPreview() {
                 height: slot.hours * HOUR_PX - 4,
               }}
             >
-              <span className="block truncate text-[12px] font-semibold sm:text-[13px]">{slot.title}</span>
-              {slot.hours >= 2 && <span className="block font-num text-[11px] opacity-80">{slot.from}:00</span>}
+              <span className="block truncate text-[13px] font-semibold">{slot.title}</span>
+              {slot.hours >= 2 && <span className="block font-num text-[13px] opacity-80">{slot.from}:00</span>}
             </div>
           ))}
         </div>
       </div>
-      <p className="text-[14px] leading-snug text-quiet">Nová poptávka se po potvrzení změní na termín.</p>
+      <p className="text-[15px] leading-snug text-quiet">Nová poptávka se po potvrzení změní na termín.</p>
     </div>
   )
 }
@@ -132,7 +132,7 @@ export function CustomersPreview() {
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">Tereza Malá</p>
-          <p className="text-[14px] text-quiet">Stálá zákaznice · 6 návštěv</p>
+          <p className="text-[15px] text-quiet">Stálá zákaznice · 6 návštěv</p>
         </div>
       </div>
       <div>
@@ -141,7 +141,7 @@ export function CustomersPreview() {
             <span key={segment.label} className={cn('h-full', segment.bar)} style={{ flexGrow: segment.count }} />
           ))}
         </div>
-        <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[14px]">
+        <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[15px]">
           {SEGMENTS.map((segment) => (
             <li key={segment.label} className="flex items-center gap-2">
               <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', segment.bar)} />
@@ -151,7 +151,7 @@ export function CustomersPreview() {
           ))}
         </ul>
       </div>
-      <span className="mt-auto inline-flex min-h-10 w-fit items-center whitespace-nowrap rounded-full border border-navy-300 px-4 text-[14px] font-medium text-navy-900">
+      <span className="mt-auto inline-flex min-h-10 w-fit items-center whitespace-nowrap rounded-full border border-navy-300 px-4 text-[15px] font-medium text-navy-900">
         Komu napsat
       </span>
     </div>
@@ -169,9 +169,9 @@ export function LoyaltyPreview() {
 }
 
 const JOB_COLUMNS = [
-  { name: 'Nová', cards: ['Oprava zámku', 'Schůzka'] },
-  { name: 'Rozpracováno', cards: ['Výměna vložky', 'Revize kotle'] },
-  { name: 'Hotovo', cards: ['Oprava pračky'] },
+  { name: 'Nová', cards: ['Svatební účes', 'Návrh tetování'] },
+  { name: 'Rozpracováno', cards: ['Tetování, 2. sezení', 'Balíček masáží'] },
+  { name: 'Hotovo', cards: ['Prodloužení řas'] },
 ]
 
 /** 05 Zakázky: tabule podle stavů od přijetí po hotovo. */
@@ -182,7 +182,7 @@ export function JobsPreview() {
       <div className="grid flex-1 grid-cols-[1fr_1.4fr_1fr] gap-2">
         {JOB_COLUMNS.map((column) => (
           <div key={column.name} className="flex min-w-0 flex-col gap-2 rounded-chip bg-navy-50 p-1.5">
-            <p className="whitespace-nowrap font-num text-[11px] uppercase tracking-[0.04em] text-quiet">{column.name}</p>
+            <p className="whitespace-nowrap font-num text-[13px] uppercase tracking-[0.04em] text-quiet">{column.name}</p>
             {column.cards.map((card) => (
               <div key={card} className="break-words rounded-tiny border border-navy-100 bg-surface p-2 text-[13px] font-medium leading-snug">
                 {card}
@@ -201,12 +201,12 @@ export function InvoicePreview() {
     <div aria-hidden className="flex flex-1 flex-col gap-3">
       <Sample />
       <div className="flex flex-1 flex-col gap-3 rounded-chip border border-navy-100 bg-surface p-4">
-        <div className="flex items-center justify-between gap-2 font-num text-[11px] uppercase tracking-[0.06em] text-quiet">
+        <div className="flex items-center justify-between gap-2 font-num text-[13px] uppercase tracking-[0.06em] text-quiet">
           <span>Faktura</span>
           <span className="whitespace-nowrap normal-case">2026-000042</span>
         </div>
         <p className="text-[13px] text-quiet">Tereza Malá</p>
-        <dl className="flex flex-col gap-2 text-[14px]">
+        <dl className="flex flex-col gap-2 text-[15px]">
           <div className="flex justify-between gap-3">
             <dt>Barvení</dt>
             <dd className="whitespace-nowrap font-num">1 350 Kč</dd>
@@ -218,10 +218,10 @@ export function InvoicePreview() {
         </dl>
         <div className="mt-auto border-t border-navy-100 pt-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[14px] text-quiet">Celkem</span>
-            <span className="whitespace-nowrap font-num text-[18px] font-semibold">1 850 Kč</span>
+            <span className="text-[15px] text-quiet">Celkem</span>
+            <span className="whitespace-nowrap font-num text-[17px] font-semibold">1 850 Kč</span>
           </div>
-          <span className="mt-3 inline-flex items-center whitespace-nowrap rounded-full border border-danger/40 px-2.5 py-0.5 text-[12px] font-medium text-danger">
+          <span className="mt-3 inline-flex items-center whitespace-nowrap rounded-full border border-danger/40 px-2.5 py-0.5 text-[13px] font-medium text-danger">
             Po splatnosti
           </span>
         </div>
@@ -257,14 +257,14 @@ export function IncomePreview() {
           </div>
         ))}
       </div>
-      <div className="flex gap-2 font-num text-[11px] uppercase text-quiet">
+      <div className="flex gap-2 font-num text-[13px] uppercase text-quiet">
         {MONTHS.map((month) => (
           <span key={month.label} className="flex-1 text-center">
             {month.label}
           </span>
         ))}
       </div>
-      <p className="text-[14px] leading-snug text-quiet">Graf za 6 nebo 12 měsíců, po měnách.</p>
+      <p className="text-[15px] leading-snug text-quiet">Graf za 6 nebo 12 měsíců, po měnách.</p>
     </div>
   )
 }
@@ -294,7 +294,7 @@ export function TaxPreview() {
             </span>
             <span className="min-w-0">
               <span className="block text-[15px] font-semibold leading-snug">{step.title}</span>
-              <span className="block text-[14px] leading-snug text-navy-200">{step.note}</span>
+              <span className="block text-[15px] leading-snug text-navy-200">{step.note}</span>
             </span>
           </li>
         ))}
@@ -312,12 +312,12 @@ export function EmailPreview() {
     <div aria-hidden className="flex flex-1 flex-col gap-3">
       <Sample />
       <div className="flex flex-1 flex-col rounded-chip border border-navy-100 bg-surface p-4">
-        <p className="font-num text-[11px] uppercase tracking-[0.06em] text-quiet">Od: Kadeřnictví Lenka</p>
+        <p className="font-num text-[13px] uppercase tracking-[0.06em] text-quiet">Od: Kadeřnictví Lenka</p>
         <p className="mt-2 text-[15px] font-semibold leading-snug">Termín je potvrzený</p>
-        <p className="mt-2 text-[14px] leading-relaxed text-quiet">
+        <p className="mt-2 text-[15px] leading-relaxed text-quiet">
           Dobrý den, těšíme se na vás v úterý v 9:00. Termín si můžete přidat do kalendáře.
         </p>
-        <span className="mt-auto inline-flex min-h-10 w-fit items-center whitespace-nowrap rounded-full bg-navy-700 px-4 text-[14px] font-semibold text-white">
+        <span className="mt-auto inline-flex min-h-10 w-fit items-center whitespace-nowrap rounded-full bg-navy-700 px-4 text-[15px] font-semibold text-white">
           Přidat do kalendáře
         </span>
       </div>

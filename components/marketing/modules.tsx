@@ -167,7 +167,7 @@ function ModuleCard({
         )}
       </div>
       <div className="mt-6">
-        <h3 id={titleId} className="text-[20px] font-semibold leading-tight tracking-[-0.015em] sm:text-[22px]">
+        <h3 id={titleId} className="text-[20px] font-semibold leading-tight tracking-[-0.015em]">
           {tile.title}
         </h3>
         <p className={cn('mt-1 text-[15px] leading-snug', tone.sub)}>{tile.text}</p>
@@ -194,10 +194,10 @@ export function Modules() {
   return (
     <section id="funkce-seznam" aria-labelledby="moduly-title" className="mx-auto max-w-[1200px] px-5 pt-[56px] sm:px-7 md:pt-[96px]">
       <SectionHead id="moduly-title" title="Zapněte si jen to, co použijete." />
-      <p className="mt-6 max-w-[560px] text-[19px] leading-relaxed text-quiet">
+      <p className="mt-6 max-w-[560px] text-[20px] leading-relaxed text-quiet">
         Vypnutá funkce zmizí z menu a její data zůstanou uložená. Platíte stejně, ať jich máte zapnutých kolik chcete.
       </p>
-      <p className="mt-3 max-w-[560px] text-base leading-relaxed text-quiet">
+      <p className="mt-3 max-w-[560px] text-[17px] leading-relaxed text-quiet">
         Přepínače na kartách si klidně vyzkoušejte. Je to jen ukázka, nic se tím nenastaví.
       </p>
 
@@ -213,13 +213,13 @@ export function Modules() {
         {note}
       </p>
 
-      <div className="mt-10 flex flex-col gap-5 border-t border-navy-100 pt-10 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-[46ch] text-lg leading-relaxed text-ink">
+      <div className="mt-12 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="max-w-[46ch] text-[17px] leading-relaxed text-ink">
           Všechno, co tu vidíte, je v ceně. 14 dní zdarma, potom 249 Kč měsíčně.
         </p>
         <a
           href={CTA.href}
-          className="inline-flex min-h-[54px] shrink-0 items-center justify-center rounded-full bg-navy-700 px-7 text-lg font-semibold text-white transition-colors duration-200 ease-zq hover:bg-navy-800"
+          className="inline-flex min-h-[54px] shrink-0 items-center justify-center rounded-full bg-navy-700 px-7 text-[17px] font-semibold text-white transition-colors duration-200 ease-zq hover:bg-navy-800"
         >
           {CTA.label}
         </a>

@@ -7,22 +7,20 @@ import { useReducedMotion } from './use-in-view'
 const SPOT = 200
 
 /**
- * Interaktivní pole Dílků v hero. Světlo sleduje jemně myš a mřížka se nepatrně
- * nakloní do perspektivy; klik vytvoří krátkou vlnu. Samotný motiv nic nezakrývá.
+ * Interaktivní pole Dílků v hero. Dílky pod kurzorem se rozsvítí a mřížka se nepatrně
+ * nakloní do perspektivy; klik vytvoří krátkou vlnu. Modrá záře v pozadí odešla s auditem (Z10).
  */
 export function HeroBackdrop() {
   const plate = useRef<HTMLDivElement>(null)
   const plane = useRef<HTMLDivElement>(null)
   const lit = useRef<HTMLDivElement>(null)
-  const glow = useRef<HTMLDivElement>(null)
   const reduced = useReducedMotion()
 
   useEffect(() => {
     const el = plate.current
     const planeEl = plane.current
     const litEl = lit.current
-    const glowEl = glow.current
-    if (!el || !planeEl || !litEl || !glowEl) return
+    if (!el || !planeEl || !litEl) return
 
     let frame = 0
     let latest: PointerEvent | null = null
@@ -34,7 +32,6 @@ export function HeroBackdrop() {
     const resetPlane = () => {
       planeEl.style.setProperty('--zq-rotate-x', '0deg')
       planeEl.style.setProperty('--zq-rotate-y', '0deg')
-      glowEl.style.transform = 'translate3d(0, 0, 0) translate(-50%, -50%)'
       show(false)
     }
 
@@ -55,7 +52,6 @@ export function HeroBackdrop() {
       show(true)
       el.style.setProperty('--zq-x', `${x}px`)
       el.style.setProperty('--zq-y', `${y}px`)
-      glowEl.style.transform = `translate3d(${x - rect.width * 0.38}px, ${y - rect.height * 0.34}px, 0) translate(-50%, -50%)`
 
       if (event.pointerType !== 'touch') {
         const nx = x / rect.width - 0.5
@@ -131,12 +127,6 @@ export function HeroBackdrop() {
           <TileField cols={32} rows={20} className="-left-2 -top-2" />
         </div>
       </div>
-
-      <div
-        ref={glow}
-        className="absolute left-[38%] top-[34%] h-[600px] w-[900px] -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,rgb(var(--navy-500)/0.32),transparent)]"
-        style={{ transition: reduced ? 'none' : 'transform 500ms cubic-bezier(.16,1,.3,1)' }}
-      />
     </div>
   )
 }

@@ -17,9 +17,9 @@ export async function LegalPage({ title, intro, children }: { title: string; int
         <AccentHeading as="h1" size="section">
           {title}
         </AccentHeading>
-        <p className="mt-4 text-sm text-quiet">Verze ze dne {LEGAL_VERSION}</p>
+        <p className="mt-4 text-[15px] text-quiet">Verze ze dne {LEGAL_VERSION}</p>
         <div className="mt-8 flex flex-col gap-3 text-[17px] leading-relaxed text-ink">{intro}</div>
-        <ol className="mt-12 flex list-decimal flex-col gap-10 pl-6 marker:text-[22px] marker:font-semibold">{children}</ol>
+        <ol className="mt-12 flex list-decimal flex-col gap-10 pl-6 marker:text-[20px] marker:font-semibold">{children}</ol>
       </main>
       <Footer />
     </>
@@ -30,7 +30,7 @@ export async function LegalPage({ title, intro, children }: { title: string; int
 export function LegalSection({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
     <li id={id} className="scroll-mt-28 pl-1">
-      <h2 className="text-[22px] font-semibold leading-snug tracking-[-0.01em] text-ink">{title}</h2>
+      <h2 className="text-[20px] font-semibold leading-snug tracking-[-0.01em] text-ink">{title}</h2>
       <div className="mt-3 flex flex-col gap-3 text-[17px] leading-relaxed text-ink">{children}</div>
     </li>
   )
