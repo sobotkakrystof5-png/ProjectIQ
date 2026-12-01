@@ -104,7 +104,7 @@ takže se vykreslila jen kostra, ne obsah. Odchylky: **R-104**.
 
 **Klientský prostor (R-070–R-073), stav po sezení 2026-11-01:** kód KP01–KP07 a KP09 (úroveň 2) je commitnutý (`41c6873`) a od 2026-11-14 na produkci (`8210f04`). Migrace 092–096 jsou **aplikované na produkčním Neonu** (projekt `projectiq`, ověřeno čtecím dotazem), role `portal_app` je tam vytvořená (`scripts/portal-create-role.js`, kontrola skriptu prošla: bez BYPASSRLS, bez přístupu do `public`). Ve Vercelu nastaveno: `DATABASE_URL_PORTAL` (jen Production; Preview míří na testovací DB bez schématu `portal`), `PORTAL_INVITE_PEPPER`, `AGENT_KEY_PEPPER`, `OPENAI_API_KEY`, `OPENAI_TRANSCRIBE_MODEL=gpt-4o-mini-transcribe`, `CLIENT_REQUEST_AI_MODEL=claude-haiku-5-5` (poslední tři Production i Preview). Preview https://project-iq-git-ws-redesign-app-sobotkakrystof5-pngs-projects.vercel.app vrací 200 na `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni`. Ověřeno testy (PGlite oddělení klientů, nav, Dnes, hlášení, aktivita, CSP) a `tsc`/`build:check`; **v prohlížeči nic z toho ověřeno není** (admin lokálně nemá data, přihlášení Clerku na `/klient` nikdo neprošel). Zbývá KP08 (soubory, odloženo), KP10 (audit, GDPR, pilot) a úroveň 3 předání. **Druhá vlna (R-121–R-131) je od 2026-11-21 na produkci** (`fa79603`): KP11 přihlášení přes Supabase a pozvání jedním klikem, KP12 služby a etapy (R-124), KP13 peníze a faktury (R-125), KP14 konzultace z volna (R-126), KP15 chat a rozvržení jako Slack (R-127), KP16 přehled klienta (R-128), KP17 poptávky z webu klienta (R-129, R-130) a KP10 audit a GDPR (R-131). Migrace 113 a 121–127 a práva `portal_app` jsou na produkčním Neonu od 2026-11-20 (Neon MCP, ověřeno md5 těl funkcí, RLS a práva; evidence v `public.schema_migrations`). Supabase je nastavený 2026-11-21 (HTTPS hook, SMTP přes Resend, šablona hesla, bucket `chat-prilohy`), živý audit 0 chyb, oddělení dvou firem ověřené na produkční DB. Naostro prošla jen pozvánka → heslo → e-mail s obnovou hesla. **Zbývá:** pilot s jedním klientem (KP10 krok 7, `docs/klientsky-prostor/PILOT.md`), před ním druhý faktor u adminu (kritérium 5), průchod KP12–KP17 naživo, DPA Neonu, Googlu a OpenAI a souhlas Kryštofa s textem `/klient/soukromi`. Mimo to KP08 (odloženo) a úroveň 3 předání (KP09). Stav sezení: `docs/klientsky-prostor/PLAN.md` sekce 6 a 11.1.
 
-**Workspace + landing:** všechna sezení S00–S18 a redesign RD01–RD14, RD16 jsou v kódu (RD15: přihlášený vizuální průchod a opravy hotové v Z10 2026-12-01, zbývá tok poptávka → faktura, test s člověkem a rychlost). Plán rozsahu `docs/workspace/PLAN.md`, redesign `docs/workspace/REDESIGN-APP-PLAN.md`, technika `docs/AGENTS-REFERENCE.md` část B, spuštění `docs/workspace/LAUNCH.md`. Na produkci od 2026-11-28, registrace zavřená (viz Spuštění níž); vzhled Z10 od 2026-12-01.
+**Workspace + landing:** všechna sezení S00–S18 a redesign RD01–RD14, RD16 jsou v kódu (RD15: přihlášený vizuální průchod, opravy a tok poptávka → faktura hotové v Z10 2026-12-01, zbývá test s člověkem a rychlost). Plán rozsahu `docs/workspace/PLAN.md`, redesign `docs/workspace/REDESIGN-APP-PLAN.md`, technika `docs/AGENTS-REFERENCE.md` část B, spuštění `docs/workspace/LAUNCH.md`. Na produkci od 2026-11-28, registrace zavřená (viz Spuštění níž); vzhled Z10 od 2026-12-01.
 
 **Landing R-068:** vrácena interaktivní mřížka v hero, zploštěny dekorativní rámečky, přichycené scény omezeny na široké obrazovky a animace respektují reduced motion. Typová kontrola a náhledy 390/768/1440 px hotové; testy/build neprovedeny.
 
@@ -358,6 +358,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-173** · Klientský prostor: vlastní limit pokusů o přihlášení, víc firem pro jednoho člověka (2026-11-30)
 - **R-174** · Potvrzení účasti na schůzce odkazem, stav drží databáze (2026-12-01)
 - **R-175** · Přesun a zrušení schůzky jedním kliknutím se zprávou klientovi (2026-12-01)
+- **R-176** · Každá poptávka z webu má kontakt a jde rovnou do Hovorů nebo na schůzku (2026-12-01)
 - **R-177** · Jednotný systém schůzek s Google Meet (2026-12-01)
 
 ---
@@ -369,10 +370,24 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   na který spoléhá dnešní kód). Po migraci `node scripts/admin-create-role.js` (práva `admin_app` k `meeting_guests`). V prohlížeči
   nikdo neověřil: Kalendář › nová schůzka s Meetem, Zpět, přesun o 15 min se zprávou, zrušení (kontakt v Hovorech zůstane s „Domluvit
   nový termín"), Zpět po zrušení; vzhled okna se neměnil · od 2026-12-01
+- [ ] **Poptávka do Hovorů a na schůzku (R-176) — projít:** zkušební poptávka z vizeon.cz s gmailem → kontakt v Kontaktech;
+  Do Hovorů → řádek v Hovorech s poznámkou a hovor v kalendáři; druhá poptávka → Naplánovat schůzku na vlastní e-mail → Meet,
+  pozvánka, řádek v Hovorech s textem poptávky; poptávka s termínem z objednávky → schůzka na tomtéž termínu bez kolize; 390 a 1280 px · od 2026-12-01
 - [ ] **Z4–Z7 naostro (R-171, R-174):** ~~push na `main` a migrace 157 a 158~~ (2026-12-01). Projít: zkušební schůzka na vlastní e-mail → odkaz v pozvánce → Potvrdit účast → značka v kalendáři; Potřebuji jiný termín
   → zvonek; přesun schůzky → starý odkaz 404; rychlé Zaplaceno u zakázky → doplatek v Podnikání, Zpět → zmizí; zpráva klientovi
   po změně stavu odejde i po zavření stránky (fronta); připomínka konzultace den předem; nahrání PDF faktury přes nové routy
   (Z4 F5) a rezervace na `/p` bez react-hook-form (Z4 J3) — obojí v prohlížeči nikdo nezkusil; R5 heslo waitlistu · od 2026-12-01
+- [ ] **Workspace: dvojí příjem za návštěvu s fakturou (RD15, 2026-12-01):** „Hotovo, zaplaceno" u termínu zapíše příjem
+  (`ws.transactions`, `category = 'visit'`, `appointment_id`) a zaplacení faktury za tutéž návštěvu druhý (`invoice_id`); faktura
+  na návštěvu nijak neodkazuje. Na testu útrata zákaznice 1 300 Kč za jeden střih za 650 Kč, totéž by šlo do Přehledu a odhadu daní.
+  Návrh: faktura z karty zákaznice nabídne nezafakturovanou návštěvu (položka a cena z ní, vazba `appointment_id` na faktuře,
+  migrace), a když je návštěva už zaplacená, faktura se rovnou označí zaplacená bez nového příjmu. Rozhoduje Kryštof · od 2026-12-01
+- [ ] **Workspace: drobnosti z toku RD15 (2026-12-01):** (1) „Hotovo, zaplaceno" nemá Zpět ani opravu částky (B9: Zpět místo
+  potvrzování) a platbu z návštěvy salon bez modulu Příjmy nikde neuvidí, (2) služby ze šablon mají cenu 0 Kč, takže částka u návštěvy
+  i položka faktury se píšou ručně, (3) faktura vyžaduje adresu odběratele, zákaznice z rezervace ji nemá; chyba je jen bublina prohlížeče,
+  (4) „Upravit dodavatele" z formuláře faktury rozepsanou fakturu zahodí, (5) e-mail odběratele ve formuláři faktury je v poloviční
+  šířce oříznutý, (6) štítek „NOVÁ POPTÁVKA" se na kartě s tečkou a časem láme na dva řádky (1280 px s otevřeným panelem),
+  (7) Dnes dává jako „Teď na řadě" nejstarší poptávku bez termínu před novou s navrženým časem · `components/ws/` · od 2026-12-01
 - [ ] **Testovací účet Workspace `+rd15` (Z10):** uživatel `sobotkakrystof5+rd15@gmail.com` v Supabase `zakaziq` (id `68040753-…`) založený 2026-12-01 **přímo SQL do `auth.users` mimo hook** (souhlas Kryštofa; hook pouští jen pozvánky z produkční DB, lokálně není service role klíč). Heslo jen v ignorovaném `.env.local` worktree `z10-vzhled` (`WS_TEST_PASSWORD`). Na testovacím Neonu je majitelem `testovaci-salon` (předtím Clerk `user_3LSRYs6odA2K8Mdc4tntRTtktFP`); testovací Neon dostal migrace 141 a 147, ostatní 142–159 mu chybí. Po RD15 a SP06 uživatele smazat (`delete from auth.users where id = '68040753-a446-4060-9f7e-e73790d3abd6'`) · AUDIT-LOG 2026-12-01 · od 2026-12-01
 - [ ] **Nestabilní test KP20:** `lib/__tests__/kp20-cas-prace.test.ts` (ruční zápis s položkou) kontroluje, že JSON pro klienta neobsahuje „120“, a padá, když náhodné UUID tu trojici obsahuje. Kontrolovat pole `minutes`, ne celý text · od 2026-12-01
 - [ ] **KP24 dokumenty a podklady (R-162) — průchod:** ~~migrace 155 a práva~~, ~~nasazení~~ (produkce 2026-11-30, `6f08db8`). Projít: admin nahraje smlouvu (PDF i Word) → klient ji vidí a stáhne, Skrýt před
@@ -949,6 +964,24 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   kopie dnešních schůzek do hostů s přeneseným tokenem, `meeting_reminders.guest_id` + nové unikáty, `voice_meetings.calendar_event_id`,
   triggery účasti hostů, druh `meeting_invite`. Testy `lib/__tests__/admin-schuzky-jednotne.test.ts` (18, migrace 2×). DECISIONS #078.
 - **chore** Ověřeno: `tsc`, celá sada (2731 prošlo, mimo časový limit PGlite v `sql-guard`), `npm run build`. V prohlížeči ne.
+### 2026-12-01 (poptávka → kontakt, Hovory, schůzka, R-176)
+- **feat** Každá poptávka z webu (formulář i objednávka) hned po příjmu založí nebo najde kontakt s telefonem a e-mailem
+  a naváže ho na poptávku (`linkWebLeadContact` v `after()`), dřív jen poptávka s webem firmy. Karta poptávky má „Do Hovorů"
+  (den a čas, hovor pak i v kalendáři) a „Naplánovat schůzku" (okno kalendáře předvyplněné, Meet zapnutý; termín z objednávky
+  se upraví, nezakládá druhý). Poptávka se přesune: smaže se a její text jde do poznámky řádku v Hovorech. Soubory:
+  `lib/admin/web-lead-handoff.ts`, `app/web-lead-actions.ts`, `lib/web-leads.ts`, `components/LeadCard.tsx`,
+  `components/AdminEventModal.tsx` (`prefill`, `onSaved`), test `lib/__tests__/poptavka-do-hovoru.test.ts` (8). Bez migrace.
+  Ověřeno: `tsc`, celá sada 2724 prošlo, `npm run build:check`. Za přihlášením a s Google Meet neověřeno.
+- **chore** **Na produkci** 2026-12-01 (`4007d9b`, `dpl_92Yd…` Ready, souhlas Kryštofa): `/`, `/login`, `/w/prihlaseni` 200,
+  `/dashboard/poptavky` 307, příjem poptávky bez klíče 401, 15 min bez běhových chyb.
+### 2026-12-01 (Z10 — RD15 tok poptávka → faktura)
+- **fix** Panel faktury ve Workspace ukazuje stav (Čeká na platbu · splatnost, Po splatnosti, Zaplacená, Stornovaná) — dřív jen
+  číslo, jméno a částku. Výběr „Hotová zakázka" ve formuláři faktury jen tehdy, když je hotová nezafakturovaná zakázka (salony Zakázky
+  nemají, R-168). Soubory: `components/ws/money/{page,invoice-form}.tsx`. Bez migrace.
+- **chore** RD15 přihlášený tok na dev serveru proti testovacímu Neonu (účet `+rd15`): poptávka z `/r` na 390 px → potvrzení → přesun
+  na dnešek se Zpět → Hotovo, zaplaceno → razítko 1 z 5 → faktura z karty zákaznice → PDF okem (1 strana, QR) → platba se Zpět; akce
+  0,4–0,9 s. Na testovacím Neonu doplněný údaj o zápisu fiktivního dodavatele a vznikla zkušební zákaznice, poptávka, návštěva a faktura
+  2026-000002. Nálezy v Otevřených problémech (dvojí příjem). Ověřeno: `tsc`, `ws-money` 36 prošlo, panel na 390 a 1280 px bez přetečení.
 
 ### 2026-12-01 (oprava faktury 2026002 padala na „číslo už v evidenci je")
 - **fix** Řada faktur přeskočí čísla, která už nese jiná vystavená faktura. Další číslo se počítalo jen z počítadla
@@ -957,6 +990,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   `admin_invoice_issue`, kód beze změny. Soubory: migrace 160 (aplikována: produkce 2026-12-01 přes Neon MCP na souhlas Kryštofa, v `schema_migrations`; ověřeno čtením: nové tělo funkce, `admin_app` ji smí volat; testovací Neon ne),
   test `lib/__tests__/admin-faktura-oprava.test.ts` (nahrané PDF s dalším číslem → oprava dostane číslo za ním).
   Ověřeno: oba testy fakturace 50/50. Opravená 2026002 dostane číslo 2026004.
+
 ### 2026-12-01 (výpis faktur otevíral vždy poslední řádek)
 - **fix** Klik na libovolnou fakturu ve výpisu otevřel vždy poslední řádek (202304, Křivánek). Odkaz řádku byl přes `::after`
   roztažený na `<tr class="relative">`; kde prohlížeč `position: relative` na řádku tabulky nebere (Safari), roztáhl se přes

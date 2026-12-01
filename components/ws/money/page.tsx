@@ -148,7 +148,11 @@ export async function MoneyPage({slug,section,searchParams}:{slug:string;section
  </>}
  {invoice&&<DetailSheet title={'Faktura '+invoice.number} closeHref={closeHref}>
   <p data-ws-private-value className="mb-2 text-quiet">{invoice.counterparty.name}</p>
-  <p data-ws-private-value className="mb-6 font-num text-2xl">{formatMoney(invoice.amount,{currency:invoice.currency})}</p>
+  <p data-ws-private-value className="mb-2 font-num text-2xl">{formatMoney(invoice.amount,{currency:invoice.currency})}</p>
+  <p className="mb-6 text-sm text-quiet">{invoice.status==='cancelled'?'Stornovaná'
+   :invoice.paidOn?'Zaplacená '+formatDayShort(invoice.paidOn)
+   :invoice.dueOn<today?'Po splatnosti od '+formatDayShort(invoice.dueOn)
+   :'Čeká na platbu · splatnost '+formatDayShort(invoice.dueOn)}</p>
   <InvoicePayment slug={slug} invoice={invoice} today={today}/>
  </DetailSheet>}
  {id&&!invoice&&<DetailSheet title="Faktura tu není" closeHref={closeHref}><p className="text-quiet">Zkontrolujte vybraný byznys a číslo faktury.</p></DetailSheet>}

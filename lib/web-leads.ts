@@ -11,6 +11,7 @@ import { pragueWallClockToISO, formatPragueDateTime } from '@/lib/prague-time'
 import { sendBrandedEmail } from '@/lib/email'
 import { createNotification } from '@/lib/notifications'
 import { researchAfterWebLead, webLeadResearchNote } from '@/lib/admin/offers/auto-research'
+import { linkWebLeadContact } from '@/lib/admin/web-lead-handoff'
 import {
   LEAD_ORIGINS, LEAD_ORIGIN_KEYS, LEADS_INBOX_PATH, bookingRateLimitKey, leadRateLimitKey, adminEmail,
   toLeadOrigin, type LeadOrigin,
@@ -136,6 +137,8 @@ export function bookingPostHandler(origin: LeadOrigin) {
       // plovoucí `void` promise je zaručeně dokončí.
       const to = adminEmail()
       after(async () => {
+        // Každá poptávka má kontakt (telefon a e-mail) v Kontaktech; nikdy nevyhazuje.
+        await linkWebLeadContact(projectId, { name: data.clientName, email: data.clientEmail, phone: data.clientPhone ?? null })
         if (to) {
           await sendBrandedEmail({
             to,
@@ -251,6 +254,8 @@ export function webLeadPostHandler(origin: LeadOrigin) {
     // Po poptávce se sám spustí rozbor firmy pro nabídku (R-158). Když není
     // podle čeho hledat, řekne to jedna věta v upozornění o poptávce.
     after(async () => {
+      // Každá poptávka má kontakt (telefon a e-mail) v Kontaktech; nikdy nevyhazuje.
+      await linkWebLeadContact(projectId, { name: data.name, email: data.email, phone: data.phone ?? null })
       const note = webLeadResearchNote(data.companyUrl, data.email)
       const text = data.automationGoal ?? data.message ?? null
       await createNotification({
@@ -294,7 +299,7 @@ export async function loadPendingLeads(
         SELECT
           p.id, p.client_name, p.client_email, p.client_phone, p.service_type, p.description,
           p.created_at, p.lead_origin,
-          ce.starts_at AS consultation_at
+          ce.starts_at AS consultation_at, ce.ends_at AS consultation_end_at, ce.id::text AS event_id
         FROM projects p
         LEFT JOIN calendar_events ce ON ce.project_id = p.id
         WHERE p.lead_pending ${filter}
