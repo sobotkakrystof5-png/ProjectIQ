@@ -327,5 +327,5 @@ z telefonu i Word v Dokumentech (KP24). Zbývá jen:
 | Z7 | HOTOVO | `13ad7c0` | `/schuzka/[token]`, migrace 157 (produkce 2026-12-01), R-174, DECISIONS #075; sloučené do `fix/audit-z5` |
 | Z8 | TODO | | |
 | Z9 | TODO (repo autopilota) | | |
-| Z10 | rozpracováno | 2026-12-01 | Landing hotový (`a74b8dd`): body 1–5 kromě fotky, Lighthouse neměřený. RD15: přihlášený vizuální průchod a opravy hotové; zbývá tok poptávka → faktura, test s člověkem, rychlost (RD15 v plánu redesignu) |
+| Z10 | rozpracováno | 2026-12-01 | Na produkci od 2026-12-01 (`91f706c`). Landing hotový: body 1–5 kromě fotky, Lighthouse neměřený. RD15: přihlášený vizuální průchod a opravy hotové; zbývá tok poptávka → faktura, test s člověkem, rychlost (RD15 v plánu redesignu) |
 | Z11 | TODO | | |
