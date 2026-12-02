@@ -23,9 +23,6 @@ const SLEEPS = /\bsetTimeout\s*\(|\bsleep\s*\(|\bdeliverAfterDelay\s*\(|\bprepar
 const ALLOWED: Record<string, string> = {
   // Fronta sama: záměr je zapsaný před `after()`; čekání bez fronty jen bez migrace 158.
   'lib/admin/deferred-jobs.ts': 'fronta admin_deferred',
-  // Pozvánka na schůzku: záměr je `calendar_events.invite_status = pending`
-  // s `invite_send_after`, doručí ho `sendOverdueInvites` každou minutu (R-114, R-137).
-  'app/meeting-actions.ts': 'calendar_events.invite_status',
   // Shrnutí schůzky: `meeting_summaries.status = sending` se `send_at`,
   // doručí ho `flushDueSummaries` každou minutu (KP21, R-170).
   'app/client-summary-actions.ts': 'meeting_summaries.send_at',

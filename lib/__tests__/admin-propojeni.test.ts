@@ -427,27 +427,20 @@ describe('smazání kontaktu v Hovorech (audit 2026-11-24, #9)', () => {
     }) as never)
   })
 
-  it('smaže kontakt i termín a schůzku s Meetem pak i v Googlu', async () => {
-    await db.exec(`ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS google_event_id text`)
+  it('smaže kontakt i obyčejný termín, do Googlu nesahá (schůzku s Meetem ruší služba, SC05)', async () => {
     const event = await one<{ id: string }>(`
-      INSERT INTO calendar_events (title, starts_at, ends_at, google_event_id)
-      VALUES ('Schůzka s Janou', '2026-12-02T09:00:00Z', '2026-12-02T10:00:00Z', 'g-123') RETURNING id::text AS id
+      INSERT INTO calendar_events (title, starts_at, ends_at)
+      VALUES ('Hovor s Janou', '2026-12-02T09:00:00Z', '2026-12-02T10:00:00Z') RETURNING id::text AS id
     `)
     const lead = await one<{ id: string }>(`
       INSERT INTO client_leads (company_name, calendar_event_id) VALUES ('Kavárna Ukázková', $1) RETURNING id::text AS id
     `, [event.id])
 
-    vi.useFakeTimers({ toFake: ['setTimeout'] })
-    try {
-      await deleteLead(lead.id)
-      await vi.advanceTimersByTimeAsync(10_000)
-    } finally {
-      vi.useRealTimers()
-    }
+    await deleteLead(lead.id)
 
     expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM client_leads`)).n).toBe(0)
     expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM calendar_events`)).n).toBe(0)
-    expect(googleDeleted).toEqual(['g-123'])
+    expect(googleDeleted).toEqual([])
   })
 
   it('zrcadlovou událost konzultace nechá rezervaci', async () => {

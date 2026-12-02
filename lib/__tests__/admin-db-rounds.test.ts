@@ -26,11 +26,11 @@ setAdminDbForTests(probe.driver)
 describe('kola do databáze — admin po AD06', () => {
   beforeEach(() => probe.reset())
 
-  it('Dnes (/dashboard) stojí jeden požadavek — šest dotazů v jedné dávce', async () => {
+  it('Dnes (/dashboard) stojí jeden požadavek — osm dotazů v jedné dávce (6 + schůzky s hosty, SC05)', async () => {
     await loadTodayData()
     expect(probe.rounds()).toBe(1)
     expect(probe.waves()).toBe(1)
-    expect(probe.queries()).toHaveLength(6)
+    expect(probe.queries()).toHaveLength(8)
   })
 
   it('peníze za měsíc (pravý sloupec Dnes) stojí jeden požadavek', async () => {
@@ -43,8 +43,8 @@ describe('kola do databáze — admin po AD06', () => {
     await loadTodayScreen('2026-11-11')
     expect(probe.rounds()).toBe(1)
     expect(probe.waves()).toBe(1)
-    // 6 věcí k vyřízení + 2 peníze + 1 karta Diktování (ZakazIQ Voice, VO10).
-    expect(probe.queries()).toHaveLength(9)
+    // 6 věcí k vyřízení + 2 schůzky (SC05) + 2 peníze + 1 karta Diktování (ZakazIQ Voice, VO10).
+    expect(probe.queries()).toHaveLength(11)
   })
 
   it('ZakazIQ Voice (/dashboard/voice) stojí jeden požadavek na záložku', async () => {

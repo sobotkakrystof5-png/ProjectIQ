@@ -9,11 +9,12 @@ import { windowFor } from '@/lib/admin/calendar-window'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { loadTodayScreen } from '@/lib/admin-today-queries'
 import { isTodayEmpty, pickFocus, daysBetween, type MonthMoney } from '@/lib/admin-today'
-import { cn, formatDate, formatDateTime } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 import { BASE_CURRENCY, foreignLabel, formatMoney } from '@/lib/money-currency'
 import { Card, SECTION_LABEL } from '@/components/admin/card'
 import { EmptyState } from '@/components/ws/brand'
 import { VoiceTodayCard } from '@/components/admin/voice/today-card'
+import { UpcomingList } from '@/components/admin/today/upcoming-list'
 import { WorkTodayCard } from '@/components/admin/process/today-card'
 import { SummaryTodayCard } from '@/components/admin/client-summary/today-card'
 
@@ -221,19 +222,7 @@ export default async function TodayPage() {
 
             {data.upcoming.length > 0 && (
               <Section title="Nejbližší schůzky a hovory" icon={<CalendarClock size={16} strokeWidth={1.5} aria-hidden="true" />}>
-                <ul>
-                  {data.upcoming.slice(0, 5).map((e) => (
-                    <li key={e.id}>
-                      <Link href={e.href} className={rowClass}>
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium text-ink">{e.label}</span>
-                          {e.detail && <span className="block truncate text-xs text-quiet">{e.detail}</span>}
-                        </span>
-                        <span className="shrink-0 font-num text-xs text-quiet">{formatDateTime(e.at)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <UpcomingList events={data.upcoming} />
               </Section>
             )}
 

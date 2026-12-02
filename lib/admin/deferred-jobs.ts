@@ -15,7 +15,7 @@ import {
   type ProcessResult,
 } from '@/lib/admin/deferred'
 import { decryptSecret, encryptSecret } from '@/lib/admin/google/crypto'
-import { deleteGoogleEvent } from '@/lib/admin/google/calendar'
+import { deleteMeetingInGoogle } from '@/lib/admin/meetings/google'
 import { sendMeetingCancellation, type CancellationNotice } from '@/lib/admin/meeting-reminders'
 import { sendGuestInvite } from '@/lib/admin/meetings/guests'
 import { prepareProjectDoneDraft } from '@/lib/admin/invoice-drafts'
@@ -163,7 +163,7 @@ export const DEFERRED_HANDLERS: DeferredHandlers = {
     if (back.length > 0) return 'cancelled'
     const googleId = typeof job.payload.googleEventId === 'string' ? job.payload.googleEventId : null
     if (!googleId) return 'cancelled'
-    await deleteGoogleEvent(googleId)
+    await deleteMeetingInGoogle(googleId)
     return 'sent'
   },
 

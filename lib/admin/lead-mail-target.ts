@@ -96,7 +96,7 @@ export async function loadMailTarget(ref: MailTargetRef): Promise<MailTarget | n
 
 /**
  * Kontakt v Hovorech pro schůzku. Existující se jen vrátí; jinak se založí
- * s příští akcí „Domluvit schůzku" (termín na něj zapíše `sendLeadMeetingEmail`).
+ * s příští akcí „Domluvit schůzku" (termín na něj zapíše služba schůzek, `createMeeting`).
  */
 export async function ensureLeadFor(target: MailTarget): Promise<{ leadId: string; created: boolean }> {
   if (target.leadId) return { leadId: target.leadId, created: false }
@@ -127,11 +127,6 @@ export async function ensureLeadFor(target: MailTarget): Promise<{ leadId: strin
   const leadId = rows[0]?.id
   if (!leadId) throw new Error('Kontakt v Hovorech se nepodařilo založit.')
   return { leadId, created: true }
-}
-
-/** Po neúspěšné schůzce zahodí kontakt, který se kvůli ní založil. */
-export async function discardCreatedLead(leadId: string): Promise<void> {
-  await adminDb`DELETE FROM client_leads WHERE id = ${leadId}`
 }
 
 /** Po úspěšné schůzce: firma od asistenta je převzatá a už se jí nevolá. */

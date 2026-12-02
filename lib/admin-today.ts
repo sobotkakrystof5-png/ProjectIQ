@@ -35,6 +35,8 @@ export interface TodayEvent {
   label: string
   detail: string | null
   href: string
+  /** Odkaz na Google Meet: řádek dostane „Připojit se". */
+  joinUrl?: string | null
 }
 
 export interface TodayStaleProject {

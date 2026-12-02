@@ -40,7 +40,9 @@ Poptávky, AI asistenta a okno e-mailu; Hovory posouvají a ruší službou, zpr
 **SC04 hotové 2026-12-01** (v kódu, sloučené z `admin/schuzky-konzultace`): konzultace z prostoru je schůzka, admin ji posune
 i zruší; migrace 163 (aplikovaná: nikde). **SC03 hotové 2026-12-01** (v kódu): panel schůzky všude (Připojit se, hosté, Přidat
 kontakt, Posunout, Zrušit, nahrávka), Schůzky se třemi pohledy (Nadcházející, Kalendář, Proběhlé). `admin/schuzky-jedna-karta`
-je sloučená bez změny kódu (nahradilo ji R-170). Za přihlášením neověřeno. Další krok SC05 (konzultace v panelu, Dnes, úklid).
+je sloučená bez změny kódu (nahradilo ji R-170). Za přihlášením neověřeno. **SC05 hotové 2026-12-02** (v kódu): staré zakladatele
+Meetu smazané, hlídací test `admin-schuzky-guard`, Dnes bere schůzky ze služby s „Připojit se" a každou konzultaci jednou.
+**Bez migrací 162 a 163 už schůzky nevznikají** — na produkci musí obě před nasazením (SC06). Další krok SC06 (nasazení se souhlasem).
 
 **Rozpracováno — navrhovač nabídek (R-147, od 2026-11-25):** plán `docs/admin/NABIDKY-PLAN.md`, větev
 `admin/navrhovac-nabidek` (worktree `.claude/worktrees/navrhovac-nabidek`). N0 hotové (cenová pravidla
@@ -375,22 +377,22 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   Přiřadit nahrávku ke schůzce. Nové nahrávky se ke schůzce samy nepřiřazují (jen migrace 162 jednorázově) · od 2026-12-01
 - [ ] **Konzultace jako schůzka SC04 (R-177, D-S5) — migrace 163 a průchod:** 163 je jen v repu (PGlite dvakrát), na testovacím
   Neonu ani produkci ne; jde **po 162** a s kódem SC04 nebo po něm (kód bez ní konzultaci nepřesune, hláška). Po ní
-  `node scripts/admin-create-role.js`. V UI zatím jen přes `moveCalendarEvent`/`deleteCalendarEvent` s id zrcadlové události —
-  kalendář kreslí kartu konzultace ze `consultation_slots`, ne událost, takže tlačítka Posunout a Zrušit u konzultace napojí SC05
-  (karta potřebuje `calendar_event_id`, „Dát klientovi vědět" u konzultace zapnuté). Projít: rezervace z `/klient` na vlastní e-mail
+  `node scripts/admin-create-role.js`. Posunout a Zrušit má konzultace v detailu kalendáře i v panelu schůzky (SC05). Projít: rezervace z `/klient` na vlastní e-mail
   → pozvánka s `.ics` a odkazem na účast, připomínka den a hodinu předem, admin posune (klient dostane e-mail a vidí nový čas
   v `/klient`), zruší a Zpět. **Zůstává:** konzultace bez Meetu z `/p` (WhatsApp, Teams, telefon) admin posune, ale klientovi
   zpráva nejde; zrušení klientem nepošle zprávu dalším hostům, které admin ke konzultaci přidal · od 2026-12-01
 - [ ] **Jednotné schůzky SC01 (R-177) — migrace 162 a průchod:** migrace 162 je na testovacím Neonu (2026-12-01, se souhlasem,
-  spolu s 157–159, které tam chyběly), na produkci ne; kód bez ní jede po staru. **Pořadí na produkci: kód SC01 nejdřív, migrace hned po něm** (162 ruší unikát připomínek,
-  na který spoléhá dnešní kód). Po migraci `node scripts/admin-create-role.js` (práva `admin_app` k `meeting_guests`). V prohlížeči
+  spolu s 157–159, které tam chyběly), na produkci ne. **Od SC05 kód bez 162 a 163 schůzku nezaloží ani nepřevede** (hláška
+  „databáze čeká na aktualizaci", konzultace bez Meetu), a 162 zase ruší unikát připomínek, na který spoléhá dnešní produkční kód:
+  **v SC06 pustit 162 a 163 těsně kolem nasazení** (nejlépe hned, jak build doběhne), ne den předem ani den potom. Po migraci `node scripts/admin-create-role.js` (práva `admin_app` k `meeting_guests`). V prohlížeči
   nikdo neověřil: Kalendář › nová schůzka s Meetem, Zpět, přesun o 15 min se zprávou, zrušení (kontakt v Hovorech zůstane s „Domluvit
   nový termín"), Zpět po zrušení. **Od SC02 navíc:** formulář schůzky z Kalendáře, Hovorů (rozbalený řádek), karty kontaktu, Poptávek,
   AI asistenta a okna e-mailu na vlastní e-mail — našeptávač se skutečnými kontakty, dva kontakty, nový kontakt, Escape v otevřeném
   našeptávači; v Hovorech změna času schůzky s „Dát klientovi vědět" a bez, Zpět v oznámení; smazání kontaktu se schůzkou (bez zprávy / s ní).
   Formulář ověřen jen na dočasné stránce s vymyšlenými kontakty (390 a 1280 px) · od 2026-12-01
 - [ ] **Test `ws-schema` (číslování migrací) na větvi `admin/schuzky-jednotne` padá:** čeká 161, ta je na `ws/z10-vzhled`
-  (`161_ws_faktura_za_navstevu.sql`); vyřeší se sloučením obou větví do `main` · od 2026-12-01
+  (`161_ws_faktura_za_navstevu.sql`); vyřeší se sloučením obou větví do `main`. **Pozor:** v hlavním checkoutu `main` leží necommitnutá
+  `161_nezaplacena_faktura_se_smaze.sql` (R-178), tedy dvě různé migrace 161; jednu přečíslovat před sloučením · od 2026-12-01
 - [ ] **Poptávka do Hovorů a na schůzku (R-176) — projít:** zkušební poptávka z vizeon.cz s gmailem → kontakt v Kontaktech;
   Do Hovorů → řádek v Hovorech s poznámkou a hovor v kalendáři; druhá poptávka → Naplánovat schůzku na vlastní e-mail → Meet,
   pozvánka, řádek v Hovorech s textem poptávky; poptávka s termínem z objednávky → schůzka na tomtéž termínu bez kolize; 390 a 1280 px · od 2026-12-01
@@ -970,6 +972,20 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-02 (SC05 — úklid starých cest schůzek, R-177)
+- **refactor** Meet zakládá, posouvá a ruší jen služba `lib/admin/meetings/`. Smazané `lib/admin/lead-meeting.ts`, `scheduleCalendarMeeting`,
+  `convertEventToMeeting`, `scheduleOutreachMeeting`, `undoMeetingSetup`, `createCalendarMeeting`, `scheduleMeeting` a `ensureMeet`; v `legacy.ts`
+  zbyly pozvánky starých schůzek, „Schůzka domluvena" a nastavení. Google mimo službu jen `lib/admin/meetings/google.ts` (fronta, GDPR,
+  konzultace bez hostů). `deleteLead` schůzku ruší `cancelMeeting`, Google sám nemaže; `updateCalendarEvent` posune schůzku i konzultaci
+  přes `moveMeeting` (u schůzky i délku); `deleteCalendarEvent` a `deleteLead` mažou událost jen bez Meetu a rezervace. Hlídací test
+  `lib/__tests__/admin-schuzky-guard.test.ts`. Bez migrace v repu.
+- **feat** Dnes: „Nejbližší schůzky a hovory" bere schůzky ze služby (`meetingListQueries`, táž dávka, jedno kolo) s tlačítkem Připojit se
+  (`components/admin/today/upcoming-list.tsx`); konzultace a hovor navázaný na schůzku nebo konzultaci se podruhé neukazují. Kalendář
+  nekreslí kontakt z Hovorů spárovaný s událostí z druhé strany. Test konzultace + lead + událost = jeden řádek.
+- **docs** `docs/admin/AGENTS-ADMIN.md` (Schůzky s Google Meet, e-mail z Hovorů, R-137), `memory/index.md` (řádek Schůzky), plán oddíl 11.
+- **chore** Ověřeno: `tsc`, `npm run build` (plný), celá sada 2760 prošlo, 1 pád `ws-schema` (chybí 161 z `main`, mimo SC05). Řádek Dnes
+  na dočasné stránce se smyšlenými daty 390 a 1280 px (bez přetečení, plochy ≥ 44 px, konzole čistá). Kalendář a Schůzky za přihlášením ne.
+
 ### 2026-12-01 (SC04 — konzultace posune a zruší admin z kalendáře, R-177)
 - **feat** Kalendář adminu: karta konzultace z prostoru nese svou zrcadlovou událost (párování podle `consultation_slot_id`,
   bez migrace 105 podle zakázky a času) a v detailu má Posunout (o 15/30 min, hodinu, jiný čas), „Zrušit konzultaci",

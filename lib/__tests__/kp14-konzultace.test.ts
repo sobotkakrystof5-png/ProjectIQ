@@ -324,7 +324,7 @@ describe('odkaz /p a projekce', () => {
 describe('dokončení rezervace', () => {
   const meetUrl = 'https://meet.google.com/abc-defg-hij'
 
-  it('založí Meet, uloží odkaz, pošle potvrzení jednou a zazvoní', async () => {
+  it('bez služby schůzek (migrace 162 a 163) Meet mimo službu nevznikne: potvrzení bez odkazu jednou, upozornění (SC05)', async () => {
     process.env.NEXT_PUBLIC_APP_URL = 'https://www.zakaziq.cz'
     const [{ id }] = await book(A, MA, PA, at(14))
     const createMeet = vi.fn(async () => ({ googleEventId: 'g-1', meetUrl }))
@@ -335,19 +335,16 @@ describe('dokončení rezervace', () => {
     await finishConsultationBooking(id, {}, deps)
     await finishConsultationBooking(id, { notify: false }, deps)
 
-    expect(createMeet).toHaveBeenCalledTimes(1)
+    expect(createMeet).not.toHaveBeenCalled()
     expect(send).toHaveBeenCalledTimes(1)
     const mail = (send.mock.calls[0] as unknown as [{ to: string; text: string }])[0]
     expect(mail.to).toBe('jana@example.cz')
-    expect(mail.text).toContain(meetUrl)
+    expect(mail.text).toContain('Odkaz na Google Meet vám pošlu ještě před začátkem.')
     expect(mail.text).toContain(`https://www.zakaziq.cz/klient/projekt/${PA}`)
-    expect(notify).toHaveBeenCalledTimes(1)
-    expect(notify.mock.calls[0]).toMatchObject([{ type: 'consultation_booked' }])
+    expect(notify.mock.calls.map((c) => (c as unknown as [{ type: string }])[0].type)).toContain('consultation_meet_failed')
 
-    const ev = await db.query<{ meet_url: string; google_event_id: string }>('SELECT meet_url, google_event_id FROM calendar_events WHERE consultation_slot_id = $1', [id])
-    expect(ev.rows[0]).toEqual({ meet_url: meetUrl, google_event_id: 'g-1' })
-    const portal = await asClient<{ meet_url: string; meet_pending: boolean }>(A, 'SELECT meet_url, meet_pending FROM portal.consultations WHERE id = $1', [id])
-    expect(portal[0]).toEqual({ meet_url: meetUrl, meet_pending: false })
+    const slot = await db.query<{ meet_status: string }>('SELECT meet_status FROM consultation_slots WHERE id = $1', [id])
+    expect(slot.rows[0].meet_status).toBe('failed')
   })
 
   it('když Meet selže, rezervace platí, potvrzení odejde bez odkazu a Kryštof dostane upozornění', async () => {

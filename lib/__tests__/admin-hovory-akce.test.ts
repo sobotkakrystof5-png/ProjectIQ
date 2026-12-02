@@ -12,13 +12,11 @@ vi.mock('@/lib/db', () => ({ sql: async () => [] }))
 vi.mock('@/lib/auth', () => ({ requireAuth: vi.fn(async () => undefined) }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/email', () => ({ sendPlainEmail: vi.fn(async () => true) }))
-vi.mock('@/lib/admin/lead-meeting', () => ({ sendLeadMeetingEmail: vi.fn() }))
 vi.mock('@/lib/admin/contacts', () => ({ ensureContact: vi.fn(async () => null) }))
 
 import { setAdminDbForTests } from '@/lib/admin/db'
 import { requireAuth } from '@/lib/auth'
 import { sendPlainEmail } from '@/lib/email'
-import { sendLeadMeetingEmail } from '@/lib/admin/lead-meeting'
 import { sendLeadEmail } from '@/app/lead-mail-actions'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
 
@@ -56,7 +54,6 @@ beforeEach(async () => {
   await db.exec('DELETE FROM outreach_leads; DELETE FROM lead_notes; DELETE FROM client_leads; DELETE FROM contacts;')
   vi.clearAllMocks()
   vi.mocked(sendPlainEmail).mockResolvedValue(true)
-  vi.mocked(sendLeadMeetingEmail).mockResolvedValue({ ok: true, meetUrl: 'https://meet.google.com/a-b-c', when: 'čtvrtek 26. listopadu v 15:00' })
 })
 
 type Kind = 'lead' | 'contact' | 'outreach'
@@ -193,7 +190,6 @@ describe('sendLeadEmail', () => {
       expect(await count('client_leads')).toBe(before)
     }
     expect(sendPlainEmail).not.toHaveBeenCalled()
-    expect(sendLeadMeetingEmail).not.toHaveBeenCalled()
     expect((await db.query<{ handled_at: string | null }>(`SELECT handled_at FROM outreach_leads`)).rows[0].handled_at).toBeNull()
   })
 })

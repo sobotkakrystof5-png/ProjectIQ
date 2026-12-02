@@ -1,11 +1,9 @@
 'use server'
 
-import { after } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireAuth } from '@/lib/auth'
 import {
-  INVITE_DELAY_MS,
   addGuest,
   applyMeetingSettings,
   assignRecording,
@@ -14,9 +12,7 @@ import {
   removeGuest,
   resendInvite,
   restoreGuest,
-  convertEventToMeeting,
   convertToMeeting,
-  createMeeting,
   guestsAvailable,
   hasGuests,
   resendEventInvites,
@@ -24,16 +20,11 @@ import {
   undoOutreachMeeting,
   recordArrangedMeeting,
   retryInvite,
-  scheduleCalendarMeeting,
-  scheduleOutreachMeeting,
-  sendDueInvite,
-  undoMeetingSetup,
   type ArrangedResult,
   type MeetingSetupResult,
   type ConvertMeetingResult,
   type MeetingListItem,
   type RecordingMeeting,
-  type ScheduleResult,
 } from '@/lib/admin/meetings'
 import { loadMeetingStatus, planReminders, remindersAvailable, TICK_STALE_MS, type MeetingStatus } from '@/lib/admin/meeting-reminders'
 import { disconnectGoogle, googleStatus } from '@/lib/admin/google/oauth'
@@ -48,58 +39,19 @@ import { setEventForClient } from '@/app/calendar-client-actions'
 import { LEADS_INBOX_PATH } from '@/lib/lead-origins'
 
 /**
- * Schůzka s firmou od AI asistenta jedním klikem (R-112): Google Meet,
- * událost v kalendáři a e-mail klientovi z krystof@vizeon.cz. E-mail čeká
- * 15 s na „Zpět" (stejně jako dotazník, R-097) a pak odejde přes `after()`.
+ * Akce schůzek adminu. Schůzku s Google Meet zakládá, převádí, posouvá a ruší
+ * jen služba `@/lib/admin/meetings` (R-177); pozvánka čeká 15 s na „Zpět"
+ * ve frontě odložených zpráv. „Schůzka domluvena" u firmy od asistenta je
+ * zápis bez Meetu a bez e-mailu.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-const scheduleSchema = z.object({
-  outreachId: z.string().regex(UUID),
-  // Pražský čas z formuláře; okamžik z něj spočítá server.
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Neplatné datum.'),
-  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Neplatný čas.'),
-  minutes: z.number().int().min(15).max(180),
-  sendInvite: z.boolean(),
-  inviteTo: z.string().trim().max(254).email('Neplatný e-mail klienta.').nullable(),
-  subject: z
-    .string()
-    .trim()
-    .min(1, 'Předmět je povinný.')
-    .max(200)
-    .refine((s) => !/[\r\n]/.test(s), 'Předmět musí být na jednom řádku.'),
-  intro: z.string().trim().min(1, 'Text e-mailu je povinný.').max(4000),
-  reminders: z.boolean().default(true),
-})
 
 function revalidate() {
   revalidatePath('/dashboard/calls')
   revalidatePath('/dashboard/ai-asistent')
   revalidatePath('/dashboard/calendar')
   revalidatePath('/dashboard')
-}
-
-export async function scheduleMeeting(raw: unknown): Promise<ScheduleResult> {
-  await requireAuth()
-  const parsed = scheduleSchema.safeParse(raw)
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
-
-  const { date, time, ...rest } = parsed.data
-  const [y, m, d] = date.split('-').map(Number)
-  const [h, min] = time.split(':').map(Number)
-  const result = await scheduleOutreachMeeting({ ...rest, startsAt: pragueWallClockToISO(y, m, d, h, min) })
-  if (result.ok) {
-    revalidate()
-    if (result.inviteQueued) {
-      const id = result.eventId
-      after(async () => {
-        await new Promise((r) => setTimeout(r, INVITE_DELAY_MS + 500))
-        await sendDueInvite(id)
-      })
-    }
-  }
-  return result
 }
 
 const arrangedSchema = z.object({
@@ -222,83 +174,6 @@ function smsPhone(raw: string | null): { ok: true; phone: string | null } | { ok
   return phone ? { ok: true, phone } : { ok: false, error: 'Telefon nejde přečíst. Zkontrolujte ho prosím i s předvolbou.' }
 }
 
-function queueInvite(eventId: string) {
-  after(async () => {
-    await new Promise((r) => setTimeout(r, INVITE_DELAY_MS + 500))
-    await sendDueInvite(eventId)
-  })
-}
-
-const isoTime = z.string().max(40).refine((v) => !Number.isNaN(Date.parse(v)), 'Neplatný čas.')
-
-const calendarMeetingSchema = z.object({
-  title: z.string().trim().min(1, 'Název je povinný.').max(120, 'Název může mít nejvýš 120 znaků.'),
-  description: z.string().trim().max(500).nullable(),
-  startsAt: isoTime,
-  endsAt: isoTime,
-  contactName: z.string().trim().max(120).nullable(),
-  draft: draftSchema,
-})
-
-function draftOf(d: DraftParsed, phone: string | null) {
-  return {
-    email: d.email,
-    phone,
-    subject: d.subject,
-    intro: d.intro,
-    demoUrl: d.demoUrl || null,
-    reminders: d.reminders,
-  }
-}
-
-/**
- * Nová událost rovnou jako schůzka: Meet, pozvánka za 15 s, připomínky.
- * Od SC01 přes službu schůzek (R-177) s jedním hostem z formuláře; na databázi
- * bez migrace 162 po staru.
- */
-export async function createCalendarMeeting(raw: unknown): Promise<MeetingSetupResult> {
-  await requireAuth()
-  const parsed = calendarMeetingSchema.safeParse(raw)
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
-  const v = parsed.data
-  const phone = smsPhone(v.draft.phone)
-  if (!phone.ok) return phone
-  const startsAt = new Date(v.startsAt).toISOString()
-  const endsAt = new Date(v.endsAt).toISOString()
-
-  if (await guestsAvailable()) {
-    const result = await createMeeting({
-      title: v.title,
-      startsAt,
-      durationMin: (Date.parse(endsAt) - Date.parse(startsAt)) / 60_000,
-      note: v.description || null,
-      guests: [{ name: v.contactName || null, email: v.draft.email, phone: v.draft.phone?.trim() || null }],
-      source: 'kalendar',
-      reminders: v.draft.reminders,
-      sendInvites: true,
-      invite: { subject: v.draft.subject, intro: v.draft.intro, demoUrl: v.draft.demoUrl || null },
-    })
-    if (!result.ok) return result
-    revalidate()
-    return { ok: true, eventId: result.eventId, meetUrl: result.meetUrl }
-  }
-
-  const result = await scheduleCalendarMeeting({
-    ...draftOf(v.draft, phone.phone),
-    title: v.title,
-    description: v.description || null,
-    startsAt,
-    endsAt,
-    contactName: v.contactName || null,
-    phoneRaw: v.draft.phone?.trim() || null,
-  })
-  if (result.ok) {
-    revalidate()
-    queueInvite(result.eventId)
-  }
-  return result
-}
-
 /** Existující událost se stane schůzkou. */
 export async function makeEventMeeting(raw: unknown): Promise<MeetingSetupResult> {
   await requireAuth()
@@ -308,31 +183,25 @@ export async function makeEventMeeting(raw: unknown): Promise<MeetingSetupResult
   if (!phone.ok) return phone
   const { eventId, draft } = parsed.data
 
-  if (await guestsAvailable()) {
-    // Jméno hosta z kontaktu v Hovorech, který k události patří.
-    const [lead] = await adminDb<{ name: string | null }>`
-      SELECT coalesce(nullif(btrim(l.contact_name), ''), nullif(btrim(l.company_name), '')) AS name
-        FROM client_leads l
-       WHERE l.calendar_event_id = ${eventId} OR l.id = (SELECT lead_id FROM calendar_events WHERE id = ${eventId})
-       LIMIT 1
-    `
-    const result: ConvertMeetingResult = await convertToMeeting(eventId, {
-      guests: [{ name: lead?.name ?? null, email: draft.email, phone: draft.phone?.trim() || null }],
-      reminders: draft.reminders,
-      sendInvites: true,
-      invite: { subject: draft.subject, intro: draft.intro, demoUrl: draft.demoUrl || null },
-    })
-    if (!result.ok) return result
-    revalidate()
-    return { ok: true, eventId: result.eventId, meetUrl: result.meetUrl }
+  if (!(await guestsAvailable())) {
+    return { ok: false, error: 'Schůzky teď nejde zakládat, databáze čeká na aktualizaci. Zkuste to prosím za chvíli.' }
   }
-
-  const result = await convertEventToMeeting(eventId, draftOf(draft, phone.phone))
-  if (result.ok) {
-    revalidate()
-    queueInvite(result.eventId)
-  }
-  return result
+  // Jméno hosta z kontaktu v Hovorech, který k události patří.
+  const [lead] = await adminDb<{ name: string | null }>`
+    SELECT coalesce(nullif(btrim(l.contact_name), ''), nullif(btrim(l.company_name), '')) AS name
+      FROM client_leads l
+     WHERE l.calendar_event_id = ${eventId} OR l.id = (SELECT lead_id FROM calendar_events WHERE id = ${eventId})
+     LIMIT 1
+  `
+  const result: ConvertMeetingResult = await convertToMeeting(eventId, {
+    guests: [{ name: lead?.name ?? null, email: draft.email, phone: draft.phone?.trim() || null }],
+    reminders: draft.reminders,
+    sendInvites: true,
+    invite: { subject: draft.subject, intro: draft.intro, demoUrl: draft.demoUrl || null },
+  })
+  if (!result.ok) return result
+  revalidate()
+  return { ok: true, eventId: result.eventId, meetUrl: result.meetUrl }
 }
 
 /** U existující schůzky: kam posílat připomínky a jestli vůbec. */
@@ -366,7 +235,7 @@ export async function undoCalendarMeeting(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireAuth()
   if (!UUID.test(eventId) || (mode !== 'delete' && mode !== 'revert')) return { ok: false, error: 'Schůzka nenalezena.' }
-  const result = (await guestsAvailable()) ? await undoServiceMeeting(eventId, mode) : await undoMeetingSetup(eventId, mode)
+  const result = await undoServiceMeeting(eventId, mode)
   revalidate()
   return result
 }

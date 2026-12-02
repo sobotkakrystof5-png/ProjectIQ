@@ -6,6 +6,7 @@ import { getPragueTodayISO } from '@/lib/prague-time'
 import { calculateTax } from '@/lib/tax'
 import { STALE_AFTER_DAYS, type MonthMoney, type TodayData, type UnpaidInvoiceLine } from '@/lib/admin-today'
 import { mapVoiceToday, voiceTodayQuery, type VoiceToday } from '@/lib/admin/voice/queries'
+import { mapMeetingList, meetingListQueries, type MeetingListItem } from '@/lib/admin/meetings'
 
 const iso = (value: Date | string): string => new Date(value).toISOString()
 
@@ -25,11 +26,22 @@ const dateOnly = (value: Date | string): string =>
  * na databázi bez nich se dotazy zkusí jednotlivě a chybějící sekce zůstane
  * prázdná, místo aby shodila celou obrazovku).
  */
-export async function loadTodayData(): Promise<TodayData> {
-  return mapToday(await batchTolerant(todayQueries()))
+export async function loadTodayData(now: Date = new Date()): Promise<TodayData> {
+  return mapToday(await batchTolerant(todayQueries(now)), now)
 }
 
-const todayQueries = (): AdminQuery[] => [
+/** Kolik dní dopředu Dnes hledá schůzky s Meetem. */
+const MEETINGS_AHEAD_DAYS = 60
+
+/**
+ * Nejbližší schůzky (SC05, R-177): schůzky s Meetem jdou ze služby
+ * (`meetingListQueries`, tytéž jako Schůzky), konzultace bez Meetu
+ * z `consultation_slots` a hovory z Hovorů. Konzultace, kontakt v Hovorech
+ * a událost v kalendáři jsou jedna věc, proto se konzultace se schůzkou
+ * a hovor navázaný na schůzku nebo konzultaci znovu neukazují.
+ * Schůzka, která právě běží, zůstává (ať jde „Připojit se").
+ */
+const todayQueries = (now: Date = new Date()): AdminQuery[] => [
     q`
       SELECT r.id, r.ai_summary, r.created_at, p.id AS project_id, p.client_name
       FROM client_requests r JOIN projects p ON p.id = r.project_id
@@ -59,14 +71,19 @@ const todayQueries = (): AdminQuery[] => [
       SELECT cs.id, cs.scheduled_at AS at, p.client_name, p.id AS project_id
       FROM consultation_slots cs JOIN projects p ON p.id = cs.project_id
       WHERE cs.scheduled_at > now()
+        AND NOT EXISTS (SELECT 1 FROM calendar_events e WHERE e.consultation_slot_id = cs.id AND e.meet_url IS NOT NULL)
       ORDER BY cs.scheduled_at LIMIT 5
     `,
     q`
-      SELECT id, company_name, next_action, next_action_date, next_action_time
-      FROM client_leads
-      WHERE next_action_date IS NOT NULL AND next_action_date >= CURRENT_DATE
-        AND lead_status NOT IN ('converted', 'lost')
-      ORDER BY next_action_date, next_action_time NULLS LAST LIMIT 5
+      SELECT l.id, l.company_name, l.next_action, l.next_action_date, l.next_action_time
+      FROM client_leads l
+      WHERE l.next_action_date IS NOT NULL AND l.next_action_date >= CURRENT_DATE
+        AND l.lead_status NOT IN ('converted', 'lost')
+        AND NOT EXISTS (
+          SELECT 1 FROM calendar_events e
+           WHERE (e.id = l.calendar_event_id OR e.lead_id = l.id)
+             AND (e.meet_url IS NOT NULL OR e.consultation_slot_id IS NOT NULL))
+      ORDER BY l.next_action_date, l.next_action_time NULLS LAST LIMIT 5
     `,
     q`
       SELECT id, client_name, updated_at
@@ -76,9 +93,28 @@ const todayQueries = (): AdminQuery[] => [
         AND NOT lead_pending
       ORDER BY updated_at ASC LIMIT 5
     `,
+    ...meetingListQueries({
+      from: new Date(now.getTime() - 4 * 3_600_000).toISOString(),
+      to: new Date(now.getTime() + MEETINGS_AHEAD_DAYS * 86_400_000).toISOString(),
+      limit: 8,
+    }),
 ]
 
-function mapToday([requests, drafts, invoices, slots, calls, stale]: AdminRow[][]): TodayData {
+/** Popisek schůzky na Dnes: konzultace podle zakázky, jinak název. */
+function meetingLabel(m: MeetingListItem): string {
+  if (m.consultation) return `Konzultace: ${m.projectName ?? m.contactName ?? m.title}`
+  return m.title
+}
+
+/** Kdo přijde: jména hostů, jinak hlavní kontakt. */
+function meetingDetail(m: MeetingListItem): string | null {
+  const names = m.guests.map((g) => g.name?.trim()).filter((n): n is string => Boolean(n))
+  if (names.length > 0) return names.join(', ')
+  return m.contactName
+}
+
+function mapToday([requests, drafts, invoices, slots, calls, stale, meetEvents = [], meetGuests = []]: AdminRow[][], now: Date = new Date()): TodayData {
+  const meetings = mapMeetingList([meetEvents, meetGuests]).filter((m) => Date.parse(m.endsAt) > now.getTime())
   return {
     requests: (requests as { id: string; ai_summary: string | null; created_at: string; client_name: string }[]).map((r) => ({
       id: r.id,
@@ -103,12 +139,21 @@ function mapToday([requests, drafts, invoices, slots, calls, stale]: AdminRow[][
       currency: i.currency,
     })),
     upcoming: [
+      ...meetings.map((m) => ({
+        id: `meeting-${m.id}`,
+        at: m.startsAt,
+        label: meetingLabel(m),
+        detail: meetingDetail(m),
+        href: '/dashboard/schuzky',
+        joinUrl: m.meetUrl,
+      })),
       ...(slots as { id: string; at: string; client_name: string; project_id: string }[]).map((s) => ({
         id: `slot-${s.id}`,
         at: iso(s.at),
         label: `Konzultace: ${s.client_name}`,
         detail: null,
         href: projectPath(s.project_id),
+        joinUrl: null,
       })),
       ...(calls as { id: string; company_name: string; next_action: string | null; next_action_date: Date | string; next_action_time: string | null }[]).map((c) => ({
         id: `call-${c.id}`,
@@ -116,6 +161,7 @@ function mapToday([requests, drafts, invoices, slots, calls, stale]: AdminRow[][
         label: c.company_name,
         detail: c.next_action,
         href: '/dashboard/calls',
+        joinUrl: null,
       })),
     ].sort((a, b) => a.at.localeCompare(b.at)),
     stale: (stale as { id: string; client_name: string; updated_at: string }[]).map((s) => ({
@@ -230,7 +276,8 @@ export async function loadTodayScreen(
 ): Promise<{ data: TodayData; money: MonthMoney; voice: VoiceToday | null }> {
   const month = todayIso.slice(0, 7)
   const year = Number(todayIso.slice(0, 4))
-  const today = todayQueries()
+  const now = new Date()
+  const today = todayQueries(now)
   // `batchTolerant` snese chybějící tabulku z pozdějších migrací, ale
   // „sloupec currency neexistuje" spolknout nesmí — jinak by se peníze
   // tiše nespočítaly (AD13).
@@ -238,7 +285,7 @@ export async function loadTodayScreen(
     batchTolerant([...today, ...moneyQueries(L, month, year), voiceTodayQuery(todayIso)], isMissingLedgerCurrency),
   )
   return {
-    data: mapToday(rows.slice(0, today.length)),
+    data: mapToday(rows.slice(0, today.length), now),
     money: mapMoney(rows.slice(today.length, -1), month, year),
     voice: mapVoiceToday(rows[rows.length - 1], todayIso),
   }

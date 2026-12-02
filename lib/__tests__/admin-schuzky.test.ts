@@ -4,7 +4,9 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * Schůzka s firmou od AI asistenta (R-112, krok 3 a 4) proti skutečnému
+ * Firma od AI asistenta (R-112): „Schůzka domluvena" a pozvánka staré schůzky
+ * s Meetem (před migrací 162). Schůzku s Meetem zakládá služba, testy jsou
+ * v `admin-schuzky-jednotne`. Proti skutečnému
  * Postgresu se SQL z migrací 114 a 115 a s vazbami kalendář ↔ Hovory
  * z migrace 051 (ON DELETE SET NULL, jedna událost na kontakt).
  */
@@ -19,7 +21,6 @@ import { ingestOutreachLeads, loadOutreachQueue } from '@/lib/admin/outreach'
 import {
   undoOutreachMeeting as cancelMeeting,
   recordArrangedMeeting,
-  scheduleOutreachMeeting,
   sendDueInvite,
   sendOverdueInvites,
 } from '@/lib/admin/meetings'
@@ -63,7 +64,7 @@ const START = FUTURE.toISOString()
 
 const createMeet = vi.fn(async () => ({ googleEventId: 'g-1', meetUrl: 'https://meet.google.com/abc-defg-hij' }))
 const deleteMeet = vi.fn(async () => {})
-const deps = { createMeet, deleteMeet }
+const deps = { deleteMeet }
 
 async function firm(overrides: Record<string, unknown> = {}): Promise<string> {
   const lead = outreachPayloadSchema.parse({
@@ -84,19 +85,6 @@ async function firm(overrides: Record<string, unknown> = {}): Promise<string> {
   }).leads[0]
   await ingestOutreachLeads([lead])
   return (await loadOutreachQueue()).rows[0].id
-}
-
-function input(outreachId: string, extra: Record<string, unknown> = {}) {
-  return {
-    outreachId,
-    startsAt: START,
-    minutes: 30,
-    sendInvite: true,
-    inviteTo: 'jan@example.cz',
-    subject: 'Naše schůzka',
-    intro: 'Dobrý den,\n\nposílám odkaz.',
-    ...extra,
-  }
 }
 
 beforeAll(async () => {
@@ -121,36 +109,36 @@ beforeEach(async () => {
   await db.exec('DELETE FROM calendar_events; DELETE FROM client_leads; DELETE FROM outreach_leads; DELETE FROM contacts;')
 })
 
-describe('domluvit schůzku', () => {
-  it('založí kontakt, událost s Meetem a převezme firmu; e-mail čeká na odklad', async () => {
-    const id = await firm()
-    const result = await scheduleOutreachMeeting(input(id), deps)
-    expect(result).toMatchObject({ ok: true, meetUrl: 'https://meet.google.com/abc-defg-hij', inviteQueued: true })
-    if (!result.ok) return
+/**
+ * Schůzka s Meetem z doby před migrací 162: pozvánka visí na události
+ * (`invite_status`), ne na hostovi. Nové takové schůzky už nevznikají
+ * (R-177, SC05), ale ty staré musí pozvánku doručit a „Zpět" je zastavit.
+ */
+async function oldMeeting(outreachId: string): Promise<{ eventId: string; leadId: string }> {
+  const result = await recordArrangedMeeting({ outreachId, startsAt: START, minutes: 30, note: '' })
+  if (!result.ok) throw new Error(result.error)
+  await db.query(
+    `UPDATE calendar_events
+        SET meet_url = 'https://meet.google.com/abc-defg-hij', google_event_id = 'g-1',
+            invite_status = 'pending', invite_to = 'jan@example.cz', invite_subject = 'Naše schůzka',
+            invite_body = 'Dobrý den,\n\nposílám odkaz.', invite_demo_url = 'https://navrhy.vizeon.cz/topeni/',
+            invite_send_after = now() + interval '15 seconds'
+      WHERE id = $1`,
+    [result.eventId],
+  )
+  return result
+}
 
-    const ev = await db.query<{ meet_url: string; invite_status: string; lead_id: string; title: string; waits: boolean }>(
-      `SELECT meet_url, invite_status, lead_id::text, title, invite_send_after > now() AS waits FROM calendar_events`,
-    )
-    expect(ev.rows[0]).toMatchObject({ meet_url: 'https://meet.google.com/abc-defg-hij', invite_status: 'pending', waits: true })
-    expect(ev.rows[0].title).toBe('Schůzka: Topenářství Testové')
-
-    const lead = await db.query<{ calendar_event_id: string; next_action_type: string }>(
-      `SELECT calendar_event_id::text, next_action_type FROM client_leads`,
-    )
-    expect(lead.rows).toHaveLength(1)
-    expect(lead.rows[0]).toEqual({ calendar_event_id: result.eventId, next_action_type: 'meeting' })
-    expect((await loadOutreachQueue()).rows).toHaveLength(0)
-
-    // Dokud neuběhl odklad, e-mail neodejde.
+describe('pozvánka staré schůzky (před migrací 162)', () => {
+  it('dokud neuběhl odklad, e-mail neodejde', async () => {
+    const result = await oldMeeting(await firm())
     const send = vi.fn(async () => ({ ok: true as const, id: 'email_1' }))
     expect(await sendDueInvite(result.eventId, send)).toBe('skipped')
     expect(send).not.toHaveBeenCalled()
   })
 
   it('po odkladu e-mail odejde právě jednou, s odkazem na Meet a ukázkou', async () => {
-    const id = await firm()
-    const result = await scheduleOutreachMeeting(input(id), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(await firm())
     await db.query(`UPDATE calendar_events SET invite_send_after = now() - interval '1 second'`)
 
     const send = vi.fn(async (_m: { to: string; text: string; idempotencyKey?: string }) => ({ ok: true as const, id: 'email_1' }))
@@ -168,64 +156,18 @@ describe('domluvit schůzku', () => {
   })
 
   it('„Zpět" zastaví e-mail, smaže událost i v Googlu a kontakt zůstane bez termínu', async () => {
-    const id = await firm()
-    const result = await scheduleOutreachMeeting(input(id), deps)
-    if (!result.ok) throw new Error(result.error)
-
+    const result = await oldMeeting(await firm())
     expect(await cancelMeeting(result.eventId, deps)).toEqual({ ok: true })
     expect(deleteMeet).toHaveBeenCalledWith('g-1')
     expect((await db.query(`SELECT 1 FROM calendar_events`)).rows).toHaveLength(0)
-    const lead = await db.query<{ calendar_event_id: string | null; next_action_date: string | null; next_action: string }>(
-      `SELECT calendar_event_id::text, next_action_date::text, next_action FROM client_leads`,
+    const lead = await db.query<{ next_action: string; next_action_date: string | null }>(
+      `SELECT next_action, next_action_date::text FROM client_leads`,
     )
-    expect(lead.rows[0]).toEqual({ calendar_event_id: null, next_action_date: null, next_action: 'Domluvit schůzku' })
-  })
-
-  it('u převzaté firmy použije stávající kontakt a starou událost jen odpojí', async () => {
-    const id = await firm()
-    const first = await scheduleOutreachMeeting(input(id), deps)
-    if (!first.ok) throw new Error(first.error)
-    const later = new Date(FUTURE.getTime() + 86_400_000).toISOString()
-    const second = await scheduleOutreachMeeting(input(id, { startsAt: later }), deps)
-    expect(second).toMatchObject({ ok: true, leadId: first.leadId })
-
-    expect((await db.query(`SELECT 1 FROM client_leads`)).rows).toHaveLength(1)
-    const events = await db.query<{ lead_id: string | null }>(`SELECT lead_id::text FROM calendar_events ORDER BY starts_at`)
-    expect(events.rows.map((r) => r.lead_id)).toEqual([null, first.leadId])
-  })
-
-  it('když admin nemůže uložit, událost v Googlu se smaže', async () => {
-    const id = await firm()
-    await db.exec(`ALTER TABLE calendar_events ADD CONSTRAINT test_fail CHECK (title <> 'Schůzka: Topenářství Testové')`)
-    try {
-      await expect(scheduleOutreachMeeting(input(id), deps)).rejects.toThrow()
-      expect(deleteMeet).toHaveBeenCalledWith('g-1')
-      expect((await db.query(`SELECT 1 FROM client_leads`)).rows).toHaveLength(0)
-    } finally {
-      await db.exec(`ALTER TABLE calendar_events DROP CONSTRAINT test_fail`)
-    }
-  })
-
-  it('bez e-mailu klienta jen schůzka, žádný e-mail', async () => {
-    const id = await firm({ email: null })
-    expect(await scheduleOutreachMeeting(input(id, { inviteTo: null }), deps)).toMatchObject({ ok: false })
-    const result = await scheduleOutreachMeeting(input(id, { sendInvite: false, inviteTo: null }), deps)
-    expect(result).toMatchObject({ ok: true, inviteQueued: false })
-    const ev = await db.query<{ invite_status: string | null }>(`SELECT invite_status FROM calendar_events`)
-    expect(ev.rows[0].invite_status).toBeNull()
-  })
-
-  it('schůzku v minulosti nebo moc dlouhou odmítne dřív, než sáhne na Google', async () => {
-    const id = await firm()
-    expect(await scheduleOutreachMeeting(input(id, { startsAt: '2020-01-01T10:00:00Z' }), deps)).toMatchObject({ ok: false })
-    expect(await scheduleOutreachMeeting(input(id, { minutes: 600 }), deps)).toMatchObject({ ok: false })
-    expect(createMeet).not.toHaveBeenCalled()
+    expect(lead.rows[0]).toEqual({ next_action: 'Domluvit schůzku', next_action_date: null })
   })
 
   it('denní pojistka pošle e-mail, který po odkladu zůstal viset', async () => {
-    const id = await firm()
-    const result = await scheduleOutreachMeeting(input(id), deps)
-    if (!result.ok) throw new Error(result.error)
+    await oldMeeting(await firm())
     await db.query(`UPDATE calendar_events SET invite_send_after = now() - interval '10 minutes'`)
     vi.stubEnv('VIZEON_RESEND_API_KEY', '')
     // Bez klíče se e-mail neodešle a skončí jako „failed" — pojistka ho ale zkusila.
@@ -302,7 +244,7 @@ describe('schůzka domluvena (jen do kalendáře)', () => {
 
   it('u převzaté firmy použije stávající kontakt', async () => {
     const id = await firm()
-    const first = await scheduleOutreachMeeting(input(id, { sendInvite: false, inviteTo: null }), deps)
+    const first = await recordArrangedMeeting(arranged(id))
     if (!first.ok) throw new Error(first.error)
     const later = new Date(FUTURE.getTime() + 86_400_000).toISOString()
     expect(await recordArrangedMeeting(arranged(id, { startsAt: later }))).toMatchObject({ ok: true, leadId: first.leadId })

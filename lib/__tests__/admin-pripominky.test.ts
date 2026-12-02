@@ -15,13 +15,7 @@ let db: PGlite
 vi.mock('@/lib/db', () => ({ sql: async () => [] }))
 
 import { setAdminDbForTests } from '@/lib/admin/db'
-import {
-  convertEventToMeeting,
-  scheduleCalendarMeeting,
-  sendDueInvite,
-  syncMeetingAfterEdit,
-  undoMeetingSetup,
-} from '@/lib/admin/meetings'
+import { sendDueInvite, syncMeetingAfterEdit } from '@/lib/admin/meetings'
 import {
   planReminders,
   processDueReminders,
@@ -66,9 +60,6 @@ ALTER TABLE client_leads ADD COLUMN calendar_event_id uuid REFERENCES calendar_e
 `
 
 const MEET = 'https://meet.google.com/abc-defg-hij'
-const createMeet = vi.fn(async () => ({ googleEventId: 'g-1', meetUrl: MEET }))
-const deleteMeet = vi.fn(async () => {})
-const deps = { createMeet, deleteMeet }
 
 const mail = vi.fn(async (_mail: unknown) => ({ ok: true as const, id: 'resend-1' }))
 const sms = vi.fn(async (_input: { to: string; text: string }) => ({ ok: true as const, id: null }))
@@ -96,6 +87,32 @@ function meetingInput(start: Date, extra: Record<string, unknown> = {}) {
     reminders: true,
     ...extra,
   }
+}
+
+/**
+ * Schůzka s Meetem tak, jak ji zakládal kalendář před migrací 162: pozvánka
+ * a telefon na události, kontakt v Hovorech v páru. Nové takové nevznikají
+ * (R-177, SC05), ale připomínky starých schůzek musí běžet dál. Novou
+ * schůzku s hosty testuje `admin-schuzky-jednotne`.
+ */
+async function oldMeeting(input: ReturnType<typeof meetingInput>): Promise<{ ok: true; eventId: string }> {
+  const lead = await db.query<{ id: string }>(
+    `INSERT INTO client_leads (company_name, contact_name, phone, email, next_action_type)
+     VALUES ($1, $2, $3, $4, 'meeting') RETURNING id::text`,
+    [input.title, input.contactName, input.phoneRaw, input.email],
+  )
+  const ev = await db.query<{ id: string }>(
+    `INSERT INTO calendar_events (title, starts_at, ends_at, lead_id, meet_url, google_event_id, invite_status, invite_to,
+                                  invite_subject, invite_body, invite_demo_url, invite_send_after, meeting_phone, reminders_on)
+     VALUES ($1, $2, $3, $4, $5, 'g-1', 'pending', $6, $7, $8, $9, now() + interval '15 seconds', $10, $11)
+     RETURNING id::text`,
+    [input.title, input.startsAt, input.endsAt, lead.rows[0].id, MEET, input.email, input.subject, input.intro,
+     input.demoUrl, input.phone, input.reminders],
+  )
+  const eventId = ev.rows[0].id
+  await db.query(`UPDATE client_leads SET calendar_event_id = $1 WHERE id = $2`, [eventId, lead.rows[0].id])
+  await planReminders(eventId)
+  return { ok: true, eventId }
 }
 
 async function reminders(eventId: string) {
@@ -144,7 +161,7 @@ afterAll(async () => {
 })
 
 beforeEach(async () => {
-  for (const f of [createMeet, deleteMeet, mail, sms, notify]) f.mockClear()
+  for (const f of [mail, sms, notify]) f.mockClear()
   await db.exec(
     'DELETE FROM meeting_reminders; DELETE FROM calendar_events; DELETE FROM client_leads; DELETE FROM contacts; UPDATE admin_settings SET reminders_tick_at = NULL;',
   )
@@ -273,11 +290,9 @@ describe('soubor do kalendáře', () => {
 
 // ─── Databáze ─────────────────────────────────────────────────────────────────
 
-describe('schůzka z kalendáře', () => {
-  it('založí Meet, událost s pozvánkou, kontakt v Hovorech a čtyři připomínky', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    expect(result).toMatchObject({ ok: true, meetUrl: MEET })
-    if (!result.ok) return
+describe('stará schůzka z kalendáře (před migrací 162)', () => {
+  it('má pozvánku, kontakt v Hovorech a čtyři připomínky', async () => {
+    const result = await oldMeeting(meetingInput(inDays(3)))
 
     const ev = await db.query<{ meet_url: string; invite_status: string; invite_to: string; meeting_phone: string; reminders_on: boolean; lead_ok: boolean }>(
       `SELECT e.meet_url, e.invite_status, e.invite_to, e.meeting_phone, e.reminders_on,
@@ -301,38 +316,12 @@ describe('schůzka z kalendáře', () => {
   })
 
   it('bez připomínek vznikne jen pozvánka', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3), { reminders: false }), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3), { reminders: false }))
     expect(await reminders(result.eventId)).toHaveLength(0)
   })
 
-  it('překryv s jiným termínem uklidí událost v Googlu', async () => {
-    const start = inDays(3)
-    await db.query(
-      `INSERT INTO calendar_events (title, starts_at, ends_at) VALUES ('Jiné', $1, $2)`,
-      [start.toISOString(), new Date(start.getTime() + 3_600_000).toISOString()],
-    )
-    // Testová tabulka nemá EXCLUDE z migrace 043; překryv nasimulujeme
-    // pádem vložení s kódem 23P01.
-    await db.exec(`
-      CREATE OR REPLACE FUNCTION fail_overlap() RETURNS trigger LANGUAGE plpgsql AS $f$
-      BEGIN RAISE EXCEPTION 'overlap' USING ERRCODE = '23P01'; END $f$;
-      CREATE TRIGGER t_overlap BEFORE INSERT ON calendar_events FOR EACH ROW
-        WHEN (NEW.meet_url IS NOT NULL) EXECUTE FUNCTION fail_overlap();
-    `)
-    try {
-      const result = await scheduleCalendarMeeting(meetingInput(start), deps)
-      expect(result).toEqual({ ok: false, error: 'Tento termín se překrývá s jinou událostí v kalendáři.' })
-      expect(deleteMeet).toHaveBeenCalledWith('g-1')
-      expect((await db.query(`SELECT 1 FROM client_leads`)).rows).toHaveLength(0)
-    } finally {
-      await db.exec('DROP TRIGGER t_overlap ON calendar_events; DROP FUNCTION fail_overlap();')
-    }
-  })
-
   it('pozvánka má přílohu .ics a větu o připomínkách', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3)))
     await db.query(`UPDATE calendar_events SET invite_send_after = now() - interval '1 second'`)
     expect(await sendDueInvite(result.eventId, mail)).toBe('sent')
     const sent = mail.mock.calls[0][0] as { text: string; attachments: { filename: string; content: Buffer }[] }
@@ -340,47 +329,11 @@ describe('schůzka z kalendáře', () => {
     expect(sent.attachments[0].filename).toBe('schuzka.ics')
     expect(sent.attachments[0].content.toString('utf8')).toContain(`UID:schuzka-${result.eventId}@vizeon.cz`)
   })
-
-  it('„Zpět" před odesláním smaže událost, kontakt i Google; po odeslání už ne', async () => {
-    const first = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    if (!first.ok) throw new Error(first.error)
-    expect(await undoMeetingSetup(first.eventId, 'delete', deps)).toEqual({ ok: true })
-    expect((await db.query(`SELECT 1 FROM calendar_events`)).rows).toHaveLength(0)
-    expect((await db.query(`SELECT 1 FROM client_leads`)).rows).toHaveLength(0)
-    expect((await db.query(`SELECT 1 FROM meeting_reminders`)).rows).toHaveLength(0)
-    expect(deleteMeet).toHaveBeenCalledWith('g-1')
-
-    const second = await scheduleCalendarMeeting(meetingInput(inDays(4)), deps)
-    if (!second.ok) throw new Error(second.error)
-    await db.query(`UPDATE calendar_events SET invite_status = 'sent'`)
-    expect(await undoMeetingSetup(second.eventId, 'delete', deps)).toMatchObject({ ok: false })
-    expect((await db.query(`SELECT 1 FROM calendar_events`)).rows).toHaveLength(1)
-  })
-
-  it('existující událost se stane schůzkou a „Zpět" ji vrátí na obyčejnou', async () => {
-    const start = inDays(3)
-    const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO calendar_events (title, starts_at, ends_at) VALUES ('Konzultace', $1, $2) RETURNING id::text`,
-      [start.toISOString(), new Date(start.getTime() + 3_600_000).toISOString()],
-    )
-    const id = rows[0].id
-    const draft = { email: 'eva@example.cz', phone: null, subject: 'S', intro: 'I', demoUrl: null, reminders: true }
-    const result = await convertEventToMeeting(id, draft, deps)
-    expect(result).toMatchObject({ ok: true, meetUrl: MEET })
-    expect((await reminders(id)).map((r) => r.channel)).toEqual(['email', 'email'])
-    expect(await convertEventToMeeting(id, draft, deps)).toMatchObject({ ok: false })
-
-    expect(await undoMeetingSetup(id, 'revert', deps)).toEqual({ ok: true })
-    const ev = await db.query<{ meet_url: string | null; title: string }>(`SELECT meet_url, title FROM calendar_events`)
-    expect(ev.rows[0]).toEqual({ meet_url: null, title: 'Konzultace' })
-    expect(await reminders(id)).toHaveLength(0)
-  })
 })
 
 describe('přesun a nastavení', () => {
   it('nový čas přepočítá připomínky, i ty už odeslané; stejný čas je nechá', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3)))
     await db.query(`UPDATE meeting_reminders SET status = 'sent', sent_at = now() WHERE kind = 'h24'`)
 
     await planReminders(result.eventId) // čas se nezměnil
@@ -395,8 +348,7 @@ describe('přesun a nastavení', () => {
   })
 
   it('selhání Googlu vrátí varování, připomínky se přesto přepočítají', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3)))
     const sync = await syncMeetingAfterEdit(
       result.eventId,
       { timeChanged: true, notifyClient: false },
@@ -406,8 +358,7 @@ describe('přesun a nastavení', () => {
   })
 
   it('zpráva o změně jde jen po odeslané pozvánce, e-mailem i SMS', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3)))
     expect(await queueChangeNotice(result.eventId)).toBe(false)
 
     await db.query(`UPDATE calendar_events SET invite_status = 'sent'`)
@@ -423,8 +374,7 @@ describe('přesun a nastavení', () => {
   })
 
   it('vypnuté připomínky zruší čekající', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3)))
     await db.query(`UPDATE calendar_events SET reminders_on = false`)
     await planReminders(result.eventId)
     expect((await reminders(result.eventId)).every((r) => r.status === 'cancelled')).toBe(true)
@@ -434,8 +384,7 @@ describe('přesun a nastavení', () => {
 
 describe('odesílání', () => {
   it('zabírá po jedné: co se do běhu nevejde, zůstane čekat, nic neuvízne ve „sending" (audit #26)', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3)))
     await makeDue(result.eventId, 'h24')
 
     // Strop počtu: jen jedna zpráva, druhá počká na další běh.
@@ -450,8 +399,7 @@ describe('odesílání', () => {
   })
 
   it('pošle, co je na řadě, a podruhé nic', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3)))
     await makeDue(result.eventId, 'h24')
 
     const [a, b] = await Promise.all([processDueReminders({ mail, sms, notify }), processDueReminders({ mail, sms, notify })])
@@ -468,8 +416,7 @@ describe('odesílání', () => {
   })
 
   it('přesunutou schůzku nepřipomene v čase, který už neplatí', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3)))
     // Denní připomínka „na řadě", ale schůzka mezitím začíná za hodinu.
     await makeDue(result.eventId, 'h24')
     await db.query(`UPDATE calendar_events SET starts_at = now() + interval '1 hour', ends_at = now() + interval '90 minutes'`)
@@ -478,8 +425,7 @@ describe('odesílání', () => {
   })
 
   it('schůzku posunutou mimo kalendář nepřipomene moc brzy, jen připomínku posune', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3)))
     // Hodinová připomínka „na řadě", ale schůzka je pořád za tři dny.
     await db.query(`UPDATE meeting_reminders SET send_at = now() - interval '1 minute' WHERE kind = 'h1'`)
     expect(await processDueReminders({ mail, sms, notify })).toEqual({ sent: 0, failed: 0, skipped: 0 })
@@ -490,8 +436,7 @@ describe('odesílání', () => {
   })
 
   it('přechodnou chybu zkusí třikrát, pak upozorní', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3), { email: 'jan@example.cz' }), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3), { email: 'jan@example.cz' }))
     await db.query(`DELETE FROM meeting_reminders WHERE channel = 'email'`)
     await makeDue(result.eventId, 'h24')
     const flaky = vi.fn(async (_i: { to: string; text: string }) => ({ ok: false as const, error: 'Odorik: gateway_failed', retry: true }))
@@ -506,8 +451,7 @@ describe('odesílání', () => {
   })
 
   it('trvalou chybu (došel kredit) nezkouší znovu', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3)))
     await makeDue(result.eventId, 'h24')
     const broke = vi.fn(async (_i: { to: string; text: string }) => ({ ok: false as const, error: 'Na účtu Odoriku došel kredit.', retry: false }))
     const tick = await processDueReminders({ mail, sms: broke, notify })
@@ -516,8 +460,7 @@ describe('odesílání', () => {
   })
 
   it('zprávu, která zůstala viset v odesílání, znovu neposílá', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3)))
     await db.query(`UPDATE meeting_reminders SET status = 'sending', updated_at = now() - interval '20 minutes' WHERE kind = 'h24'`)
     await processDueReminders({ mail, sms, notify })
     expect(sms).not.toHaveBeenCalled()
@@ -527,8 +470,7 @@ describe('odesílání', () => {
 
 describe('hlídání spouštěče', () => {
   it('upozorní, když čekají připomínky a spouštěč neběží', async () => {
-    const result = await scheduleCalendarMeeting(meetingInput(inDays(3)), deps)
-    if (!result.ok) throw new Error(result.error)
+    const result = await oldMeeting(meetingInput(inDays(3)))
     expect(await warnIfTriggerStopped(notify)).toBe(true)
 
     await db.query(`UPDATE admin_settings SET reminders_tick_at = now()`)

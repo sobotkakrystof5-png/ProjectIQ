@@ -148,7 +148,7 @@ describe('schůzka z poptávky', () => {
   it('k řádku v Hovorech u schůzky připíše text poptávky a kontakt a poptávku smaže', async () => {
     const id = await insertLead()
     const contactId = await linkWebLeadContact(id, { name: 'Jana Nováková', email: 'jana@gmail.com', phone: '+420777123456' })
-    // Tak, jak dvojici zakládá okno kalendáře (scheduleCalendarMeeting).
+    // Tak, jak dvojici zakládá okno kalendáře (createMeeting).
     const { rows: lead } = await db.query<{ id: string }>(
       `INSERT INTO client_leads (company_name, phone, email, next_action_type, notes) VALUES ('Jana Nováková', '+420777123456', 'jana@gmail.com', 'meeting', 'Domluveno telefonem') RETURNING id::text`)
     const { rows: ev } = await db.query<{ id: string }>(

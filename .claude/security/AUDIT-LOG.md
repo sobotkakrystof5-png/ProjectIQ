@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-02 — review: jednotné schůzky SC05, úklid starých cest (R-177)
+Spouštěč: před commitem (`web-security-review`)
+Rozsah: smazané zakladatele Meetu (`lib/admin/lead-meeting.ts`, `scheduleCalendarMeeting`, `convertEventToMeeting`, `scheduleOutreachMeeting`, `undoMeetingSetup`, `createCalendarMeeting`, `ensureMeet`), `deleteLead` (`app/calls-actions.ts`), `updateCalendarEvent` a `deleteCalendarEvent` (`app/calendar-actions.ts`), `moveMeeting` s délkou, `lib/admin/meetings/google.ts`, Dnes (`lib/admin-today-queries.ts`, `app/dashboard/page.tsx`), kalendář (`lib/admin/calendar.ts`), hlídací test `admin-schuzky-guard`.
+Výsledek: 0 chyb. Žádná nová akce, routa, env ani vstup; akce dál za `requireAuth` a Zodem, SQL jen parametry. Nová délka v `moveMeeting` se ověří na serveru (po začátku, nejvýš 12 h). Odkaz „Připojit se" na Dnes má `target="_blank"` s `rel="noopener noreferrer"` a bere `meet_url` z události, kterou zakládá jen služba přes Google (stejně jako panel). Skládaný text `meetingListQueries` je kód (pevná podmínka, `ASC`/`DESC`, limit 1–500), v hlídači `sql-guard` pod tímtéž souborem a jmény. Méně cest do Googlu: přímé mazání a posun mimo službu jdou jen přes `lib/admin/meetings/google.ts` (fronta, GDPR, konzultace bez hostů), hlídá to test.
+Nálezy: `deleteCalendarEvent` mazal obyčejnou událost bez kontroly, že nejde o schůzku nebo konzultaci (chránilo to jen větvení výš).
+Opraveno: podmínka `meet_url IS NULL AND consultation_slot_id IS NULL` přímo v příkazu, stejně v `deleteLead`; hlídací test ji vyžaduje.
+Zůstává: migrace 162 a 163 musí na produkci před nasazením SC05 (SC06).
+
 ## 2026-12-01 — review: SC04 dokončení, konzultace z kalendáře adminu (R-177)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: `deleteCalendarEvent` a `restoreCalendarEvent` (`app/calendar-actions.ts`), načítání kalendáře (`lib/admin/calendar.ts`, `consultation_slot_id` přes `to_jsonb`), `components/SmartCalendar.tsx`, `components/admin/meeting-reschedule.tsx`.

@@ -66,10 +66,10 @@ import {
   undoMeeting,
 } from '@/lib/admin/meetings'
 import { resetGuestsProbeForTests } from '@/lib/admin/meetings/schema'
-import { createCalendarMeeting, domluvitSchuzku } from '@/app/meeting-actions'
+import { domluvitSchuzku, makeEventMeeting, undoCalendarMeeting } from '@/app/meeting-actions'
 import { deleteLead, updateLead, type LeadPayload } from '@/app/calls-actions'
 import { canSendInvites, validateMeetingForm, type GuestDraft } from '@/lib/admin/meetings/form'
-import { deleteCalendarEvent, restoreCalendarEvent } from '@/app/calendar-actions'
+import { deleteCalendarEvent, restoreCalendarEvent, updateCalendarEvent } from '@/app/calendar-actions'
 import { processDueDeferredJobs } from '@/lib/admin/deferred-jobs'
 import { processDueReminders } from '@/lib/admin/meeting-reminders'
 import { loadPublicMeeting, respondAttendance } from '@/lib/admin/attendance'
@@ -561,25 +561,53 @@ describe('kalendář jde přes službu', () => {
     )
   })
 
-  it('nová schůzka z okna kalendáře má hosta, zdroj a pozvánku ve frontě', async () => {
-    const start = inDays(5)
-    const res = await createCalendarMeeting({
-      title: 'Konzultace',
-      description: null,
-      startsAt: start.toISOString(),
-      endsAt: new Date(start.getTime() + 30 * 60_000).toISOString(),
-      contactName: 'Jan Novák',
-      draft: { email: 'jan@example.cz', phone: '777 000 111', subject: 'Pozvánka', intro: 'Text', demoUrl: null, reminders: true },
-    })
+  async function plainEvent(start: Date, minutes = 30): Promise<string> {
+    return (await db.query<{ id: string }>(
+      `INSERT INTO calendar_events (title, starts_at, ends_at) VALUES ('Konzultace', $1, $2) RETURNING id::text`,
+      [start.toISOString(), new Date(start.getTime() + minutes * 60_000).toISOString()],
+    )).rows[0].id
+  }
+  const draft = { email: 'jan@example.cz', phone: '777 000 111', subject: 'Pozvánka', intro: 'Text', demoUrl: null, reminders: true }
+
+  it('existující událost se stane schůzkou službou (host, zdroj, pozvánka ve frontě) a Zpět ji vrátí', async () => {
+    const id = await plainEvent(inDays(5))
+    const res = await makeEventMeeting({ eventId: id, draft })
     if (!res.ok) throw new Error(res.error)
-    const [g] = await guests(res.eventId)
+    const [g] = await guests(id)
     expect(g).toMatchObject({ email: 'jan@example.cz', invite_status: 'pending' })
-    const ev = (await db.query<{ source: string; invite_status: string | null }>(
-      `SELECT source, invite_status FROM calendar_events WHERE id = $1`, [res.eventId],
+    const ev = (await db.query<{ meet_url: string | null; invite_status: string | null }>(
+      `SELECT meet_url, invite_status FROM calendar_events WHERE id = $1`, [id],
     )).rows[0]
     // Pozvánka na úrovni události se nepoužívá — jinak by ji poslala i stará pojistka.
-    expect(ev).toEqual({ source: 'kalendar', invite_status: null })
+    expect(ev).toEqual({ meet_url: res.meetUrl, invite_status: null })
     expect((await deferred('meeting_invite')).length).toBe(1)
+
+    expect(await undoCalendarMeeting(id, 'revert')).toEqual({ ok: true })
+    expect(await guests(id)).toEqual([])
+    expect((await db.query(`SELECT meet_url FROM calendar_events WHERE id = $1`, [id])).rows[0]).toEqual({ meet_url: null })
+    expect(deleteMeet).toHaveBeenCalledTimes(1)
+  })
+
+  it('úprava času v okně kalendáře posune schůzku službou: Google, délka, nový odkaz na účast', async () => {
+    const id = await plainEvent(inDays(5))
+    const res = await makeEventMeeting({ eventId: id, draft })
+    if (!res.ok) throw new Error(res.error)
+    const before = (await guests(id))[0].attendance_token
+    const start = inDays(6)
+    const end = new Date(start.getTime() + 60 * 60_000)
+    const out = await updateCalendarEvent(id, {
+      title: 'Konzultace k webu', description: null, starts_at: start.toISOString(), ends_at: end.toISOString(),
+      event_type: 'manual', contact_name: 'Jan', phone: null, email: 'jan@example.cz',
+    })
+    expect(out).toEqual({ warning: null, noticeQueued: false })
+    expect(moveMeet).toHaveBeenCalledWith(expect.any(String), { startsAt: start.toISOString(), endsAt: end.toISOString() })
+    const ev = (await db.query<{ title: string; starts_at: Date; ends_at: Date }>(
+      `SELECT title, starts_at, ends_at FROM calendar_events WHERE id = $1`, [id],
+    )).rows[0]
+    expect(ev.title).toBe('Konzultace k webu')
+    expect(new Date(ev.starts_at).toISOString()).toBe(start.toISOString())
+    expect(new Date(ev.ends_at).toISOString()).toBe(end.toISOString())
+    expect((await guests(id))[0].attendance_token).not.toBe(before)
   })
 
   it('obyčejná událost bez Meetu se dál maže i s kontaktem v Hovorech', async () => {

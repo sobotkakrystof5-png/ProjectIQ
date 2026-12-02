@@ -633,17 +633,22 @@ export type MoveMeetingResult =
   | Fail
 
 /**
- * Přesun vlastní události nebo schůzky na jiný čas; délka zůstává. Posune
- * i kontakt v Hovorech. U schůzky navíc Google, připomínky, nové odkazy na
+ * Přesun vlastní události nebo schůzky na jiný čas; délka zůstává, pokud
+ * nepřijde `endsAt` (úprava v okně kalendáře; konzultace délku drží vždy).
+ * Posune i kontakt v Hovorech. U schůzky navíc Google, připomínky, nové odkazy na
  * účast a (na přání) zpráva hostům s odkladem na „Zpět" (R-175).
  */
 export async function moveMeeting(
   eventId: string,
-  options: { startsAt: string; notify?: boolean; noticeDelaySeconds?: number },
+  options: { startsAt: string; endsAt?: string; notify?: boolean; noticeDelaySeconds?: number },
   deps: { moveMeet?: typeof moveGoogleEvent } = {},
 ): Promise<MoveMeetingResult> {
   const start = new Date(options.startsAt)
   if (Number.isNaN(start.getTime())) return { ok: false, error: 'Neplatný čas.' }
+  const end = options.endsAt ? new Date(options.endsAt) : null
+  if (end && (Number.isNaN(end.getTime()) || end <= start || end.getTime() - start.getTime() > MAX_MEETING_MINUTES * 60_000)) {
+    return { ok: false, error: 'Neplatná délka schůzky.' }
+  }
   if (Math.abs(start.getTime() - Date.now()) > 2 * 366 * 86_400_000) return { ok: false, error: 'Termín je moc daleko.' }
   const startIso = start.toISOString()
   const { date, time } = isoToPragueDateAndTime(startIso)
@@ -665,7 +670,8 @@ export async function moveMeeting(
       slot
         ? {
             text: `SELECT moved_event_type AS event_type, new_starts_at AS starts_at, new_ends_at AS ends_at,
-                          previous_starts_at AS old_starts_at, moved_meet_url AS meet_url
+                          previous_starts_at AS old_starts_at, NULL::timestamptz AS old_ends_at,
+                          moved_meet_url AS meet_url
                      FROM admin_consultation_move($1, $2::timestamptz)`,
             params: [slot, startIso],
           }
@@ -677,7 +683,7 @@ export async function moveMeeting(
                ev AS (
                  UPDATE calendar_events c
                     SET starts_at = $2::timestamptz,
-                        ends_at = $2::timestamptz + (old.ends_at - old.starts_at)
+                        ends_at = coalesce($5::timestamptz, $2::timestamptz + (old.ends_at - old.starts_at))
                    FROM old
                   WHERE c.id = old.id
                  RETURNING c.id, c.event_type, c.starts_at, c.ends_at
@@ -693,9 +699,10 @@ export async function moveMeeting(
                  WHERE client_leads.calendar_event_id = ev.id
                  RETURNING client_leads.id
                )
-               SELECT ev.event_type, ev.starts_at, ev.ends_at, old.starts_at AS old_starts_at, old.meet_url
+               SELECT ev.event_type, ev.starts_at, ev.ends_at, old.starts_at AS old_starts_at,
+                      old.ends_at AS old_ends_at, old.meet_url
                  FROM ev, old`,
-            params: [eventId, startIso, date, time],
+            params: [eventId, startIso, date, time, end ? end.toISOString() : null],
           },
     ])
   } catch (err) {
@@ -717,7 +724,11 @@ export async function moveMeeting(
     endsAt: new Date(row.ends_at as string).toISOString(),
     movedAt: movedAt.toISOString(),
   }
-  if (!row.meet_url || previousStartsAt === base.startsAt) return { ...base, warning: null, noticeQueued: false }
+  const lengthChanged =
+    row.old_ends_at != null && new Date(row.old_ends_at as string).toISOString() !== base.endsAt
+  if (!row.meet_url || (previousStartsAt === base.startsAt && !lengthChanged)) {
+    return { ...base, warning: null, noticeQueued: false }
+  }
   const sync = await syncMeetingAfterEdit(
     eventId,
     {
@@ -1270,6 +1281,15 @@ export type MeetingListFilter = {
 export async function listMeetings(filter: MeetingListFilter): Promise<MeetingListItem[]> {
   if (!(await guestsAvailable())) return []
   const withVoice = await voiceLinkAvailable()
+  return mapMeetingList(await adminDb.batch(meetingListQueries(filter, withVoice)))
+}
+
+/**
+ * Dotazy `listMeetings` jako část cizí dávky (Dnes, R-092): události, hosté
+ * a s `withVoice` nahrávky. Volající ověří migrace sám, nebo pošle dávku
+ * přes `batchTolerant` — bez tabulky hostů pak schůzky zůstanou bez hostů.
+ */
+export function meetingListQueries(filter: MeetingListFilter, withVoice = false): AdminQuery[] {
   const where = `e.meet_url IS NOT NULL AND e.starts_at >= $1::timestamptz AND e.starts_at < $2::timestamptz
     AND ($3::uuid IS NULL OR e.contact_id = $3::uuid
          OR EXISTS (SELECT 1 FROM meeting_guests x WHERE x.event_id = e.id AND x.contact_id = $3::uuid AND x.removed_at IS NULL))
@@ -1314,7 +1334,11 @@ export async function listMeetings(filter: MeetingListFilter): Promise<MeetingLi
       params,
     })
   }
-  const [events, guests, voice = []] = await adminDb.batch(queries)
+  return queries
+}
+
+/** Řádky z `meetingListQueries` (ve stejném pořadí) jako seznam schůzek. */
+export function mapMeetingList([events = [], guests = [], voice = []]: AdminRow[][]): MeetingListItem[] {
   const byEvent = new Map<string, MeetingGuest[]>()
   for (const raw of guests) {
     const g = guestFromRow(raw as Parameters<typeof guestFromRow>[0])

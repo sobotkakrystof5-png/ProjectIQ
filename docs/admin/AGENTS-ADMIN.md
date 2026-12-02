@@ -1478,22 +1478,15 @@ Veškerá email logika je centralizovaná v `lib/email.ts` (`sendBrandedEmail`/`
   krystof@vizeon.cz), zapíše se `portfolio_sent_at` a poznámka „Odeslán e-mail …" — **jen u adresáta,
   který má řádek v Hovorech**; kontakt ani firma bez něj žádnou historii nemají a nic se kvůli
   obyčejnému e-mailu nezakládá ani firma od asistenta nepřebírá.
-- Schůzka (`lib/admin/lead-meeting.ts`, `sendLeadMeetingEmail`) je **všechno nebo nic**:
-  (1) příští akce kontaktu → „Schůzka přes Google Meet" a posun propojené události
-  (`admin_lead_reschedule`, migrace 105; kolize se ukáže dřív, než vznikne cokoli dalšího),
-  (2) událost s Meetem v Google Kalendáři, (3) e-mail přes `renderMeetingEmail` (termín, tlačítko
-  Připojit se, vizeon.cz, podpis). Selže-li 2 nebo 3, termín se vrátí a Meet se smaže.
-  Adresát bez řádku v Hovorech (kontakt z Kontaktů, firma od asistenta) ho při schůzce dostane
-  (`ensureLeadFor`, příští akce „Domluvit schůzku"); když schůzka nevyjde, kontakt se zase zahodí,
-  a firma od asistenta se převezme z fronty až po úspěchu. Kontakt má přednost otevřený řádek
-  v Hovorech, hotový (`converted`) nebo ztracený se nepřepisuje.
-  **Bez odkladu a „Zpět"** (na rozdíl od firem od asistenta, R-114): text vidí Kryštof v okně
-  před odesláním. Propojená událost dostane `meet_url`, do poznámek jde den a odkaz.
+- Šablona **Schůzka** v okně jen otevře formulář schůzky (`MeetingDialog`, kontext `email`, D-S4):
+  schůzku zakládá služba `lib/admin/meetings/` jako všude jinde (oddíl „Schůzky s Google Meet (R-177)").
+  `sendLeadEmail` šablonu Schůzka odmítne a nic neposílá hned. Dřívější `lib/admin/lead-meeting.ts`
+  (`sendLeadMeetingEmail`, „všechno nebo nic" bez odkladu) SC05 smazalo.
 - Vyžaduje propojený Google (Profil) a `VIZEON_RESEND_API_KEY`; bez nich je karta schůzky
   s odkazem na Profil a Odeslat vypnuté (`googleStatus()` a `vizeonMailConfigured()` počítá
   `app/dashboard/calls/page.tsx`).
-- Testy: `lib/__tests__/admin-hovory-sablony.test.ts` (šablony, schůzka nad PGlite se
-  skutečnými migracemi 008, 044, 105, 115), `admin-hovory-akce.test.ts` (akce a všechny tři druhy adresáta).
+- Testy: `lib/__tests__/admin-hovory-sablony.test.ts` (šablony), `admin-hovory-akce.test.ts` (akce
+  a všechny tři druhy adresáta); schůzku z okna testuje `admin-schuzky-jednotne.test.ts`.
 
 ## AI asistent: kontakty, reporty a analýza z Growth OS (R-118, R-120)
 
@@ -1625,8 +1618,8 @@ bez zapsaného záměru zastaví `lib/__tests__/admin-odklad-guard.test.ts`; fro
 
 Plán `docs/admin/SCHUZKY-PLAN.md`, sezení SC01–SC06. Od SC01 (migrace 162) je schůzka **jeden
 záznam s hosty** a vzniká, posouvá se a ruší jedinou službou. Od SC02 jdou na službu všechny
-vstupy z adminu jedním formulářem (níž „Jeden formulář všude"); konzultace z prostoru jsou od SC04 schůzky (níž),
-staré cesty (`lib/admin/meetings/legacy.ts`) smaže SC05.
+vstupy z adminu jedním formulářem (níž „Jeden formulář všude"); konzultace z prostoru jsou od SC04 schůzky (níž).
+SC05 smazalo staré zakladatele Meetu; co zbylo a co hlídá test, je v bodu „Úklid (SC05)".
 
 - **Model:** schůzka = `calendar_events` s `meet_url` (D-S1). Nové sloupce `source`
   (`kalendar` | `schuzky` | `hovory` | `kontakt` | `asistent` | `email` | `poptavka` | `prostor` | `web`),
@@ -1647,9 +1640,11 @@ staré cesty (`lib/admin/meetings/legacy.ts`) smaže SC05.
   `removeGuest` + `restoreGuest`, `resendInvite`, `resendEventInvites`, `hasGuests`,
   `listMeetings`; `guests.ts` — `resolveGuests` (host z kontaktu nebo `ensureContact`, e-mail
   a telefon z kontaktu, R-141), `sendGuestInvite`, `resendGuestInvite`; `schema.ts` —
-  `guestsAvailable()` (je migrace 162?); `legacy.ts` — staré cesty (`scheduleOutreachMeeting`,
-  `recordArrangedMeeting`, `undoOutreachMeeting` dřív `cancelMeeting`, `sendDueInvite`,
-  `scheduleCalendarMeeting`, `convertEventToMeeting`, `undoMeetingSetup`, `applyMeetingSettings`).
+  `guestsAvailable()` (je migrace 162?); `consultation.ts` — převzetí konzultací; `google.ts` —
+  `deleteMeetingInGoogle` a `moveMeetingInGoogle` pro místa mimo službu (fronta po „Zpět", GDPR,
+  konzultace změněná klientem bez hostů), nic nezakládá; `legacy.ts` — jen to, co potřebují schůzky
+  z doby před migrací 162: `recordArrangedMeeting` („Schůzka domluvena" bez Meetu), `sendDueInvite`,
+  `sendOverdueInvites`, `retryInvite` (pozvánka na události), `undoOutreachMeeting`, `applyMeetingSettings`.
 - **Založení** (`createMeeting`): Google `createMeetEvent` → jedna dávka: kontakt v Hovorech
   (otevřený kontakt hlavního hosta se použije, nový jen když žádný není, D-S8; jeden na událost
   kvůli unikátům z 051), událost, hosté → pozvánka **každému hostovi zvlášť** přes frontu
@@ -1674,13 +1669,15 @@ staré cesty (`lib/admin/meetings/legacy.ts`) smaže SC05.
   stejným časem (e-mail + SMS, víc hostů) se zabírají po jedné.
 - **Účast:** `/schuzka/<token>` (`loadPublicMeeting`, `respondAttendance`) hledá token nejdřív
   u hostů, pak na události. `warnUnconfirmedAttendance` dá jeden zvonek na schůzku: „Nepotvrdil: Jana, Petr".
-- **Kalendář na službě:** `createCalendarMeeting` → `createMeeting` (jeden host z okna),
+- **Kalendář na službě:** nová schůzka jde formulářem (`domluvitSchuzku` → `createMeeting`),
   `makeEventMeeting` → `convertToMeeting`, `undoCalendarMeeting` → `undoMeeting`,
   `moveCalendarEvent` → `moveMeeting`, `deleteCalendarEvent` u schůzky → `cancelMeeting`,
-  `restoreCalendarEvent` se schůzkou → `restoreMeeting`, `updateCalendarEvent` → `syncMeetingAfterEdit`,
+  `restoreCalendarEvent` se schůzkou → `restoreMeeting`, `updateCalendarEvent` u schůzky nebo konzultace
+  se změnou času → `moveMeeting` (délku mění jen u schůzky bez rezervace), bez změny času → `syncMeetingAfterEdit`,
   „Poslat znovu" → `resendEventInvites`, „Uložit" nastavení → `applyMeetingSettings` (mění hlavního
   hosta). `loadCalendarWindow` u schůzky s hosty ukazuje stav pozvánky, účast a doručení hlavního
-  hosta a posílá seznam `guests` (pro panel v SC03). **Na databázi bez migrace 162 všechno jede po staru.**
+  hosta a posílá seznam `guests` (pro panel v SC03). **Bez migrace 162 schůzku založit ani převést nejde**
+  (hláška „databáze čeká na aktualizaci"); pozvánky a připomínky starých schůzek jedou dál.
 - **Nasazení:** 162 ruší unikát `(event_id, kind, channel)` na `meeting_reminders`, na který spoléhá
   kód před SC01 — migraci pouštět **s nasazením kódu SC01 nebo po něm**, ne před.
 - **Jeden formulář všude (SC02):** `MeetingForm` / `MeetingDialog` (`components/admin/meetings/meeting-form.tsx`,
@@ -1731,7 +1728,7 @@ staré cesty (`lib/admin/meetings/legacy.ts`) smaže SC05.
   `addMeetingGuest` → `addGuest`, pozvánka jen jemu, 15 s „Zpět" = `undoAddMeetingGuest`), Odebrat
   (`removeMeetingGuest`, kdo pozvánku dostal, dostane zprávu o zrušení; „Zpět" = `restoreMeetingGuest`,
   u hosta bez odeslané pozvánky se přidá znovu), Poslat znovu (`resendGuestInviteAction`), Posunout
-  a Zrušit (`meeting-reschedule.tsx`; u konzultace zatím ne, SC05), kontakt, zakázka, poznámka, po schůzce
+  a Zrušit (`meeting-reschedule.tsx`, od SC05 i u konzultace), kontakt, zakázka, poznámka, po schůzce
   nahrávky. Data `getMeetingPanel(id)` = `listMeetings({ eventId })`; obyčejná událost nebo databáze bez 162
   vrátí `null` a detail v kalendáři ukáže starou podobu (`fallback`). Kde: detail události `SmartCalendar`
   (Kalendář, Dnes, Hovory, Schůzky), Hovory u kontaktu se schůzkou („Schůzka <čas>" místo „Domluvit schůzku"),
@@ -1755,16 +1752,28 @@ staré cesty (`lib/admin/meetings/legacy.ts`) smaže SC05.
   panel schůzky odkazuje na nahrávku (`?pohled=probehle&schuzka=`). Nové nahrávky se ke schůzce samy nepřiřazují
   (jednorázově to udělala jen migrace 162).
 
+- **Úklid (SC05):** Meet zakládá, posouvá a maže jen `lib/admin/meetings/` (+ `lib/admin/google/`);
+  hlídá to `lib/__tests__/admin-schuzky-guard.test.ts` (volání `createMeetEvent`, `moveGoogleEvent`,
+  `deleteGoogleEvent` jinde neprojde, `lead-meeting.ts` neexistuje, `legacy.ts` nic nezakládá a každé
+  smazání kontaktu v Hovorech spolu s událostí mimo službu musí vynechat schůzku i konzultaci).
+  Smazané: `lead-meeting.ts`, `scheduleCalendarMeeting`, `convertEventToMeeting`, `scheduleOutreachMeeting`,
+  `undoMeetingSetup`, `createCalendarMeeting`, `scheduleMeeting`, `ensureMeet` v `consultations.ts` (bez
+  migrace 163 konzultace Meet nedostane a admin dostane upozornění), mazání v Googlu z `deleteLead`
+  (schůzku ruší `cancelMeeting`, `admin_lead_reschedule` jen u hovoru bez Meetu). **Dnes:** „Nejbližší
+  schůzky a hovory" bere schůzky z `meetingListQueries` (táž dávka, jedno kolo) s „Připojit se";
+  konzultace bez Meetu z `consultation_slots` a hovory z Hovorů jen tehdy, když k nim není schůzka
+  ani konzultace v kalendáři, takže rezervace + kontakt + událost = jeden řádek. **Kalendář:** kontakt
+  z Hovorů se nekreslí, je-li spárovaný s událostí z kterékoli strany. **Nasazení:** migrace 162 a 163
+  musí být na produkci **před** kódem SC05 (bez nich schůzky nevznikají).
+
 ## Schůzky přes Google Meet z kalendáře a připomínky klientovi (R-137)
 
 - **Kde:** okno „Přidat do kalendáře" / „Upravit v kalendáři" (`components/AdminEventModal.tsx`) má
   u události přepínač **Schůzka přes Google Meet**. Ukáže se jen s migrací 128
   (`getMeetingReadiness` → `remindersAvailable`); bez propojeného Googlu nebo klíče Resendu
-  přepínač řekne proč. Nová schůzka = `createCalendarMeeting` → `scheduleCalendarMeeting`
-  (`lib/admin/meetings.ts`): Google → kontakt v Hovorech + událost v jedné transakci → pozvánka
-  za 15 s (`after()` + `sendDueInvite`) → připomínky. Existující událost = `makeEventMeeting` →
-  `convertEventToMeeting`. „Zpět" v toastu = `undoCalendarMeeting` (`delete` u nové, `revert`
-  u převedené), jen dokud pozvánka neodešla.
+  přepínač řekne proč. Od R-177 jde nová schůzka formulářem schůzky na službu `createMeeting`,
+  existující událost `makeEventMeeting` → `convertToMeeting` (oddíl „Schůzky s Google Meet (R-177)").
+  „Zpět" v toastu = `undoCalendarMeeting` (`delete` u nové, `revert` u převedené), jen dokud pozvánka neodešla.
 - **Pozvánka** má text, který Kryštof před odesláním upraví (`calendarIntro`), větu o připomínkách
   (`remindersNote`) a přílohu `schuzka.ics` (`lib/admin/meeting-ics.ts`, UID `schuzka-<id události>@vizeon.cz`).
   Totéž platí pro „Domluvit schůzku" z AI asistenta (checkbox Připomenout klientovi).

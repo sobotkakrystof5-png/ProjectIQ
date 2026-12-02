@@ -256,19 +256,40 @@ export async function updateCalendarEvent(
   // přes `calendar_event_id`) a nejstarší události dvojici nemají vůbec.
   // Úprava proto `lead_id` doplní, a když kontakt v Hovorech chybí, založí ho
   // — jinak by se vyplněný telefon a e-mail tiše zahodily.
+  // Schůzku s Meetem (i konzultaci z prostoru) přesouvá jen služba (R-177):
+  // Google, hosté, nové odkazy na účast, připomínky a zpráva na přání. Tady
+  // se pak zapíše jen zbytek (název, poznámka, kontakt), čas už sedí.
+  const [current] = (await sql`
+    SELECT starts_at, ends_at,
+           to_jsonb(calendar_events) ->> 'meet_url' AS meet_url,
+           to_jsonb(calendar_events) ->> 'consultation_slot_id' AS slot
+      FROM calendar_events WHERE id = ${id} AND event_type IN ('manual', 'block')
+  `) as { starts_at: string | Date; ends_at: string | Date; meet_url: string | null; slot: string | null }[]
+  if (!current) throw new Error('Tuhle událost nejde upravit — už neexistuje.')
+  const isMeeting = Boolean(current.meet_url || current.slot)
+  const timeChanged =
+    new Date(current.starts_at).getTime() !== new Date(payload.starts_at).getTime() ||
+    new Date(current.ends_at).getTime() !== new Date(payload.ends_at).getTime()
+  let moved: CalendarUpdateResult = { warning: null, noticeQueued: false }
+  if (isMeeting && timeChanged) {
+    const res = await moveMeeting(id, {
+      startsAt: payload.starts_at,
+      endsAt: current.slot ? undefined : payload.ends_at,
+      notify: options.notifyClient === true,
+    })
+    if (!res.ok) throw new Error(res.error)
+    moved = { warning: res.warning, noticeQueued: res.noticeQueued }
+  }
+
   const newLeadId = randomUUID()
   let rows: Record<string, unknown>[]
   try {
     rows = (await sql`
-      WITH old AS (
-        -- Stav před úpravou: CTE vidí data z doby před UPDATE v témže příkazu.
-        SELECT starts_at, ends_at, to_jsonb(calendar_events) ->> 'meet_url' AS meet_url
-          FROM calendar_events WHERE id = ${id}
-      ),
-      ev AS (
+      WITH ev AS (
         UPDATE calendar_events
         SET title = ${title}, description = ${description},
-            starts_at = ${payload.starts_at}, ends_at = ${payload.ends_at},
+            starts_at = CASE WHEN ${isMeeting} THEN starts_at ELSE ${payload.starts_at}::timestamptz END,
+            ends_at = CASE WHEN ${isMeeting} THEN ends_at ELSE ${payload.ends_at}::timestamptz END,
             lead_id = CASE WHEN event_type = 'manual' THEN COALESCE(
               lead_id,
               (SELECT l.id FROM client_leads l WHERE l.calendar_event_id = calendar_events.id LIMIT 1),
@@ -312,8 +333,7 @@ export async function updateCalendarEvent(
         WHERE client_leads.id = ev.lead_id
         RETURNING client_leads.id
       )
-      SELECT ev.id, ev.event_type, old.starts_at AS old_starts_at, old.ends_at AS old_ends_at, old.meet_url
-        FROM ev, old
+      SELECT ev.id, ev.event_type FROM ev
     `) as Record<string, unknown>[]
   } catch (err: unknown) {
     if ((err as { code?: string })?.code === '23P01') {
@@ -323,14 +343,9 @@ export async function updateCalendarEvent(
   }
   if (rows.length === 0) throw new Error('Tuhle událost nejde upravit — už neexistuje.')
   revalidateCalendar(rows[0].event_type !== 'block')
-
-  // Schůzka s Google Meet (R-137): přesun v Googlu a nové připomínky. Platí
-  // pro okno kalendáře i pro asistenta, oba sem chodí.
-  if (!rows[0].meet_url) return { warning: null, noticeQueued: false }
-  const timeChanged =
-    new Date(rows[0].old_starts_at as string).getTime() !== new Date(payload.starts_at).getTime() ||
-    new Date(rows[0].old_ends_at as string).getTime() !== new Date(payload.ends_at).getTime()
-  return syncMeetingAfterEdit(id, { timeChanged, notifyClient: options.notifyClient === true })
+  // Beze změny času jen nový plán připomínek (R-137), jako dřív.
+  if (current.meet_url && !timeChanged) return syncMeetingAfterEdit(id, { timeChanged: false, notifyClient: false })
+  return moved
 }
 
 /**
@@ -365,6 +380,9 @@ export async function deleteCalendarEvent(
     WITH ev AS (
       DELETE FROM calendar_events
       WHERE id = ${id} AND event_type IN ('manual', 'block')
+        -- Schůzku ruší služba výš; sem se nesmí dostat ani souběhem.
+        AND (to_jsonb(calendar_events) ->> 'meet_url') IS NULL
+        AND (to_jsonb(calendar_events) ->> 'consultation_slot_id') IS NULL
       RETURNING id, title, description, starts_at, ends_at, event_type
     ),
     ld AS (

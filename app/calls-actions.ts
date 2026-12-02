@@ -12,7 +12,6 @@ import { absorbIntoContact } from '@/lib/admin/contact-sync'
 import { notifyClientOfProjectChange } from '@/app/actions'
 import { pragueDateTimeToISO } from '@/lib/prague-time'
 import { cancelMeeting, moveMeeting } from '@/lib/admin/meetings'
-import { deferAfterUndo, GOOGLE_DELETE_DELAY_MS } from '@/lib/admin/deferred-jobs'
 import type { ClientLead, LeadNote, LeadStatus, LeadActionType } from '@/lib/types'
 
 export type LeadPayload = {
@@ -278,8 +277,7 @@ export async function moveLeadFromWaiting(id: string) {
 
 /**
  * Smaže kontakt z Hovorů i s jeho termínem v kalendáři — stejně jako mazání
- * v kalendáři (`deleteCalendarEvent`): jeden příkaz a schůzka zmizí i z Google
- * Kalendáře. Zrcadlová událost konzultace z klientského prostoru se tudy
+ * v kalendáři (`deleteCalendarEvent`). Zrcadlová událost konzultace z klientského prostoru se tudy
  * nemaže, patří rezervaci (`consultation_slots`). Audit 2026-11-24, #9.
  *
  * Schůzku s Meetem ruší služba (R-177): zprávu o zrušení dostanou hosté jen
@@ -297,6 +295,8 @@ export async function deleteLead(id: string, options: { notifyClient?: boolean }
     await cancelMeeting(meetings[0].id, { notify: options.notifyClient === true })
     revalidatePath('/dashboard/calendar')
   }
+  // Schůzku s Meetem výš zrušila služba (i v Googlu). Tady zmizí kontakt
+  // a obyčejný termín bez Meetu, který k němu patří.
   const rows = (await sql`
     WITH ld AS (
       DELETE FROM client_leads WHERE id = ${id}
@@ -307,22 +307,12 @@ export async function deleteLead(id: string, options: { notifyClient?: boolean }
       WHERE id IN (SELECT calendar_event_id FROM ld)
         -- Přes to_jsonb, ať mazání běží i bez migrace 105.
         AND (to_jsonb(calendar_events) ->> 'consultation_slot_id') IS NULL
-      RETURNING id::text AS id, to_jsonb(calendar_events) ->> 'google_event_id' AS google_event_id
+        AND (to_jsonb(calendar_events) ->> 'meet_url') IS NULL
+      RETURNING id::text AS id
     )
-    SELECT ev.id, ev.google_event_id FROM ev
-  `) as { id: string; google_event_id: string | null }[]
-  const event = rows[0]
-  if (event) {
-    revalidatePath('/dashboard/calendar')
-    // Jako v kalendáři: Google až po chvíli a jen když událost nikdo nevrátil.
-    // Záměr jde do fronty (Z6), takže to dožene i minutový spouštěč.
-    if (event.google_event_id) {
-      await deferAfterUndo({
-        kind: 'google_event_delete', refId: event.id, delayMs: GOOGLE_DELETE_DELAY_MS,
-        payload: { googleEventId: event.google_event_id },
-      })
-    }
-  }
+    SELECT ev.id FROM ev
+  `) as { id: string }[]
+  if (rows[0]) revalidatePath('/dashboard/calendar')
   revalidatePath('/dashboard/calls')
 }
 

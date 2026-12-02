@@ -24,8 +24,8 @@ const notified = vi.fn(async (_n: { type: string; title: string; body?: string }
 vi.mock('@/lib/notifications', () => ({ createNotification: (n: { type: string; title: string; body?: string }) => notified(n) }))
 
 import { setAdminDbForTests } from '@/lib/admin/db'
-import { scheduleCalendarMeeting, sendDueInvite, syncMeetingAfterEdit, undoMeetingSetup } from '@/lib/admin/meetings'
-import { processDueReminders } from '@/lib/admin/meeting-reminders'
+import { sendDueInvite, syncMeetingAfterEdit } from '@/lib/admin/meetings'
+import { planReminders, processDueReminders } from '@/lib/admin/meeting-reminders'
 import { loadPublicMeeting, respondAttendance, warnUnconfirmedAttendance } from '@/lib/admin/attendance'
 import { attendanceMarkOf } from '@/lib/admin/attendance-mark'
 import { respondAttendanceAction } from '@/app/schuzka/[token]/actions'
@@ -63,7 +63,6 @@ ALTER TABLE client_leads ADD COLUMN calendar_event_id uuid REFERENCES calendar_e
 
 const MIGRATIONS = ['114_hovory_od_asistenta.sql', '115_schuzky_google_meet.sql', '128_schuzky_pripominky.sql', '157_ucast_na_schuzce.sql']
 const MEET = 'https://meet.google.com/abc-defg-hij'
-const deps = { createMeet: vi.fn(async () => ({ googleEventId: 'g-1', meetUrl: MEET })), deleteMeet: vi.fn(async () => {}) }
 const mail = vi.fn(async (_m: { to: string; subject: string; text: string; html: string }) => ({ ok: true as const, id: 'resend-1' }))
 const sms = vi.fn(async () => ({ ok: true as const, id: null }))
 
@@ -73,26 +72,27 @@ function inHours(hours: number): Date {
   return d
 }
 
+/**
+ * Schůzka s Meetem ve tvaru z doby před migrací 162 (pozvánka a telefon na
+ * události). Nové vznikají jen službou `lib/admin/meetings` (SC05); trigger
+ * účasti hlídá obě.
+ */
 async function schedule(start: Date) {
-  const result = await scheduleCalendarMeeting(
-    {
-      title: 'Schůzka s Novákem',
-      description: null,
-      startsAt: start.toISOString(),
-      endsAt: new Date(start.getTime() + 30 * 60_000).toISOString(),
-      contactName: 'Jan Novák',
-      phoneRaw: '777 000 111',
-      email: 'jan@example.cz',
-      phone: '+420777000111',
-      subject: 'Naše schůzka',
-      intro: 'Dobrý den,\n\ntěším se.',
-      demoUrl: null,
-      reminders: true,
-    },
-    deps,
+  const lead = await db.query<{ id: string }>(
+    `INSERT INTO client_leads (company_name, contact_name, phone, email, next_action_type)
+     VALUES ('Schůzka s Novákem', 'Jan Novák', '777 000 111', 'jan@example.cz', 'meeting') RETURNING id::text`,
   )
-  if (!result.ok) throw new Error(result.error)
-  return result.eventId
+  const ev = await db.query<{ id: string }>(
+    `INSERT INTO calendar_events (title, starts_at, ends_at, lead_id, meet_url, google_event_id, invite_status, invite_to,
+                                  invite_subject, invite_body, invite_send_after, meeting_phone, reminders_on)
+     VALUES ('Schůzka s Novákem', $1, $2, $3, $4, 'g-1', 'pending', 'jan@example.cz', 'Naše schůzka',
+             $5, now() + interval '15 seconds', '+420777000111', true)
+     RETURNING id::text`,
+    [start.toISOString(), new Date(start.getTime() + 30 * 60_000).toISOString(), lead.rows[0].id, MEET, 'Dobrý den,\n\ntěším se.'],
+  )
+  await db.query(`UPDATE client_leads SET calendar_event_id = $1 WHERE id = $2`, [ev.rows[0].id, lead.rows[0].id])
+  await planReminders(ev.rows[0].id)
+  return ev.rows[0].id
 }
 
 async function eventRow(id: string) {
@@ -161,7 +161,7 @@ describe('token a stav drží trigger', () => {
     await db.query(`UPDATE calendar_events SET title = 'Nový název' WHERE id = $1`, [id])
     expect((await eventRow(id)).attendance_token).toBe(token)
 
-    expect(await undoMeetingSetup(id, 'revert', deps)).toEqual({ ok: true })
+    await db.query(`UPDATE calendar_events SET meet_url = NULL, google_event_id = NULL, invite_status = NULL WHERE id = $1`, [id])
     const row = await eventRow(id)
     expect(row.attendance).toBeNull()
     expect(row.attendance_token).toBeNull()

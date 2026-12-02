@@ -19,7 +19,7 @@ import { setAdminDbForTests } from '@/lib/admin/db'
 import { ingestOutreachLeads, loadOutreachQueue, loadOutreachSource } from '@/lib/admin/outreach'
 import { ensureContact, saveContactFields, suggestContacts } from '@/lib/admin/contacts'
 import { absorbIntoContact, propagateContact, syncOutreachContact } from '@/lib/admin/contact-sync'
-import { scheduleOutreachMeeting } from '@/lib/admin/meetings'
+import { resolveGuests } from '@/lib/admin/meetings'
 import { outreachPayloadSchema } from '@/types/outreach'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
 
@@ -209,29 +209,17 @@ describe('firma od AI asistenta', () => {
     expect((await contactOf(id)).email).toBe('novy@example.cz')
   })
 
-  it('e-mail z pozvánky na schůzku si kontakt zapamatuje, když žádný neměl', async () => {
+  it('e-mail hosta z pozvánky na schůzku si kontakt firmy zapamatuje, když žádný neměl', async () => {
+    // Od SC05 jde schůzka s firmou jen přes službu (R-177): host formuláře
+    // se stejným telefonem najde kontakt firmy a doplní mu e-mail.
     const id = await ingest({ email: null })
     expect((await contactOf(id)).email).toBeNull()
-    const result = await scheduleOutreachMeeting(
-      {
-        outreachId: id,
-        startsAt: inDays(2).toISOString(),
-        minutes: 30,
-        sendInvite: true,
-        inviteTo: 'zadany@example.cz',
-        subject: 'Naše schůzka',
-        intro: 'Dobrý den.',
-      },
-      {
-        createMeet: vi.fn(async () => ({ googleEventId: 'g-1', meetUrl: 'https://meet.google.com/abc-defg-hij' })),
-        deleteMeet: vi.fn(async () => {}),
-      },
+    const [guest] = await resolveGuests(
+      [{ name: 'Jan Test', email: 'zadany@example.cz', phone: '+420777000001' }],
+      inDays(2).toISOString(),
     )
-    expect(result.ok).toBe(true)
+    expect(guest.contactId).toBe((await contactOf(id)).id)
     expect((await contactOf(id)).email).toBe('zadany@example.cz')
-    // A Hovory, kam schůzka zapsala kontakt, ho mají taky.
-    const lead = await db.query<{ email: string | null }>(`SELECT email FROM client_leads`)
-    expect(lead.rows[0].email).toBe('zadany@example.cz')
   })
 })
 

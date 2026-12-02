@@ -1,6 +1,6 @@
 import 'server-only'
 import { adminDb, batchTolerant, q, type AdminRow } from '@/lib/admin/db'
-import { deleteGoogleEvent } from '@/lib/admin/google/calendar'
+import { deleteMeetingInGoogle } from '@/lib/admin/meetings/google'
 
 /**
  * GDPR kontaktu v adminu (plán Z3, R-172 D-Z2–D-Z4).
@@ -36,7 +36,7 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
 
   // Google: best effort. Schůzka v kalendáři Kryštofa nese jméno a e-mail klienta.
   const google = Array.isArray(raw.google_event_ids) ? (raw.google_event_ids as unknown[]).map(String) : []
-  const del = deps.deleteGoogle ?? ((id: string) => deleteGoogleEvent(id))
+  const del = deps.deleteGoogle ?? ((id: string) => deleteMeetingInGoogle(id))
   let googleFailed = 0
   for (const id of google) {
     await del(id).catch(() => {

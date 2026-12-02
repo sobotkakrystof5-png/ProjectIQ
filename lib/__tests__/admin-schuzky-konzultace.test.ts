@@ -79,6 +79,7 @@ import { processDueReminders } from '@/lib/admin/meeting-reminders'
 import { processUpcomingReminders } from '@/lib/admin/upcoming-reminders'
 import { addIsoDays, getPragueTodayISO, pragueWallClockToISO } from '@/lib/prague-time'
 import { loadCalendarWindow } from '@/lib/admin/calendar'
+import { loadTodayData } from '@/lib/admin-today-queries'
 import { deleteCalendarEvent, moveCalendarEvent, restoreCalendarEvent } from '@/app/calendar-actions'
 
 const DAY = addIsoDays(getPragueTodayISO(), 3)
@@ -148,6 +149,7 @@ beforeAll(async () => {
   await prepareConsultationTables(db)
   await db.exec(`
     ALTER TABLE client_leads ADD COLUMN IF NOT EXISTS estimated_value numeric;
+    ALTER TABLE projects ADD COLUMN IF NOT EXISTS service_type text;
     CREATE UNIQUE INDEX IF NOT EXISTS calendar_events_lead_id_key ON calendar_events (lead_id) WHERE lead_id IS NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS client_leads_calendar_event_id_key ON client_leads (calendar_event_id) WHERE calendar_event_id IS NOT NULL;
   `)
@@ -447,6 +449,28 @@ describe('z kalendáře adminu', () => {
     expect(data.consultations).toHaveLength(1)
     expect(data.consultations[0].event).toMatchObject({ id: event, meet_url: MEET, invite_status: 'sent', invite_to: 'jana@example.cz' })
     expect(data.events.map((e) => e.id)).not.toContain(event)
+  })
+
+  it('konzultace, kontakt v Hovorech a událost jsou jeden řádek v kalendáři i na Dnes, s Připojit se', async () => {
+    const { slot, event } = await book()
+    await finishConsultationBooking(slot, { notify: false }, deps)
+    // Kontakt v Hovorech má na tentýž čas i další akci (jako po převzetí z Hovorů).
+    await db.query(
+      `UPDATE client_leads SET next_action_date = $1::date, next_action_time = '14:00' WHERE calendar_event_id = $2`,
+      [DAY, event],
+    )
+    expect((await db.query('SELECT 1 FROM client_leads WHERE calendar_event_id = $1', [event])).rows).toHaveLength(1)
+
+    const cal = await loadCalendarWindow({ from: DAY, to: DAY })
+    expect(cal.consultations).toHaveLength(1)
+    expect(cal.events.map((e) => e.id)).not.toContain(event)
+    expect(cal.leads).toHaveLength(0)
+
+    const today = await loadTodayData()
+    const rows = today.upcoming.filter((u) => u.at.slice(0, 10) === new Date(at(14)).toISOString().slice(0, 10))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ id: `meeting-${event}`, joinUrl: MEET, href: '/dashboard/schuzky' })
+    expect(rows[0].label).toMatch(/^Konzultace: /)
   })
 
   it('posun z detailu přes akci kalendáře pohne i rezervací', async () => {

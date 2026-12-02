@@ -229,6 +229,9 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
         AND next_action_date < ${toExclusive}::date
         AND lead_status NOT IN ('converted', 'lost')
         AND calendar_event_id IS NULL
+        -- Kontakt spárovaný jen z druhé strany (událost má lead_id) je
+        -- v kalendáři jako událost, podruhé ho nekreslit (SC05).
+        AND NOT EXISTS (SELECT 1 FROM calendar_events e WHERE e.lead_id = client_leads.id)
       ORDER BY next_action_date, next_action_time
     `,
     availabilityQuery(from, range.to),
