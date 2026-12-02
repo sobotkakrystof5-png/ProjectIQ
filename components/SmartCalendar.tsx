@@ -133,6 +133,11 @@ interface UnifiedEvent {
       title: string | null
       note: string | null
     }
+    /**
+     * Zrcadlová událost konzultace z klientského prostoru (SC04): přes ni ji
+     * admin posune a zruší. Jen u `kind === 'consultation'`.
+     */
+    eventId?: string
     /** Schůzka s Google Meet (R-114, R-121): kam jdou připomínky. */
     meeting?: {
       inviteStatus: string | null
@@ -229,6 +234,44 @@ function moment(start: Date, end: Date): Pick<UnifiedEvent, 'day' | 'startMin' |
   return { day, startMin, endMin: Math.max(endMin, startMin) }
 }
 
+/** Stav schůzky s Meetem z události: pozvánka, účast, kam jdou připomínky. */
+function meetingMetaOf(e: RawCalendarEvent, now: Date) {
+  const invite = inviteMarkOf({
+    eventType: e.event_type,
+    meetUrl: e.meet_url ?? null,
+    inviteStatus: e.invite_status ?? null,
+    delivery: e.invite_delivery ?? null,
+    contactEmail: e.contact_email,
+    contactPhone: e.contact_phone,
+    endsAt: e.ends_at,
+  }, now)
+  const attendance = attendanceMarkOf(
+    { attendance: e.attendance ?? null, inviteStatus: e.invite_status ?? null, endsAt: e.ends_at },
+    now,
+  )
+  return {
+    meetingLink: e.meet_url ?? null,
+    invite,
+    inviteNote: inviteNote(e.invite_status ?? null, e.invite_sent_at ?? null, e.invite_to ?? null, {
+      status: e.invite_delivery ?? null,
+      at: e.invite_delivery_at ?? null,
+      bounceType: e.invite_bounce_type ?? null,
+    }),
+    inviteResend: inviteNeedsResend(invite),
+    attendance,
+    attendanceText: attendance ? attendanceNote(attendance, e.attendance_at ?? null) : null,
+    attendanceMessage: attendance === 'reschedule' ? (e.attendance_note ?? null) : null,
+    meeting: e.meet_url
+      ? {
+          inviteStatus: e.invite_status ?? null,
+          inviteTo: e.invite_to ?? null,
+          phone: e.meeting_phone ?? null,
+          remindersOn: e.reminders_on === 'true',
+        }
+      : undefined,
+  } satisfies Partial<UnifiedEvent['meta']>
+}
+
 function buildUnified({ consultations, deadlines, events, leads }: CalendarData, now: Date = new Date()): UnifiedEvent[] {
   const result: UnifiedEvent[] = []
 
@@ -247,14 +290,18 @@ function buildUnified({ consultations, deadlines, events, leads }: CalendarData,
       sublabel: c.booked_via === 'prostor' ? `${CHANNEL_LABELS[c.channel]} · z prostoru` : CHANNEL_LABELS[c.channel],
       channel: c.channel,
       meta: {
+        // Konzultace je schůzka (SC04): pozvánka, účast a připomínky z její události.
+        ...(c.event ? meetingMetaOf(c.event, now) : {}),
+        eventId: c.event?.id,
         projectId: c.project_id,
-        meetingLink: c.meeting_link,
+        meetingLink: c.meeting_link ?? c.event?.meet_url ?? null,
         clientWish: c.client_wish,
         clientEmail: c.client_email,
         clientName: c.client_name,
         inviteNote:
           c.meet_status === 'failed' ? 'Odkaz na Meet se nevytvořil. Pošlete klientovi odkaz sami.'
           : c.meet_status === 'pending' || c.meet_status === 'creating' ? 'Odkaz na Meet se právě vytváří.'
+          : c.event ? meetingMetaOf(c.event, now).inviteNote
           : null,
       },
     })
@@ -283,19 +330,6 @@ function buildUnified({ consultations, deadlines, events, leads }: CalendarData,
   for (const e of events) {
     const start = new Date(e.starts_at)
     const end = new Date(e.ends_at)
-    const invite = inviteMarkOf({
-      eventType: e.event_type,
-      meetUrl: e.meet_url ?? null,
-      inviteStatus: e.invite_status ?? null,
-      delivery: e.invite_delivery ?? null,
-      contactEmail: e.contact_email,
-      contactPhone: e.contact_phone,
-      endsAt: e.ends_at,
-    }, now)
-    const attendance = attendanceMarkOf(
-      { attendance: e.attendance ?? null, inviteStatus: e.invite_status ?? null, endsAt: e.ends_at },
-      now,
-    )
     result.push({
       id: e.id,
       kind: e.event_type as EventKind,
@@ -321,25 +355,7 @@ function buildUnified({ consultations, deadlines, events, leads }: CalendarData,
             ? undefined
             : { projectId: e.project_id, visible: e.client_visible === 'true', title: e.client_title ?? null, note: e.client_note ?? null },
         // Schůzka s Google Meet (R-112): tlačítko „Připojit se" a stav e-mailu klientovi.
-        meetingLink: e.meet_url ?? null,
-        invite,
-        inviteNote: inviteNote(e.invite_status ?? null, e.invite_sent_at ?? null, e.invite_to ?? null, {
-          status: e.invite_delivery ?? null,
-          at: e.invite_delivery_at ?? null,
-          bounceType: e.invite_bounce_type ?? null,
-        }),
-        inviteResend: inviteNeedsResend(invite),
-        attendance,
-        attendanceText: attendance ? attendanceNote(attendance, e.attendance_at ?? null) : null,
-        attendanceMessage: attendance === 'reschedule' ? (e.attendance_note ?? null) : null,
-        meeting: e.meet_url
-          ? {
-              inviteStatus: e.invite_status ?? null,
-              inviteTo: e.invite_to ?? null,
-              phone: e.meeting_phone ?? null,
-              remindersOn: e.reminders_on === 'true',
-            }
-          : undefined,
+        ...meetingMetaOf(e, now),
       },
     })
   }
@@ -786,6 +802,8 @@ function EventDetailModal({
   const [deleting, setDeleting] = useState(false)
   const style = getEventStyle(event)
   const isManualEvent = event.kind === 'manual' || event.kind === 'block'
+  // Konzultace z prostoru se posouvá a ruší přes svou zrcadlovou událost (SC04).
+  const meetingEventId = event.kind === 'consultation' ? event.meta.eventId : isManualEvent ? event.id : undefined
   const lead = event.kind === 'call' ? event.meta.lead : undefined
   // Ručně zapsaná událost má kontakt zrcadlený v Hovorech, ne `lead` z mřížky
   // (ten kalendář pro spárované řádky záměrně nekreslí, R-010). Bez tohohle
@@ -793,7 +811,8 @@ function EventDetailModal({
   const contact = lead === undefined ? event.meta.contact : undefined
   // Schůzka s Meetem: detail je společný panel (R-177, SC03), hosté, Přidat
   // kontakt, Posunout a Zrušit. Bez migrace 162 zůstane starý detail.
-  const panelMeeting = isManualEvent && Boolean(event.meta.meetingLink && event.meta.meetingLink !== '#')
+  // Konzultace z prostoru s Meetem má panel taky, přes svou zrcadlovou událost (SC05).
+  const panelMeeting = Boolean(meetingEventId && event.meta.meetingLink && event.meta.meetingLink !== '#')
 
   async function handleDelete() {
     // Žádné „opravdu smazat?" — smaže se hned a toast nabídne „Zpět" (AGENTS.md → B9).
@@ -946,7 +965,7 @@ function EventDetailModal({
 
             {panelMeeting ? (
               <MeetingPanel
-                eventId={event.id}
+                eventId={meetingEventId ?? event.id}
                 showJoin={false}
                 onChanged={onDeleted}
                 onClosed={() => {
@@ -960,7 +979,7 @@ function EventDetailModal({
                 <p className={cn('text-xs', event.meta.inviteResend ? 'text-danger' : 'text-quiet')}>
                   {event.meta.inviteNote}
                 </p>
-                {event.meta.inviteResend && <ResendInviteButton eventId={event.id} />}
+                {event.meta.inviteResend && meetingEventId && <ResendInviteButton eventId={meetingEventId} />}
               </div>
             )}
 
@@ -983,11 +1002,12 @@ function EventDetailModal({
 
 
             {/* Přesun o kus nebo zrušení jedním kliknutím, klient dostane zprávu. */}
-            {isManualEvent && (
+            {meetingEventId && (
               <MeetingReschedule
-                eventId={event.id}
+                eventId={meetingEventId}
                 startsAt={event.startsAt}
                 meeting={event.meta.meeting}
+                consultation={event.kind === 'consultation'}
                 onChanged={() => {
                   onDeleted()
                   onClose()
@@ -1005,7 +1025,7 @@ function EventDetailModal({
                 <p className={cn('text-xs', event.meta.inviteResend ? 'text-danger' : 'text-quiet')}>
                   {event.meta.inviteNote}
                 </p>
-                {event.meta.inviteResend && <ResendInviteButton eventId={event.id} />}
+                {event.meta.inviteResend && meetingEventId && <ResendInviteButton eventId={meetingEventId} />}
               </div>
             )}
 
@@ -1028,11 +1048,12 @@ function EventDetailModal({
 
 
             {/* Přesun o kus nebo zrušení jedním kliknutím, klient dostane zprávu. */}
-            {isManualEvent && (
+            {meetingEventId && (
               <MeetingReschedule
-                eventId={event.id}
+                eventId={meetingEventId}
                 startsAt={event.startsAt}
                 meeting={event.meta.meeting}
+                consultation={event.kind === 'consultation'}
                 onChanged={() => {
                   onDeleted()
                   onClose()
@@ -1044,7 +1065,7 @@ function EventDetailModal({
             )}
 
             {/* Událost s klientem, kterému zatím nic nepřišlo: pozvánka jedním klikem do úpravy. */}
-            {event.meta.invite === 'missing' && (
+            {isManualEvent && event.meta.invite === 'missing' && (
               <div className="flex flex-wrap items-center gap-3 rounded-chip border border-signal-line bg-signal-bg p-3">
                 <p className="flex-1 text-xs text-signal-ink">Klient zatím pozvánku na schůzku nedostal.</p>
                 {!event.meta.meetingLink && (
@@ -1056,7 +1077,7 @@ function EventDetailModal({
               </div>
             )}
 
-            {event.meta.meeting && <MeetingReminders eventId={event.id} />}
+            {event.meta.meeting && meetingEventId && <MeetingReminders eventId={meetingEventId} />}
 
             {/* Description */}
             {event.meta.description && (

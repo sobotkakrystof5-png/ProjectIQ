@@ -78,6 +78,8 @@ import { processDueDeferredJobs } from '@/lib/admin/deferred-jobs'
 import { processDueReminders } from '@/lib/admin/meeting-reminders'
 import { processUpcomingReminders } from '@/lib/admin/upcoming-reminders'
 import { addIsoDays, getPragueTodayISO, pragueWallClockToISO } from '@/lib/prague-time'
+import { loadCalendarWindow } from '@/lib/admin/calendar'
+import { deleteCalendarEvent, moveCalendarEvent, restoreCalendarEvent } from '@/app/calendar-actions'
 
 const DAY = addIsoDays(getPragueTodayISO(), 3)
 const [Y, M, D] = DAY.split('-').map(Number)
@@ -433,5 +435,47 @@ describe('klient přesune a zruší sám', () => {
     expect((await db.query<{ next_action: string }>('SELECT next_action FROM client_leads')).rows).toEqual([
       { next_action: 'Domluvit nový termín' },
     ])
+  })
+})
+
+describe('z kalendáře adminu', () => {
+  it('karta konzultace nese svou událost se stavem pozvánky; událost se nekreslí podruhé', async () => {
+    const { event } = await book()
+    await finishConsultationBooking((await db.query<{ id: string }>('SELECT id::text FROM consultation_slots')).rows[0].id, { notify: false }, deps)
+    await deliverDeferred()
+    const data = await loadCalendarWindow({ from: DAY, to: DAY })
+    expect(data.consultations).toHaveLength(1)
+    expect(data.consultations[0].event).toMatchObject({ id: event, meet_url: MEET, invite_status: 'sent', invite_to: 'jana@example.cz' })
+    expect(data.events.map((e) => e.id)).not.toContain(event)
+  })
+
+  it('posun z detailu přes akci kalendáře pohne i rezervací', async () => {
+    const { slot, event } = await book()
+    await finishConsultationBooking(slot, { notify: false }, deps)
+    const res = await moveCalendarEvent(event, at(15))
+    expect(res).toMatchObject({ previousStartsAt: at(14), startsAt: at(15) })
+    const s = (await db.query<{ scheduled_at: Date }>('SELECT scheduled_at FROM consultation_slots WHERE id = $1', [slot])).rows[0]
+    expect(new Date(s.scheduled_at).toISOString()).toBe(at(15))
+  })
+
+  it('zrušení konzultace bez Meetu zruší i rezervaci; Zpět ji vrátí', async () => {
+    const { slot, event } = await book()
+    await finishConsultationBooking(slot, { notify: false }, {
+      ...deps,
+      createMeet: vi.fn(async () => { throw new Error('Google 500') }),
+    })
+    const snapshot = await deleteCalendarEvent(event, { notifyClient: true })
+    if (!snapshot) throw new Error('chybí snímek')
+    expect(snapshot).toMatchObject({ consultation: true, meeting: null, clientNotice: false })
+    expect((await db.query('SELECT 1 FROM consultation_slots')).rows).toHaveLength(0)
+    expect(await asClient('SELECT id FROM portal.consultations')).toHaveLength(0)
+    expect((await db.query('SELECT 1 FROM consultation_cancellations')).rows).toHaveLength(1)
+
+    // Snímek jde přes prohlížeč (JSON) zpět do akce.
+    await restoreCalendarEvent(JSON.parse(JSON.stringify(snapshot)))
+    expect((await db.query<{ id: string }>('SELECT id::text FROM consultation_slots')).rows).toEqual([{ id: slot }])
+    expect((await asClient<{ id: string }>('SELECT id FROM portal.consultations')).map((r) => r.id)).toEqual([slot])
+    const back = (await db.query<{ slot: string }>('SELECT consultation_slot_id::text AS slot FROM calendar_events WHERE id = $1', [event])).rows
+    expect(back).toEqual([{ slot }])
   })
 })

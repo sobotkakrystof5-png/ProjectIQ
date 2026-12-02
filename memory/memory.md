@@ -970,6 +970,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-01 (SC04 — konzultace posune a zruší admin z kalendáře, R-177)
+- **feat** Kalendář adminu: karta konzultace z prostoru nese svou zrcadlovou událost (párování podle `consultation_slot_id`,
+  bez migrace 105 podle zakázky a času) a v detailu má Posunout (o 15/30 min, hodinu, jiný čas), „Zrušit konzultaci",
+  „Dát klientovi vědět", připomínky a účast jako ostatní schůzky. Konzultace telefonem bez Meetu se ruší službou
+  (dřív by zmizela jen událost a rezervace u klienta zůstala), „Zpět" vrátí i rezervaci. Soubory: `lib/admin/calendar.ts`,
+  `components/SmartCalendar.tsx` (`meetingMetaOf`), `components/admin/meeting-reschedule.tsx`, `app/calendar-actions.ts`,
+  3 nové testy v `admin-schuzky-konzultace`. Bez migrace. Ověřeno: `tsc`, celá sada 2760 prošlo (1 pád číslování migrací:
+  161 je zatím jen v `main`), `build:check`, detail na dočasné stránce 390 a 1280 px. Za přihlášením neověřeno.
+
 ### 2026-12-01 (SC03 — sekce Schůzky a panel schůzky všude, R-177)
 - **chore** `admin/schuzky-jedna-karta` (`ac38491`, jedna karta „Shrnutí pro klienta") sloučená do `admin/schuzky-jednotne`
   **bez změny kódu** (`git merge -s ours`): totéž už dělá R-170 v `main` (na produkci) a obě verze si odporovaly (samostatný

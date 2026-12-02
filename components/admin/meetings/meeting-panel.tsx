@@ -387,11 +387,12 @@ export function MeetingPanelBody({
         {!past && <AddGuest eventId={data.id} onAdded={onChanged} />}
       </section>
 
-      {!past && !data.consultation && (
+      {!past && (
         <MeetingReschedule
           eventId={data.id}
           startsAt={new Date(data.startsAt)}
           meeting={rescheduleInfo(data.guests)}
+          consultation={data.consultation}
           onChanged={onClosed}
         />
       )}

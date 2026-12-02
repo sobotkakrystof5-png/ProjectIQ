@@ -19,6 +19,9 @@ import { cn } from '@/lib/utils'
  * a klientovi za chvíli odejde e-mail a SMS s novým časem. Zrušení pošle
  * zprávu o zrušení se souborem, který schůzku odebere z jeho kalendáře.
  * Obojí jde 12 s vrátit; zpráva klientovi čeká 15 s.
+ *
+ * Konzultaci z klientského prostoru (SC04) admin posune i zruší stejně,
+ * i mimo volno a do 24 h; klient změnu uvidí ve svém prostoru.
  */
 
 const SHIFTS: { minutes: number; label: string }[] = [
@@ -57,12 +60,15 @@ export function MeetingReschedule({
   eventId,
   startsAt,
   meeting,
+  consultation = false,
   onChanged,
 }: {
   eventId: string
   startsAt: Date
   /** Jen u schůzky s Google Meet; obyčejná událost se přesouvá bez zprávy. */
   meeting?: RescheduleMeeting
+  /** Konzultace z klientského prostoru: zrušit jde i bez Meetu. */
+  consultation?: boolean
   /** Po změně: znovu načíst kalendář a zavřít detail. */
   onChanged: () => void
 }) {
@@ -133,10 +139,12 @@ export function MeetingReschedule({
         return
       }
       const clientKnew = snapshot.meeting?.invite_status === 'sent'
-      toast.success('Schůzka je zrušená.', {
+      toast.success(consultation ? 'Konzultace je zrušená.' : 'Schůzka je zrušená.', {
         description: snapshot.clientNotice
           ? `Klientovi za chvíli odejde ${channels === 'SMS' ? 'SMS' : 'zpráva'} o zrušení.`
-          : clientKnew && future
+          : consultation
+            ? 'Klient ji ve svém prostoru už neuvidí.'
+            : clientKnew && future
             ? 'Klient o zrušení neví, dejte mu prosím vědět.'
             : undefined,
         duration: UNDO_MS,
@@ -150,7 +158,7 @@ export function MeetingReschedule({
         },
       })
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Schůzku se nepodařilo zrušit.')
+      toast.error(err instanceof Error ? err.message : consultation ? 'Konzultaci se nepodařilo zrušit.' : 'Schůzku se nepodařilo zrušit.')
     } finally {
       setBusy(false)
     }
@@ -222,7 +230,11 @@ export function MeetingReschedule({
         </label>
       )}
 
-      {meeting && future && (
+      {consultation && future && (
+        <p className="text-xs leading-snug text-quiet">Klient změnu uvidí ve svém prostoru.</p>
+      )}
+
+      {(meeting || consultation) && future && (
         <button
           type="button"
           onClick={cancel}
@@ -230,7 +242,7 @@ export function MeetingReschedule({
           className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-danger/30 text-sm font-semibold text-danger transition-colors hover:bg-danger/5 disabled:opacity-50"
         >
           <CalendarX size={14} strokeWidth={1.5} aria-hidden="true" />
-          Zrušit schůzku
+          {consultation ? 'Zrušit konzultaci' : 'Zrušit schůzku'}
         </button>
       )}
     </section>

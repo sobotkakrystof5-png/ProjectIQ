@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-01 — review: SC04 dokončení, konzultace z kalendáře adminu (R-177)
+Spouštěč: před commitem (`web-security-review`)
+Rozsah: `deleteCalendarEvent` a `restoreCalendarEvent` (`app/calendar-actions.ts`), načítání kalendáře (`lib/admin/calendar.ts`, `consultation_slot_id` přes `to_jsonb`), `components/SmartCalendar.tsx`, `components/admin/meeting-reschedule.tsx`.
+Výsledek: 0 chyb. Akce za `requireAuth`, SQL jen parametry. Snímek pro „Zpět" z prohlížeče prochází Zodem, nové pole `consultation` je jen boolean; podvržené `true` neumí víc než dosud (obnova události s daným id) a `admin_consultation_restore` najde jen zrušení té události z posledních 10 minut. Konzultace bez Meetu se ruší službou, takže rezervace u klienta nezůstane viset. Do UI jen text přes React, žádná nová env ani routa.
+Nálezy: —
+Opraveno: —
+Zůstává: —
+
 ## 2026-12-01 — review: jednotné schůzky SC03, sekce Schůzky a panel schůzky (R-177)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: server actions `getMeetingPanel`, `addMeetingGuest`, `undoAddMeetingGuest`, `removeMeetingGuest`, `restoreMeetingGuest`, `resendGuestInviteAction`, `assignRecordingToMeeting`, `recordingSuggestions` (`app/meeting-actions.ts`), `listMeetings` (`lib/admin/meetings/service.ts`), `lib/admin/meetings/recordings.ts`, komponenty `components/admin/meetings/{meeting-panel,meeting-list,recording-meeting}.tsx`, `app/dashboard/schuzky/page.tsx`.
