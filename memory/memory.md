@@ -934,7 +934,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   z 080/088 platila jen přes zakázku, salony zakázky nemají). Faktura nese `appointment_id`; formulář z karty zákaznice předvybere
   poslední hotovou návštěvu bez faktury a převezme položku i zaplacenou částku; se stejnou částkou je faktura rovnou zaplacená
   (převzatá platba), opačné pořadí sloučí trigger, jiná částka skončí českou hláškou. Souhlas Kryštofa 2026-12-01. Soubory:
-  migrace 161 (aplikována: test 2026-12-01; produkce ne — zápis zamítlo oprávnění, čeká na Kryštofa; kód nepushnutý, bez migrace by formulář faktury spadl), `lib/ws/money/{data,schema}.ts`, `components/ws/money/{invoice-form,page}.tsx`,
+  migrace 164, původně 161, přečíslovaná 2026-12-03 kvůli kolizi s R-178 (aplikována: test 2026-12-01 pod názvem 161_ws_faktura_za_navstevu.sql; produkce ne — zápis zamítlo oprávnění, čeká na Kryštofa; kód nepushnutý, bez migrace by formulář faktury spadl), `lib/ws/money/{data,schema}.ts`, `components/ws/money/{invoice-form,page}.tsx`,
   `app/w/[business]/{faktury,zakaznici}/actions.ts`, testy `ws-money` (+6). Ověřeno: `tsc`, celá sada 2722 prošlo, tok v prohlížeči
   proti testovacímu Neonu (faktura 2026-000003 zaplacená, jeden příjem, útrata 650 Kč).
 

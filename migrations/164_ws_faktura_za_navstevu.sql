@@ -1,4 +1,4 @@
--- 161: Faktura za návštěvu (RD15, 2026-12-01).
+-- 164 (dřív 161, přečíslováno 2026-12-03 kvůli kolizi s R-178): Faktura za návštěvu (RD15, 2026-12-01).
 --
 -- Salon bez zakázek zapsal „Hotovo, zaplaceno" u návštěvy (příjem s appointment_id)
 -- a pak za tutéž návštěvu vystavil a zaplatil fakturu (druhý příjem s invoice_id).
@@ -101,7 +101,7 @@ BEGIN
      origin:='adopted';
    END IF;
  END IF;
- -- Totéž pro návštěvu bez zakázky (161).
+ -- Totéž pro návštěvu bez zakázky (164).
  IF t IS NULL AND i.direction='issued' AND i.appointment_id IS NOT NULL THEN
    PERFORM 1 FROM ws.appointments WHERE account_id=a AND business_id=p_business AND id=i.appointment_id FOR UPDATE;
    IF EXISTS(SELECT 1 FROM ws.transactions WHERE account_id=a AND business_id=p_business AND appointment_id=i.appointment_id AND kind='income' AND invoice_id IS NULL) THEN
@@ -127,7 +127,7 @@ BEGIN
 END $$;
 
 -- Zaplacená faktura a následné „Hotovo, zaplaceno" nesmí vytvořit druhý příjem,
--- ať je návštěva v zakázce (080), nebo má fakturu sama (161).
+-- ať je návštěva v zakázce (080), nebo má fakturu sama (164).
 CREATE OR REPLACE FUNCTION ws.money_adopt_visit()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE i ws.invoices; t uuid; a uuid:=ws.current_account();

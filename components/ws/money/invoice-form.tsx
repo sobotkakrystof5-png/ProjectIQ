@@ -60,7 +60,7 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId,visit
   const router=useRouter(),formRef=useRef<HTMLFormElement>(null)
   const {run,pending}=useWsAction()
   const initialJob=options.jobs.find(item=>item.id===jobId)
-  // Z karty zákaznice se předvybere poslední hotová návštěva bez faktury: položka, cena i platba se převezmou (161).
+  // Z karty zákaznice se předvybere poslední hotová návštěva bez faktury: položka, cena i platba se převezmou (164).
   const initialVisit=initialJob?undefined:options.visits.find(item=>item.id===visitId)
     ??(customerId?options.visits.find(item=>item.customerId===customerId&&item.done):undefined)
   const initialCustomer=options.customers.find(item=>item.id===(initialJob?.customerId??initialVisit?.customerId??customerId))
