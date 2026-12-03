@@ -386,11 +386,6 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   → zvonek; přesun schůzky → starý odkaz 404; rychlé Zaplaceno u zakázky → doplatek v Podnikání, Zpět → zmizí; zpráva klientovi
   po změně stavu odejde i po zavření stránky (fronta); připomínka konzultace den předem; nahrání PDF faktury přes nové routy
   (Z4 F5) a rezervace na `/p` bez react-hook-form (Z4 J3) — obojí v prohlížeči nikdo nezkusil; R5 heslo waitlistu · od 2026-12-01
-- [ ] **Workspace: dvojí příjem za návštěvu s fakturou (RD15, 2026-12-01):** „Hotovo, zaplaceno" u termínu zapíše příjem
-  (`ws.transactions`, `category = 'visit'`, `appointment_id`) a zaplacení faktury za tutéž návštěvu druhý (`invoice_id`); faktura
-  na návštěvu nijak neodkazuje. Na testu útrata zákaznice 1 300 Kč za jeden střih za 650 Kč, totéž by šlo do Přehledu a odhadu daní.
-  Návrh: faktura z karty zákaznice nabídne nezafakturovanou návštěvu (položka a cena z ní, vazba `appointment_id` na faktuře,
-  migrace), a když je návštěva už zaplacená, faktura se rovnou označí zaplacená bez nového příjmu. Rozhoduje Kryštof · od 2026-12-01
 - [ ] **Workspace: drobnosti z toku RD15 (2026-12-01):** (1) „Hotovo, zaplaceno" nemá Zpět ani opravu částky (B9: Zpět místo
   potvrzování) a platbu z návštěvy salon bez modulu Příjmy nikde neuvidí, (2) služby ze šablon mají cenu 0 Kč, takže částka u návštěvy
   i položka faktury se píšou ručně, (3) faktura vyžaduje adresu odběratele, zákaznice z rezervace ji nemá; chyba je jen bublina prohlížeče,
@@ -1059,6 +1054,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   Ověřeno: `tsc`, celá sada 2724 prošlo, `npm run build:check`. Za přihlášením a s Google Meet neověřeno.
 - **chore** **Na produkci** 2026-12-01 (`4007d9b`, `dpl_92Yd…` Ready, souhlas Kryštofa): `/`, `/login`, `/w/prihlaseni` 200,
   `/dashboard/poptavky` 307, příjem poptávky bez klíče 401, 15 min bez běhových chyb.
+### 2026-12-01 (faktura za návštěvu, dvojí příjem)
+- **fix** Návštěva zaplacená přes „Hotovo, zaplaceno" a faktura za ni už nezapíšou příjem dvakrát (nález z toku RD15; ochrana
+  z 080/088 platila jen přes zakázku, salony zakázky nemají). Faktura nese `appointment_id`; formulář z karty zákaznice předvybere
+  poslední hotovou návštěvu bez faktury a převezme položku i zaplacenou částku; se stejnou částkou je faktura rovnou zaplacená
+  (převzatá platba), opačné pořadí sloučí trigger, jiná částka skončí českou hláškou. Souhlas Kryštofa 2026-12-01. Soubory:
+  migrace 164, původně 161, přečíslovaná 2026-12-03 kvůli kolizi s R-178 (aplikována: test 2026-12-01 pod názvem 161_ws_faktura_za_navstevu.sql; produkce ne — zápis zamítlo oprávnění, čeká na Kryštofa; kód nepushnutý, bez migrace by formulář faktury spadl), `lib/ws/money/{data,schema}.ts`, `components/ws/money/{invoice-form,page}.tsx`,
+  `app/w/[business]/{faktury,zakaznici}/actions.ts`, testy `ws-money` (+6). Ověřeno: `tsc`, celá sada 2722 prošlo, tok v prohlížeči
+  proti testovacímu Neonu (faktura 2026-000003 zaplacená, jeden příjem, útrata 650 Kč).
+
 ### 2026-12-01 (Z10 — RD15 tok poptávka → faktura)
 - **fix** Panel faktury ve Workspace ukazuje stav (Čeká na platbu · splatnost, Po splatnosti, Zaplacená, Stornovaná) — dřív jen
   číslo, jméno a částku. Výběr „Hotová zakázka" ve formuláři faktury jen tehdy, když je hotová nezafakturovaná zakázka (salony Zakázky

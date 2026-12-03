@@ -22,9 +22,11 @@ async function writable(ctx:WsContext,business:WsBusiness,module:string) {
 }
 function failure(e:unknown,accountId:string):Result<never> {
  const code=pgErrorCode(e)
+ if(e instanceof Error&&e.message.includes('money_visit_invoiced'))return fail('Tahle návštěva už fakturu má. Otevřete ji v přehledu faktur.')
+ if(e instanceof Error&&e.message.includes('money_visit_not_found'))return fail('Návštěva tu není nebo je zrušená. Vyberte jinou, nebo fakturu vystavte bez ní.')
  if(code==='23505')return fail('Pro tuhle zakázku už faktura existuje. Otevřete ji v přehledu.')
  if(code==='P0002')return fail('Záznam tu není nebo zakázka ještě není hotová. Zkontrolujte údaje.')
- if(e instanceof Error&&e.message.includes('money_payment_mismatch'))return fail('Zakázka už má jinou platbu. Nejdřív ji zkontrolujte v přehledu příjmů.')
+ if(e instanceof Error&&e.message.includes('money_payment_mismatch'))return fail('U návštěvy nebo zakázky je zapsaná jiná částka, než má faktura. Upravte fakturu, ať sedí na korunu.')
  if(e instanceof Error&&e.message.startsWith('money_pdf'))return fail('Vyberte PDF do 4 MB.')
  // Do logu nepatří obsah faktury ani celý objekt chyby z externí služby.
  console.error('[ws/money] Akce selhala.',{accountId,code:code??'unknown'})

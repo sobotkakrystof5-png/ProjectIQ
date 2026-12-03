@@ -157,7 +157,7 @@ export async function MoneyPage({slug,section,searchParams}:{slug:string;section
  </DetailSheet>}
  {id&&!invoice&&<DetailSheet title="Faktura tu není" closeHref={closeHref}><p className="text-quiet">Zkontrolujte vybraný byznys a číslo faktury.</p></DetailSheet>}
  {detail==='nova-faktura'&&modules.has('invoices')&&<DetailSheet title="Nová faktura" closeHref={closeHref}>
-  <InvoiceForm slug={slug} today={today} options={await getInvoiceOptions(ctx,business)} closeHref={closeHref} jobId={one(searchParams.zakazka)} customerId={one(searchParams.zakaznik)}/>
+  <InvoiceForm slug={slug} today={today} options={await getInvoiceOptions(ctx,business)} closeHref={closeHref} jobId={one(searchParams.zakazka)} customerId={one(searchParams.zakaznik)} visitId={one(searchParams.navsteva)}/>
  </DetailSheet>}
  {detail==='prijata-faktura'&&modules.has('invoices')&&<DetailSheet title="Přijatá faktura" closeHref={closeHref}><ReceivedForm slug={slug} today={today} closeHref={closeHref} ai={aiConfigured()}/></DetailSheet>}
  {detail==='nova-platba'&&modules.has('finance')&&<DetailSheet title="Zapsat platbu" closeHref={closeHref}><TransactionForm slug={slug} today={today} closeHref={closeHref}/></DetailSheet>}
