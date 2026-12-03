@@ -960,6 +960,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   (`showWhen`), `components/SmartCalendar.tsx`, test `admin-schuzka-jmeno-hosta` (2). Přesun na jiný den („Jiný čas"), zpráva
   s Připojit se a novým odkazem na účast už v kódu byly (R-175, SC05). Ověřeno: `tsc`, celá sada (1 známý pád `ws-schema`).
   Bez migrace. Za přihlášením neověřeno.
+- **chore** **Na produkci** 2026-12-03: rebase na `78bb8be`, push `78bb8be..b1c0c92` (souhlas Kryštofa), nasazení `dpl_BxUf…` Ready.
+  Před pushem `tsc`, celá sada (1 známý pád `ws-schema`), `npm run build:check`. Veřejně `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200,
+  `/dashboard`, `/dashboard/calendar`, `/dashboard/schuzky` 307, `/schuzka/<nesmysl>` 404, bez běhových chyb.
 
 ### 2026-12-03 (SP07 — vzhled, přístupnost a drobnosti RD15)
 - **db** Migrace 164 **aplikovaná na produkci** 2026-12-03 (souhlas Kryštofa; `scripts/apply-migration.js` s `DATABASE_URL_OWNER`,
