@@ -166,14 +166,14 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId,visit
     })
   }
 
-  return <form ref={formRef} className="flex flex-col gap-5" onSubmit={event=>{event.preventDefault();void issue(options.emailReady?'send':'download')}}>
+  return <form ref={formRef} noValidate className="flex flex-col gap-5" onSubmit={event=>{event.preventDefault();void issue(options.emailReady?'send':'download')}}>
     {!profileReady&&<div className="rounded-box border border-navy-100 bg-navy-50 p-4 text-sm text-ink">
       <p>{options.profile.name.trim()&&!options.profile.registry.trim()
         ?'Doplňte nejdřív, kde jste zapsaní. Zákon chce tenhle údaj na každé faktuře.'
         :'Doplňte nejdřív údaje dodavatele.'}</p>
       <Link className="mt-2 inline-flex min-h-11 items-center font-semibold text-navy-700 underline dark:text-navy-200" href={'/w/'+slug+'/nastaveni/firma'} target="_blank" rel="noopener">Upravit dodavatele (nová karta)</Link>
     </div>}
-    {profileReady&&<p className="text-sm text-quiet">Dodavatel: {options.profile.name} · <Link className="inline-flex min-h-11 items-center underline" href={'/w/'+slug+'/nastaveni/firma'} target="_blank" rel="noopener">Upravit dodavatele (nová karta)</Link></p>}
+    {profileReady&&<p className="flex flex-wrap items-center gap-x-3 text-sm text-quiet"><span>Dodavatel: {options.profile.name}</span><Link className="inline-flex min-h-11 items-center underline" href={'/w/'+slug+'/nastaveni/firma'} target="_blank" rel="noopener">Upravit dodavatele (nová karta)</Link></p>}
 
     {/* Bez hotové zakázky k fakturaci výběr jen překáží (salony Zakázky nemají, R-168). */}
     {options.jobs.length>0&&<Field label="Hotová zakázka">

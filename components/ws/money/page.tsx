@@ -78,7 +78,7 @@ export async function MoneyPage({slug,section,searchParams}:{slug:string;section
   <form className="ml-auto flex items-center gap-2" action={pathname}>
    <label className="sr-only" htmlFor="money-month">Měsíc</label>
    <input id="money-month" type="month" name="mesic" defaultValue={month} min="2020-01" max="2100-12"
-    className="min-h-11 rounded-full border bg-surface px-3 font-num text-sm"/>
+    className="min-h-11 rounded-full border bg-surface px-3 font-num text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"/>
    {all&&<input type="hidden" name="rozsah" value="ucet"/>}
    <button className={buttonVariants({variant:'outline'})}>Zobrazit</button>
   </form>
