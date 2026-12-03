@@ -9,7 +9,7 @@ import { composeCustomerEmail, previewCustomerEmail } from '../email/compose'
 import { renderEmail, safeUrl } from '../email/layout'
 import { setLinkSecretForTests, signLink, verifyLink } from '../email/links'
 import { applyActionLink, peekActionLink } from '../email/action-link'
-import { notifyBookingConfirmed, notifyNewRequest, notifyAppointmentMoved, notifyRequestDeclined, cancelPendingNotice, notifyVisitPaid, loadSender } from '../email/notify'
+import { notifyBookingConfirmed, notifyNewRequest, notifyAppointmentMoved, notifyRequestDeclined, cancelPendingNotice, cancelVisitPaid, notifyVisitPaid, loadSender } from '../email/notify'
 import { cancelQueuedCustomerMessage, enqueueEmail, flushAccount, MAX_ATTEMPTS } from '../email/queue'
 import { setEmailTransportForTests, type OutgoingEmail, type SendResult } from '../email/transport'
 import { sendOutreachDraft } from '../email/outbox'
@@ -354,6 +354,20 @@ describe('Zpět ruší čekající e-mail', () => {
     expect(after.status).toBe('cancelled')
   })
 
+  it('poděkování za návštěvu čeká a „Zpět“ po zaplacení ho zruší', async () => {
+    const [{ id }] = await rows<{ id: string }>(
+      `INSERT INTO ws.appointments (account_id, business_id, staff_id, customer_id, service_id, starts_at, ends_at)
+       VALUES ($1, $2, $3, $4, $5, '2026-11-11T09:00:00Z', '2026-11-11T10:00:00Z') RETURNING id`,
+      [A.account, A.business, A.staff, A.customer, A.service],
+    )
+    await notifyVisitPaid(scopeA, A.business, id, { rewardReady: false })
+    const queued = await rows<{ status: string }>(`SELECT status FROM ws.outbound_messages WHERE dedupe_key = $1`, [`thanks:${id}`])
+    expect(queued.map((m) => m.status)).toEqual(['queued'])
+    await cancelVisitPaid(scopeA, id)
+    const after = await rows<{ status: string }>(`SELECT status FROM ws.outbound_messages WHERE dedupe_key = $1`, [`thanks:${id}`])
+    expect(after.map((m) => m.status)).toEqual(['cancelled'])
+  })
+
   it('přesun a návrat na původní čas nepošle nic, druhý přesun jen přepíše čekající e-mail', async () => {
     const orig = new Date('2026-11-12T09:00:00Z')
     await db.query(`UPDATE ws.appointments SET starts_at = '2026-11-12T10:00:00Z', ends_at = '2026-11-12T11:00:00Z', status = 'confirmed' WHERE id = $1`, [A.appointment])
@@ -406,6 +420,8 @@ describe('celá cesta', () => {
     const paid = await completeVisit(ctxA, { id: A.business }, { appointmentId: appt.id, amount: 500, method: 'cash' })
     expect(paid.ok).toBe(true)
     await notifyVisitPaid(scopeA, A.business, appt.id, { rewardReady: false })
+    expect((await flushAccount(scopeA)).sent).toBe(0) // čeká, dokud jde platbu vrátit
+    await db.query(`UPDATE ws.outbound_messages SET next_attempt_at = now() WHERE dedupe_key = $1`, [`thanks:${appt.id}`])
     await flushAccount(scopeA)
     expect(sent.map((m) => m.subject)).toEqual(['Děkujeme za návštěvu'])
     expect(sent[0].html).toContain('Věrnostní karta')

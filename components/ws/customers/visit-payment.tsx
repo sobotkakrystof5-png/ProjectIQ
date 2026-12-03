@@ -7,7 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toast } from '@/components/ui/toast'
-import { completeVisit, stampVisit, undoCustomerStamp } from '@/app/w/[business]/zakaznici/actions'
+import { completeVisit, stampVisit, undoCompleteVisit, undoCustomerStamp } from '@/app/w/[business]/zakaznici/actions'
 import { undoToast, useWsAction } from '@/components/ws/app/booking/use-ws-action'
 import { formatMoney, type WsCurrency } from '@/lib/ws/money'
 import { cn } from '@/lib/ws/utils'
@@ -105,7 +105,10 @@ export function VisitPayment({
     void run(
       () => completeVisit({ slug, appointmentId, amount: value, method, redeem: state.rewardReady ? redeem : false }),
       (r) => {
-        toast.success(r.message)
+        undoToast(r.message, () => undoCompleteVisit({ slug, appointmentId }), {
+          done: 'Platba vrácena, termín je zase potvrzený.',
+          refresh: () => router.refresh(),
+        })
         setOpen(false)
       },
     )

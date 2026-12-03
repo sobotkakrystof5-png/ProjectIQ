@@ -458,15 +458,27 @@ export async function notifyVisitPaid(scope: Scope, businessId: string, appointm
     await customerEmail(scope, sender, 'thank_you', { customerId: a.customer_id, email: a.email }, values, {
       dedupeKey: `thanks:${appointmentId}`,
       extras: { card },
+      sendAt: new Date(Date.now() + UNDO_DELAY_MS),
     })
     if (opts.rewardReady && card) {
       await customerEmail(scope, sender, 'reward_ready', { customerId: a.customer_id, email: a.email }, values, {
         dedupeKey: `reward:${appointmentId}`,
         extras: { card },
+        sendAt: new Date(Date.now() + UNDO_DELAY_MS),
       })
     }
   } catch (e) {
     log('visitPaid', scope, e)
+  }
+}
+
+/** „Zpět“ po „Hotovo, zaplaceno“: poděkování a odměna ještě čekají (UNDO_DELAY_MS), tak se zruší. */
+export async function cancelVisitPaid(scope: Scope, appointmentId: string): Promise<void> {
+  try {
+    await cancelQueued(scope, `thanks:${appointmentId}`)
+    await cancelQueued(scope, `reward:${appointmentId}`)
+  } catch (e) {
+    log('visitPaidUndo', scope, e)
   }
 }
 

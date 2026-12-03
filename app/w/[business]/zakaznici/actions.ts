@@ -9,7 +9,7 @@ import * as customers from '@/lib/ws/customers'
 import { eraseCustomer as eraseCustomerData } from '@/lib/ws/gdpr'
 import * as loyalty from '@/lib/ws/loyalty'
 import type { StampOutcome } from '@/lib/ws/loyalty'
-import { deliver, notifyVisitPaid } from '@/lib/ws/email/notify'
+import { cancelVisitPaid, deliver, notifyVisitPaid } from '@/lib/ws/email/notify'
 import { sendCustomerMessage as sendCustomerMessageData, sendOutreachDraft, type SendOutcome } from '@/lib/ws/email/outbox'
 import { cancelQueuedCustomerMessage } from '@/lib/ws/email/queue'
 import { getEmailSettings } from '@/lib/ws/email/settings'
@@ -134,6 +134,26 @@ export async function completeVisit(raw: unknown): Promise<Result<{ message: str
       message: stampMessage(res.data.stamp, base),
       full: res.data.stamp?.result === 'added' && res.data.stamp.full,
     })
+  })
+}
+
+const UNDO_COMPLETE_ERRORS: Record<Exclude<loyalty.UndoCompleteVisitResult['result'], 'undone'>, string> = {
+  gone: 'Platbu už nejde vrátit. Obnovte prosím stránku.',
+  invoiced: 'Za návštěvu už je faktura, platbu proto nejde vrátit.',
+  card_changed: 'Na věrnostní kartě se mezitím něco změnilo, platbu proto nejde vrátit.',
+}
+
+/** „Zpět“ po „Hotovo, zaplaceno“: termín zase potvrzený, bez příjmu, razítka a čekajícího poděkování. */
+export async function undoCompleteVisit(raw: unknown): Promise<Result<null>> {
+  const p = await prepare(z.object({ slug, appointmentId: uuid }), raw)
+  if (!p.ok) return p
+  const { input, c } = p
+  return guard('undoCompleteVisit', c, async () => {
+    const res = await loyalty.undoCompleteVisit(c.ctx, c.business, input.appointmentId)
+    if (res.result !== 'undone') return fail(UNDO_COMPLETE_ERRORS[res.result])
+    await cancelVisitPaid(c.ctx, input.appointmentId)
+    if (res.customerId) await refreshSegmentsSafely(c.ctx, c.business, [res.customerId])
+    return ok(null)
   })
 }
 

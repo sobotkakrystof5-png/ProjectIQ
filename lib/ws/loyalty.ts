@@ -252,6 +252,99 @@ export async function completeVisit(
   return { ok: true, data: { stamp: toOutcome(row.stamp), redeemed: Number(row.redeemed) > 0, customerId } }
 }
 
+export type UndoCompleteVisitResult = { result: 'undone'; customerId: string | null } | { result: 'gone' | 'invoiced' | 'card_changed' }
+
+/**
+ * „Zpět“ po „Hotovo, zaplaceno“ (B9: Zpět místo potvrzování). Do dvou minut
+ * vrátí termín na potvrzený, smaže příjem z návštěvy a vrátí razítko nebo
+ * uplatněnou odměnu. Jedním příkazem, takže se vrátí buď všechno, nebo nic:
+ * když je za návštěvu už faktura, platbu převzala faktura (migrace 164), nebo
+ * na kartě mezitím přibylo něco dalšího, nevrátí se nic.
+ */
+export async function undoCompleteVisit(
+  ctx: WsContext,
+  business: Biz,
+  appointmentId: string,
+): Promise<UndoCompleteVisitResult> {
+  const acc = ctx.accountId
+  const biz = business.id
+  const [, rows] = await wsDb(ctx).batch([
+    q`
+      SELECT pg_advisory_xact_lock(hashtext('ws.loyalty:' || p.id::text || ':' || a.customer_id::text))
+      FROM ws.appointments a
+      JOIN ws.loyalty_programs p ON p.account_id = a.account_id AND p.business_id = a.business_id
+      WHERE a.account_id = ${acc} AND a.business_id = ${biz} AND a.id = ${appointmentId} AND a.customer_id IS NOT NULL
+    `,
+    q`
+      WITH appt AS MATERIALIZED (
+        SELECT a.id, a.customer_id FROM ws.appointments a
+        WHERE a.account_id = ${acc} AND a.business_id = ${biz} AND a.id = ${appointmentId}
+          AND a.kind = 'visit' AND a.status = 'completed' AND a.completed_at >= now() - interval '2 minutes'
+        FOR UPDATE
+      ), ev AS MATERIALIZED (
+        SELECT e.id, e.kind, e.delta, e.card_id, e.created_at
+        FROM ws.loyalty_events e JOIN appt ON appt.id = e.appointment_id
+        WHERE e.account_id = ${acc} AND e.business_id = ${biz} AND e.kind IN ('stamp', 'redeem')
+      ), checks AS MATERIALIZED (
+        SELECT
+          EXISTS (SELECT 1 FROM appt) AS found,
+          EXISTS (
+            SELECT 1 FROM ws.invoices i JOIN appt ON appt.id = i.appointment_id
+            WHERE i.account_id = ${acc} AND i.direction = 'issued' AND i.status <> 'cancelled'
+          ) OR EXISTS (
+            SELECT 1 FROM ws.transactions t JOIN appt ON appt.id = t.appointment_id
+            WHERE t.account_id = ${acc} AND t.invoice_id IS NOT NULL
+          ) AS invoiced,
+          EXISTS (
+            SELECT 1 FROM ev JOIN ws.loyalty_events later
+              ON later.account_id = ${acc} AND later.card_id = ev.card_id AND later.id <> ev.id AND later.created_at > ev.created_at
+          ) OR EXISTS (
+            SELECT 1 FROM ev
+            JOIN ws.loyalty_cards c ON c.account_id = ${acc} AND c.id = ev.card_id
+            JOIN ws.loyalty_cards other ON other.account_id = c.account_id AND other.program_id = c.program_id
+              AND other.customer_id = c.customer_id AND other.id <> c.id AND other.status IN ('active', 'full')
+            WHERE ev.kind = 'redeem'
+          ) AS card_changed
+      ), go AS (
+        SELECT 1 FROM checks WHERE found AND NOT invoiced AND NOT card_changed
+      ), removed AS (
+        DELETE FROM ws.loyalty_events e USING ev
+        WHERE e.account_id = ${acc} AND e.id = ev.id AND EXISTS (SELECT 1 FROM go)
+        RETURNING ev.kind, ev.delta, ev.card_id
+      ), cards AS (
+        UPDATE ws.loyalty_cards c SET
+          stamps = CASE WHEN r.kind = 'stamp' THEN GREATEST(c.stamps - r.delta, 0) ELSE c.stamps END,
+          status = CASE WHEN r.kind = 'stamp' THEN 'active' ELSE 'full' END,
+          full_at = CASE WHEN r.kind = 'stamp' THEN NULL ELSE c.full_at END,
+          redeemed_at = CASE WHEN r.kind = 'redeem' THEN NULL ELSE c.redeemed_at END
+        FROM removed r
+        WHERE c.account_id = ${acc} AND c.business_id = ${biz} AND c.id = r.card_id
+        RETURNING c.id
+      ), paid AS (
+        DELETE FROM ws.transactions t USING appt
+        WHERE t.account_id = ${acc} AND t.business_id = ${biz} AND t.appointment_id = appt.id
+          AND t.kind = 'income' AND t.category = 'visit' AND t.invoice_id IS NULL AND EXISTS (SELECT 1 FROM go)
+        RETURNING t.id
+      ), reopened AS (
+        UPDATE ws.appointments a SET status = 'confirmed', completed_at = NULL
+        FROM appt
+        WHERE a.account_id = ${acc} AND a.id = appt.id AND EXISTS (SELECT 1 FROM go)
+        RETURNING a.id
+      )
+      SELECT checks.found, checks.invoiced, checks.card_changed, (SELECT customer_id FROM appt) AS customer_id,
+        (SELECT count(*) FROM reopened)::int AS reopened,
+        (SELECT count(*) FROM cards)::int AS cards,
+        (SELECT count(*) FROM paid)::int AS paid
+      FROM checks
+    `,
+  ])
+  const r = (rows as WsRow[])[0]
+  if (!r?.found) return { result: 'gone' }
+  if (r.invoiced) return { result: 'invoiced' }
+  if (r.card_changed) return { result: 'card_changed' }
+  return Number(r.reopened) > 0 ? { result: 'undone', customerId: (r.customer_id as string | null) ?? null } : { result: 'gone' }
+}
+
 /**
  * Razítko za zakázku přesunutou do stavu „hotovo“ nebo „zaplaceno“ (jen
  * program „dokončená zakázka“). Opakovaný přesun nic nepřidá.

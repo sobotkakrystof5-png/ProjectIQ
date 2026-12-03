@@ -16,6 +16,7 @@ import {
   stampJob,
   stampsForPayment,
   stampVisitManually,
+  undoCompleteVisit,
   undoReward,
   undoStamp,
   type LoyaltyProgram,
@@ -216,6 +217,56 @@ describe('zaplacená návštěva', () => {
     const appt = await one<{ status: string }>(`SELECT status FROM ws.appointments WHERE id = $1`, [id])
     expect(appt.status).toBe('confirmed')
     expect(await card(who.customer)).toBeUndefined()
+  })
+})
+
+describe('Zpět po „Hotovo, zaplaceno“', () => {
+  it('vrátí termín na potvrzený, smaže příjem i razítko a jde zaplatit znovu', async () => {
+    const who = await fresh()
+    const id = await visit(who, '2026-11-03T09:00:00Z')
+    await pay(id, 650)
+    expect(await undoCompleteVisit(ctxA, bizA, id)).toEqual({ result: 'undone', customerId: who.customer })
+    const appt = await one<{ status: string; completed_at: Date | null }>(`SELECT status, completed_at FROM ws.appointments WHERE id = $1`, [id])
+    expect(appt).toEqual({ status: 'confirmed', completed_at: null })
+    const tx = await one<{ n: number }>(`SELECT count(*)::int AS n FROM ws.transactions WHERE appointment_id = $1`, [id])
+    expect(tx.n).toBe(0)
+    expect((await card(who.customer))?.stamps ?? 0).toBe(0)
+    const ev = await one<{ n: number }>(`SELECT count(*)::int AS n FROM ws.loyalty_events WHERE appointment_id = $1`, [id])
+    expect(ev.n).toBe(0)
+    expect(await pay(id, 700)).toMatchObject({ ok: true, data: { stamp: { stamps: 1 } } })
+  })
+
+  it('vrátí uplatněnou odměnu: karta je zase plná', async () => {
+    await setProgram({ stamps_needed: 2 })
+    const who = await fresh()
+    await pay(await visit(who, '2026-11-24T08:00:00Z'))
+    await pay(await visit(who, '2026-11-25T08:00:00Z'))
+    const third = await visit(who, '2026-11-26T08:00:00Z')
+    await pay(third, 0, { redeem: true })
+    expect((await undoCompleteVisit(ctxA, bizA, third)).result).toBe('undone')
+    expect(await card(who.customer)).toMatchObject({ stamps: 2, status: 'full' })
+  })
+
+  it('nevrátí nic, když na kartě mezitím přibylo další razítko', async () => {
+    const who = await fresh()
+    const first = await visit(who, '2026-11-04T09:00:00Z')
+    await pay(first)
+    await pay(await visit(who, '2026-11-05T09:00:00Z'))
+    expect((await undoCompleteVisit(ctxA, bizA, first)).result).toBe('card_changed')
+    const appt = await one<{ status: string }>(`SELECT status FROM ws.appointments WHERE id = $1`, [first])
+    expect(appt.status).toBe('completed')
+    expect((await card(who.customer))?.stamps).toBe(2)
+  })
+
+  it('po dvou minutách ani cizí účet nic nevrátí', async () => {
+    const who = await fresh()
+    const id = await visit(who, '2026-11-06T09:00:00Z')
+    await pay(id)
+    expect((await undoCompleteVisit(ctxB, bizB, id)).result).toBe('gone')
+    await db.query(`UPDATE ws.appointments SET completed_at = now() - interval '3 minutes' WHERE id = $1`, [id])
+    expect((await undoCompleteVisit(ctxA, bizA, id)).result).toBe('gone')
+    const tx = await one<{ n: number }>(`SELECT count(*)::int AS n FROM ws.transactions WHERE appointment_id = $1`, [id])
+    expect(tx.n).toBe(1)
   })
 })
 
