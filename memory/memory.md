@@ -953,6 +953,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-03 (SC06 — panel schůzky z ostrého průchodu)
+- **fix** Detail schůzky v kalendáři: host se už nejmenuje jako schůzka (starší události ukládaly do Hovorů název jako firmu
+  a migrace 162 ho dala hostovi; takové jméno se nahradí e-mailem), čas se neukazuje dvakrát a název schůzky se neopakuje jako
+  jméno kontaktu. Soubory: `lib/admin/meetings/service.ts` (`mapMeetingList`), `components/admin/meetings/meeting-panel.tsx`
+  (`showWhen`), `components/SmartCalendar.tsx`, test `admin-schuzka-jmeno-hosta` (2). Přesun na jiný den („Jiný čas"), zpráva
+  s Připojit se a novým odkazem na účast už v kódu byly (R-175, SC05). Ověřeno: `tsc`, celá sada (1 známý pád `ws-schema`).
+  Bez migrace. Za přihlášením neověřeno.
+
 ### 2026-12-03 (SP07 — vzhled, přístupnost a drobnosti RD15)
 - **db** Migrace 164 **aplikovaná na produkci** 2026-12-03 (souhlas Kryštofa; `scripts/apply-migration.js` s `DATABASE_URL_OWNER`,
   v `public.schema_migrations`). Ověřeno čtením: `ws.invoices.appointment_id`, index `invoices_appointment_issued_key`, trigger

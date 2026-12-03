@@ -405,6 +405,13 @@ function dayNumberOf(iso: string): number {
   return Number(iso.slice(8, 10))
 }
 
+
+/** Stejný text bez ohledu na velikost písmen a mezery (název události vs. jméno kontaktu). */
+function sameText(a: string, b: string): boolean {
+  const norm = (v: string) => v.trim().toLocaleLowerCase('cs-CZ').replace(/\s+/g, ' ')
+  return norm(a) === norm(b)
+}
+
 function formatTime(date: Date): string {
   return date.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Prague' })
 }
@@ -882,7 +889,7 @@ function EventDetailModal({
             {/* Kontakt u ručně zapsané události (AD10) */}
             {contact && (
               <div className="space-y-2.5 rounded-chip border border-navy-100 bg-navy-50/60 p-3">
-                {contact.name !== null && contact.name !== '' && (
+                {contact.name !== null && contact.name !== '' && !sameText(contact.name, event.label) && (
                   <div className="flex items-center gap-2.5">
                     <Building2 size={14} strokeWidth={1.5} className="shrink-0 text-quiet" />
                     <span className="text-ink">{contact.name}</span>
@@ -899,7 +906,7 @@ function EventDetailModal({
             {/* Kontakt z Hovorů */}
             {lead && (
               <div className="space-y-2.5 rounded-chip border border-navy-100 bg-navy-50/60 p-3">
-                {lead.contactName && (
+                {lead.contactName && lead.companyName && !sameText(lead.companyName, event.label) && (
                   <div className="flex items-center gap-2.5">
                     <Building2 size={14} strokeWidth={1.5} className="text-quiet shrink-0" />
                     <span className="text-ink">{lead.companyName}</span>
@@ -967,6 +974,7 @@ function EventDetailModal({
               <MeetingPanel
                 eventId={meetingEventId ?? event.id}
                 showJoin={false}
+                showWhen={false}
                 onChanged={onDeleted}
                 onClosed={() => {
                   onDeleted()

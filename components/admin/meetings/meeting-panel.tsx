@@ -340,6 +340,7 @@ export function MeetingPanelBody({
   onChanged,
   onClosed,
   showJoin = true,
+  showWhen = true,
 }: {
   data: MeetingPanelData
   /** Něco se změnilo (host, přesun): načíst panel i obrazovku znovu. */
@@ -348,18 +349,24 @@ export function MeetingPanelBody({
   onClosed: () => void
   /** Připojit se nahoře (kalendář si ho kreslí sám ve spodní liště). */
   showJoin?: boolean
+  /** Čas nahoře (kalendář ho má v hlavičce okna sám). */
+  showWhen?: boolean
 }) {
   const { past } = data
   return (
     <div className="flex flex-col gap-4 text-sm">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="inline-flex items-center gap-2 font-medium text-ink">
-          <Clock size={14} strokeWidth={1.5} className="text-quiet" aria-hidden="true" />
-          <span className="font-num">{meetingWhen(data.startsAt, data.endsAt)}</span>
-        </span>
-        {past && <Badge variant="neutral">Proběhla</Badge>}
-        {data.consultation && <Badge variant="outline">Konzultace</Badge>}
-      </div>
+      {(showWhen || past || data.consultation) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {showWhen && (
+            <span className="inline-flex items-center gap-2 font-medium text-ink">
+              <Clock size={14} strokeWidth={1.5} className="text-quiet" aria-hidden="true" />
+              <span className="font-num">{meetingWhen(data.startsAt, data.endsAt)}</span>
+            </span>
+          )}
+          {past && <Badge variant="neutral">Proběhla</Badge>}
+          {data.consultation && <Badge variant="outline">Konzultace</Badge>}
+        </div>
+      )}
 
       {showJoin && !past && (
         <a
@@ -477,12 +484,14 @@ export function MeetingPanel({
   onClosed,
   fallback = null,
   showJoin = true,
+  showWhen = true,
 }: {
   eventId: string
   onChanged: () => void
   onClosed: () => void
   fallback?: React.ReactNode
   showJoin?: boolean
+  showWhen?: boolean
 }) {
   const { data, reload } = useMeetingPanel(eventId)
   if (data === undefined) {
@@ -498,6 +507,7 @@ export function MeetingPanel({
     <MeetingPanelBody
       data={data}
       showJoin={showJoin}
+      showWhen={showWhen}
       onChanged={() => {
         reload()
         onChanged()

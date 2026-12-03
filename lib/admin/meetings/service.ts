@@ -1337,6 +1337,16 @@ export function meetingListQueries(filter: MeetingListFilter, withVoice = false)
   return queries
 }
 
+/**
+ * Starší události z kalendáře zapisovaly do Hovorů jako firmu název schůzky
+ * a migrace 162 z něj udělala jméno hosta. Takové jméno se nepoužije, host
+ * se ukáže e-mailem nebo telefonem.
+ */
+function withoutTitleName(guest: MeetingGuest, title: string): MeetingGuest {
+  const norm = (v: string) => v.trim().toLocaleLowerCase('cs-CZ').replace(/\s+/g, ' ')
+  return guest.name && norm(guest.name) === norm(title) ? { ...guest, name: null } : guest
+}
+
 /** Řádky z `meetingListQueries` (ve stejném pořadí) jako seznam schůzek. */
 export function mapMeetingList([events = [], guests = [], voice = []]: AdminRow[][]): MeetingListItem[] {
   const byEvent = new Map<string, MeetingGuest[]>()
@@ -1360,6 +1370,7 @@ export function mapMeetingList([events = [], guests = [], voice = []]: AdminRow[
   return events.map((e) => ({
     id: String(e.id),
     title: String(e.title),
+    guests: (byEvent.get(String(e.id)) ?? []).map((g) => withoutTitleName(g, String(e.title))),
     startsAt: new Date(e.starts_at as string).toISOString(),
     endsAt: new Date(e.ends_at as string).toISOString(),
     meetUrl: String(e.meet_url),
@@ -1371,7 +1382,6 @@ export function mapMeetingList([events = [], guests = [], voice = []]: AdminRow[
     projectName: (e.project_name as string | null) ?? null,
     leadId: (e.lead_id as string | null) ?? null,
     consultation: e.consultation === true || e.consultation === 't',
-    guests: byEvent.get(String(e.id)) ?? [],
     recordings: recordings.get(String(e.id)) ?? [],
   }))
 }
