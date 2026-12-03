@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-03 — audit: po nasazení SC06, jednotné schůzky (R-177)
+Spouštěč: po deployi (`web-security-audit`), `0a9bcca`, `dpl_35ps…`
+Rozsah: veřejné cesty, odkaz na účast, cron, hlavičky.
+Výsledek: nasazení nemění `proxy.ts`, `next.config.mjs`, `vercel.json` ani `lib/security/` (jen test `sql-guard`). Před skriptem prošlo: `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard` a `/dashboard/schuzky` 307, `/schuzka/<nesmysl>` 404, odkaz na účast z už odeslané pozvánky 200, cron bez klíče 401, bez běhových chyb.
+Nálezy: `security-check.sh` (10 OK / 6 varování / 8 chyb) je **neprůkazný**. Uprostřed běhu začal Vercel odpovídat na mou IP 403 s `x-vercel-mitigated: challenge` (i GET s hlavičkou prohlížeče), takže „chybějící hlavičky" jsou hlavičky stránky s výzvou, ne webu. Výzvu nejspíš spustilo zkoušení citlivých cest (`/.env`, `/.git` …) z jedné IP. Konfiguraci firewallu MCP nepřečte (404, známé).
+Výzva není plošná: minutový spouštěč ze Supabase (HTTP zvenku) prošel v 06:10 i během výzvy (`reminders_tick_at`).
+Zůstává: skript pustit znovu z jiné sítě nebo za pár hodin. SPF a DMARC apexu dál otevřené (STATE.md).
+
 ## 2026-12-02 — review: jednotné schůzky SC05, úklid starých cest (R-177)
 Spouštěč: před commitem (`web-security-review`)
 Rozsah: smazané zakladatele Meetu (`lib/admin/lead-meeting.ts`, `scheduleCalendarMeeting`, `convertEventToMeeting`, `scheduleOutreachMeeting`, `undoMeetingSetup`, `createCalendarMeeting`, `ensureMeet`), `deleteLead` (`app/calls-actions.ts`), `updateCalendarEvent` a `deleteCalendarEvent` (`app/calendar-actions.ts`), `moveMeeting` s délkou, `lib/admin/meetings/google.ts`, Dnes (`lib/admin-today-queries.ts`, `app/dashboard/page.tsx`), kalendář (`lib/admin/calendar.ts`), hlídací test `admin-schuzky-guard`.
