@@ -61,7 +61,7 @@ Před pilotem nic: Vercel Hobby (R-133) a Neon Free zůstávají. Přesun na Clo
 - [x] **blokuje P** [C] SP05: role `admin_app`, `web-security-review` bez otevřeného vážného nálezu — admin na produkci běží rolí `admin_app` od 2026-11-28 (DECISIONS #064; čtení a zápisy ověřené dotazy a logy, za přihlášením zatím ne); review SP02 bez nálezu
 - [ ] [K] SP05: pravidla Vercel WAF nastavená (nejdřív `log`) — 3 pravidla pro Hobby připravená v `.claude/security/STATE.md`
 - [x] **blokuje P** [K+C] SP05: test obnovy Neonu do dočasné větve, postup a výsledek v `AUDIT-LOG.md` (2026-11-28: větev k 17:20 UTC, počty sedí, vrátila smazaný účet, smazaná; `SETUP.md` → Obnova ze zálohy)
-- [ ] [C] SP07: tmavý režim, přístupnost, šířky 390–1440 px
+- [x] [C] SP07: tmavý režim, přístupnost, šířky 390–1440 px — Z10 (vizuál, tmavý režim, šířky) a SP07 2026-12-03 (klávesnice, ⌘K, reduced motion, `/z`, drobnosti z toku RD15); na produkci až po migraci 164
 - [ ] **blokuje V** [K+C] SP07: test s člověkem, který aplikaci neviděl (do 3 minut k první poptávce)
 
 ## Fáze 6 — ostrý průchod (SP06)

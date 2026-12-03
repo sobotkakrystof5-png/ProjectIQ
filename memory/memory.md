@@ -386,12 +386,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   → zvonek; přesun schůzky → starý odkaz 404; rychlé Zaplaceno u zakázky → doplatek v Podnikání, Zpět → zmizí; zpráva klientovi
   po změně stavu odejde i po zavření stránky (fronta); připomínka konzultace den předem; nahrání PDF faktury přes nové routy
   (Z4 F5) a rezervace na `/p` bez react-hook-form (Z4 J3) — obojí v prohlížeči nikdo nezkusil; R5 heslo waitlistu · od 2026-12-01
-- [ ] **Workspace: drobnosti z toku RD15 (2026-12-01):** (1) „Hotovo, zaplaceno" nemá Zpět ani opravu částky (B9: Zpět místo
-  potvrzování) a platbu z návštěvy salon bez modulu Příjmy nikde neuvidí, (2) služby ze šablon mají cenu 0 Kč, takže částka u návštěvy
-  i položka faktury se píšou ručně, (3) faktura vyžaduje adresu odběratele, zákaznice z rezervace ji nemá; chyba je jen bublina prohlížeče,
-  (4) „Upravit dodavatele" z formuláře faktury rozepsanou fakturu zahodí, (5) e-mail odběratele ve formuláři faktury je v poloviční
-  šířce oříznutý, (6) štítek „NOVÁ POPTÁVKA" se na kartě s tečkou a časem láme na dva řádky (1280 px s otevřeným panelem),
-  (7) Dnes dává jako „Teď na řadě" nejstarší poptávku bez termínu před novou s navrženým časem · `components/ws/` · od 2026-12-01
+- [ ] **Workspace: zbytek drobností z toku RD15:** (1) platbu z návštěvy salon bez modulu Příjmy vidí jen v detailu termínu a na kartě
+  zákaznice; oprava částky po „Hotovo, zaplaceno" jde jen přes Zpět (2 minuty), (2) služby ze šablon mají cenu 0 Kč, takže částka u návštěvy
+  i položka faktury se píšou ručně (ceny do šablon nevymýšlet, rozhodne Kryštof). Body 3–7 opravené v SP07 · `components/ws/` · od 2026-12-01
+- [ ] **SP07 — sloučit a nasadit:** větev `ws/spusteni-sp07` (worktree `.claude/worktrees/spusteni-sp07`) nese i nesloučenou
+  `ws/z10-vzhled` s migrací 164 (faktura za návštěvu). Před pushem na `main` musí na produkci proběhnout migrace 164, jinak formulář
+  faktury spadne. Pak test s člověkem (Kryštof sežene testera, úkoly v `docs/workspace/REDESIGN-APP-PLAN.md`) · od 2026-12-03
 - [ ] **Testovací účet Workspace `+rd15` (Z10):** uživatel `sobotkakrystof5+rd15@gmail.com` v Supabase `zakaziq` (id `68040753-…`) založený 2026-12-01 **přímo SQL do `auth.users` mimo hook** (souhlas Kryštofa; hook pouští jen pozvánky z produkční DB, lokálně není service role klíč). Heslo jen v ignorovaném `.env.local` worktree `z10-vzhled` (`WS_TEST_PASSWORD`). Na testovacím Neonu je majitelem `testovaci-salon` (předtím Clerk `user_3LSRYs6odA2K8Mdc4tntRTtktFP`); testovací Neon dostal migrace 141 a 147, ostatní 142–159 mu chybí. Po RD15 a SP06 uživatele smazat (`delete from auth.users where id = '68040753-a446-4060-9f7e-e73790d3abd6'`) · AUDIT-LOG 2026-12-01 · od 2026-12-01
 - [ ] **Nestabilní test KP20:** `lib/__tests__/kp20-cas-prace.test.ts` (ruční zápis s položkou) kontroluje, že JSON pro klienta neobsahuje „120“, a padá, když náhodné UUID tu trojici obsahuje. Kontrolovat pole `minutes`, ne celý text · od 2026-12-01
 - [ ] **KP24 dokumenty a podklady (R-162) — průchod:** ~~migrace 155 a práva~~, ~~nasazení~~ (produkce 2026-11-30, `6f08db8`). Projít: admin nahraje smlouvu (PDF i Word) → klient ji vidí a stáhne, Skrýt před
@@ -953,6 +953,21 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-03 (SP07 — vzhled, přístupnost a drobnosti RD15)
+- **feat** Zpět po „Hotovo, zaplaceno" (B9): do dvou minut vrátí termín na potvrzený, smaže příjem z návštěvy a vrátí razítko nebo
+  uplatněnou odměnu jedním příkazem; s fakturou za návštěvu nebo s pozdější změnou karty nevrátí nic. Poděkování a „odměna připravená"
+  zákazníkovi čekají 60 s (`UNDO_DELAY_MS`) a Zpět je zruší; odejdou při další akci nebo ranním cronu jako odmítnutí poptávky (R-050).
+  Soubory: `lib/ws/loyalty.ts` (`undoCompleteVisit`), `lib/ws/email/notify.ts` (`cancelVisitPaid`), `app/w/[business]/zakaznici/actions.ts`,
+  `components/ws/customers/visit-payment.tsx`, testy `ws-loyalty` (+4), `ws-email` (+1). Bez migrace.
+- **fix** Formulář faktury: chybějící jméno a adresa odběratele mají českou hlášku u pole místo bubliny prohlížeče (`noValidate`, focus
+  do pole), e-mail odběratele celou šířkou, „Upravit dodavatele" otevře novou kartu a po návratu se údaje načtou znovu bez ztráty
+  rozepsané faktury. Štítek „Nová poptávka" se nezalamuje. Na Dnes má přednost poptávka s nejbližším chtěným časem, který nepropadl,
+  pak nejdéle čekající (`lib/ws/today.ts`, test `ws-today` +1). Měsíc na Fakturách má viditelný focus.
+- **chore** Průchod klávesnicí (Playwright, účet `+rd15`, testovací Neon): 10 obrazovek bez prvku bez focusu nebo popisku, ⌘K drží
+  focus a Escape zavírá, s `prefers-reduced-motion` žádná běžící animace, konzole bez chyb; `/z` na 390 a 1280 px bez přetečení.
+  Ověřeno: `tsc`, celá sada 2772 prošlo (1 pád = známá mezera 161 z R-178), `npm run build:check`. Test s člověkem zbývá.
+- **chore** Do `ws/spusteni-sp07` sloučená `ws/z10-vzhled` (faktura za návštěvu, migrace 164, souhlas Kryštofa 2026-12-01).
+
 ### 2026-12-03 (SC06 — jednotné schůzky na produkci, R-177)
 - **db** Migrace 162 a 163 **aplikované na produkci** 2026-12-03 (souhlas Kryštofa; `scripts/apply-migration.js` s připojením
   vlastníka, v `public.schema_migrations`). Ověřeno čtením: 15 hostů = 15 schůzek s `invite_to` nebo telefonem, 9 tokenů účasti
