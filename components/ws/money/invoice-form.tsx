@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -27,18 +27,25 @@ function Field({label,children}:{label:string;children:React.ReactNode}) {
   return <label className="flex min-w-0 flex-col gap-1.5 text-sm text-quiet">{label}{children}</label>
 }
 
-function PartyFields({title,value,onChange}:{title:string;value:Party;onChange:(party:Party)=>void}) {
+type PartyErrors=Partial<Record<'name'|'address',string>>
+
+function PartyFields({title,value,onChange,errors={}}:{title:string;value:Party;onChange:(party:Party)=>void;errors?:PartyErrors}) {
   const fields:(keyof Party)[]=['name','address','ico','dic','email']
   const labels:Record<keyof Party,string>={name:'Jméno nebo firma',address:'Adresa',ico:'IČO',dic:'DIČ',email:'E-mail',bank:'Bankovní účet'}
   return <fieldset className="grid grid-cols-2 gap-3 rounded-box border p-4">
     <legend className="px-1 text-sm font-semibold text-ink">{title}</legend>
-    {fields.map(key=><div key={key} className={key==='name'||key==='address'?'col-span-2':''}>
-      <Field label={labels[key]}>
-        <Input required={key==='name'||key==='address'} type={key==='email'?'email':'text'} value={value[key]}
-          maxLength={key==='address'?400:key==='email'?254:key==='ico'?8:key==='dic'?20:160}
-          onChange={event=>onChange({...value,[key]:event.target.value})}/>
-      </Field>
-    </div>)}
+    {fields.map(key=>{
+      const error=key==='name'||key==='address'?errors[key]:undefined
+      return <div key={key} className={key==='ico'||key==='dic'?'':'col-span-2'}>
+        <Field label={labels[key]}>
+          <Input id={'odberatel-'+key} required={key==='name'||key==='address'} type={key==='email'?'email':'text'} value={value[key]}
+            aria-invalid={error?true:undefined} aria-describedby={error?'odberatel-'+key+'-chyba':undefined}
+            maxLength={key==='address'?400:key==='email'?254:key==='ico'?8:key==='dic'?20:160}
+            onChange={event=>onChange({...value,[key]:event.target.value})}/>
+        </Field>
+        {error&&<p id={'odberatel-'+key+'-chyba'} className="mt-1 text-sm font-semibold text-danger">{error}</p>}
+      </div>
+    })}
   </fieldset>
 }
 
@@ -77,6 +84,13 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId,visit
   const activeVisit=customerVisits.find(item=>item.id===visit)??null
   const [dueDays,setDueDays]=useState(14)
   const [vat,setVat]=useState(options.profile.vatPayer)
+  const [buyerErrors,setBuyerErrors]=useState<PartyErrors>({})
+  // Údaje dodavatele se upravují v nové kartě; po návratu se načtou znovu a rozepsaná faktura zůstane.
+  useEffect(()=>{
+    const reload=()=>{if(document.visibilityState==='visible')router.refresh()}
+    document.addEventListener('visibilitychange',reload)
+    return ()=>document.removeEventListener('visibilitychange',reload)
+  },[router])
   const profileReady=Boolean(options.profile.name.trim()&&options.profile.address.trim()&&/^\d{8}$/.test(options.profile.ico)&&(!options.profile.vatPayer||options.profile.dic.trim())&&options.profile.registry.trim())
   // Plátce DPH fakturuje jen v korunách (R-172). Zakázka nebo služba v eurech měnu přepne, proto hláška a tlačítko.
   const eurBlocked=options.profile.vatPayer&&currency==='EUR'
@@ -121,7 +135,16 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId,visit
 
   async function issue(intent:'send'|'download'|'only') {
     const form=formRef.current
-    if(!form||!profileReady||!form.reportValidity())return
+    if(!form||!profileReady)return
+    const missing:PartyErrors={}
+    if(!buyer.name.trim())missing.name='Napište jméno nebo firmu odběratele.'
+    if(!buyer.address.trim())missing.address='Doplňte adresu odběratele. Na faktuře musí být.'
+    setBuyerErrors(missing)
+    if(missing.name||missing.address){
+      document.getElementById('odberatel-'+(missing.name?'name':'address'))?.focus()
+      return
+    }
+    if(!form.reportValidity())return
     const data=new FormData(form)
     const payload={
       slug,jobId:job,appointmentId:activeVisit?.id??null,customerId:customer,
@@ -148,9 +171,9 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId,visit
       <p>{options.profile.name.trim()&&!options.profile.registry.trim()
         ?'Doplňte nejdřív, kde jste zapsaní. Zákon chce tenhle údaj na každé faktuře.'
         :'Doplňte nejdřív údaje dodavatele.'}</p>
-      <Link className="mt-2 inline-flex min-h-11 items-center font-semibold text-navy-700 underline dark:text-navy-200" href={'/w/'+slug+'/nastaveni/firma'}>Upravit dodavatele</Link>
+      <Link className="mt-2 inline-flex min-h-11 items-center font-semibold text-navy-700 underline dark:text-navy-200" href={'/w/'+slug+'/nastaveni/firma'} target="_blank" rel="noopener">Upravit dodavatele (nová karta)</Link>
     </div>}
-    {profileReady&&<p className="text-sm text-quiet">Dodavatel: {options.profile.name} · <Link className="underline" href={'/w/'+slug+'/nastaveni/firma'}>Upravit dodavatele</Link></p>}
+    {profileReady&&<p className="text-sm text-quiet">Dodavatel: {options.profile.name} · <Link className="inline-flex min-h-11 items-center underline" href={'/w/'+slug+'/nastaveni/firma'} target="_blank" rel="noopener">Upravit dodavatele (nová karta)</Link></p>}
 
     {/* Bez hotové zakázky k fakturaci výběr jen překáží (salony Zakázky nemají, R-168). */}
     {options.jobs.length>0&&<Field label="Hotová zakázka">
@@ -171,7 +194,10 @@ export function InvoiceForm({slug,today,options,closeHref,jobId,customerId,visit
       </select>
     </Field>}
     {activeVisit&&activeVisit.paid!==null&&<p role="status" className="-mt-2 text-sm text-quiet">Návštěva je zaplacená. Když faktura sedí na korunu, rovnou se označí jako zaplacená a příjem se nezapíše dvakrát.</p>}
-    <PartyFields title="Odběratel" value={buyer} onChange={party=>{setBuyer(party);if(party.name!==buyer.name)setCustomer(null)}}/>
+    <PartyFields title="Odběratel" value={buyer} errors={buyerErrors} onChange={party=>{
+      setBuyer(party);if(party.name!==buyer.name)setCustomer(null)
+      setBuyerErrors(current=>({name:party.name.trim()?undefined:current.name,address:party.address.trim()?undefined:current.address}))
+    }}/>
     {!customer&&buyer.name.trim()!==''&&<p role="status" className="-mt-2 text-sm text-quiet">Faktura nebude u žádného zákazníka. Vyberte ho ze seznamu výše, pokud ho máte v Zákaznících.</p>}
 
     <fieldset className="flex flex-col gap-3">

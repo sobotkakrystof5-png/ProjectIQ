@@ -201,7 +201,8 @@ export async function getTodayData(
       WHERE account_id = ${accountId} AND business_id = ${businessId} AND active
       ORDER BY position, name
     `,
-    // Hlavní věc: nejdéle čekající poptávka, nejbližší dnešní termín, faktura po splatnosti.
+    // Hlavní věc: poptávka (napřed ta s nejbližším chtěným časem, který ještě nepropadl, pak nejdéle čekající),
+    // nejbližší dnešní termín, faktura po splatnosti.
     q`
       SELECT r.id, r.customer_id,
              COALESCE(c.name, NULLIF(r.contact->>'name', ''), 'Bez jména') AS customer_name,
@@ -213,7 +214,9 @@ export async function getTodayData(
       LEFT JOIN ws.customers c ON c.account_id = r.account_id AND c.id = r.customer_id
       LEFT JOIN ws.services s ON s.account_id = r.account_id AND s.id = r.service_id
       WHERE r.account_id = ${accountId} AND r.business_id = ${businessId} AND r.status = 'new' AND NOT r.is_test
-      ORDER BY r.created_at, r.id
+      ORDER BY (r.wanted_start IS NOT NULL AND r.wanted_start > ${now}) DESC,
+               CASE WHEN r.wanted_start > ${now} THEN r.wanted_start END,
+               r.created_at, r.id
       LIMIT 1
     `,
     q`

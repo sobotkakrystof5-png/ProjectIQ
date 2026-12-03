@@ -105,17 +105,32 @@ describe('hlavní věc nahoře (pickFocus)', () => {
 })
 
 describe('hlavní věc v datech Dnes', () => {
-  it('je nejdéle čekající nová poptávka, i když ji seznam Příchozích nezobrazí, a nezávisí na týdnu', async () => {
-    const [oldest] = await wsDb(ctxA)<{ id: string; created_at: Date }>`
-      SELECT id, created_at FROM ws.requests
+  it('je poptávka s nejbližším chtěným časem, který nepropadl, jinak nejdéle čekající; nezávisí na týdnu', async () => {
+    const [expected] = await wsDb(ctxA)<{ id: string }>`
+      SELECT id FROM ws.requests
       WHERE account_id = ${A.account} AND business_id = ${A.business} AND status = 'new' AND NOT is_test
-      ORDER BY created_at, id LIMIT 1`
+      ORDER BY (wanted_start IS NOT NULL AND wanted_start > ${now}) DESC,
+               CASE WHEN wanted_start > ${now} THEN wanted_start END, created_at, id
+      LIMIT 1`
     const thisWeek = await getTodayData(ctxA, bizA, { weekStart: week, now })
     const otherWeek = await getTodayData(ctxA, bizA, { weekStart: '2027-01-04', now })
-    expect(thisWeek.focus).toMatchObject({ kind: 'request', request: { id: oldest.id } })
+    expect(thisWeek.focus).toMatchObject({ kind: 'request', request: { id: expected.id } })
     expect(otherWeek.focus).toEqual(thisWeek.focus)
-    // nejstarší je opravdu na konci seznamu od nejnovější
-    expect(thisWeek.incoming[thisWeek.incoming.length - 1].id).toBe(oldest.id)
+  })
+
+  it('nová poptávka s časem zítra předběhne starší bez času; bez budoucího času rozhoduje stáří', async () => {
+    const later = new Date('2027-03-01T06:00:00Z')
+    const insert = (wanted: string | null, created: string) => wsDb(ctxA)<{ id: string }>`
+      INSERT INTO ws.requests (account_id, business_id, source, status, wanted_start, wanted_end, created_at, contact)
+      VALUES (${A.account}, ${A.business}, 'web', 'new', ${wanted}, ${wanted ? new Date(new Date(wanted).getTime() + 3_600_000).toISOString() : null},
+              ${created}, '{"name":"Pořadí"}'::jsonb)
+      RETURNING id`
+    const [timed] = await insert('2027-03-02T09:00:00Z', '2027-02-28T10:00:00Z')
+    const data = await getTodayData(ctxA, bizA, { weekStart: week, now: later })
+    expect(data.focus).toMatchObject({ kind: 'request', request: { id: timed.id } })
+    const after = await getTodayData(ctxA, bizA, { weekStart: week, now: new Date('2027-03-03T06:00:00Z') })
+    expect(after.focus.kind === 'request' && after.focus.request.id).not.toBe(timed.id)
+    await wsDb(ctxA)`DELETE FROM ws.requests WHERE id = ${timed.id}`
   })
 
   it('bez poptávky je to nejbližší dnešní termín, který ještě neskončil', async () => {

@@ -40,16 +40,16 @@ export function NewRequestBlock({
         className,
       )}
     >
-      <div className="flex items-center gap-2 font-num text-[12px] font-medium uppercase tracking-[0.08em]">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-num text-[12px] font-medium uppercase tracking-[0.08em]">
         {appear && <LiveDot />}
-        <span>Nová poptávka</span>
+        <span className="whitespace-nowrap">Nová poptávka</span>
         {start ? (
           <span className="ml-auto whitespace-nowrap text-xs normal-case tracking-normal">
             {day && <span className="font-num">{day} </span>}
             <TimeRange start={start} end={end} />
           </span>
         ) : (
-          <span className="ml-auto text-xs normal-case tracking-normal">Bez termínu</span>
+          <span className="ml-auto whitespace-nowrap text-xs normal-case tracking-normal">Bez termínu</span>
         )}
       </div>
       <p data-ws-private-value className="mt-1.5 text-[15px] font-semibold leading-snug">{customer}</p>
