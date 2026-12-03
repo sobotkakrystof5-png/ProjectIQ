@@ -34,15 +34,10 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
 `new - area of zakaziq/prompty/schuzky/` (SC01–SC06), větev `admin/schuzky-jednotne` (worktree `.claude/worktrees/schuzky-jednotne`).
-**SC01 hotové 2026-12-01** (v kódu, na produkci ne): migrace 162 (hosté, aplikovaná: jen testovací Neon), služba `lib/admin/meetings/`, Kalendář
-na ní. **SC02 hotové 2026-12-01** (v kódu): jeden formulář `MeetingForm` a akce `domluvitSchuzku` pro Kalendář, Hovory, Kontakt,
-Poptávky, AI asistenta a okno e-mailu; Hovory posouvají a ruší službou, zprávu klientovi jen na přání. Za přihlášením neověřeno.
-**SC04 hotové 2026-12-01** (v kódu, sloučené z `admin/schuzky-konzultace`): konzultace z prostoru je schůzka, admin ji posune
-i zruší; migrace 163 (aplikovaná: nikde). **SC03 hotové 2026-12-01** (v kódu): panel schůzky všude (Připojit se, hosté, Přidat
-kontakt, Posunout, Zrušit, nahrávka), Schůzky se třemi pohledy (Nadcházející, Kalendář, Proběhlé). `admin/schuzky-jedna-karta`
-je sloučená bez změny kódu (nahradilo ji R-170). Za přihlášením neověřeno. **SC05 hotové 2026-12-02** (v kódu): staré zakladatele
-Meetu smazané, hlídací test `admin-schuzky-guard`, Dnes bere schůzky ze služby s „Připojit se" a každou konzultaci jednou.
-**Bez migrací 162 a 163 už schůzky nevznikají** — na produkci musí obě před nasazením (SC06). Další krok SC06 (nasazení se souhlasem).
+SC01–SC05 hotové 2026-12-01 a 2026-12-02: hosté (`meeting_guests`), služba `lib/admin/meetings/`, jeden formulář `MeetingForm`,
+panel schůzky všude, sekce Schůzky (Nadcházející, Kalendář, Proběhlé), konzultace z prostoru jako schůzka, staré cesty smazané,
+Dnes bez duplicit, hlídací test `admin-schuzky-guard`. **Na produkci od 2026-12-03** (`0a9bcca`, `dpl_35ps…`) i s migracemi 162
+a 163 a právy `admin_app`. Zbývá ostrý průchod SC06 (Otevřené problémy) a `web-security-audit`.
 
 **Rozpracováno — navrhovač nabídek (R-147, od 2026-11-25):** plán `docs/admin/NABIDKY-PLAN.md`, větev
 `admin/navrhovac-nabidek` (worktree `.claude/worktrees/navrhovac-nabidek`). N0 hotové (cenová pravidla
@@ -372,24 +367,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Sekce Schůzky a panel SC03 (R-177) — projít za přihlášením:** Schůzky (tři pohledy), detail schůzky v Kalendáři, Hovorech,
-  Kontaktu a AI asistentovi na 390 a 1280 px; Přidat kontakt → pozvánka jen jemu, Zpět; Odebrat po pozvánce → zpráva o zrušení;
-  Přiřadit nahrávku ke schůzce. Nové nahrávky se ke schůzce samy nepřiřazují (jen migrace 162 jednorázově) · od 2026-12-01
-- [ ] **Konzultace jako schůzka SC04 (R-177, D-S5) — migrace 163 a průchod:** 163 je jen v repu (PGlite dvakrát), na testovacím
-  Neonu ani produkci ne; jde **po 162** a s kódem SC04 nebo po něm (kód bez ní konzultaci nepřesune, hláška). Po ní
-  `node scripts/admin-create-role.js`. Posunout a Zrušit má konzultace v detailu kalendáře i v panelu schůzky (SC05). Projít: rezervace z `/klient` na vlastní e-mail
-  → pozvánka s `.ics` a odkazem na účast, připomínka den a hodinu předem, admin posune (klient dostane e-mail a vidí nový čas
-  v `/klient`), zruší a Zpět. **Zůstává:** konzultace bez Meetu z `/p` (WhatsApp, Teams, telefon) admin posune, ale klientovi
-  zpráva nejde; zrušení klientem nepošle zprávu dalším hostům, které admin ke konzultaci přidal · od 2026-12-01
-- [ ] **Jednotné schůzky SC01 (R-177) — migrace 162 a průchod:** migrace 162 je na testovacím Neonu (2026-12-01, se souhlasem,
-  spolu s 157–159, které tam chyběly), na produkci ne. **Od SC05 kód bez 162 a 163 schůzku nezaloží ani nepřevede** (hláška
-  „databáze čeká na aktualizaci", konzultace bez Meetu), a 162 zase ruší unikát připomínek, na který spoléhá dnešní produkční kód:
-  **v SC06 pustit 162 a 163 těsně kolem nasazení** (nejlépe hned, jak build doběhne), ne den předem ani den potom. Po migraci `node scripts/admin-create-role.js` (práva `admin_app` k `meeting_guests`). V prohlížeči
-  nikdo neověřil: Kalendář › nová schůzka s Meetem, Zpět, přesun o 15 min se zprávou, zrušení (kontakt v Hovorech zůstane s „Domluvit
-  nový termín"), Zpět po zrušení. **Od SC02 navíc:** formulář schůzky z Kalendáře, Hovorů (rozbalený řádek), karty kontaktu, Poptávek,
-  AI asistenta a okna e-mailu na vlastní e-mail — našeptávač se skutečnými kontakty, dva kontakty, nový kontakt, Escape v otevřeném
-  našeptávači; v Hovorech změna času schůzky s „Dát klientovi vědět" a bez, Zpět v oznámení; smazání kontaktu se schůzkou (bez zprávy / s ní).
-  Formulář ověřen jen na dočasné stránce s vymyšlenými kontakty (390 a 1280 px) · od 2026-12-01
+- [ ] **Jednotné schůzky (R-177) — ostrý průchod SC06:** kód, migrace 162 a 163 i práva `admin_app` jsou na produkci od 2026-12-03,
+  zvenku ověřené (viz changelog). Za přihlášením nikdo neviděl. Projít s vlastním e-mailem a telefonem: Schůzky › Nová schůzka
+  za ~70 min → do 15 s e-mail s Meetem a `.ics`, událost v Google Kalendáři; Připojit se; Přidat kontakt (druhý e-mail) → pozvánka
+  jen jemu, Zpět; Potvrdit účast z e-mailu → značka v panelu; Posunout o 30 min → zpráva oběma, nový čas v Googlu, starý odkaz
+  na účast 404; Zrušit → zrušení oběma, kontakt v Hovorech zůstal s „Domluvit nový termín", Zpět; okno Poslat e-mail › Schůzka
+  otevře formulář; formulář z Hovorů, Kontaktu, Poptávek a AI asistenta (našeptávač, nový kontakt, Escape); konzultace z `/klient`
+  → pozvánka, admin posune (klient vidí nový čas a dostal e-mail) a zruší; SMS 10 min předem; Schůzky na 390 a 1280 px; Přiřadit
+  nahrávku ke schůzce. **Zůstává z SC04:** konzultace bez Meetu z `/p` admin posune, ale klientovi zpráva nejde; zrušení klientem
+  nepošle zprávu dalším hostům ke konzultaci. Nové nahrávky se ke schůzce samy nepřiřazují · od 2026-12-03
 - [ ] **Test `ws-schema` (číslování migrací) na větvi `admin/schuzky-jednotne` padá:** čeká 161, ta je na `ws/z10-vzhled`
   (`161_ws_faktura_za_navstevu.sql`); vyřeší se sloučením obou větví do `main`. **Pozor:** v hlavním checkoutu `main` leží necommitnutá
   `161_nezaplacena_faktura_se_smaze.sql` (R-178), tedy dvě různé migrace 161; jednu přečíslovat před sloučením · od 2026-12-01
@@ -972,6 +958,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-03 (SC06 — jednotné schůzky na produkci, R-177)
+- **db** Migrace 162 a 163 **aplikované na produkci** 2026-12-03 (souhlas Kryštofa; `scripts/apply-migration.js` s připojením
+  vlastníka, v `public.schema_migrations`). Ověřeno čtením: 15 hostů = 15 schůzek s `invite_to` nebo telefonem, 9 tokenů účasti
+  přeneseno, všech 45 připomínek má hosta, triggery účasti zapnuté, funkce `admin_consultation_{move,cancel,restore}` existují.
+  `node scripts/admin-create-role.js` (heslo beze změny): `admin_app` smí do `meeting_guests` a spouštět funkce konzultací.
+- **chore** **Na produkci** 2026-12-03: push `1c6ad0a..0a9bcca` (souhlas Kryštofa), nasazení `dpl_35ps…` Ready. Před pushem
+  `tsc`, build a celá sada (2760 prošlo, 1 pád `ws-schema` kvůli díře po 161, kterou zaplní R-178). Veřejně: `/`, `/login`,
+  `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard` a `/dashboard/schuzky` 307, `/schuzka/<nesmysl>` 404, odkaz na účast
+  z už odeslané pozvánky dál 200 s „Potvrdit účast", cron bez klíče 401, spouštěč zapisuje `reminders_tick_at`, bez běhových chyb.
+- **chore** Kolize čísla 161: R-178 (smazání nezaplacené faktury) si 161 nechává, faktura za návštěvu z `ws/z10-vzhled` je nově
+  164 (`2d6328c`, rozhodl Kryštof 2026-12-03). Testovací Neon ji má v evidenci pod starým názvem `161_ws_faktura_za_navstevu.sql`.
 ### 2026-12-02 (SC05 — úklid starých cest schůzek, R-177)
 - **refactor** Meet zakládá, posouvá a ruší jen služba `lib/admin/meetings/`. Smazané `lib/admin/lead-meeting.ts`, `scheduleCalendarMeeting`,
   `convertEventToMeeting`, `scheduleOutreachMeeting`, `undoMeetingSetup`, `createCalendarMeeting`, `scheduleMeeting` a `ensureMeet`; v `legacy.ts`
