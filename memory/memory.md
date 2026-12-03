@@ -174,7 +174,7 @@ seznam `LAUNCH.md`, Kryštofovy kroky `LAUNCH-RUCNI-KROKY.md`, prompty `new - ar
 Workspace je na produkci, ale prodat ho nejde: registrace zavřená (`WS_SIGNUP_OPEN = false`), Stripe jen sandbox
 (produkční `STRIPE_*` z 2026-10-10), zkušební doba všem 14 dní, Vercel Hobby, Neon Free (obnova 6 h), DNS bez SPF,
 CAA a DNSSEC, Supabase bez Redirect URL a šablony kódu pro `/w`, žádné hlídání chyb, ostrý průchod nikdo neudělal.
-**Spuštění: hotovo SP01, SP02, SP04, SP05, na produkci od 2026-11-28 (`b9d3c75`, migrace 147 a 148); SP03 odložené.** Rozhodnutí R-163–R-165: pilot 30 dní, Hobby a pilot až po přesunu na Cloudflare (SP-CF), Neon Free, `admin_app` před pilotem. **Další krok:** projít přihlášený admin na roli `admin_app`, Kryštof pustí WAF, SP03 s přihlášeným Stripe CLI, SP-CF; Kryštof K0 (IBAN) a K1 (Stripe live).
+**Spuštění: hotovo SP01, SP02, SP04, SP05, na produkci od 2026-11-28 (`b9d3c75`, migrace 147 a 148); SP07 v kódu a na produkci od 2026-12-03 (`9ec67db`, migrace 164), chybí test s člověkem; SP03 odložené.** Rozhodnutí R-163–R-165: pilot 30 dní, Hobby a pilot až po přesunu na Cloudflare (SP-CF), Neon Free, `admin_app` před pilotem. **Další krok:** projít přihlášený admin na roli `admin_app`, Kryštof pustí WAF, SP03 s přihlášeným Stripe CLI, SP-CF; Kryštof K0 (IBAN) a K1 (Stripe live).
 Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odešel (R-154).
 
 **Prostředí agentů:** `AGENTS.md` + `docs/AGENTS-REFERENCE.md` (R-047), skilly a bezpečnost synchronizované do `.agents/` (R-046, `docs/CODEX.md`); řemeslné skilly třetích stran jsou uživatelské mimo repo, dostupnost ověřuj (R-080).
@@ -389,9 +389,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - [ ] **Workspace: zbytek drobností z toku RD15:** (1) platbu z návštěvy salon bez modulu Příjmy vidí jen v detailu termínu a na kartě
   zákaznice; oprava částky po „Hotovo, zaplaceno" jde jen přes Zpět (2 minuty), (2) služby ze šablon mají cenu 0 Kč, takže částka u návštěvy
   i položka faktury se píšou ručně (ceny do šablon nevymýšlet, rozhodne Kryštof). Body 3–7 opravené v SP07 · `components/ws/` · od 2026-12-01
-- [ ] **SP07 — sloučit a nasadit:** větev `ws/spusteni-sp07` (worktree `.claude/worktrees/spusteni-sp07`) nese i nesloučenou
-  `ws/z10-vzhled` s migrací 164 (faktura za návštěvu). Před pushem na `main` musí na produkci proběhnout migrace 164, jinak formulář
-  faktury spadne. Pak test s člověkem (Kryštof sežene testera, úkoly v `docs/workspace/REDESIGN-APP-PLAN.md`) · od 2026-12-03
+- [ ] **SP07 — test s člověkem a průchod naostro:** na produkci od 2026-12-03 (`9ec67db`, migrace 164). Kryštof sežene testera
+  (úkoly v `docs/workspace/REDESIGN-APP-PLAN.md`), výsledek zapsat a opravit největší brzdu. Za přihlášením na produkci nikdo neprošel
+  Zpět po „Hotovo, zaplaceno" ani fakturu za návštěvu (jedna platba, útrata se nezdvojí) · od 2026-12-03
 - [ ] **Testovací účet Workspace `+rd15` (Z10):** uživatel `sobotkakrystof5+rd15@gmail.com` v Supabase `zakaziq` (id `68040753-…`) založený 2026-12-01 **přímo SQL do `auth.users` mimo hook** (souhlas Kryštofa; hook pouští jen pozvánky z produkční DB, lokálně není service role klíč). Heslo jen v ignorovaném `.env.local` worktree `z10-vzhled` (`WS_TEST_PASSWORD`). Na testovacím Neonu je majitelem `testovaci-salon` (předtím Clerk `user_3LSRYs6odA2K8Mdc4tntRTtktFP`); testovací Neon dostal migrace 141 a 147, ostatní 142–159 mu chybí. Po RD15 a SP06 uživatele smazat (`delete from auth.users where id = '68040753-a446-4060-9f7e-e73790d3abd6'`) · AUDIT-LOG 2026-12-01 · od 2026-12-01
 - [ ] **Nestabilní test KP20:** `lib/__tests__/kp20-cas-prace.test.ts` (ruční zápis s položkou) kontroluje, že JSON pro klienta neobsahuje „120“, a padá, když náhodné UUID tu trojici obsahuje. Kontrolovat pole `minutes`, ne celý text · od 2026-12-01
 - [ ] **KP24 dokumenty a podklady (R-162) — průchod:** ~~migrace 155 a práva~~, ~~nasazení~~ (produkce 2026-11-30, `6f08db8`). Projít: admin nahraje smlouvu (PDF i Word) → klient ji vidí a stáhne, Skrýt před
@@ -954,6 +954,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 ### 2026-12-03 (SP07 — vzhled, přístupnost a drobnosti RD15)
+- **db** Migrace 164 **aplikovaná na produkci** 2026-12-03 (souhlas Kryštofa; `scripts/apply-migration.js` s `DATABASE_URL_OWNER`,
+  v `public.schema_migrations`). Ověřeno čtením: `ws.invoices.appointment_id`, index `invoices_appointment_issued_key`, trigger
+  `money_adopt_visit` zapnutý, nová `money_issue`, `ws_app` smí `money_issue` i `money_pay`.
+- **chore** **Na produkci** 2026-12-03: push `ec6c3fe..9ec67db` (souhlas Kryštofa), nasazení `dpl_9Ruu…` Ready. Veřejně `/`, `/login`,
+  `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard` a `/w` 307, `/z/<nesmysl>` 404, 15 min bez běhových chyb. Za přihlášením neověřeno.
 - **feat** Zpět po „Hotovo, zaplaceno" (B9): do dvou minut vrátí termín na potvrzený, smaže příjem z návštěvy a vrátí razítko nebo
   uplatněnou odměnu jedním příkazem; s fakturou za návštěvu nebo s pozdější změnou karty nevrátí nic. Poděkování a „odměna připravená"
   zákazníkovi čekají 60 s (`UNDO_DELAY_MS`) a Zpět je zruší; odejdou při další akci nebo ranním cronu jako odmítnutí poptávky (R-050).
@@ -1074,7 +1079,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   z 080/088 platila jen přes zakázku, salony zakázky nemají). Faktura nese `appointment_id`; formulář z karty zákaznice předvybere
   poslední hotovou návštěvu bez faktury a převezme položku i zaplacenou částku; se stejnou částkou je faktura rovnou zaplacená
   (převzatá platba), opačné pořadí sloučí trigger, jiná částka skončí českou hláškou. Souhlas Kryštofa 2026-12-01. Soubory:
-  migrace 164, původně 161, přečíslovaná 2026-12-03 kvůli kolizi s R-178 (aplikována: test 2026-12-01 pod názvem 161_ws_faktura_za_navstevu.sql; produkce ne — zápis zamítlo oprávnění, čeká na Kryštofa; kód nepushnutý, bez migrace by formulář faktury spadl), `lib/ws/money/{data,schema}.ts`, `components/ws/money/{invoice-form,page}.tsx`,
+  migrace 164, původně 161, přečíslovaná 2026-12-03 kvůli kolizi s R-178 (aplikována: test 2026-12-01 pod názvem 161_ws_faktura_za_navstevu.sql; produkce 2026-12-03 v SP07), `lib/ws/money/{data,schema}.ts`, `components/ws/money/{invoice-form,page}.tsx`,
   `app/w/[business]/{faktury,zakaznici}/actions.ts`, testy `ws-money` (+6). Ověřeno: `tsc`, celá sada 2722 prošlo, tok v prohlížeči
   proti testovacímu Neonu (faktura 2026-000003 zaplacená, jeden příjem, útrata 650 Kč).
 
