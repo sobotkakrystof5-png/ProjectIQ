@@ -4,6 +4,7 @@ import { fakeAdminDriver } from './helpers/admin-driver'
 import { loadTodayData, loadMonthMoney, loadTodayScreen } from '@/lib/admin-today-queries'
 import { loadAdminCounts } from '@/lib/admin-counts'
 import { loadVoiceHistory, loadVoiceOverview } from '@/lib/admin/voice/queries'
+import { loadColdOverview } from '@/lib/admin/cold/overview'
 
 // Měření rychlosti adminu (AD00, snížené v AD06): kolik požadavků do databáze
 // stojí načtení obrazovky a kolik z nich jde za sebou. Čítač je záměrně jen
@@ -54,6 +55,14 @@ describe('kola do databáze — admin po AD06', () => {
     probe.reset()
     await loadVoiceHistory({ query: 'novák', status: 'ok' })
     expect(probe.rounds()).toBe(1)
+  })
+
+  it('cold calling › Přehled stojí jeden požadavek pro každé období (CC04)', async () => {
+    await loadColdOverview('30', { caller: null, list: null }, new Date('2026-12-04T09:00:00Z'))
+    expect(probe.rounds()).toBe(1)
+    expect(probe.waves()).toBe(1)
+    // hovory + firmy + všichni volající + 4 volby filtrů
+    expect(probe.queries()).toHaveLength(7)
   })
 
   it('odznaky v menu (kostra administrace) stojí jeden požadavek', async () => {

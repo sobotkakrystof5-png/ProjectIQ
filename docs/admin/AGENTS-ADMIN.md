@@ -2381,8 +2381,8 @@ v cold callingu, Hovorech, Kontaktech nebo u AI asistenta; zápis jednou dávkou
 průvodce `components/admin/cold/import-wizard.tsx` (soubor nebo vložení → náhled s mapováním → Nahrát).
 Firmy dostanou `created_at` posunutý o pořadí řádku (mikrosekundy), fronta tak volá v pořadí ze souboru.
 
-**Volání a Firmy (CC02):** pohledy v adrese `?pohled=volat|firmy|importy` (výchozí Volat, bez firem Importy;
-Přehled přibude v CC04, R-043). Stránka `app/dashboard/cold-calling/page.tsx` jen hlídá přihlášení, obrazovky
+**Volání a Firmy (CC02):** pohledy v adrese `?pohled=prehled|volat|firmy|importy` (výchozí Přehled od CC04,
+bez firem Importy). Stránka `app/dashboard/cold-calling/page.tsx` jen hlídá přihlášení, obrazovky
 jsou v `components/admin/cold/views.tsx`.
 - `lib/admin/cold/model.ts` (čisté): stavy a výsledky s popisky, přechod `coldTransition` (Nezvedl → za dva
   pracovní dny v 9:00, Zavolat znovu → povinný termín, ostatní bez dalšího hovoru), `suggestGiveUp` (5 a víc
@@ -2405,4 +2405,18 @@ jsou v `components/admin/cold/views.tsx`.
   hovoru od klepnutí na Zavolat; volající v `localStorage` `zakaziq.cold.caller`), `lead-panel.tsx` (panel s údaji,
   ARES, historií a Vzdát), `call-history.tsx`, `filters.tsx`, `firm-panel-route.tsx` (Firmy: panel podle `?firma=`).
   Warm a Schůzka zatím jen přepnou stav; tlačítko Schůzka je skryté do CC03.
+
+**Přehled (CC04):** výchozí pohled sekce, plán oddíl 6. Období `?obdobi=7|30|90|vse` (výchozí 30 dní od pražské
+půlnoci), filtry `?volajici=` a `?seznam=`.
+- `lib/admin/cold/metrics.ts` (čisté, bez DB): `coldMetrics` nad řádky hovorů a firem → dlaždice (hovory, dovoláno
+  = vše kromě Nezvedl a Špatné číslo, domluvené schůzky podle `meeting_booked_at`, schůzka z dovolaných = book rate,
+  proběhlé a show rate podle `meeting_at`, klienti `won` s cenou zakázky `won_project_id`), trychtýř, obory / seznamy /
+  volající se značkou, mřížka den × hodina 8–18 (Europe/Prague), vývoj po týdnech (nejvýš 26). Hovor se přisuzuje
+  oboru v době hovoru, firma volajícímu `owner_caller_id`. Všechny prahy v `COLD_THRESHOLDS` (značka od 20 hovorů,
+  funguje ≥ 1,25× průměr, nefunguje ≤ 0,5× — porovnání křížovým násobením, buňka mřížky od 5 hovorů, „málo dat"
+  pod základem 10).
+- `lib/admin/cold/overview.ts`: `loadColdOverview` jednou dávkou (hovory období, firmy s hovorem, schůzkou nebo
+  termínem v období, volající, volby filtrů); filtry se uplatní ve funkci, ne v SQL. Pojistka 50 000 hovorů.
+- UI `components/admin/cold/overview.tsx`; sdílené `components/admin/stats/stat.tsx` (`Stat`, `Bar`, převzaté
+  z AI asistenta beze změny vzhledu) a `heatmap.tsx` (jeden odstín navy v pěti krocích, text v každé buňce).
 

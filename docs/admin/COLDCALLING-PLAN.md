@@ -265,7 +265,7 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 | CC01 | hotovo | 2026-12-04 | migrace 165 (testovací Neon 2026-12-04, produkce ne), import a stránka se seznamy; za přihlášením neověřeno; pamatování přiřazení sloupců (`localStorage`) odloženo |
 | CC02 | hotovo | 2026-12-04 | fronta, volací režim (zkratky, Zpět, termín, Vzdát), Firmy s panelem a ARES, odznak; migrace 165 na testovacím Neonu (import ověřen naostro); volání a panel za přihlášením neověřené, jen dočasná stránka |
 | CC03 | čeká | | |
-| CC04 | čeká | | |
+| CC04 | hotovo | 2026-12-04 | `metrics.ts` + loader jednou dávkou, Přehled jako výchozí pohled, sdílené `Stat`/`Bar`/`Heatmap`; čísla ověřena testy, vzhled jen na dočasné stránce s vymyšlenými daty (390–1440 px); za přihlášením neověřeno, schůzky a klienti budou mít čísla až s CC03 |
 | CC05 | čeká | | |
 | CC06 | čeká | | |
 

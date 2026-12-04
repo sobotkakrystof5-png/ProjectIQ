@@ -9,6 +9,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ImportWizard } from '@/components/admin/cold/import-wizard'
 import { CallMode } from '@/components/admin/cold/call-mode'
+import { ColdOverview } from '@/components/admin/cold/overview'
+import { loadColdOverview } from '@/lib/admin/cold/overview'
+import { COLD_DEFAULT_PERIOD, COLD_PERIODS, COLD_PERIOD_LABELS, parseColdPeriod } from '@/lib/admin/cold/metrics'
 import { ColdFilters, type ColdFilterDef } from '@/components/admin/cold/filters'
 import { FirmPanelRoute } from '@/components/admin/cold/firm-panel-route'
 import { loadColdImports, type ColdListRow } from '@/lib/admin/cold/lists'
@@ -21,13 +24,12 @@ import { formatPhone } from '@/lib/contacts/href'
 
 /**
  * Obrazovky cold callingu (R-179, plán docs/admin/COLDCALLING-PLAN.md). Pohledy v adrese
- * (`?pohled=`): Volat (výchozí, když jsou firmy), Firmy a Importy. Přehled s čísly
- * přibude v CC04; do té doby se neukazuje (R-043, nehotové akce se neukazují).
+ * (`?pohled=`): Přehled (výchozí, když jsou firmy; CC04), Volat, Firmy a Importy.
  * Přihlášení hlídá stránka `app/dashboard/cold-calling/page.tsx`, tady už ne.
  */
 
 const PATH = '/dashboard/cold-calling'
-type View = 'volat' | 'firmy' | 'importy'
+type View = 'prehled' | 'volat' | 'firmy' | 'importy'
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -71,6 +73,7 @@ const START_LINK = (
 
 function viewNav(view: View) {
   const items: { key: View; label: string }[] = [
+    { key: 'prehled', label: 'Přehled' },
     { key: 'volat', label: 'Volat' },
     { key: 'firmy', label: 'Firmy' },
     { key: 'importy', label: 'Importy' },
@@ -110,12 +113,10 @@ export async function ColdCallingScreen({ params }: { params: Params }) {
 
   if (requested === 'firmy') return <FirmsView params={params} nowIso={nowIso} />
   if (requested === 'importy') return <ImportsView creating={one(params.novy) === '1'} />
+  if (requested !== 'volat') return <OverviewView params={params} />
 
   const filters = { industry: keyOrNull(one(params.obor)), list: uuidOrNull(one(params.seznam)) }
   const data = await loadColdQueue(filters, new Date(nowIso))
-  // Bez jediné firmy nemá volání smysl: rovnou Importy s prázdným stavem.
-  if (data.available && data.totalLeads === 0 && requested !== 'volat') return <ImportsView creating={false} />
-
   return (
     <PageShell width="default">
       <PageHeader title="Cold calling" subtitle="Jedna firma po druhé. Výsledek jedním klikem, Zpět v upozornění." subtitleFont="sans" />
@@ -146,6 +147,57 @@ export async function ColdCallingScreen({ params }: { params: Params }) {
             />
           }
         />
+      )}
+    </PageShell>
+  )
+}
+
+const PERIOD_NAV_LABEL = 'Období přehledu'
+
+export async function OverviewView({ params }: { params: Params }) {
+  const period = parseColdPeriod(one(params.obdobi))
+  const filter = { caller: uuidOrNull(one(params.volajici)), list: uuidOrNull(one(params.seznam)) }
+  const data = await loadColdOverview(period, filter)
+  // Bez jediné firmy není co počítat: rovnou Importy s prázdným stavem.
+  if (data.available && data.totalLeads === 0) return <ImportsView creating={false} />
+  const base = queryOf(params)
+
+  return (
+    <PageShell width="table">
+      <PageHeader
+        title="Cold calling"
+        subtitle="Kolik hovorů vede ke schůzce a ke klientovi, které obory fungují a kdy volat."
+        subtitleFont="sans"
+        action={data.available ? START_LINK : undefined}
+      />
+      {viewNav('prehled')}
+      {!data.available ? (
+        MISSING
+      ) : (
+        <>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <PillNav
+              label={PERIOD_NAV_LABEL}
+              items={COLD_PERIODS.map((p) => ({
+                key: p,
+                label: COLD_PERIOD_LABELS[p],
+                href: tableHref(PATH, { ...base, pohled: 'prehled' }, { obdobi: p === COLD_DEFAULT_PERIOD ? undefined : p }),
+                active: p === period,
+              }))}
+            />
+            <ColdFilters
+              basePath={PATH}
+              query={{ ...base, pohled: 'prehled' }}
+              filters={[
+                ...(data.callers.length > 1
+                  ? [{ param: 'volajici', label: 'Volající', all: 'Všichni', options: data.callers, value: filter.caller }]
+                  : []),
+                { param: 'seznam', label: 'Seznam', all: 'Všechny seznamy', options: data.lists, value: filter.list },
+              ]}
+            />
+          </div>
+          <ColdOverview metrics={data.metrics} truncated={data.truncated} />
+        </>
       )}
     </PageShell>
   )

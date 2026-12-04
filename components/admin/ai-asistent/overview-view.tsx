@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardHead } from '@/components/admin/card'
+import { Bar, Stat } from '@/components/admin/stats/stat'
 import { pct, resultBadge } from '@/lib/admin/outreach-analysis'
 import { agoLabel, czk, durationLabel, syncIsStale } from '@/lib/admin/outreach-crm-view'
 import { formatWhen, queueReason } from '@/lib/admin/outreach-view'
@@ -15,25 +16,6 @@ import { cn } from '@/lib/utils'
  */
 
 const detailHref = (id: string) => `/dashboard/ai-asistent/kontakt/${id}`
-
-function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
-  return (
-    <div className="rounded-chip border border-navy-100 bg-surface px-4 py-3">
-      <p className="text-xs text-quiet">{label}</p>
-      <p className="mt-1 font-num text-xl font-semibold text-ink">{value}</p>
-      {hint && <p className="text-xs text-quiet">{hint}</p>}
-    </div>
-  )
-}
-
-function Bar({ value, max, strong }: { value: number; max: number; strong?: boolean }) {
-  const w = max > 0 ? Math.max(value > 0 ? 2 : 0, Math.round((value / max) * 100)) : 0
-  return (
-    <div className="h-2.5 w-full overflow-hidden rounded-full bg-navy-50" aria-hidden="true">
-      <div className={cn('h-full rounded-full', strong ? 'bg-navy-700' : 'bg-navy-300')} style={{ width: `${w}%` }} />
-    </div>
-  )
-}
 
 export function OverviewView({ data, nowIso, funnelDays }: { data: Overview; nowIso: string; funnelDays: number }) {
   const now = new Date(nowIso)

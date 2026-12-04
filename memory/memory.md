@@ -35,8 +35,9 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 **Cold calling (R-179, od 2026-12-04):** plán `docs/admin/COLDCALLING-PLAN.md`, prompty
 `new - area of zakaziq/prompty/cold-calling/` (CC01–CC06), větev `admin/cold-calling` (worktree `.claude/worktrees/cold-calling`).
 CC01 a CC02 v kódu 2026-12-04: migrace 165, import seznamů z CSV nebo Excelu, volací režim (fronta, výsledek jedním klikem,
-Zpět, termín, Vzdát) a Firmy s panelem a ARES. Migrace 165 jen na testovacím Neonu, za přihlášením nic neověřené. Další krok
-CC03 (schůzky a předání do Hovorů) nebo CC04 (přehled), jdou souběžně. Otázky k dalšímu rozvoji v plánu, oddíl 13.
+Zpět, termín, Vzdát) a Firmy s panelem a ARES. CC04 v kódu 2026-12-04: Přehled jako výchozí pohled (čísla, trychtýř, obory
+se značkou, kdy volat, vývoj, seznamy, volající). Migrace 165 jen na testovacím Neonu, za přihlášením nic neověřené. Další krok
+CC03 (schůzky a předání do Hovorů, běží souběžně), pak CC05. Otázky k dalšímu rozvoji v plánu, oddíl 13.
 
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
 `new - area of zakaziq/prompty/schuzky/` (SC01–SC06), větev `admin/schuzky-jednotne` (worktree `.claude/worktrees/schuzky-jednotne`).
@@ -966,6 +967,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-04 (CC04 — přehled cold callingu, R-179)
+- **feat** Cold calling › **Přehled** (výchozí pohled): dlaždice (hovory, dovoláno, domluvené schůzky, schůzka z dovolaných,
+  proběhlé, klienti s hodnotou zakázek), trychtýř, obory se značkou Funguje / Nefunguje / Průměr / Málo dat, mřížka den × hodina,
+  vývoj po týdnech, podle seznamů a volajících; období 7 / 30 / 90 dní / vše, filtr volající a seznam v adrese. U každého procenta
+  počet. Soubory: `lib/admin/cold/{metrics,overview}.ts`, `components/admin/cold/overview.tsx`, `components/admin/stats/{stat,heatmap}.tsx`
+  (`Stat` a `Bar` vytažené z AI asistenta beze změny vzhledu), `components/admin/cold/views.tsx`. Bez migrace.
+- **chore** Ověřeno: `cold-metrics.test.ts` (19: každý řádek tabulky plánu, hrany prahů, letní čas, prázdné období, loader nad
+  PGlite), strop jednoho kola v `admin-db-rounds`, `tsc`, celá sada 2838 prošlo, 1 pád mimo CC04 (`ws-schema`: větvi chybí migrace
+  161 z `main`, R-178). Vzhled na dočasné stránce s vymyšlenými daty (300 hovorů, 6 oborů) 390–1440 px bez přetečení, konzole čistá.
+  Za přihlášením neověřeno.
+
 ### 2026-12-04 (CC02 — volací režim a firmy v cold callingu, R-179)
 - **feat** Cold calling › **Volat**: jedna firma na obrazovce, Zavolat (`tel:`), šest výsledků jedním klikem nebo klávesou 1–6,
   poznámka, termín u Zavolat znovu (za hodinu, zítra v 9:00, za týden, vlastní), toast se Zpět 10 s, hned další firma, Přeskočit,
