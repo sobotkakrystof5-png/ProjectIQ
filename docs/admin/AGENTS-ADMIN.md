@@ -330,6 +330,7 @@ Detail sloupců hledej v příslušné migraci a v `lib/types.ts` — tady je je
 | `notifications` | 018 | In-app notifikace (`/dashboard/notifications`) |
 | `meeting_guests` | 162 | Hosté schůzky s Meetem (R-177): kontakt, jméno, e-mail, telefon, pozvánka (`invite_status`, `invite_send_after`, `invite_provider_id`), účast a `attendance_token`, `removed_at`. Popis v sekci „Schůzky s Google Meet (R-177)". Výmaz události smaže hosty (CASCADE) |
 | `admin_deferred` | 158 | Fronta odložených zpráv kvůli „Zpět" (Z6): záměr, `send_after`, stav `pending`/`sending`/`sent`/`cancelled`/`failed`, pokusy. `payload` jen id; odkaz pozvánky do prostoru zašifrovaný a po doručení smazaný. Od 162 i druh `meeting_invite` (pozvánka hostovi). Hotové řádky maže denní cron po 30 dnech. Popis v sekci „Odklad kvůli Zpět (Z6)" |
+| `cold_callers`, `cold_lists`, `cold_leads`, `cold_calls` | 165 | **Cold calling** (R-179): volající, nahrané seznamy, firmy k obvolání (telefon E.164 a unikátní, stav, pokusy, příští hovor, výsledek schůzky) a jeden řádek na každý hovor. Do `contacts` a `client_leads` jde firma až se zájmem nebo schůzkou (CC03). Popis v sekci „Cold calling" |
 | `client_requests` | 092 | Požadavky klientů z portálu `/p/[token]` (text nebo přepis hlasu, shrnutí a zadání od AI, stav nové/hotovo/zahozeno); audio se neukládá |
 | `invoices` | 053, 056, **107**, **108**, 132, 140 | Faktury. Archiv cizích PDF (AI přepis, vazba na transakci) **i doklady vystavené tady** (AD12): `direction` (`issued`/`received`), `pdf_generated`, `items`, `issuer` (snímek dodavatele), `client_address`, `supplied_on`, `vat_total`, `number_seq`, `cancelled_at`, `sent_at`, `client_contact` (e-mail a telefon odběratele vytištěné na faktuře, zamčené po vystavení; `client_email` je dál jen „kam poslat“ a měnit se smí, R-153). Vystavená tady = `number_seq IS NOT NULL`. Unikátnost čísla je částečná (`WHERE direction='issued'`), aby přijatá faktura mohla nést číslo dodavatele |
 | `admin_settings` | **107** | Jeden řádek pro celý admin (`id boolean PK CHECK (id)`): `invoice_sequences` (řada čísel po letech) a `issuer_profile` (údaje dodavatele) |
@@ -470,6 +471,7 @@ Strom výše ukazuje jádro. **Úplný seznam** souborů server actions, rout a 
 | `POST /api/invoices/parse` | session | AI přepis PDF faktury (nic neukládá) |
 | `POST /api/invoices/archiv` | session + shodný `Origin` | Uložení faktury do archivu i s PDF do 4 MB (`createInvoice`, s polem `id` `updateInvoice`). Server actions mají strop 1 MB, proto PDF chodí sem (Z4, F5). |
 | `POST /api/projects/nova` | session + shodný `Origin` | Nová zakázka i s fakturou a PDF (`createProjectRecord`); `payload` a `closeExtra` jako JSON v témže formuláři (Z4, F5). |
+| `POST /api/cold-calling/import` | session + shodný `Origin` | Import seznamu firem do cold callingu (R-179, CC01): CSV nebo tabulka vložená z Excelu, strop 2 MB a 5 000 řádků. `?nahled=1` jen vrátí náhled (mapování sloupců, co přibude, co se přeskočí a proč), bez něj zapíše. Bez migrace 165 vrací 503. Viz sekce „Cold calling". |
 | `POST /api/public/portal/[token]/transcribe` | token projektu + limit IP/projekt | Přepis hlasu klienta (OpenAI), nic neukládá, vrací jen text (`lib/transcribe.ts`) |
 | `GET /api/invoices/[id]/pdf` | session (kontrola v route — proxy `/api` nehlídá) | PDF faktury. Archiv: bajty z `pdf_data`, `ETag` z `md5(pdf_data)`, při shodě 304 **bez čtení bajtů** (AD08). Vystavená tady (AD12): PDF se **vyrobí teď** sdíleným rendererem, ETag nese obsah dokladu, takže opakované otevření nespouští Chromium. `Cache-Control: private, max-age=0, must-revalidate` — `private` nikdy neruš (DECISIONS #022). `X-Frame-Options: SAMEORIGIN` z `next.config.mjs` neměň (DECISIONS #004). |
 | `POST /api/invoices/[id]/email` | session **+ shodný `Origin`** + limit 10/10 min na IP | Odeslání vystavené faktury klientovi s PDF v příloze (AD12). Jen na kliknutí, nikdy automaticky; stornovanou neodešle. Se `predani: true` přiloží i předávací dokument (AD16) a když není vyplněný, e-mail radši neodešle. Úspěch zapíše `invoices.sent_at` |
@@ -2355,3 +2357,27 @@ hotová; po odeslání `publishProposal` (když je i nabídka) a `markDemoSent`.
 
 Strana Growth OS (vstup pro žádost, stavba bez e-mailu a hlášení zpět) je zadání
 `new - area of zakaziq/prompty/admin/growth-os-ukazka-k-nabidce.md`. Bezpečnost DECISIONS #061.
+
+## Cold calling (R-179)
+
+Plán `docs/admin/COLDCALLING-PLAN.md` (sezení CC01–CC06, stav v oddílu 12). Samostatná sekce
+`/dashboard/cold-calling` (menu Práce za Hovory, ikona `PhoneOutgoing`), oddělená od Hovorů: Hovory jsou
+teplé kontakty, sem patří studené seznamy. Bezpečnost: DECISIONS #080.
+
+**Tabulky (migrace 165):** `cold_callers` (štítek volajícího, výchozí „Kryštof"; admin má dál jednoho
+přihlášeného, R-001), `cold_lists` (jeden import: název, výchozí obor, soubor, počty), `cold_leads` (firma,
+jméno, telefon E.164 s unikátním indexem `cold_leads_phone_key`, e-mail, web, IČO, město, obor + `industry_key`,
+`status` `new`/`no_answer`/`callback`/`warm`/`meeting`/`won`/`not_interested`/`bad_number`/`do_not_call`/`gave_up`,
+pokusy, příští hovor, vazby `contact_id`, `client_lead_id`, `won_project_id`, schůzka a její výsledek
+`held`/`no_show`/`cancelled`), `cold_calls` (jeden řádek na pokus, zdroj všech čísel; obor v době hovoru,
+`lead_before` pro Zpět). Migrace přidá zdroj `cold` do `calendar_events_source_check` a `MEETING_SOURCES`.
+
+**Import (CC01):** `lib/admin/cold/csv-parse.ts` (čisté: kódování UTF-8/Windows-1250, oddělovač tabulátor,
+středník nebo čárka, RFC 4180), `lib/admin/cold/columns.ts` (čisté: odhad sloupců podle hlavičky i obsahu,
+`normalizeRow` — telefon povinný, firma jinak jméno, obor jinak výchozí obor seznamu),
+`lib/admin/cold/import.ts` (`previewColdImport`, `commitColdImport`: přeskočí telefon, který už je
+v cold callingu, Hovorech, Kontaktech nebo u AI asistenta; zápis jednou dávkou `ON CONFLICT (phone) DO NOTHING`),
+`lib/admin/cold/lists.ts` (`loadColdImports` pro výpis). Routa `app/api/cold-calling/import/route.ts`,
+průvodce `components/admin/cold/import-wizard.tsx` (soubor nebo vložení → náhled s mapováním → Nahrát).
+Stránka zatím ukazuje jen seznamy a import; Volat, Firmy a Přehled přibudou v CC02–CC04 (R-043).
+

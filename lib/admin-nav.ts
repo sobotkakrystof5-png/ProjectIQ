@@ -9,7 +9,7 @@
 export type NavIcon =
   | 'today' | 'projects' | 'done' | 'requests' | 'inbox'
   | 'calendar' | 'calls' | 'contacts' | 'invoices' | 'costs' | 'finance' | 'clients' | 'news'
-  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings'
+  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings' | 'coldCalling'
 
 export type CountKey = 'requests' | 'leads' | 'notifications' | 'drafts' | 'messages'
 
@@ -51,6 +51,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/dashboard/proces', label: 'Proces', icon: 'process' },
       { href: '/dashboard/pozadavky', label: 'Požadavky klientů', icon: 'requests', count: 'requests' },
       { href: '/dashboard/calls', label: 'Hovory', icon: 'calls' },
+      // Obvolávání firem ze seznamu s měřením (R-179); do Hovorů jen warm a schůzka.
+      { href: '/dashboard/cold-calling', label: 'Cold calling', icon: 'coldCalling' },
       // Hovory z Growth OS: kontakty od robota, denní reporty a analýza (R-118).
       { href: '/dashboard/ai-asistent', label: 'AI asistent', icon: 'assistant' },
       { href: '/dashboard/kontakty', label: 'Kontakty', icon: 'contacts' },

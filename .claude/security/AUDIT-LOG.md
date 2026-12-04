@@ -1384,3 +1384,17 @@ Platí výsledek prvního běhu. Audit produkce pouštět jednou, ne v cyklu.
 - SQL: jen parametry, hlídací test `sql-guard` bez nové výjimky. Žádný nový secret, `NEXT_PUBLIC_` ani změna CSP.
 - Findings: žádné k opravě. Přijaté riziko (snímek s osobními údaji hodinu, konzultace bez Meetu bez zprávy o přesunu) v DECISIONS #079.
 - Left open: migrace 163 nikde aplikovaná; po ní `node scripts/admin-create-role.js`.
+
+## 2026-12-04 — Review CC01: import seznamů pro cold calling (R-179)
+- Rozsah: `app/api/cold-calling/import/route.ts`, `lib/admin/cold/{csv-parse,columns,import,lists}.ts`,
+  `components/admin/cold/import-wizard.tsx`, `app/dashboard/cold-calling/`, migrace 165.
+- Vstupy: nová routa jen pro přihlášeného admina (`getAdminSession` 401) a z naší stránky (`sameOrigin` 403); tělo čtené
+  po částech se stropem (`readFormDataLimited`, 413), pole přes Zod s délkami, mapování sloupců jako JSON s pevnými klíči,
+  soubor jen `.csv/.txt/.tsv`, nejvýš 5 000 řádků. Parser vlastní, bez nové závislosti a bez `eval`.
+- Výstup: buňky ze souboru se v náhledu i výpisu vykreslují jen jako text Reactu, žádné `dangerouslySetInnerHTML`.
+- SQL: jen parametry (`q`/`adminDb`), firmy přes `jsonb_to_recordset` s jedním parametrem; `sql-guard` beze změny.
+- Oprávnění: tabulky `cold_*` jen pro `admin_app`. Žádný nový secret, `NEXT_PUBLIC_` ani změna CSP.
+- Findings opravené v review: (1) `console.error` psal celou chybu Postgresu, ta může nést telefon z řádku → loguje se jen kód;
+  (2) počet sloupců bez stropu (řádek s milionem oddělovačů by vrátil obří náhled) → nejvýš 50 sloupců, test.
+- Přijaté riziko (osobní údaje OSVČ ze seznamů, budoucí export a formule, shoda s Hovory na 9 číslicích): DECISIONS #080.
+- Left open: migrace 165 nikde aplikovaná; po ní `node scripts/admin-create-role.js`. Právní titul a retence v CC06.

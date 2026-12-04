@@ -261,7 +261,7 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 | Sezení | Stav | Datum | Poznámka |
 |---|---|---|---|
 | CC00 | hotovo | 2026-12-04 | plán, R-179, prompty |
-| CC01 | čeká | | |
+| CC01 | hotovo (neaplikováno) | 2026-12-04 | migrace 165, import a stránka se seznamy; migrace nikde, za přihlášením neověřeno; pamatování přiřazení sloupců (`localStorage`) odloženo |
 | CC02 | čeká | | |
 | CC03 | čeká | | |
 | CC04 | čeká | | |

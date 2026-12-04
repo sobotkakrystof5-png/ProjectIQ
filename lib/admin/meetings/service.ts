@@ -50,6 +50,8 @@ export const MEETING_SOURCES = [
   'poptavka',
   'prostor',
   'web',
+  // Cold calling (R-179, migrace 165); kontext formuláře dodá CC03.
+  'cold',
 ] as const
 export type MeetingSource = (typeof MEETING_SOURCES)[number]
 
