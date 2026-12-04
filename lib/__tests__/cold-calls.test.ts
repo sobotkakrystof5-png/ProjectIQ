@@ -20,14 +20,21 @@ import { cityFromAddress, giveUpColdLead, recordColdCall, saveColdLead, undoCold
 import { loadColdQueue } from '@/lib/admin/cold/queue'
 import { loadColdFirms, loadColdLead, COLD_FIRM_SORT } from '@/lib/admin/cold/firms'
 import { commitColdImport } from '@/lib/admin/cold/import'
-import { addWorkdays, coldTransition, COLD_OUTCOMES, type ColdOutcome } from '@/lib/admin/cold/model'
+import { addWorkdays, coldTransition, COLD_OUTCOMES_DIRECT, type ColdOutcome } from '@/lib/admin/cold/model'
 import { parseTableParams } from '@/lib/admin-table'
 import { recordColdCallAction } from '@/app/cold-calling-actions'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
 
 const BASE = `
-CREATE TABLE contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_name text NOT NULL, phone text, email text, merged_into uuid);
-CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, phone text);
+CREATE TABLE contacts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_name text NOT NULL, company text, phone text, email text,
+  source text NOT NULL DEFAULT 'manual', merged_into uuid, last_seen_at timestamptz, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE client_leads (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, contact_name text, phone text, email text,
+  lead_status text DEFAULT 'cold', next_action text, next_action_type text, notes text,
+  contact_id uuid REFERENCES contacts(id) ON DELETE SET NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
 CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text);
 CREATE TABLE outreach_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), phone text);
@@ -74,7 +81,7 @@ afterAll(async () => {
 })
 
 beforeEach(async () => {
-  await db.exec('DELETE FROM cold_calls; DELETE FROM cold_leads; DELETE FROM cold_lists;')
+  await db.exec('DELETE FROM cold_calls; DELETE FROM cold_leads; DELETE FROM cold_lists; DELETE FROM client_leads; DELETE FROM contacts;')
 })
 
 describe('model', () => {
@@ -105,7 +112,13 @@ describe('výsledek hovoru', () => {
     meeting: 'meeting',
   }
 
-  it.each(COLD_OUTCOMES)('%s zapíše hovor a přepne stav', async (outcome) => {
+  it('Schůzka bez formuláře schůzky nic nezapíše (jde přes službu schůzek, CC03)', async () => {
+    const id = await lead('Firma', '+420777000001')
+    expect((await call(id, 'meeting')).ok).toBe(false)
+    expect((await state(id)).attempts).toBe(0)
+  })
+
+  it.each(COLD_OUTCOMES_DIRECT)('%s zapíše hovor a přepne stav', async (outcome) => {
     const id = await lead('Firma', '+420777000001', { industry_key: 'kadernictvi' })
     const callbackAt = new Date('2026-12-07T13:00:00Z')
     const res = await call(id, outcome, { callbackAt: outcome === 'callback' ? callbackAt : null, note: 'pozn', durationS: 42 })

@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ImportWizard } from '@/components/admin/cold/import-wizard'
 import { CallMode } from '@/components/admin/cold/call-mode'
+import { ColdMeetingOutcomes } from '@/components/admin/cold/meeting-outcomes'
 import { ColdOverview } from '@/components/admin/cold/overview'
 import { loadColdOverview } from '@/lib/admin/cold/overview'
 import { COLD_DEFAULT_PERIOD, COLD_PERIODS, COLD_PERIOD_LABELS, parseColdPeriod } from '@/lib/admin/cold/metrics'
@@ -121,6 +122,7 @@ export async function ColdCallingScreen({ params }: { params: Params }) {
     <PageShell width="default">
       <PageHeader title="Cold calling" subtitle="Jedna firma po druhé. Výsledek jedním klikem, Zpět v upozornění." subtitleFont="sans" />
       {viewNav('volat')}
+      <ColdMeetingOutcomes nowIso={nowIso} />
       {!data.available ? (
         MISSING
       ) : data.totalLeads === 0 ? (

@@ -330,7 +330,7 @@ Detail sloupců hledej v příslušné migraci a v `lib/types.ts` — tady je je
 | `notifications` | 018 | In-app notifikace (`/dashboard/notifications`) |
 | `meeting_guests` | 162 | Hosté schůzky s Meetem (R-177): kontakt, jméno, e-mail, telefon, pozvánka (`invite_status`, `invite_send_after`, `invite_provider_id`), účast a `attendance_token`, `removed_at`. Popis v sekci „Schůzky s Google Meet (R-177)". Výmaz události smaže hosty (CASCADE) |
 | `admin_deferred` | 158 | Fronta odložených zpráv kvůli „Zpět" (Z6): záměr, `send_after`, stav `pending`/`sending`/`sent`/`cancelled`/`failed`, pokusy. `payload` jen id; odkaz pozvánky do prostoru zašifrovaný a po doručení smazaný. Od 162 i druh `meeting_invite` (pozvánka hostovi). Hotové řádky maže denní cron po 30 dnech. Popis v sekci „Odklad kvůli Zpět (Z6)" |
-| `cold_callers`, `cold_lists`, `cold_leads`, `cold_calls` | 165 | **Cold calling** (R-179): volající, nahrané seznamy, firmy k obvolání (telefon E.164 a unikátní, stav, pokusy, příští hovor, výsledek schůzky) a jeden řádek na každý hovor. Do `contacts` a `client_leads` jde firma až se zájmem nebo schůzkou (CC03). Popis v sekci „Cold calling" |
+| `cold_callers`, `cold_lists`, `cold_leads`, `cold_calls` | 165 | **Cold calling** (R-179): volající, nahrané seznamy, firmy k obvolání (telefon E.164 a unikátní, stav, pokusy, příští hovor, výsledek schůzky) a jeden řádek na každý hovor. Do `contacts` a `client_leads` jde firma až s Warm nebo schůzkou (CC03, `lib/admin/cold/handoff.ts`). Popis v sekci „Cold calling" |
 | `client_requests` | 092 | Požadavky klientů z portálu `/p/[token]` (text nebo přepis hlasu, shrnutí a zadání od AI, stav nové/hotovo/zahozeno); audio se neukládá |
 | `invoices` | 053, 056, **107**, **108**, 132, 140 | Faktury. Archiv cizích PDF (AI přepis, vazba na transakci) **i doklady vystavené tady** (AD12): `direction` (`issued`/`received`), `pdf_generated`, `items`, `issuer` (snímek dodavatele), `client_address`, `supplied_on`, `vat_total`, `number_seq`, `cancelled_at`, `sent_at`, `client_contact` (e-mail a telefon odběratele vytištěné na faktuře, zamčené po vystavení; `client_email` je dál jen „kam poslat“ a měnit se smí, R-153). Vystavená tady = `number_seq IS NOT NULL`. Unikátnost čísla je částečná (`WHERE direction='issued'`), aby přijatá faktura mohla nést číslo dodavatele |
 | `admin_settings` | **107** | Jeden řádek pro celý admin (`id boolean PK CHECK (id)`): `invoice_sequences` (řada čísel po letech) a `issuer_profile` (údaje dodavatele) |
@@ -2404,7 +2404,33 @@ jsou v `components/admin/cold/views.tsx`.
   Z zavolat, P přeskočit, U údaje; poznámka k hovoru, výběr termínu u Zavolat znovu, toast se Zpět 10 s, délka
   hovoru od klepnutí na Zavolat; volající v `localStorage` `zakaziq.cold.caller`), `lead-panel.tsx` (panel s údaji,
   ARES, historií a Vzdát), `call-history.tsx`, `filters.tsx`, `firm-panel-route.tsx` (Firmy: panel podle `?firma=`).
-  Warm a Schůzka zatím jen přepnou stav; tlačítko Schůzka je skryté do CC03.
+
+**Schůzky a Hovory (CC03):** plán oddíl 4. Jediné místo napojení je `lib/admin/cold/handoff.ts`.
+- **Warm** (`recordColdCall`): kontakt v Kontaktech přes `ensureContact` se zdrojem `cold` a nový řádek
+  v `client_leads` (`warm`, příští akce Zavolat, poznámka „Z cold callingu:" se všemi hovory firmy), vazby
+  `client_lead_id` a `contact_id` u firmy. Firma, která už kontakt v Hovorech má, ho jen drží. Snímek `lead_before`
+  nese i vazby, schůzku a `created_client_lead`; `undoColdCall` vrátí firmu a nový řádek v Hovorech smaže
+  (jen dokud je `warm`), kontakt v Kontaktech nechá.
+- **Schůzka** (klávesa 7): `MeetingDialog` s kontextem `{ kind: 'cold', leadId, callerId, callNote, durationS }`
+  (`lib/admin/meetings/entry.ts` → `coldMeeting`). Kontakt firmy, host se stejným telefonem nebo e-mailem je on,
+  `createMeeting` se zdrojem `cold`, `leadCompany` = firma a poznámkou z hovorů (nebo kontakt v Hovorech z Warm),
+  pak hovor Schůzka s `calendar_event_id` a u firmy `meeting_booked_at` (první schůzka, do čísel), `meeting_at`,
+  `meeting_event_id` (poslední). Hovor Schůzka bez formuláře `recordColdCall` odmítne. Zpět schůzky
+  (`undoMeeting`) zavolá `forgetColdMeeting` a ten vrátí i hovor a firmu.
+- **Háčky ve službě schůzek** (`lib/admin/meetings/service.ts`): `noteColdMeeting` po `createMeeting` (mimo zdroj
+  `cold`) a `convertToMeeting` — kontakt v Hovorech z cold callingu, jehož firma schůzku ještě nemá, ji dostane
+  a Warm přejde na Schůzka; `noteColdMeetingMoved` v `syncMeetingAfterEdit`, `noteColdMeetingCancelled`
+  v `cancelMeeting` (výsledek Zrušena, čísla zůstanou), `noteColdMeetingRestored` v `restoreMeeting`. Bez migrace
+  165 nedělají nic, jiná chyba jde do logu a schůzku nezastaví.
+- **Proběhla?:** `components/admin/cold/meeting-outcomes.tsx` (server) + `meeting-outcome-card.tsx` nad volacím
+  režimem: firmy se schůzkou po začátku a bez výsledku (`coldMeetingsToConfirmQuery`), Proběhla · Nepřišel ·
+  Zrušena se Zpět (`setColdMeetingOutcomeAction`, `restoreColdMeetingOutcomeAction`). Nahrávka Voice u schůzky
+  (`voice_meetings.calendar_event_id`) zvýrazní Proběhla.
+- **Klient:** `projects` vazbu na kontakt v Hovorech nedrží, proto `convertLeadToProject` volá `noteColdWon`
+  (firma podle `client_lead_id` → `won`, `won_project_id`).
+- **Odkaz „Historie z cold callingu"** (`components/admin/cold/history-link.tsx`, akce `coldHistoryLinkAction`)
+  v kartě kontaktu a v rozbaleném řádku Hovorů; firmu dohledá až prohlížeč, stránky nečekají na dotaz navíc.
+
 
 **Přehled (CC04):** výchozí pohled sekce, plán oddíl 6. Období `?obdobi=7|30|90|vse` (výchozí 30 dní od pražské
 půlnoci), filtry `?volajici=` a `?seznam=`.
@@ -2419,4 +2445,3 @@ půlnoci), filtry `?volajici=` a `?seznam=`.
   termínem v období, volající, volby filtrů); filtry se uplatní ve funkci, ne v SQL. Pojistka 50 000 hovorů.
 - UI `components/admin/cold/overview.tsx`; sdílené `components/admin/stats/stat.tsx` (`Stat`, `Bar`, převzaté
   z AI asistenta beze změny vzhledu) a `heatmap.tsx` (jeden odstín navy v pěti krocích, text v každé buňce).
-

@@ -21,6 +21,13 @@ import {
 } from './guests'
 import { guestsAvailable, voiceLinkAvailable } from './schema'
 import { adoptConsultationEvent, consultationSlotOf, consultationSqlAvailable } from './consultation'
+import {
+  forgetColdMeeting,
+  noteColdMeeting,
+  noteColdMeetingCancelled,
+  noteColdMeetingMoved,
+  noteColdMeetingRestored,
+} from '@/lib/admin/cold/handoff'
 
 /**
  * Služba schůzek s Google Meet (R-177, D-S3). Jediné místo, kde schůzka
@@ -50,7 +57,7 @@ export const MEETING_SOURCES = [
   'poptavka',
   'prostor',
   'web',
-  // Cold calling (R-179, migrace 165); kontext formuláře dodá CC03.
+  // Cold calling (R-179, migrace 165, CC03): schůzka z volacího režimu.
   'cold',
 ] as const
 export type MeetingSource = (typeof MEETING_SOURCES)[number]
@@ -211,6 +218,8 @@ export type CreateMeetingInput = {
   outreachLeadId?: string | null
   /** Poznámka k nově založenému kontaktu v Hovorech. */
   leadNote?: string | null
+  /** Firma nově založeného kontaktu v Hovorech; bez ní název schůzky (cold calling ji dává). */
+  leadCompany?: string | null
   /**
    * „Zpět" nový kontakt v Hovorech nesmaže, jen mu vrátí „Domluvit schůzku"
    * (firma od asistenta je převzatá a bez kontaktu by zmizela z fronty i z Hovorů).
@@ -299,7 +308,7 @@ export async function createMeeting(input: CreateMeetingInput, deps: MeetingDeps
                VALUES ($1, $2, $3, $4, $5, $10, $6, 'meeting', $7::date, $8::time, $9, $11)`,
         params: [
           leadId,
-          title,
+          input.leadCompany?.trim().slice(0, 200) || title,
           primary?.name ?? null,
           primary?.phoneRaw ?? primary?.phone ?? null,
           primary?.email ?? null,
@@ -367,6 +376,10 @@ export async function createMeeting(input: CreateMeetingInput, deps: MeetingDeps
     if (pgCode(err) === '23505') return { ok: false, error: DUPLICATE_GUEST }
     throw err
   }
+
+  // Kontakt z cold callingu: firma dostane první schůzku (plán CC, oddíl 4).
+  // Schůzku z volacího režimu zapíše vstup `cold` spolu s hovorem.
+  if (input.source !== 'cold') await noteColdMeeting(leadId, eventId, startsAt)
 
   // 3) a 4)
   const invitesQueued = await queueInvites(guests)
@@ -488,6 +501,7 @@ export async function convertToMeeting(
     await deleteMeet(meet.googleEventId).catch(() => {})
     return { ok: false, error: 'Tahle událost už schůzka je.' }
   }
+  await noteColdMeeting(null, eventId, startsAt)
   const invitesQueued = await queueInvites(guests)
   await planReminders(eventId)
   return { ok: true, eventId, meetUrl: meet.meetUrl, guestIds: guests.map((g) => g.id), invitesQueued }
@@ -573,6 +587,8 @@ export async function undoMeeting(
   }
 
   for (const g of guestRows) await cancelDeferred('meeting_invite', String(g.id))
+  // Cold calling: hovor Schůzka se vrátí celý, schůzka přičtená z Hovorů se odepíše.
+  await forgetColdMeeting(eventId)
   if (googleEventId) {
     await deleteMeet(googleEventId).catch((e) => console.error('[schůzka] Smazání v Googlu selhalo:', (e as Error).message))
   }
@@ -600,6 +616,7 @@ export async function syncMeetingAfterEdit(
   if (!event?.meet_url) return { warning: null, noticeQueued: false }
 
   let warning: string | null = null
+  if (change.timeChanged) await noteColdMeetingMoved(eventId)
   if (change.timeChanged && event.google_event_id) {
     try {
       await moveMeet(event.google_event_id, {
@@ -909,6 +926,8 @@ export async function cancelMeeting(eventId: string, options: { notify?: boolean
   const startsAt = new Date(r.starts_at as string).toISOString()
   const endsAt = new Date(r.ends_at as string).toISOString()
   const id = String(r.id)
+  // Cold calling: schůzka firmy je Zrušena, čísla domluvených zůstanou.
+  await noteColdMeetingCancelled(id)
 
   if (meeting?.google_event_id) {
     await deferAfterUndo({
@@ -1084,6 +1103,7 @@ export async function restoreMeeting(snapshot: CancelledMeeting): Promise<void> 
     await adminDb.batch(guestQueries)
   }
   if (m) await planReminders(snapshot.id)
+  await noteColdMeetingRestored(snapshot.id)
 }
 
 // ─── Hosté ───────────────────────────────────────────────────────────────────

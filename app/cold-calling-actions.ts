@@ -15,9 +15,11 @@ import {
   type GiveUpOk,
   type RecordColdCallOk,
 } from '@/lib/admin/cold/calls'
-import { COLD_OUTCOMES, COLD_STATUSES } from '@/lib/admin/cold/model'
+import { COLD_MEETING_OUTCOMES, COLD_OUTCOMES, COLD_STATUSES } from '@/lib/admin/cold/model'
+import { coldLeadIdFor, restoreColdMeetingOutcome, setColdMeetingOutcome, type ColdMeetingOutcomeResult } from '@/lib/admin/cold/handoff'
 
-// Cold calling (R-179, CC02): hovor, Zpět, Vzdát, doplnění údajů a ARES.
+// Cold calling (R-179, CC02, CC03): hovor, Zpět, Vzdát, doplnění údajů, ARES a Proběhla?.
+// Schůzku z volacího režimu zakládá `domluvitSchuzku` (kontext `cold`).
 // Logika a SQL jsou v lib/admin/cold/calls.ts; tady je jen přihlášení a Zod.
 
 const PATH = '/dashboard/cold-calling'
@@ -25,6 +27,9 @@ const UUID = z.string().uuid('Firma nenalezena.')
 
 function revalidate() {
   revalidatePath(PATH)
+  // Warm a jeho Zpět mění Hovory a Kontakty (CC03).
+  revalidatePath('/dashboard/calls')
+  revalidatePath('/dashboard/kontakty')
 }
 
 const MAX_CALLBACK_DAYS = 366
@@ -152,4 +157,49 @@ export async function lookupColdLeadAresAction(rawIco: unknown): Promise<ColdAre
     case 'unavailable':
       return { ok: false, error: 'Rejstřík teď neodpovídá. Údaje napište ručně, nebo to zkuste za chvíli.' }
   }
+}
+
+// ─── Proběhla? (CC03) ────────────────────────────────────────────────────────
+
+const meetingOutcomeSchema = z.object({ leadId: UUID, outcome: z.enum(COLD_MEETING_OUTCOMES) })
+
+export async function setColdMeetingOutcomeAction(raw: unknown): Promise<ColdMeetingOutcomeResult> {
+  await requireAuth()
+  const parsed = meetingOutcomeSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
+  const res = await setColdMeetingOutcome(parsed.data.leadId, parsed.data.outcome)
+  if (res.ok) revalidatePath(PATH)
+  return res
+}
+
+const restoreOutcomeSchema = z.object({
+  leadId: UUID,
+  previous: z.object({
+    outcome: z.enum(COLD_MEETING_OUTCOMES).nullable(),
+    at: z.string().datetime({ offset: true }).nullable(),
+  }),
+})
+
+export async function restoreColdMeetingOutcomeAction(raw: unknown): Promise<ColdResult> {
+  await requireAuth()
+  const parsed = restoreOutcomeSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
+  const done = await restoreColdMeetingOutcome(parsed.data.leadId, parsed.data.previous)
+  revalidatePath(PATH)
+  return done ? { ok: true } : { ok: false, error: 'Firma nenalezena.' }
+}
+
+// ─── Odkaz z Kontaktů a Hovorů (CC03) ───────────────────────────────────────
+
+const historySchema = z.object({ contactId: z.string().uuid().nullable(), clientLeadId: z.string().uuid().nullable() })
+
+/** Id firmy z cold callingu ke kontaktu nebo ke kontaktu v Hovorech; `null` = žádná. */
+export async function coldHistoryLinkAction(raw: unknown): Promise<string | null> {
+  await requireAuth()
+  const parsed = historySchema.safeParse(raw)
+  if (!parsed.success) return null
+  const { contactId, clientLeadId } = parsed.data
+  if (clientLeadId) return coldLeadIdFor({ clientLeadId })
+  if (contactId) return coldLeadIdFor({ contactId })
+  return null
 }

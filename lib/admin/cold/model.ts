@@ -36,8 +36,8 @@ export const COLD_STATUS_LABELS: Record<ColdStatus, string> = {
 export const COLD_OUT_OF_QUEUE: readonly ColdStatus[] = ['warm', 'meeting', 'won', 'not_interested', 'bad_number', 'do_not_call', 'gave_up']
 
 /**
- * Výsledky v pořadí tlačítek; číslo = klávesová zkratka. Schůzka je poslední,
- * aby dokud je skrytá (formulář schůzky dodá CC03, R-043) zkratky šly 1–6 bez díry.
+ * Výsledky v pořadí tlačítek; číslo = klávesová zkratka. Schůzka je poslední
+ * (klávesa 7): otevře formulář schůzky, ostatní se zapíšou hned.
  */
 export const COLD_OUTCOMES = ['no_answer', 'callback', 'warm', 'not_interested', 'bad_number', 'do_not_call', 'meeting'] as const
 export type ColdOutcome = (typeof COLD_OUTCOMES)[number]
@@ -52,8 +52,19 @@ export const COLD_OUTCOME_LABELS: Record<ColdOutcome, string> = {
   meeting: 'Schůzka',
 }
 
-/** Výsledky, které se v CC02 ukazují. Schůzka přibude s formulářem schůzky v CC03. */
-export const COLD_OUTCOMES_VISIBLE: readonly ColdOutcome[] = COLD_OUTCOMES.filter((o) => o !== 'meeting')
+/** Výsledky, které se zapíšou jedním klikem. Schůzka jde přes formulář schůzky (CC03). */
+export const COLD_OUTCOMES_DIRECT: readonly ColdOutcome[] = COLD_OUTCOMES.filter((o) => o !== 'meeting')
+
+/** Jak dopadla domluvená schůzka (karta Proběhla?, plán oddíl 4). */
+export const COLD_MEETING_OUTCOMES = ['held', 'no_show', 'cancelled'] as const
+export type ColdMeetingOutcome = (typeof COLD_MEETING_OUTCOMES)[number]
+export const COLD_MEETING_OUTCOME_LABELS: Record<ColdMeetingOutcome, string> = {
+  held: 'Proběhla',
+  no_show: 'Nepřišel',
+  cancelled: 'Zrušena',
+}
+export const isColdMeetingOutcome = (v: unknown): v is ColdMeetingOutcome =>
+  typeof v === 'string' && (COLD_MEETING_OUTCOMES as readonly string[]).includes(v)
 
 /** Po kolika Nezvedl za sebou nabídnout Vzdát. */
 export const COLD_GIVE_UP_AFTER = 5
@@ -136,4 +147,19 @@ export function callbackPresets(now: Date): { key: string; label: string; at: Da
     { key: 'zitra', label: 'Zítra v 9:00', at: pragueToUtc(addDays(today, 1), 9 * 60) },
     { key: 'tyden', label: 'Za týden', at: pragueToUtc(addDays(today, 7), 9 * 60) },
   ]
+}
+
+/**
+ * Poznámka ke kontaktu v Hovorech z hovorů cold callingu (nejstarší první):
+ * „Z cold callingu:" a řádek na hovor „4. 12. Nezvedl", s poznámkou za pomlčkou.
+ */
+export function coldCallsNote(calls: { calledAt: string; outcome: ColdOutcome; note: string | null }[], leadNote: string | null): string {
+  const lines = [...calls]
+    .sort((a, b) => a.calledAt.localeCompare(b.calledAt))
+    .map((c) => {
+      const [, m, d] = pragueParts(new Date(c.calledAt)).date.split('-').map(Number)
+      const text = `${d}. ${m}. ${COLD_OUTCOME_LABELS[c.outcome]}`
+      return c.note ? `${text}: ${c.note}` : text
+    })
+  return ['Z cold callingu:', ...lines, ...(leadNote ? ['', leadNote] : [])].join('\n').slice(0, 4000)
 }

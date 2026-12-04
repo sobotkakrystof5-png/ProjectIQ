@@ -125,7 +125,9 @@ hovor založil, smaže taky; schůzku vrací `undoMeeting` služby.
 - **Proběhla?** Po termínu schůzky karta v Cold callingu i na Dnes: Proběhla · Nepřišel · Zrušena (se Zpět).
   Nahrávka Voice u schůzky (`voice_meetings.calendar_event_id`) nabídne „Proběhla" předvyplněně.
 - **Klient:** převod leadu na zakázku (`convertLeadToProject`) zapíše `won_project_id` a stav `won`.
-  V CC03 ověř, jestli `projects` drží vazbu na lead; když ne, zapisuje se v `convertLeadToProject` přes `client_lead_id`.
+  `projects` vazbu na lead nedrží (ověřeno v CC03), proto `convertLeadToProject` zapisuje přes `client_lead_id`.
+- Schůzka přičtená z Hovorů přepne stav jen u firmy ve stavu Warm; jiný stav nechá (čísla jdou podle `meeting_booked_at`).
+  Čas, událost a výsledek drží poslední schůzka z volacího režimu, `meeting_booked_at` ta první.
 
 ---
 
@@ -264,7 +266,7 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 | CC00 | hotovo | 2026-12-04 | plán, R-179, prompty |
 | CC01 | hotovo | 2026-12-04 | migrace 165 (testovací Neon 2026-12-04, produkce ne), import a stránka se seznamy; za přihlášením neověřeno; pamatování přiřazení sloupců (`localStorage`) odloženo |
 | CC02 | hotovo | 2026-12-04 | fronta, volací režim (zkratky, Zpět, termín, Vzdát), Firmy s panelem a ARES, odznak; migrace 165 na testovacím Neonu (import ověřen naostro); volání a panel za přihlášením neověřené, jen dočasná stránka |
-| CC03 | čeká | | |
+| CC03 | hotovo | 2026-12-04 | kontext `cold` ve formuláři schůzky (klávesa 7), Warm do Hovorů a Kontaktů, háčky ve službě schůzek (`noteColdMeeting`, přesun, zrušení, Zpět), Proběhla? nad volacím režimem, klient z `convertLeadToProject`, odkaz z kontaktu a Hovorů; ověřeno testy nad PGlite, za přihlášením a se skutečným Googlem neověřeno |
 | CC04 | hotovo | 2026-12-04 | `metrics.ts` + loader jednou dávkou, Přehled jako výchozí pohled, sdílené `Stat`/`Bar`/`Heatmap`; čísla ověřena testy, vzhled jen na dočasné stránce s vymyšlenými daty (390–1440 px); za přihlášením neověřeno, schůzky a klienti budou mít čísla až s CC03 |
 | CC05 | čeká | | |
 | CC06 | čeká | | |

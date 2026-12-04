@@ -1,9 +1,10 @@
 import 'server-only'
 import { randomUUID } from 'crypto'
-import { adminDb, q } from '@/lib/admin/db'
+import { adminDb, q, type AdminQuery } from '@/lib/admin/db'
 import { isMissingSchema } from '@/lib/admin/contact-sync'
 import { normalizeEmail, normalizeIco, normalizePhone, trimOrNull } from '@/lib/contacts/normalize'
 import { COLD_LIMITS, industryKey, normalizeWebsite } from '@/lib/admin/cold/columns'
+import { ensureColdContact, handoffNote, loadColdHandoff, RESTORE_FROM_BEFORE } from '@/lib/admin/cold/handoff'
 import {
   coldTransition,
   isColdStatus,
@@ -17,12 +18,14 @@ import {
  *
  * Každý pokus je řádek `cold_calls` (D-C5); stav firmy je jen snímek pro frontu.
  * Hovor nese `lead_before`, takže Zpět vrátí firmu přesně do stavu před hovorem.
- * Warm a Schůzka v CC02 jen přepnou stav; předání do Hovorů a Kontaktů dodá CC03.
+ * Warm založí kontakt a řádek v Hovorech (CC03); Schůzka jde přes službu schůzek
+ * (`lib/admin/meetings/entry.ts`), která sem pak zapíše hovor s `meeting`.
  */
 
 export type ColdResult<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
 const MISSING = 'Cold calling čeká na nastavení databáze (migrace 165).'
+const GONE = 'Tahle firma už se volat nemá, nebo ji někdo smazal.'
 /** Jak dlouho jde hovor vrátit. Toast nabízí Zpět 10 s, server je shovívavější. */
 const UNDO_WINDOW_MS = 15 * 60 * 1000
 
@@ -35,6 +38,8 @@ export type RecordColdCallInput = {
   callerId: string | null
   durationS: number | null
   now?: Date
+  /** Jen pro výsledek Schůzka: schůzka už vznikla ve službě schůzek. */
+  meeting?: { eventId: string; startsAt: string; clientLeadId: string; contactId: string | null }
 }
 
 export type RecordColdCallOk = { callId: string; status: ColdStatus; attempts: number; nextCallAt: string | null; suggestGiveUp: boolean }
@@ -43,35 +48,77 @@ export async function recordColdCall(input: RecordColdCallInput): Promise<ColdRe
   const now = input.now ?? new Date()
   const next = coldTransition(input.outcome, now, input.callbackAt)
   if (!next) return { ok: false, error: 'Vyberte prosím, kdy zavolat znovu.' }
+  if (input.outcome === 'meeting' && !input.meeting) return { ok: false, error: 'Schůzku domluvte prosím přes formulář schůzky.' }
   const callId = randomUUID()
   const note = trimOrNull(input.note)?.slice(0, 2000) ?? null
   const nextIso = next.nextCallAt ? next.nextCallAt.toISOString() : null
 
   try {
-    const [inserted, updated] = await adminDb.batch([
-      // Firma na Nevolat se už nevolá; snímek stavu před hovorem jde do `lead_before`.
-      q`INSERT INTO cold_calls (id, lead_id, caller_id, called_at, outcome, note, industry_key, duration_s, lead_before)
+    // Warm: kontakt v Kontaktech a řádek v Hovorech (plán oddíl 4). Firma, která
+    // už kontakt v Hovorech má, ho jen dál drží; nový „Zpět" smaže.
+    let clientLeadId: string | null = input.meeting?.clientLeadId ?? null
+    let contactId: string | null = input.meeting?.contactId ?? null
+    let createdLead: AdminQuery | null = null
+    let createdLeadId: string | null = null
+    if (input.outcome === 'warm') {
+      const lead = await loadColdHandoff(input.leadId)
+      if (!lead || lead.status === 'do_not_call') return { ok: false, error: GONE }
+      contactId = lead.contactId ?? (await ensureColdContact(lead))
+      clientLeadId = lead.clientLeadId
+      if (!clientLeadId) {
+        createdLeadId = randomUUID()
+        clientLeadId = createdLeadId
+        createdLead = q`INSERT INTO client_leads (id, company_name, contact_name, phone, email, lead_status, next_action,
+                                                  next_action_type, notes, contact_id)
+                        SELECT ${createdLeadId}, ${lead.company}, ${lead.contactName}, ${lead.phone}, ${lead.email}, 'warm',
+                               'Zavolat', 'call', ${handoffNote(lead, { outcome: 'warm', note, at: now })}, ${contactId}::uuid
+                         WHERE EXISTS (SELECT 1 FROM cold_calls WHERE id = ${callId})`
+      }
+    }
+    const meeting = input.meeting ?? null
+
+    const queries: AdminQuery[] = [
+      // Firma na Nevolat se už nevolá; snímek stavu před hovorem (i vazeb
+      // a schůzky) jde do `lead_before`, ať Zpět vrátí přesně to, co bylo.
+      q`INSERT INTO cold_calls (id, lead_id, caller_id, called_at, outcome, note, industry_key, duration_s,
+                               calendar_event_id, lead_before)
         SELECT ${callId}, l.id,
                COALESCE((SELECT id FROM cold_callers WHERE id = ${input.callerId}::uuid AND active),
                         (SELECT id FROM cold_callers WHERE active ORDER BY created_at LIMIT 1)),
                ${now.toISOString()}, ${input.outcome}, ${note}, l.industry_key, ${input.durationS},
+               ${meeting?.eventId ?? null}::uuid,
                jsonb_build_object(
                  'status', l.status, 'attempts', l.attempts, 'last_call_at', l.last_call_at,
-                 'last_outcome', l.last_outcome, 'next_call_at', l.next_call_at, 'owner_caller_id', l.owner_caller_id)
+                 'last_outcome', l.last_outcome, 'next_call_at', l.next_call_at, 'owner_caller_id', l.owner_caller_id,
+                 'client_lead_id', l.client_lead_id, 'contact_id', l.contact_id,
+                 'meeting_booked_at', l.meeting_booked_at, 'meeting_at', l.meeting_at, 'meeting_event_id', l.meeting_event_id,
+                 'meeting_outcome', l.meeting_outcome, 'meeting_outcome_at', l.meeting_outcome_at,
+                 'created_client_lead', ${createdLeadId}::uuid)
         FROM cold_leads l
         WHERE l.id = ${input.leadId} AND l.status <> 'do_not_call'
         RETURNING id`,
+      ...(createdLead ? [createdLead] : []),
+      // Schůzka z volacího režimu: do čísel jde první domluvená (`meeting_booked_at`),
+      // čas, událost a výsledek drží ta poslední.
       q`UPDATE cold_leads
         SET status = ${next.status}, attempts = attempts + 1, last_call_at = ${now.toISOString()},
             last_outcome = ${input.outcome}, next_call_at = ${nextIso},
             owner_caller_id = COALESCE(owner_caller_id, (SELECT caller_id FROM cold_calls WHERE id = ${callId})),
+            client_lead_id = COALESCE(${clientLeadId}::uuid, client_lead_id),
+            contact_id = COALESCE(contact_id, ${contactId}::uuid),
+            meeting_booked_at = CASE WHEN ${meeting !== null}::boolean THEN COALESCE(meeting_booked_at, ${now.toISOString()}::timestamptz) ELSE meeting_booked_at END,
+            meeting_at = CASE WHEN ${meeting !== null}::boolean THEN ${meeting?.startsAt ?? null}::timestamptz ELSE meeting_at END,
+            meeting_event_id = CASE WHEN ${meeting !== null}::boolean THEN ${meeting?.eventId ?? null}::uuid ELSE meeting_event_id END,
+            meeting_outcome = CASE WHEN ${meeting !== null}::boolean THEN NULL ELSE meeting_outcome END,
+            meeting_outcome_at = CASE WHEN ${meeting !== null}::boolean THEN NULL ELSE meeting_outcome_at END,
             updated_at = now()
         WHERE id = ${input.leadId} AND EXISTS (SELECT 1 FROM cold_calls WHERE id = ${callId})
         RETURNING attempts`,
-    ])
-    if (inserted.length === 0 || updated.length === 0) {
-      return { ok: false, error: 'Tahle firma už se volat nemá, nebo ji někdo smazal.' }
-    }
+    ]
+    const results = await adminDb.batch(queries)
+    const inserted = results[0]
+    const updated = results[results.length - 1]
+    if (inserted.length === 0 || updated.length === 0) return { ok: false, error: GONE }
     const attempts = Number(updated[0].attempts)
     return { ok: true, callId, status: next.status, attempts, nextCallAt: nextIso, suggestGiveUp: suggestGiveUp(next.status, attempts) }
   } catch (err) {
@@ -82,29 +129,33 @@ export async function recordColdCall(input: RecordColdCallInput): Promise<ColdRe
 
 /**
  * Zpět u hovoru: smaže řádek a vrátí firmu podle `lead_before`. Jen poslední
- * hovor firmy a jen chvíli po zápisu, ať se nepřepíše novější stav.
+ * hovor firmy a jen chvíli po zápisu, ať se nepřepíše novější stav. Kontakt
+ * v Hovorech, který založil Warm, smaže taky (kontakt v Kontaktech zůstává).
+ * Hovor se schůzkou vrací „Zpět" schůzky (`forgetColdMeeting`), ne tohle.
  */
 export async function undoColdCall(callId: string, now: Date = new Date()): Promise<ColdResult<{ leadId: string }>> {
   const since = new Date(now.getTime() - UNDO_WINDOW_MS).toISOString()
   try {
     const [rows] = await adminDb.batch([
-      q`WITH c AS (
-          DELETE FROM cold_calls c
-          WHERE c.id = ${callId} AND c.lead_before IS NOT NULL AND c.called_at > ${since}
-            AND NOT EXISTS (SELECT 1 FROM cold_calls n WHERE n.lead_id = c.lead_id AND n.called_at > c.called_at)
-          RETURNING c.lead_id, c.lead_before AS b
-        )
-        UPDATE cold_leads l
-        SET status = c.b->>'status',
-            attempts = (c.b->>'attempts')::int,
-            last_call_at = (c.b->>'last_call_at')::timestamptz,
-            last_outcome = c.b->>'last_outcome',
-            next_call_at = (c.b->>'next_call_at')::timestamptz,
-            owner_caller_id = (c.b->>'owner_caller_id')::uuid,
-            updated_at = now()
-        FROM c
-        WHERE l.id = c.lead_id
-        RETURNING l.id`,
+      {
+        text: `WITH c AS (
+                 DELETE FROM cold_calls c
+                  WHERE c.id = $1 AND c.lead_before IS NOT NULL AND c.called_at > $2 AND c.calendar_event_id IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM cold_calls n WHERE n.lead_id = c.lead_id AND n.called_at > c.called_at)
+                 RETURNING c.lead_id, c.lead_before AS b
+               ), u AS (
+                 UPDATE cold_leads l SET ${RESTORE_FROM_BEFORE}
+                   FROM c
+                  WHERE l.id = c.lead_id
+                 RETURNING l.id
+               ), d AS (
+                 DELETE FROM client_leads
+                  WHERE id = (SELECT (b->>'created_client_lead')::uuid FROM c) AND lead_status = 'warm'
+                 RETURNING id
+               )
+               SELECT id::text AS id FROM u`,
+        params: [callId, since],
+      },
     ])
     if (rows.length === 0) return { ok: false, error: 'Tenhle hovor už vrátit nejde.' }
     return { ok: true, leadId: String(rows[0].id) }

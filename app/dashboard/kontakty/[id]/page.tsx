@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { ContactActions } from '@/components/admin/contact-actions'
 import { SendEmailButton } from '@/components/admin/send-email-button'
 import { MeetingButton } from '@/components/admin/meetings/meeting-button'
+import { ColdHistoryLink } from '@/components/admin/cold/history-link'
 import { MeetingGroups } from '@/components/admin/meetings/meeting-list'
 import { listMeetings } from '@/lib/admin/meetings'
 import { loadMailReadiness } from '@/lib/admin/mail-readiness'
@@ -141,6 +142,8 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
             }}
           />
         )}
+        {/* Firma z cold callingu: všechny hovory a výsledky (R-179, CC03). */}
+        <ColdHistoryLink contactId={contact.id} />
         {/*
           Nová zakázka odsud, ne z prázdného formuláře (AD15): s `?kontakt=`
           se předvyplní jméno, kontakt, druh práce i poslední cena.

@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-04 — review: cold calling CC03, schůzky a Hovory (R-179)
+Spouštěč: před commitem (`web-security-review`), větev `admin/cold-calling`
+Rozsah: `lib/admin/cold/{handoff,calls,links}.ts`, háčky v `lib/admin/meetings/{entry,service}.ts`, `app/{cold-calling,meeting,calls}-actions.ts`, karta Proběhla?, odkaz Historie z cold callingu.
+Výsledek: 0 chyb. Nové akce (`setColdMeetingOutcomeAction`, `restoreColdMeetingOutcomeAction`, `coldHistoryLinkAction`, kontext `cold` ve `domluvitSchuzku`) volají `requireAuth` a Zod (uuid, výčet výsledků, délky poznámky). SQL jen parametry; vložený fragment `RESTORE_FROM_BEFORE` je konstanta v kódu, žádný vstup do něj nejde. Firma s „Nevolat" schůzku nedostane (kontrola na serveru). Data robota jen čtená (D-C8). Bez nové routy, env, závislosti a změny CSP.
+Nálezy: jméno, telefon a e-mail firmy z `cold_leads` se nově kopírují do `contacts` a `client_leads` (Warm, Schůzka).
+Zůstává: GDPR výmaz a export firmy z cold callingu včetně těchto kopií řeší CC06.
+
 ## 2026-12-03 — audit: po nasazení SC06, jednotné schůzky (R-177)
 Spouštěč: po deployi (`web-security-audit`), `0a9bcca`, `dpl_35ps…`
 Rozsah: veřejné cesty, odkaz na účast, cron, hlavičky.

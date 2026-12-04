@@ -36,8 +36,9 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 `new - area of zakaziq/prompty/cold-calling/` (CC01–CC06), větev `admin/cold-calling` (worktree `.claude/worktrees/cold-calling`).
 CC01 a CC02 v kódu 2026-12-04: migrace 165, import seznamů z CSV nebo Excelu, volací režim (fronta, výsledek jedním klikem,
 Zpět, termín, Vzdát) a Firmy s panelem a ARES. CC04 v kódu 2026-12-04: Přehled jako výchozí pohled (čísla, trychtýř, obory
-se značkou, kdy volat, vývoj, seznamy, volající). Migrace 165 jen na testovacím Neonu, za přihlášením nic neověřené. Další krok
-CC03 (schůzky a předání do Hovorů, běží souběžně), pak CC05. Otázky k dalšímu rozvoji v plánu, oddíl 13.
+se značkou, kdy volat, vývoj, seznamy, volající). CC03 v kódu 2026-12-04: Schůzka z volacího režimu přes formulář schůzky
+(kontext `cold`), Warm do Hovorů a Kontaktů, háčky ve službě schůzek, Proběhla?, klient z převodu na zakázku. Migrace 165 jen
+na testovacím Neonu, za přihlášením nic neověřené. Další krok CC05, pak CC06. Otázky k dalšímu rozvoji v plánu, oddíl 13.
 
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
 `new - area of zakaziq/prompty/schuzky/` (SC01–SC06), větev `admin/schuzky-jednotne` (worktree `.claude/worktrees/schuzky-jednotne`).
@@ -375,12 +376,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Cold calling CC01–CC02 (R-179) — průchod za přihlášením:** kód na větvi `admin/cold-calling`, migrace 165 na testovacím
+- [ ] **Cold calling CC01–CC03 (R-179) — průchod za přihlášením:** kód na větvi `admin/cold-calling`, migrace 165 na testovacím
   Neonu od 2026-12-04 (souhlas Kryštofa, práva `admin_app` z migrace; produkce až CC06). Import ověřen naostro proti testovacímu
   Neonu jen z kódu (2 firmy přidané, duplicita a řádek bez telefonu přeskočené, druhý import nic nepřidal; zůstal tam „Zkušební
   seznam (agent CC01)" se dvěma vymyšlenými firmami). Projít přihlášený: Nahrát seznam (CSV z Excelu ve Windows-1250, vložení
   ze Sheets) → Volat: Zavolat na telefonu, výsledky myší i 1–6, Zavolat znovu s termínem, Zpět, Přeskočit, Upravit údaje, ARES
-  → Firmy: filtry, hledání podle telefonu, panel, Vzdát a Zpět; odznak v menu. Vzhled jen na dočasné stránce (390 a 1280 px) · od 2026-12-04
+  → Firmy: filtry, hledání podle telefonu, panel, Vzdát a Zpět; odznak v menu. **CC03:** Warm → řádek v Hovorech s poznámkou
+  z hovorů a kontakt, Zpět ho smaže; Schůzka (7) na vlastní e-mail → Meet, pozvánka, řádek v Hovorech s názvem firmy, Zpět vrátí
+  firmu; schůzka z Hovorů u Warm firmy → Schůzka; přesun a zrušení v kalendáři; Proběhla? po termínu (se Zpět); převod na zakázku
+  → Klient; odkaz „Historie z cold callingu" v kartě kontaktu a v Hovorech. Vzhled jen na dočasné stránce (390 a 1280 px) · od 2026-12-04
 - [ ] **Jednotné schůzky (R-177) — ostrý průchod SC06:** kód, migrace 162 a 163 i práva `admin_app` jsou na produkci od 2026-12-03,
   zvenku ověřené (viz changelog). Za přihlášením nikdo neviděl. Projít s vlastním e-mailem a telefonem: Schůzky › Nová schůzka
   za ~70 min → do 15 s e-mail s Meetem a `.ics`, událost v Google Kalendáři; Připojit se; Přidat kontakt (druhý e-mail) → pozvánka
@@ -967,6 +971,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-04 (CC03 — schůzky a Hovory v cold callingu, R-179)
+- **feat** Volací režim má výsledek **Schůzka** (klávesa 7): formulář schůzky s kontextem `cold` založí Meet, kontakt
+  v Kontaktech (zdroj `cold`), řádek v Hovorech s názvem firmy a poznámkou ze všech hovorů, hovor u firmy a `meeting_*`;
+  Zpět schůzky vrátí i hovor a firmu. **Warm** založí kontakt a řádek v Hovorech (`warm`, příští akce Zavolat), Zpět ho smaže.
+  Služba schůzek přičte firmě i schůzku domluvenou později v Hovorech (jen první), přesun drží čas, zrušení dá Zrušena.
+  Karta **Proběhla?** nad volacím režimem (nahrávka Voice napoví Proběhla), převod na zakázku udělá Klienta (`projects` vazbu
+  na lead nedrží, zápis přes `client_lead_id`), odkaz „Historie z cold callingu" u kontaktu a v Hovorech. Soubory:
+  `lib/admin/cold/{handoff,links,calls,model}.ts`, `lib/admin/meetings/{entry,service}.ts`, `app/{meeting,calls,cold-calling}-actions.ts`,
+  `components/admin/cold/{call-mode,meeting-outcome-card,meeting-outcomes,history-link,views}.tsx`, `components/LeadsTable.tsx`,
+  `app/dashboard/kontakty/[id]/page.tsx`, test `cold-schuzky` (10). Bez migrace. Ověřeno: `tsc`, testy cold a schůzek, formulář
+  a karta na dočasné stránce 390 a 1280 px (bez přihlášení).
 ### 2026-12-04 (CC04 — přehled cold callingu, R-179)
 - **feat** Cold calling › **Přehled** (výchozí pohled): dlaždice (hovory, dovoláno, domluvené schůzky, schůzka z dovolaných,
   proběhlé, klienti s hodnotou zakázek), trychtýř, obory se značkou Funguje / Nefunguje / Průměr / Málo dat, mřížka den × hodina,
