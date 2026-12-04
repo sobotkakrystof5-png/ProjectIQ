@@ -32,6 +32,10 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 (`bb9d822`, 94 testů). Certifikát „ZakazIQ Voice vývoj" v Klíčence už je. Od 2026-11-27 Mac sám nabídne nahrání schůzky, když začne hovor (R-152), naostro neověřeno. Zbývá: nainstalovat a projít naostro
 (Otevřené problémy), sloučit `admin/voice-mac` do `admin/zakaziq-voice` a VO12 se souhlasem Kryštofa.
 
+**Cold calling (R-179, od 2026-12-04):** plán `docs/admin/COLDCALLING-PLAN.md`, prompty
+`new - area of zakaziq/prompty/cold-calling/` (CC01–CC06), větev `admin/cold-calling` (worktree `.claude/worktrees/cold-calling`).
+Hotový jen plán (CC00); další krok CC01 (migrace a import). Otázky k dalšímu rozvoji v plánu, oddíl 13.
+
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
 `new - area of zakaziq/prompty/schuzky/` (SC01–SC06), větev `admin/schuzky-jednotne` (worktree `.claude/worktrees/schuzky-jednotne`).
 SC01–SC05 hotové 2026-12-01 a 2026-12-02: hosté (`meeting_guests`), služba `lib/admin/meetings/`, jeden formulář `MeetingForm`,
@@ -362,6 +366,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-175** · Přesun a zrušení schůzky jedním kliknutím se zprávou klientovi (2026-12-01)
 - **R-176** · Každá poptávka z webu má kontakt a jde rovnou do Hovorů nebo na schůzku (2026-12-01)
 - **R-177** · Jednotný systém schůzek s Google Meet (2026-12-01)
+- **R-179** · Cold calling jako samostatná sekce adminu s měřením (2026-12-04)
 
 ---
 
@@ -953,6 +958,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-04 (plán cold callingu, R-179)
+- **decision** R-179: Cold calling jako samostatná sekce, do Hovorů jen warm a schůzka, import CSV a vložení z Excelu,
+  jeden řádek na pokus o hovor, schůzka přes službu schůzek se zdrojem `cold`, model připravený na další obchodníky.
+- **docs** Plán `docs/admin/COLDCALLING-PLAN.md` (dnešní stav, model, přechody stavů, import, výpočet každého čísla,
+  volací režim, GDPR, rizika, otázky k rozvoji) a prompty CC01–CC06 v `new - area of zakaziq/prompty/cold-calling/`. Kód beze změny.
 ### 2026-12-03 (SC06 — panel schůzky z ostrého průchodu)
 - **fix** Detail schůzky v kalendáři: host se už nejmenuje jako schůzka (starší události ukládaly do Hovorů název jako firmu
   a migrace 162 ho dala hostovi; takové jméno se nahradí e-mailem), čas se neukazuje dvakrát a název schůzky se neopakuje jako

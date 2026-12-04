@@ -1,0 +1,296 @@
+# Cold calling — plán
+
+> Zdroj pravdy pro sezení **CC01–CC06** (prompty `new - area of zakaziq/prompty/cold-calling/`).
+> Rozhodnutí **R-179** (`memory/rozhodnuti.md`). Vznikl 2026-12-04 z průzkumu kódu a odpovědí Kryštofa.
+> Stav sezení se zapisuje do oddílu 12 po každém sezení. Oddíl 13 jsou otázky, o kterých se ještě bavíme.
+
+---
+
+## 1. Co stavíme jednou větou a co bude vidět
+
+**Jednou větou:** v adminu je nová sekce **Cold calling**, kam nahraju seznam firem, obvolám je jednu po druhé,
+každý hovor zapíšu jedním klikem, schůzku domluvím přes náš kalendář s Google Meet a v přehledu vidím,
+kolik hovorů vede ke schůzce, ke klientovi a které obory fungují.
+
+Co Kryštof uvidí:
+
+- **Přehled** (výchozí pohled): čísla za 7 / 30 / 90 dní, trychtýř od hovoru ke klientovi, tabulka oborů
+  se značkou *funguje / nefunguje*, nejlepší čas na volání, vývoj po týdnech, srovnání s AI asistentem.
+- **Volat:** jedna firma na obrazovce, velké tlačítko Zavolat (`tel:`), výsledek jedním klikem, poznámka,
+  příští termín, „Domluvit schůzku" a hned další firma. Klávesové zkratky, Zpět u každého výsledku.
+- **Firmy:** výpis všech obvolávaných firem s filtry (obor, seznam, stav, volající), detail v pravém panelu
+  s historií hovorů a doplněním údajů (ARES podle IČO).
+- **Importy:** nahrané seznamy a nový import (CSV nebo vložení tabulky z Excelu / Google Sheets).
+- Kdo je **warm** nebo má **schůzku**, objeví se v Hovorech a v Kontaktech. Ostatní tam nejsou.
+
+---
+
+## 2. Rozhodnutí (Kryštof 2026-12-04, zapsáno jako R-179)
+
+| # | Rozhodnutí |
+|---|---|
+| D-C1 | **Samostatná sekce, oddělená od Hovorů.** Hovory jsou teplé kontakty, kterým má Kryštof zavolat. Obvolávaná firma se do Hovorů a do Kontaktů dostane až ve chvíli, kdy je *warm* nebo má domluvenou schůzku. |
+| D-C2 | **Import:** CSV (středník, čárka, tabulátor; UTF-8 i Windows-1250) a vložení tabulky zkopírované z Excelu nebo Google Sheets. Soubor `.xlsx` ne: znamenal by novou závislost. |
+| D-C3 | **Volající:** zatím volá jen Kryštof, model je připravený na další obchodníky. Tabulka volajících, každý hovor nese, kdo volal, přehled jde filtrovat po lidech. Admin má dál jednoho přihlášeného uživatele (R-001), volající je jen štítek, ne účet. |
+| D-C4 | **První verze má:** volací režim, celý trychtýř včetně proběhlých schůzek a klientů, nejlepší čas na volání a srovnání s AI asistentem. |
+| D-C5 | **Jeden řádek na každý pokus o hovor** (`cold_calls`) je zdroj všech čísel. Stav firmy je jen odvozený snímek pro frontu. |
+| D-C6 | **Schůzka jen přes službu `lib/admin/meetings/`** (R-177): Meet, pozvánka se Zpět, `.ics`, připomínky, potvrzení účasti. Nový zdroj `cold` a kontext `cold{leadId}`. |
+| D-C7 | **Výsledek schůzky drží cold lead, ne kalendář.** Zrušení schůzky řádek v kalendáři smaže, takže čísla by zmizela. Domluvení, termín a výsledek (proběhla / nepřišel / zrušena) se zapisují ke cold leadu. |
+| D-C8 | **Data robota se jen čtou.** `outreach_leads` a `outreach_calls` patří Growth OS (snímky podle `external_id`). Lidské hovory se do nich nikdy nepíšou, srovnání s AI je jen čtení. |
+
+Navazuje na R-176 (poptávka do Hovorů), R-177 (jednotné schůzky), R-141 (kontakt je zdroj e-mailu a telefonu),
+R-112, R-118, R-120 (AI asistent), R-092 (dávky), R-081 a R-103 (Dílky v adminu).
+
+---
+
+## 3. Dnešní stav (průzkum 2026-12-04, `origin/main` po `eed4a27`)
+
+- **Hovory** = `client_leads` (migrace 010, 017, 024, 051, 104): stav `cold|warm|hot|converted|lost|waiting`
+  bez CHECK v DB, příští akce, `call_answered`, poznámky v `lead_notes`. **Není tam historie pokusů ani obor.**
+  Akce `app/calls-actions.ts`, načítání `lib/admin/leads.ts` (`loadCallsScreen`), UI `components/LeadsTable.tsx`.
+- **Kontakty** = `contacts` (104, 140): jeden člověk, jeden řádek, telefon E.164, unikátní telefon a e-mail.
+  `ensureContact` (`lib/admin/contacts.ts`), `normalizePhone/normalizeEmail/nameKey` (`lib/contacts/normalize.ts`).
+  **Obor nikde.**
+- **AI asistent** = `outreach_leads` (114, 119: `industry`, `segment`, `source_batch`, `attempts`, `status` …)
+  a `outreach_calls` (116: `result`, `industry`, `segment`, `called_at`, `duration_s`). Analýza po oborech
+  `analyze()` v `lib/admin/outreach-analysis.ts`, přehled `loadOverview()` v `lib/admin/outreach-crm.ts`.
+  Výsledky robota: `SOUHLAS, zavolat jindy, neslyšel, odmítl, položil, mlčky položil, NEVOLAT, nezvedl,
+  záznamník, chyba, čeká`; „dovoláno" = vše kromě `nezvedl, záznamník, chyba, čeká`.
+- **Schůzky** (R-177, na produkci od 2026-12-03): `lib/admin/meetings/` — `createMeeting`, `scheduleFromContext`
+  (`entry.ts`, `MeetingContext`), `MeetingForm`, `MeetingButton`, `meeting_guests`. Zdroj
+  `MEETING_SOURCES` + CHECK `calendar_events_source_check` (162, zakládá se jen když chybí).
+  `cancelMeeting` maže řádek `calendar_events`. „Proběhla / nepřišel" nikde není, `attendance` je jen potvrzení předem.
+- **Předání do Hovorů:** vzor `moveWebLeadToCalls` (`lib/admin/web-lead-handoff.ts`), `outreach_leads.client_lead_id`.
+- **Import CSV v repu není.** Jen export `toCsv` (`lib/ws/csv.ts`, středník, BOM, ochrana proti vzorcům).
+- **Grafy:** žádná knihovna; ruční `Stat` a `Bar` v `components/admin/ai-asistent/overview-view.tsx`,
+  `RatioBar` ve Financích. Sdílená komponenta dlaždice chybí.
+- **Navigace:** `lib/admin-nav.ts` (skupina Práce, za Hovory), ikony `components/admin/admin-icons.tsx`.
+- **Výmaz kontaktu:** `lib/admin/contact-gdpr.ts` (`eraseContact`, `exportContactData`, `purgeContactRetention`), migrace 156.
+- Server actions mají strop těla **1 MB** (Z4 F5); větší soubory jdou přes route handler.
+
+---
+
+## 4. Datový model (migrace 165+, číslo ověř `ls migrations`; 161 drží R-178, 162–164 jsou obsazené)
+
+```
+cold_callers   id, name, active, created_at                      -- seed „Kryštof"
+cold_lists     id, name, default_industry, file_name, row_count, imported_count,
+               skipped_count, caller_id, created_at
+cold_leads     id, list_id, company, contact_name, phone (E.164), email, website, ico, city,
+               industry (jak přišel), industry_key (normalizovaný), note,
+               status, attempts, last_call_at, last_outcome, next_call_at,
+               owner_caller_id, contact_id → contacts, client_lead_id → client_leads,
+               meeting_booked_at, meeting_at, meeting_event_id, meeting_outcome, meeting_outcome_at,
+               won_project_id → projects, created_at, updated_at
+cold_calls     id, lead_id → cold_leads ON DELETE CASCADE, caller_id, called_at, outcome,
+               note, industry_key (v době hovoru), duration_s NULL, calendar_event_id NULL,
+               lead_before jsonb (pro Zpět), created_at
+```
+
+- **Stav firmy** (`cold_leads.status`, CHECK): `new` Nová · `no_answer` Nedovoláno · `callback` Zavolat znovu ·
+  `warm` Warm · `meeting` Schůzka · `won` Klient · `not_interested` Nezájem · `bad_number` Špatné číslo ·
+  `do_not_call` Nevolat · `gave_up` Vzdáno.
+- **Výsledek hovoru** (`cold_calls.outcome`, CHECK): `no_answer` Nezvedl · `bad_number` Špatné číslo ·
+  `not_interested` Nezájem · `callback` Zavolat znovu · `warm` Warm · `meeting` Schůzka · `do_not_call` Nevolat.
+- **Výsledek schůzky** (`meeting_outcome`, CHECK): `held` Proběhla · `no_show` Nepřišel · `cancelled` Zrušena.
+- Unikátní `phone` mezi firmami (partial index, `phone IS NOT NULL`); duplicity se při importu přeskočí.
+- Indexy: `cold_leads (status, next_call_at)` pro frontu, `(industry_key)`, `(list_id)`;
+  `cold_calls (called_at)`, `(lead_id, called_at DESC)`, `(caller_id, called_at)`.
+- `calendar_events_source_check` **DROP + ADD** s hodnotou `cold` (idempotentně), `MEETING_SOURCES` + `'cold'`.
+- `admin_app`: GRANT na nové tabulky (`scripts/admin-create-role.js` po migraci), RLS jako u ostatních tabulek adminu.
+- Migrace aditivní, test v PGlite dvakrát po sobě.
+
+### Přechody stavu po výsledku hovoru
+
+| Výsledek | Nový stav | Příští hovor | Co se stane navíc |
+|---|---|---|---|
+| Nezvedl | `no_answer` | +2 pracovní dny (změnitelné) | po 5 pokusech nabídne „Vzdát" |
+| Špatné číslo | `bad_number` | — | z fronty pryč |
+| Nezájem | `not_interested` | — | z fronty pryč |
+| Zavolat znovu | `callback` | povinný termín | — |
+| Warm | `warm` | — | kontakt (`ensureContact`) + řádek v Hovorech (`warm`, příští akce zavolat, poznámka z hovorů) |
+| Schůzka | `meeting` | — | `MeetingForm` s kontextem `cold`; služba založí kontakt, lead v Hovorech a Meet; ke cold leadu `meeting_*` |
+| Nevolat | `do_not_call` | — | telefon se nikdy znovu neimportuje |
+
+**Zpět** (toast 10 s): smaže řádek `cold_calls`, vrátí firmu podle `lead_before`. Lead v Hovorech, který tenhle
+hovor založil, smaže taky; schůzku vrací `undoMeeting` služby.
+
+### Přisouzení schůzky a klienta
+
+- Schůzka domluvená v cold callingu se zapíše přímo (`meeting_booked_at`, `meeting_at`, `meeting_event_id`).
+- Schůzka domluvená **později v Hovorech** u leadu, který přišel z cold callingu, se počítá taky: služba schůzek
+  po `createMeeting` zavolá `noteColdMeeting(leadId, eventId, startsAt)` (jedno místo, ne trigger). Do čísel jde
+  jen **první** domluvená schůzka firmy.
+- Přesun schůzky aktualizuje `meeting_at`; zrušení zapíše `meeting_outcome = 'cancelled'`, čísla zůstanou.
+- **Proběhla?** Po termínu schůzky karta v Cold callingu i na Dnes: Proběhla · Nepřišel · Zrušena (se Zpět).
+  Nahrávka Voice u schůzky (`voice_meetings.calendar_event_id`) nabídne „Proběhla" předvyplněně.
+- **Klient:** převod leadu na zakázku (`convertLeadToProject`) zapíše `won_project_id` a stav `won`.
+  V CC03 ověř, jestli `projects` drží vazbu na lead; když ne, zapisuje se v `convertLeadToProject` přes `client_lead_id`.
+
+---
+
+## 5. Import
+
+1. **Vstup:** soubor `.csv` / `.txt` (max 2 MB, 5 000 řádků) nebo text vložený do pole (zkopírovaná tabulka
+   z Excelu nebo Sheets = tabulátory). Soubor jde přes route handler `POST /api/cold-calling/import`
+   (`requireAuth`, strop těla), protože server action má strop 1 MB.
+2. **Čtení** (`lib/admin/cold/csv-parse.ts`, vlastní parser bez závislosti): BOM, UTF-8, jinak `windows-1250`
+   (`TextDecoder`), oddělovač podle prvních řádků (`;` `,` `\t`), uvozovky a zalomení v buňce podle RFC 4180,
+   prázdné řádky pryč, ořez mezer.
+3. **Sloupce:** automatické přiřazení podle hlaviček (firma / název / společnost, jméno / kontakt, telefon / tel /
+   mobil, e-mail, web / www, obor / kategorie / segment, město / obec, IČO, poznámka), Kryštof to v náhledu změní.
+   Výchozí obor celého seznamu, když sloupec chybí. Přiřazení se pamatuje pro příští import (`localStorage`).
+4. **Náhled:** kolik firem přibude, kolik je duplicit (v souboru, mezi firmami cold callingu, v Kontaktech,
+   v Hovorech, u AI asistenta, na seznamu Nevolat) a kolik nemá čitelný telefon. Prvních 20 řádků
+   v tabulce. Duplicity z Kontaktů a Hovorů se ve výchozím stavu **přeskočí** (už je znám).
+5. **Importovat:** stejný požadavek bez `?nahled=1` (prohlížeč pošle soubor znovu, nic se mezi kroky neukládá).
+   Jedna dávka, `cold_lists` + `cold_leads`, toast „Přidáno 312 firem, 41 přeskočeno".
+
+Bezpečnost: buňky se nikdy nevykreslí jako HTML, délky polí limitované Zodem, telefon a e-mail normalizované,
+web jen `http(s)`, export zpět do CSV přes `toCsv` (ochrana proti vzorcům). Zápis do `.claude/security/`.
+
+---
+
+## 6. Čísla (Přehled)
+
+Období 7 / 30 / 90 dní / vše, filtr volající a seznam. Vše z `cold_calls` a `cold_leads`, čas Europe/Prague
+(`lib/ws/time.ts`). Výpočty v čisté funkci `lib/admin/cold/metrics.ts` (testovatelné bez DB), data jednou dávkou.
+
+| Číslo | Výpočet |
+|---|---|
+| Hovory | počet řádků `cold_calls` v období |
+| Obvolané firmy | počet různých `lead_id` |
+| **Dovoláno** | hovory s výsledkem jiným než Nezvedl a Špatné číslo (mluvil jsem s člověkem) |
+| Dovolatelnost | dovoláno / hovory; navíc dovolané firmy / obvolané firmy |
+| Warm | firmy, jejichž hovor v období skončil Warm nebo Schůzka |
+| **Domluvené schůzky** | firmy s `meeting_booked_at` v období |
+| **Book rate** | domluvené schůzky / dovolané firmy (hlavní); vedle schůzky / obvolané firmy |
+| Hovorů na schůzku | hovory / domluvené schůzky |
+| **Proběhlé schůzky** | `meeting_outcome = held` u schůzek s termínem v období |
+| Show rate | proběhlé / (proběhlé + nepřišel + zrušena) |
+| **Klienti** | firmy se stavem `won`; hodnota = součet ceny zakázek `won_project_id` |
+
+- **Trychtýř:** obvolané → dovolané → warm → schůzka → proběhla → klient, u každého kroku procento z předchozího.
+- **Obory:** řádek na `industry_key` — firmy, hovory, dovolatelnost, schůzky, book rate, proběhlé, klienti.
+  Značka **funguje**, když má obor aspoň 20 hovorů a book rate ≥ 1,25× průměru; **nefunguje**, když má aspoň
+  20 hovorů a book rate ≤ 0,5× průměru; jinak „málo dat". Prahy v jedné konstantě.
+- **Nejlepší čas:** mřížka den v týdnu × hodina (8–18), hodnota dovolatelnost, buňka s méně než 5 hovory šedá.
+- **Vývoj:** po týdnech hovory, dovoláno, schůzky.
+- **Po seznamech a po volajících:** stejné sloupce jako obory.
+- **Srovnání s AI asistentem** (jen čtení `outreach_calls`, `outreach_leads`): hovory, dovolatelnost, souhlas /
+  schůzka, po oborech vedle sebe. Robotův „souhlas" není schůzka — popisek to řekne. Obory se párují přes
+  `industry_key` (`nameKey` + tabulka shodných názvů v `lib/admin/cold/industry.ts`, ručně doplnitelná).
+
+Vzhled: sdílené `Stat`, `Bar` a mřížka vytažené z `overview-view.tsx` do `components/admin/stats/`; Dílky, barva jen
+s významem (R-103), žádná knihovna grafů.
+
+---
+
+## 7. Volací režim
+
+- Fronta: dnešní a zmeškané **Zavolat znovu** → **Nové** (podle seznamu a pořadí v něm) → **Nedovoláno**
+  po uplynutí `next_call_at`. Filtr obor / seznam. Vynechá `do_not_call`, `bad_number`, `not_interested`, `gave_up`,
+  `warm`, `meeting`, `won`.
+- Obrazovka: firma, obor, město, web (odkaz), jméno, poznámka, minulé pokusy. **Zavolat** (`tel:`, 44 px+).
+  Výsledky jako sedm tlačítek (zkratky 1–7), poznámka, u Zavolat znovu výběr termínu (zítra, za týden, vlastní),
+  u Schůzky `MeetingForm` (kontext `cold`, předvyplněné jméno, e-mail, telefon).
+- Po výsledku hned další firma, toast se Zpět. Volající se vybírá nahoře (pamatuje se), výchozí Kryštof.
+- Délka hovoru volitelně: od klepnutí na Zavolat po výsledek (přibližná, jen pro statistiku).
+- Doplnění údajů v panelu (e-mail, jméno, web, IČO → ARES), uložení bez opuštění režimu.
+- Telefon i počítač: na telefonu tlačítka pod sebou, Zavolat nahoře.
+
+---
+
+## 8. Rozhraní a navigace
+
+- `lib/admin-nav.ts`, skupina Práce, hned za Hovory: **Cold calling**, ikona `PhoneOutgoing`, cesta
+  `/dashboard/cold-calling`. Odznak = dnešní Zavolat znovu (nový `CountKey`).
+- Pohledy přes `PillNav` (`?pohled=`): Přehled · Volat · Firmy · Importy. Hlavní akce v hlavičce **Začít volat**.
+- Firmy: `DataTable` + `parseTableParams`, detail v pravém panelu (`components/ui/sheet.tsx`).
+- Prázdný stav: „Nahrajte první seznam firem" s tlačítkem Importovat a ukázkou hlaviček CSV.
+- Karta kontaktu a rozbalený řádek v Hovorech: odkaz „Historie z cold callingu (5 hovorů)".
+- Dnes: karta „Proběhla schůzka?" a počet dnešních Zavolat znovu.
+- Texty podle `zakaziq-ux-texty-cs`; „warm", „book rate" a „cold calling" zůstávají, protože je Kryštof sám používá.
+
+---
+
+## 9. Sezení
+
+| # | Sezení | Obsah |
+|---|---|---|
+| CC01 | Model a import | migrace, `lib/admin/cold/` (parser, mapování, duplicity, zápis), route importu, obrazovka Importy, navigace, testy |
+| CC02 | Firmy a volací režim | výpis Firmy s panelem, fronta, volací režim, výsledky, Zpět, doplnění údajů, ARES |
+| CC03 | Schůzky a Hovory | kontext `cold`, předání do Hovorů a Kontaktů, `noteColdMeeting`, Proběhla?, klient, odkazy z kontaktu a Hovorů |
+| CC04 | Přehled | `metrics.ts`, trychtýř, obory, nejlepší čas, vývoj, seznamy, volající, sdílené dlaždice |
+| CC05 | Srovnání s AI a obory | čtení `outreach_*`, `industry.ts`, tabulka shodných oborů, karta na Dnes |
+| CC06 | GDPR a nasazení | výmaz a export, retence, bezpečnostní záznam, průchod 390/1280 px, migrace na produkci a deploy se souhlasem |
+
+Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné soubory), CC05 po CC04.
+
+---
+
+## 10. GDPR
+
+- Obvolávané firmy jsou většinou firmy, ale u OSVČ jde o osobní údaje (jméno, telefon). `eraseContact`
+  a `exportContactData` (`lib/admin/contact-gdpr.ts`) doplnit o `cold_leads` a `cold_calls` podle telefonu a e-mailu.
+- **Retence:** firma bez zájmu nebo vzdaná se po 12 měsících od posledního hovoru smaže i s hovory; ze stavu
+  `do_not_call` zůstane jen telefon (aby se znovu nevolalo). Agregovaná čísla zůstanou (počítají se z hovorů,
+  proto se před smazáním přičtou do měsíčního souhrnu `cold_stats_monthly`, nebo se smíříme s tím, že
+  staré měsíce v přehledu zmizí — rozhodnout v CC06).
+- Cron: přidat do existujícího denního (R-006), ne nový.
+
+---
+
+## 11. Rizika
+
+| Riziko | Co s tím |
+|---|---|
+| **Pravidla pro telemarketing.** Volání fyzickým osobám (i OSVČ) s nabídkou může podléhat souhlasu podle zákona o elektronických komunikacích. | Neověřeno, `[DOPLNIT]` ověřit (právník nebo zdroj). Do té doby: stav Nevolat se nikdy znovu neimportuje a sloupec „zdroj seznamu" u importu. |
+| Dvojí volání stejné firmě (člověk i robot) | Import přeskočí telefony z `outreach_leads`; volací režim ukáže, že firmu má AI asistent. |
+| Zavádějící čísla na malém vzorku | Značky jen nad prahem, „málo dat" jinak, u procent vždy i počet. |
+| Zrušená schůzka zmizí z čísel | D-C7: stav na cold leadu. |
+| Velký soubor přes server action | route handler se stropem 2 MB. |
+| Špatné kódování z Excelu (ěščř rozbité) | detekce UTF-8, jinak Windows-1250, náhled ukáže prvních 20 řádků před importem. |
+| Hovory a Kontakty se zaplní | D-C1: do nich jen warm a schůzka. |
+| Časová pásma v mřížce hodin | vše přes `lib/ws/time.ts`, Europe/Prague. |
+
+---
+
+## 12. Stav sezení
+
+| Sezení | Stav | Datum | Poznámka |
+|---|---|---|---|
+| CC00 | hotovo | 2026-12-04 | plán, R-179, prompty |
+| CC01 | čeká | | |
+| CC02 | čeká | | |
+| CC03 | čeká | | |
+| CC04 | čeká | | |
+| CC05 | čeká | | |
+| CC06 | čeká | | |
+
+---
+
+## 13. Otázky k dalšímu rozvoji (bavíme se o nich, nestavět bez rozhodnutí)
+
+1. **Skript a námitky:** mít ve volacím režimu text hovoru a zaškrtávat námitky („nemáme čas", „web máme",
+   „drahé")? Pak by šlo měřit, která námitka padá nejčastěji v kterém oboru (robot to už měří).
+2. **Denní cíl:** např. 50 hovorů denně, ukazatel na Dnes a v hlavičce volacího režimu.
+3. **Nahrávka hovoru přes ZakazIQ Voice** (R-151, R-152) a AI návrh výsledku a poznámky z přepisu.
+4. **Po warm hovoru jedním klikem e-mail** s portfoliem nebo nabídkou (šablony R-132) nebo ukázka webu
+   od Growth OS (R-160).
+5. **Čas a peníze:** kolik hodin volání stojí jedna schůzka a jeden klient, a kolik Kč přinese hodina volání.
+6. **Odkud seznamy:** zdroj u importu (koupený seznam, vlastní hledání, ARES) a čísla po zdrojích.
+7. **Předat firmu robotovi:** nedovolané po 5 pokusech poslat AI asistentovi, nebo naopak.
+8. **Oprávnění pro další obchodníky:** až bude volat někdo další, vlastní přihlášení jen do Cold callingu
+   (dnes R-001 jeden admin) — samostatné rozhodnutí.
+
+---
+
+## 14. Hotovo celé, když
+
+- Seznam 300 firem z CSV i ze Sheets jde nahrát za minutu, duplicity a Nevolat se přeskočí.
+- Ve volacím režimu zapíšu hovor jedním klikem a schůzku s Meetem bez opuštění obrazovky.
+- Warm a schůzka jsou v Hovorech a Kontaktech, ostatní ne.
+- Přehled ukazuje hovory, dovolatelnost, schůzky, book rate, proběhlé, klienty, obory, nejlepší čas a srovnání s AI
+  a čísla sedí s ručním přepočtem na zkušebních datech.
+- Výmaz kontaktu maže i cold calling, retence běží v denním cronu.
