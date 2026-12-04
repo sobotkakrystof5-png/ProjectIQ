@@ -17,6 +17,7 @@ import { VoiceTodayCard } from '@/components/admin/voice/today-card'
 import { UpcomingList } from '@/components/admin/today/upcoming-list'
 import { WorkTodayCard } from '@/components/admin/process/today-card'
 import { SummaryTodayCard } from '@/components/admin/client-summary/today-card'
+import { ColdTodayCard } from '@/components/admin/cold/today-card'
 
 // Dnes (KP02): co je teď potřeba udělat. Jedna hlavní věc nahoře, zbytek pod ní.
 // Seznam všech zakázek je na /dashboard/zakazky. Vpravo peníze za tenhle měsíc
@@ -252,6 +253,10 @@ export default async function TodayPage() {
           {/* Shrnutí schůzek klientům (KP21): co čeká na napsání nebo odeslání. */}
           <Suspense fallback={null}>
             <SummaryTodayCard />
+          </Suspense>
+          {/* Cold calling (R-179, CC05): Zavolat znovu na dnešek a Proběhla schůzka?. */}
+          <Suspense fallback={null}>
+            <ColdTodayCard nowIso={now.toISOString()} />
           </Suspense>
           {voice && <VoiceTodayCard voice={voice} />}
         </div>

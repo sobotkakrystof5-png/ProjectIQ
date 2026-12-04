@@ -37,8 +37,10 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 CC01 a CC02 v kódu 2026-12-04: migrace 165, import seznamů z CSV nebo Excelu, volací režim (fronta, výsledek jedním klikem,
 Zpět, termín, Vzdát) a Firmy s panelem a ARES. CC04 v kódu 2026-12-04: Přehled jako výchozí pohled (čísla, trychtýř, obory
 se značkou, kdy volat, vývoj, seznamy, volající). CC03 v kódu 2026-12-04: Schůzka z volacího režimu přes formulář schůzky
-(kontext `cold`), Warm do Hovorů a Kontaktů, háčky ve službě schůzek, Proběhla?, klient z převodu na zakázku. Migrace 165 jen
-na testovacím Neonu, za přihlášením nic neověřené. Další krok CC05, pak CC06. Otázky k dalšímu rozvoji v plánu, oddíl 13.
+(kontext `cold`), Warm do Hovorů a Kontaktů, háčky ve službě schůzek, Proběhla?, klient z převodu na zakázku. CC05 v kódu
+2026-12-04: jednotné obory (vestavěné páry péče o tělo + Importy › Stejné obory, migrace 166), srovnání s AI asistentem
+v Přehledu, karta na Dnes. Migrace 165 jen na testovacím Neonu, 166 nikde; za přihlášením nic neověřené. Další krok CC06.
+Otázky k dalšímu rozvoji v plánu, oddíl 13.
 
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
 `new - area of zakaziq/prompty/schuzky/` (SC01–SC06), větev `admin/schuzky-jednotne` (worktree `.claude/worktrees/schuzky-jednotne`).
@@ -971,6 +973,22 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-04 (CC05 — srovnání s AI asistentem a jednotné obory, R-179)
+- **feat** Jednotné obory: `industryKey` = `nameKey` + vestavěné shodné názvy pro obory péče o tělo (kadeřnice, barbershop,
+  holičství, nehtové studio, …) a vlastní páry z Importy › **Stejné obory** (spojit dva názvy, odpojit se Zpět). Spojení přepíše
+  obor u firem a hovorů cold callingu; import a úprava firmy počítají klíč s páry. Soubory: `lib/admin/cold/{industry,industry-aliases}.ts`,
+  `app/cold-industry-actions.ts`, `components/admin/cold/same-industries.tsx`, `lib/admin/cold/{columns,import,calls}.ts`,
+  migrace 166 `cold_industry_aliases` (aplikována: ne, nikde; bez ní platí jen vestavěné páry).
+- **feat** Přehled › **Vy a AI asistent**: dlaždice vedle sebe a tabulka oborů se dvěma podíly (schůzka z dovolaných × souhlas
+  z dovolaných), popisek, že souhlas robota není schůzka. `outreach_calls` a `outreach_leads` jen SELECT (D-C8), obory robota
+  sjednocené týmiž páry. Přehled jde jednou dávkou přes `loadParts` (10 dotazů). Soubory: `lib/admin/cold/{compare,overview}.ts`,
+  `components/admin/cold/{vs-ai,views}.tsx`.
+- **feat** Karta **Cold calling** na Dnes: Zavolat znovu na dnešek a zmeškané, Proběhla schůzka?, odkaz do sekce; vlastní dotaz
+  v `Suspense`, dávka Dnes beze změny. Soubory: `lib/admin/cold/today.ts`, `components/admin/cold/today-card.tsx`, `app/dashboard/page.tsx`.
+- **chore** Ověřeno: `cold-industry.test.ts` (11: zápisy oborů, páry, srovnání nad podstrčenými řádky robota, migrace 166 dvakrát,
+  spojení a odpojení, data robota beze změny, Dnes), `admin-db-rounds`, `tsc`, celá sada 2859 prošlo, 1 pád mimo CC05 (`ws-schema`,
+  chybí 161 z `main`), `npm run build`. Vzhled na dočasné stránce s vymyšlenými daty 390–1440 px bez přetečení, konzole čistá; za
+  přihlášením neověřeno. Bezpečnostní záznam netřeba: nová tabulka nemá osobní údaje, nová route ani vstup zvenku nepřibyly.
 ### 2026-12-04 (CC03 — schůzky a Hovory v cold callingu, R-179)
 - **feat** Volací režim má výsledek **Schůzka** (klávesa 7): formulář schůzky s kontextem `cold` založí Meet, kontakt
   v Kontaktech (zdroj `cold`), řádek v Hovorech s názvem firmy a poznámkou ze všech hovorů, hovor u firmy a `meeting_*`;

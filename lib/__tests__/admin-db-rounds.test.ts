@@ -61,8 +61,9 @@ describe('kola do databáze — admin po AD06', () => {
     await loadColdOverview('30', { caller: null, list: null }, new Date('2026-12-04T09:00:00Z'))
     expect(probe.rounds()).toBe(1)
     expect(probe.waves()).toBe(1)
-    // hovory + firmy + všichni volající + 4 volby filtrů
-    expect(probe.queries()).toHaveLength(7)
+    // hovory + firmy + všichni volající + 4 volby filtrů + stejné obory (CC05)
+    // + hovory a schůzky AI asistenta (srovnání, CC05)
+    expect(probe.queries()).toHaveLength(10)
   })
 
   it('odznaky v menu (kostra administrace) stojí jeden požadavek', async () => {

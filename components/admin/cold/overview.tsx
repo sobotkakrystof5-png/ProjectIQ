@@ -45,7 +45,7 @@ const firem = (n: number) => plural(n, ['firma', 'firmy', 'firem'])
 /** „12 %" a pod tím „3 z 25", u malého základu „· málo dat". */
 function RatioCell({ r }: { r: Ratio }) {
   return (
-    <span className="inline-flex flex-col items-end whitespace-nowrap leading-tight">
+    <span className="inline-flex flex-col items-start whitespace-nowrap leading-tight sm:items-end">
       <span className="font-num text-ink">{ratioPct(r)}</span>
       {r.of > 0 && (
         <span className="font-num text-xs text-quiet">

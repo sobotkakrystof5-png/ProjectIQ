@@ -4,6 +4,7 @@ import { adminDb, q, type AdminQuery } from '@/lib/admin/db'
 import { isMissingSchema } from '@/lib/admin/contact-sync'
 import { normalizeEmail, normalizeIco, normalizePhone, trimOrNull } from '@/lib/contacts/normalize'
 import { COLD_LIMITS, industryKey, normalizeWebsite } from '@/lib/admin/cold/columns'
+import { loadIndustryAliasMap } from '@/lib/admin/cold/industry-aliases'
 import { ensureColdContact, handoffNote, loadColdHandoff, RESTORE_FROM_BEFORE } from '@/lib/admin/cold/handoff'
 import {
   coldTransition,
@@ -233,6 +234,7 @@ export async function saveColdLead(id: string, f: ColdLeadFields): Promise<ColdR
   const ico = normalizeIco(icoRaw)
   if (icoRaw && (!ico || ico.length > 10)) return { ok: false, error: 'IČO má 8 číslic.' }
   const industry = trimOrNull(f.industry)?.slice(0, COLD_LIMITS.industry) ?? null
+  const custom = await loadIndustryAliasMap()
 
   try {
     const [rows] = await adminDb.batch([
@@ -241,7 +243,7 @@ export async function saveColdLead(id: string, f: ColdLeadFields): Promise<ColdR
             contact_name = ${trimOrNull(f.contactName)?.slice(0, COLD_LIMITS.contact_name) ?? null},
             phone = ${phone}, email = ${email}, website = ${website}, ico = ${ico},
             city = ${trimOrNull(f.city)?.slice(0, COLD_LIMITS.city) ?? null},
-            industry = ${industry}, industry_key = ${industryKey(industry)},
+            industry = ${industry}, industry_key = ${industryKey(industry, custom)},
             note = ${trimOrNull(f.note)?.slice(0, COLD_LIMITS.note) ?? null},
             updated_at = now()
         WHERE id = ${id}

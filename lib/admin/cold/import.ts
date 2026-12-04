@@ -14,6 +14,8 @@ import {
   type SkipReason,
 } from '@/lib/admin/cold/columns'
 import { normalizePhone } from '@/lib/contacts/normalize'
+import { canonicalIndustry } from '@/lib/admin/cold/industry'
+import { loadIndustryAliasMap } from '@/lib/admin/cold/industry-aliases'
 
 /**
  * Import seznamu firem pro cold calling (R-179, plán oddíl 5, CC01).
@@ -158,7 +160,9 @@ async function analyze(input: ImportInput): Promise<(ImportPreview & { rows: Cla
     classified.push({ cells, status: 'ok', row: res.row })
   }
 
-  const known = await knownPhones([...seen])
+  const [known, custom] = await Promise.all([knownPhones([...seen]), loadIndustryAliasMap()])
+  // Vlastní stejné obory (CC05): klíč oboru rovnou podle Importy › Stejné obory.
+  for (const item of classified) if (item.row) item.row.industry_key = canonicalIndustry(item.row.industry_key, custom)
   for (const item of classified) {
     if (item.status === 'ok' && item.row) {
       const reason = known.get(item.row.phone)

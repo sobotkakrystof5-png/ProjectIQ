@@ -11,6 +11,9 @@ import { ImportWizard } from '@/components/admin/cold/import-wizard'
 import { CallMode } from '@/components/admin/cold/call-mode'
 import { ColdMeetingOutcomes } from '@/components/admin/cold/meeting-outcomes'
 import { ColdOverview } from '@/components/admin/cold/overview'
+import { ColdVsAi } from '@/components/admin/cold/vs-ai'
+import { SameIndustries } from '@/components/admin/cold/same-industries'
+import { loadSameIndustries } from '@/lib/admin/cold/industry-aliases'
 import { loadColdOverview } from '@/lib/admin/cold/overview'
 import { COLD_DEFAULT_PERIOD, COLD_PERIODS, COLD_PERIOD_LABELS, parseColdPeriod } from '@/lib/admin/cold/metrics'
 import { ColdFilters, type ColdFilterDef } from '@/components/admin/cold/filters'
@@ -199,6 +202,9 @@ export async function OverviewView({ params }: { params: Params }) {
             />
           </div>
           <ColdOverview metrics={data.metrics} truncated={data.truncated} />
+          {data.ai && data.ai.ai.calls > 0 && (
+            <ColdVsAi human={data.metrics.totals} ai={data.ai} filtered={Boolean(filter.caller || filter.list)} />
+          )}
         </>
       )}
     </PageShell>
@@ -319,7 +325,7 @@ export async function FirmsView({ params, nowIso }: { params: Params; nowIso: st
 }
 
 export async function ImportsView({ creating }: { creating: boolean }) {
-  const data = await loadColdImports()
+  const [data, same] = await Promise.all([loadColdImports(), loadSameIndustries()])
   return (
     <PageShell width="table">
       <PageHeader
@@ -367,6 +373,8 @@ export async function ImportsView({ creating }: { creating: boolean }) {
               }
             />
           )}
+
+          {data.totalLeads > 0 && <SameIndustries aliases={same.aliases} names={same.names} />}
         </>
       )}
     </PageShell>

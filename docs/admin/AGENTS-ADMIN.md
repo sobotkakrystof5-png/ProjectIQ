@@ -330,6 +330,7 @@ Detail sloupců hledej v příslušné migraci a v `lib/types.ts` — tady je je
 | `notifications` | 018 | In-app notifikace (`/dashboard/notifications`) |
 | `meeting_guests` | 162 | Hosté schůzky s Meetem (R-177): kontakt, jméno, e-mail, telefon, pozvánka (`invite_status`, `invite_send_after`, `invite_provider_id`), účast a `attendance_token`, `removed_at`. Popis v sekci „Schůzky s Google Meet (R-177)". Výmaz události smaže hosty (CASCADE) |
 | `admin_deferred` | 158 | Fronta odložených zpráv kvůli „Zpět" (Z6): záměr, `send_after`, stav `pending`/`sending`/`sent`/`cancelled`/`failed`, pokusy. `payload` jen id; odkaz pozvánky do prostoru zašifrovaný a po doručení smazaný. Od 162 i druh `meeting_invite` (pozvánka hostovi). Hotové řádky maže denní cron po 30 dnech. Popis v sekci „Odklad kvůli Zpět (Z6)" |
+| `cold_industry_aliases` | 166 | **Cold calling** (R-179, CC05): vlastní shodné obory „tenhle obor = tamten" (klíč `nameKey` → klíč oboru, bez osobních údajů). Popis v sekci „Cold calling" |
 | `cold_callers`, `cold_lists`, `cold_leads`, `cold_calls` | 165 | **Cold calling** (R-179): volající, nahrané seznamy, firmy k obvolání (telefon E.164 a unikátní, stav, pokusy, příští hovor, výsledek schůzky) a jeden řádek na každý hovor. Do `contacts` a `client_leads` jde firma až s Warm nebo schůzkou (CC03, `lib/admin/cold/handoff.ts`). Popis v sekci „Cold calling" |
 | `client_requests` | 092 | Požadavky klientů z portálu `/p/[token]` (text nebo přepis hlasu, shrnutí a zadání od AI, stav nové/hotovo/zahozeno); audio se neukládá |
 | `invoices` | 053, 056, **107**, **108**, 132, 140 | Faktury. Archiv cizích PDF (AI přepis, vazba na transakci) **i doklady vystavené tady** (AD12): `direction` (`issued`/`received`), `pdf_generated`, `items`, `issuer` (snímek dodavatele), `client_address`, `supplied_on`, `vat_total`, `number_seq`, `cancelled_at`, `sent_at`, `client_contact` (e-mail a telefon odběratele vytištěné na faktuře, zamčené po vystavení; `client_email` je dál jen „kam poslat“ a měnit se smí, R-153). Vystavená tady = `number_seq IS NOT NULL`. Unikátnost čísla je částečná (`WHERE direction='issued'`), aby přijatá faktura mohla nést číslo dodavatele |
@@ -2445,3 +2446,28 @@ půlnoci), filtry `?volajici=` a `?seznam=`.
   termínem v období, volající, volby filtrů); filtry se uplatní ve funkci, ne v SQL. Pojistka 50 000 hovorů.
 - UI `components/admin/cold/overview.tsx`; sdílené `components/admin/stats/stat.tsx` (`Stat`, `Bar`, převzaté
   z AI asistenta beze změny vzhledu) a `heatmap.tsx` (jeden odstín navy v pěti krocích, text v každé buňce).
+
+**Srovnání s AI asistentem a jednotné obory (CC05):**
+- `lib/admin/cold/industry.ts` (čisté): `industryKey(raw, custom)` = `nameKey` (pomlčka, podtržítko a lomítko jako
+  mezera, strop 80) a tabulka shodných názvů — vestavěná `BUILTIN_INDUSTRY_ALIASES` pro obory péče o tělo (R-168:
+  kadeřnice → kadernictvi, barbershop/holičství → barber, …) a vlastní páry z `cold_industry_aliases`. Vlastní pár má
+  přednost a smí mířit na vestavěný (nejvýš dva kroky). `validateAlias` odmítne prázdno, totéž a řetěz (na alias už
+  něco odkazuje). Klíč počítá import (`analyze` v `import.ts`) i úprava firmy (`saveColdLead`) s vlastními páry.
+- `lib/admin/cold/industry-aliases.ts`: `addIndustryAlias` v jedné dávce zapíše pár a přepíše `industry_key`
+  u `cold_leads` a `cold_calls`; `removeIndustryAlias` pár smaže, firmám spočítá klíč znovu z `industry` a hovory srovná
+  podle firmy. `loadSameIndustries` (jedna dávka `batchTolerant`) vrátí páry a názvy oborů k nabídce z `cold_leads`,
+  `outreach_leads` a `outreach_calls`. Akce `app/cold-industry-actions.ts` (`requireAuth`, Zod), UI Importy › Stejné
+  obory (`components/admin/cold/same-industries.tsx`, odpojení se Zpět = nové spojení).
+- `lib/admin/cold/compare.ts` (čisté): metriky robota nad `outreach_calls` za stejné období — výsledek `čeká` se
+  vynechá, dovoláno = vše kromě `nezvedl`/`záznamník`/`chyba` (jako `outreach-crm.ts`), úspěch = firmy se `SOUHLAS`
+  (chce ukázku webu, **není to schůzka** — UI to píše), schůzky = `outreach_leads.meeting_at` u firem volaných v období.
+  Obor robota `coalesce(outreach_calls.industry, outreach_leads.industry)` projde `industryKey` s vlastními páry;
+  `compareWithAi` z toho a lidských oborů složí řádky (obor jen na jedné straně má druhou prázdnou).
+- `loadColdOverview` jde přes `loadParts`: cold callingu (bez migrace 165 `available: false`), páry (bez 166 prázdné)
+  a robot (jen SELECT, D-C8; bez tabulek `ai: null`) jedním požadavkem, 10 dotazů. Lidské klíče oborů projdou
+  `canonicalIndustry` i při čtení (starší řádky). Filtr volajícího a seznamu platí jen pro lidskou stranu.
+- UI `components/admin/cold/vs-ai.tsx` pod Přehledem (jen když robot v období volal): dvě karty dlaždic Vy / AI
+  asistent a tabulka oborů se dvěma podíly (schůzka z dovolaných × souhlas z dovolaných).
+- **Dnes:** `components/admin/cold/today-card.tsx` + `lib/admin/cold/today.ts` (`loadColdToday`, jedna dávka mimo
+  dávku Dnes, vlastní `Suspense`): Zavolat znovu na dnešek a zmeškané (počet a tři nejbližší) a Proběhla schůzka?;
+  bez obojího ani bez migrace 165 se neukáže.

@@ -1,3 +1,4 @@
+import { industryKey } from '@/lib/admin/cold/industry'
 import { nameKey, normalizeEmail, normalizeIco, normalizePhone, trimOrNull } from '@/lib/contacts/normalize'
 
 /**
@@ -135,11 +136,8 @@ export function normalizeWebsite(raw: string | null | undefined): string | null 
   }
 }
 
-/** Klíč oboru pro čísla a srovnání (CC05 přidá tabulku shodných názvů). */
-export function industryKey(raw: string | null | undefined): string | null {
-  const key = nameKey(raw).slice(0, COLD_LIMITS.industry).trim()
-  return key === '' ? null : key
-}
+/** Klíč oboru pro čísla a srovnání: `lib/admin/cold/industry.ts` (tabulka shodných názvů, CC05). */
+export { industryKey }
 
 export type ColdRow = {
   company: string

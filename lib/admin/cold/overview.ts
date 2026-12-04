@@ -1,6 +1,10 @@
 import 'server-only'
-import { adminDb, q, type AdminQuery, type AdminRow } from '@/lib/admin/db'
+import { q, type AdminQuery, type AdminRow } from '@/lib/admin/db'
 import { isMissingSchema } from '@/lib/admin/contact-sync'
+import { loadParts, type BatchPart } from '@/lib/admin/batch-parts'
+import { aliasMap, canonicalIndustry, type IndustryAlias } from '@/lib/admin/cold/industry'
+import { aliasesQuery, mapAliases } from '@/lib/admin/cold/industry-aliases'
+import { compareWithAi, type AiCall, type AiComparison, type AiMeeting } from '@/lib/admin/cold/compare'
 import { isColdOutcome, isColdStatus } from '@/lib/admin/cold/model'
 import { mapOptions, optionQueries, type ColdOption } from '@/lib/admin/cold/queue'
 import {
@@ -33,6 +37,8 @@ export type ColdOverviewScreen =
       truncated: boolean
       callers: ColdOption[]
       lists: ColdOption[]
+      /** Srovnání s AI asistentem; `null`, když tabulky robota chybí. */
+      ai: AiComparison | null
     }
 
 const iso = (v: unknown): string | null => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString() : String(v))
@@ -87,31 +93,84 @@ export function mapLeadRows(rows: AdminRow[]): MetricsLead[] {
 
 const toRecord = (opts: ColdOption[]): Record<string, string> => Object.fromEntries(opts.map((o) => [o.value, o.label]))
 
+/** Hovory robota za období a jeho firmy se schůzkou (jen čtení, D-C8). */
+export function aiQueries(from: Date | null): AdminQuery[] {
+  const f = from ? from.toISOString() : null
+  return [
+    q`SELECT oc.lead_external_id, coalesce(oc.called_at, oc.report_date::timestamptz) AS called_at, oc.result,
+             coalesce(oc.industry, ol.industry) AS industry
+      FROM outreach_calls oc
+      LEFT JOIN outreach_leads ol ON ol.external_id = oc.lead_external_id
+      WHERE ${f}::timestamptz IS NULL OR coalesce(oc.called_at, oc.report_date::timestamptz) >= ${f}::timestamptz
+      ORDER BY 2 DESC
+      LIMIT ${COLD_OVERVIEW_MAX_CALLS}`,
+    q`SELECT ol.external_id FROM outreach_leads ol
+      WHERE ol.meeting_at IS NOT NULL
+        AND EXISTS (
+          SELECT 1 FROM outreach_calls oc WHERE oc.lead_external_id = ol.external_id
+            AND (${f}::timestamptz IS NULL OR coalesce(oc.called_at, oc.report_date::timestamptz) >= ${f}::timestamptz)
+        )`,
+  ]
+}
+
+export function mapAiCalls(rows: AdminRow[]): AiCall[] {
+  return rows.map((r) => ({
+    leadKey: String(r.lead_external_id),
+    calledAt: iso(r.called_at) ?? '',
+    result: String(r.result),
+    industry: str(r.industry),
+  }))
+}
+
+export const mapAiMeetings = (rows: AdminRow[]): AiMeeting[] => rows.map((r) => ({ leadKey: String(r.external_id) }))
+
+const missingOr = <T,>(value: T) => (err: unknown): T => {
+  if (isMissingSchema(err)) return value
+  throw err
+}
+
 export async function loadColdOverview(period: ColdPeriod, filter: MetricsFilter, now: Date = new Date()): Promise<ColdOverviewScreen> {
   const from = coldPeriodStart(period, now)
-  try {
-    const [callRows, leadRows, allCallers, activeCallers, industries, lists, total] = await adminDb.batch(overviewQueries(from))
-    const truncated = callRows.length > COLD_OVERVIEW_MAX_CALLS
-    const options = mapOptions(activeCallers, industries, lists)
-    const callerNames = allCallers.map((r) => ({ value: String(r.id), label: String(r.name) }))
-    const metrics = coldMetrics({
-      calls: mapCallRows(truncated ? callRows.slice(1) : callRows),
-      leads: mapLeadRows(leadRows),
-      from,
-      now,
-      filter,
-      labels: { industries: toRecord(options.industries), lists: toRecord(options.lists), callers: toRecord(callerNames) },
-    })
-    return {
-      available: true,
-      metrics,
-      totalLeads: Number(total[0]?.n ?? 0),
-      truncated,
-      callers: options.callers,
-      lists: options.lists,
-    }
-  } catch (err) {
-    if (isMissingSchema(err)) return { available: false }
-    throw err
+  const coldPart: BatchPart<AdminRow[][] | null> = { queries: overviewQueries(from), map: (rows) => rows, onError: missingOr(null) }
+  const aliasPart: BatchPart<IndustryAlias[]> = { queries: [aliasesQuery()], map: ([rows]) => mapAliases(rows), onError: missingOr([]) }
+  const aiPart: BatchPart<{ calls: AiCall[]; meetings: AiMeeting[] } | null> = {
+    queries: aiQueries(from),
+    map: ([calls, meetings]) => ({ calls: mapAiCalls(calls), meetings: mapAiMeetings(meetings) }),
+    onError: missingOr(null),
+  }
+  const [cold, aliases, robot] = await loadParts([coldPart, aliasPart, aiPart] as const)
+  if (!cold) return { available: false }
+
+  const [callRows, leadRows, allCallers, activeCallers, industries, lists, total] = cold
+  const custom = aliasMap(aliases)
+  const truncated = callRows.length > COLD_OVERVIEW_MAX_CALLS
+  const options = mapOptions(activeCallers, industries, lists)
+  const callerNames = allCallers.map((r) => ({ value: String(r.id), label: String(r.name) }))
+  // Starší řádky můžou nést klíč z doby před párem; sjednotí se při čtení.
+  const canon = <T extends { industryKey: string | null }>(x: T): T => ({ ...x, industryKey: canonicalIndustry(x.industryKey, custom) })
+  const industryLabels: Record<string, string> = {}
+  for (const o of options.industries) {
+    const key = canonicalIndustry(o.value, custom) ?? o.value
+    if (!industryLabels[key] || key === o.value) industryLabels[key] = o.label
+  }
+  const metrics = coldMetrics({
+    calls: mapCallRows(truncated ? callRows.slice(1) : callRows).map(canon),
+    leads: mapLeadRows(leadRows).map(canon),
+    from,
+    now,
+    filter,
+    labels: { industries: industryLabels, lists: toRecord(options.lists), callers: toRecord(callerNames) },
+  })
+  const ai = robot
+    ? compareWithAi({ humanIndustries: metrics.industries, aiCalls: robot.calls, aiMeetings: robot.meetings, from, now, custom })
+    : null
+  return {
+    available: true,
+    metrics,
+    totalLeads: Number(total[0]?.n ?? 0),
+    truncated,
+    callers: options.callers,
+    lists: options.lists,
+    ai,
   }
 }
