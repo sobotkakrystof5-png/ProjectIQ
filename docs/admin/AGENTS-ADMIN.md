@@ -2379,5 +2379,30 @@ středník nebo čárka, RFC 4180), `lib/admin/cold/columns.ts` (čisté: odhad 
 v cold callingu, Hovorech, Kontaktech nebo u AI asistenta; zápis jednou dávkou `ON CONFLICT (phone) DO NOTHING`),
 `lib/admin/cold/lists.ts` (`loadColdImports` pro výpis). Routa `app/api/cold-calling/import/route.ts`,
 průvodce `components/admin/cold/import-wizard.tsx` (soubor nebo vložení → náhled s mapováním → Nahrát).
-Stránka zatím ukazuje jen seznamy a import; Volat, Firmy a Přehled přibudou v CC02–CC04 (R-043).
+Firmy dostanou `created_at` posunutý o pořadí řádku (mikrosekundy), fronta tak volá v pořadí ze souboru.
+
+**Volání a Firmy (CC02):** pohledy v adrese `?pohled=volat|firmy|importy` (výchozí Volat, bez firem Importy;
+Přehled přibude v CC04, R-043). Stránka `app/dashboard/cold-calling/page.tsx` jen hlídá přihlášení, obrazovky
+jsou v `components/admin/cold/views.tsx`.
+- `lib/admin/cold/model.ts` (čisté): stavy a výsledky s popisky, přechod `coldTransition` (Nezvedl → za dva
+  pracovní dny v 9:00, Zavolat znovu → povinný termín, ostatní bez dalšího hovoru), `suggestGiveUp` (5 a víc
+  Nezvedl), předvolby termínu (za hodinu, zítra v 9:00, za týden), formát „dnes v 14:05".
+- `lib/admin/cold/queue.ts`: fronta `loadColdQueue` (filtr obor a seznam): Zavolat znovu a Nedovoláno, kterým
+  nastal čas, a Nové (starší seznam dřív, v pořadí řádků); Warm, Schůzka, Klient, Nezájem, Špatné číslo, Nevolat
+  a Vzdáno ve frontě nejsou. Po dávkách 25 firem s posledními 5 hovory. Odznak menu `coldCallbacks` =
+  Zavolat znovu na dnešek a zmeškané (`coldCallbacksCountQuery` v `lib/admin-counts.ts`).
+- `lib/admin/cold/calls.ts`: `recordColdCall` (jedna dávka: `cold_calls` se snímkem `lead_before` + nový stav
+  firmy; Nevolat se už nezapíše), `undoColdCall` (jen poslední hovor firmy a do 15 minut), `giveUpColdLead`
+  a `undoGiveUpColdLead`, `saveColdLead` (normalizace jako import, cizí telefon = 23505 → česká hláška),
+  `cityFromAddress` pro ARES.
+- `lib/admin/cold/firms.ts`: výpis `loadColdFirms` (řazení `COLD_FIRM_SORT`, filtry obor, seznam, stav,
+  volající, hledání ve firmě, jménu, městě a telefonu přes `likeContains`) a detail `loadColdLead`.
+- Akce `app/cold-calling-actions.ts` (všechny `requireAuth` + Zod): `recordColdCallAction` (termín ne v minulosti
+  a nejvýš za rok), `undoColdCallAction`, `giveUpColdLeadAction`, `undoGiveUpColdLeadAction`, `saveColdLeadAction`,
+  `lookupColdLeadAresAction` (jen čte ARES, nic neukládá).
+- UI: `components/admin/cold/call-mode.tsx` (jedna firma, Zavolat `tel:`, šest výsledků se zkratkami 1–6,
+  Z zavolat, P přeskočit, U údaje; poznámka k hovoru, výběr termínu u Zavolat znovu, toast se Zpět 10 s, délka
+  hovoru od klepnutí na Zavolat; volající v `localStorage` `zakaziq.cold.caller`), `lead-panel.tsx` (panel s údaji,
+  ARES, historií a Vzdát), `call-history.tsx`, `filters.tsx`, `firm-panel-route.tsx` (Firmy: panel podle `?firma=`).
+  Warm a Schůzka zatím jen přepnou stav; tlačítko Schůzka je skryté do CC03.
 

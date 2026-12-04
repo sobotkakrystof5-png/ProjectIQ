@@ -117,6 +117,11 @@ function executedSqlInterpolations(): Finding[] {
  * Výraz se porovnává doslova (bez bílých znaků navíc).
  */
 const REVIEWED: Record<string, string[]> = {
+  // Cold calling (R-179, CC02): `where` je konstantní podmínka s `$n` (filtry a hledání jdou v `params`,
+  // LIKE přes `likeContains`), `params.orderBy` z `parseTableParams` (jen sloupce z COLD_FIRM_SORT),
+  // `callsJson(n)` skládá jen kód a číslo, `Number(limit)` je číslo z konstanty v souboru.
+  'lib/admin/cold/firms.ts': ['where', 'params.orderBy', 'callsJson(DETAIL_CALLS)'],
+  'lib/admin/cold/queue.ts': ['callsJson(CALLS_IN_QUEUE)', 'Number(limit)'],
   // Schůzky s hosty (R-177, SC01): `conflict`, cílová podmínka a `recipient` jsou konstanty
   // vybrané podle `guestsAvailable()` (je migrace 162) a toho, jestli řádek má hosta; id jde v `params`.
   'lib/admin/meeting-reminders.ts': [

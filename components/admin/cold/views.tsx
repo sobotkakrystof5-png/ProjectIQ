@@ -1,0 +1,320 @@
+import Link from 'next/link'
+import { PageHeader, PageShell } from '@/components/ws/app/page-header'
+import { PillNav } from '@/components/ws/app/toolbar'
+import { EmptyState } from '@/components/ws/brand'
+import { Card, CardHead } from '@/components/admin/card'
+import { DataTable, type AdminColumn } from '@/components/admin/data-table'
+import { TableSearch } from '@/components/admin/table-search'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { ImportWizard } from '@/components/admin/cold/import-wizard'
+import { CallMode } from '@/components/admin/cold/call-mode'
+import { ColdFilters, type ColdFilterDef } from '@/components/admin/cold/filters'
+import { FirmPanelRoute } from '@/components/admin/cold/firm-panel-route'
+import { loadColdImports, type ColdListRow } from '@/lib/admin/cold/lists'
+import { loadColdQueue } from '@/lib/admin/cold/queue'
+import { COLD_FIRM_SORT, loadColdFirms, loadColdLead, type ColdFirmRow } from '@/lib/admin/cold/firms'
+import { COLD_STATUSES, COLD_STATUS_LABELS, formatColdWhen, isColdStatus, type ColdStatus } from '@/lib/admin/cold/model'
+import { parseTableParams, tableHref, tableLinks, type SearchParamsLike } from '@/lib/admin-table'
+import { formatDate } from '@/lib/utils'
+import { formatPhone } from '@/lib/contacts/href'
+
+/**
+ * Obrazovky cold callingu (R-179, plán docs/admin/COLDCALLING-PLAN.md). Pohledy v adrese
+ * (`?pohled=`): Volat (výchozí, když jsou firmy), Firmy a Importy. Přehled s čísly
+ * přibude v CC04; do té doby se neukazuje (R-043, nehotové akce se neukazují).
+ * Přihlášení hlídá stránka `app/dashboard/cold-calling/page.tsx`, tady už ne.
+ */
+
+const PATH = '/dashboard/cold-calling'
+type View = 'volat' | 'firmy' | 'importy'
+
+const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const uuidOrNull = (v: string | undefined): string | null => (v && UUID.test(v) ? v : null)
+/** Klíč oboru jde do SQL jen jako parametr; tady jen délka. */
+const keyOrNull = (v: string | undefined): string | null => (v && v.length <= 80 ? v : null)
+
+const STATUS_BADGE: Record<ColdStatus, 'neutral' | 'confirmed' | 'strong' | 'danger' | 'outline'> = {
+  new: 'outline',
+  no_answer: 'neutral',
+  callback: 'confirmed',
+  warm: 'strong',
+  meeting: 'strong',
+  won: 'strong',
+  not_interested: 'neutral',
+  bad_number: 'neutral',
+  do_not_call: 'danger',
+  gave_up: 'neutral',
+}
+
+const listColumns: AdminColumn<ColdListRow>[] = [
+  { key: 'name', header: 'Seznam', mobile: 'title', cell: (r) => <span className="font-semibold text-ink">{r.name}</span> },
+  { key: 'industry', header: 'Obor', cell: (r) => r.defaultIndustry ?? <span className="text-quiet">podle sloupce</span> },
+  { key: 'imported', header: 'Přidáno', align: 'right', cell: (r) => <span className="font-num">{r.importedCount}</span> },
+  { key: 'untouched', header: 'Ještě nevoláno', align: 'right', cell: (r) => <span className="font-num">{r.untouched}</span> },
+  { key: 'skipped', header: 'Přeskočeno', align: 'right', cell: (r) => <span className="font-num text-quiet">{r.skippedCount}</span> },
+  { key: 'created', header: 'Nahráno', align: 'right', cell: (r) => <span className="font-num">{formatDate(r.createdAt)}</span> },
+]
+
+const UPLOAD_LINK = (
+  <Button asChild>
+    <Link href={`${PATH}?pohled=importy&novy=1`}>Nahrát seznam</Link>
+  </Button>
+)
+
+const START_LINK = (
+  <Button asChild>
+    <Link href={`${PATH}?pohled=volat`}>Začít volat</Link>
+  </Button>
+)
+
+function viewNav(view: View) {
+  const items: { key: View; label: string }[] = [
+    { key: 'volat', label: 'Volat' },
+    { key: 'firmy', label: 'Firmy' },
+    { key: 'importy', label: 'Importy' },
+  ]
+  return (
+    <PillNav
+      label="Pohledy cold callingu"
+      variant="segmented"
+      items={items.map((i) => ({ key: i.key, label: i.label, href: `${PATH}?pohled=${i.key}`, active: i.key === view }))}
+    />
+  )
+}
+
+const MISSING = (
+  <EmptyState
+    size="large"
+    title="Cold calling čeká na nastavení"
+    description="V databázi chybí tabulky cold callingu (migrace 165). Po jejím spuštění tu půjde nahrát první seznam."
+  />
+)
+
+/** Parametry adresy bez otevřené firmy (filtry a řazení zůstanou). */
+function queryOf(params: SearchParamsLike, drop: string[] = []): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(params ?? {})) {
+    const value = one(v)
+    if (value !== undefined && !drop.includes(k)) out[k] = value
+  }
+  return out
+}
+
+type Params = Record<string, string | string[] | undefined>
+
+export async function ColdCallingScreen({ params }: { params: Params }) {
+  const requested = one(params.pohled)
+  const nowIso = new Date().toISOString()
+
+  if (requested === 'firmy') return <FirmsView params={params} nowIso={nowIso} />
+  if (requested === 'importy') return <ImportsView creating={one(params.novy) === '1'} />
+
+  const filters = { industry: keyOrNull(one(params.obor)), list: uuidOrNull(one(params.seznam)) }
+  const data = await loadColdQueue(filters, new Date(nowIso))
+  // Bez jediné firmy nemá volání smysl: rovnou Importy s prázdným stavem.
+  if (data.available && data.totalLeads === 0 && requested !== 'volat') return <ImportsView creating={false} />
+
+  return (
+    <PageShell width="default">
+      <PageHeader title="Cold calling" subtitle="Jedna firma po druhé. Výsledek jedním klikem, Zpět v upozornění." subtitleFont="sans" />
+      {viewNav('volat')}
+      {!data.available ? (
+        MISSING
+      ) : data.totalLeads === 0 ? (
+        <EmptyState
+          size="large"
+          title="Nahrajte první seznam firem"
+          description="Stačí CSV s hlavičkou, třeba: Firma; Telefon; E-mail; Web; Obor; Město. Telefon je povinný."
+          action={UPLOAD_LINK}
+        />
+      ) : (
+        <CallMode
+          queue={data.queue}
+          remaining={data.remaining}
+          callers={data.callers}
+          nowIso={nowIso}
+          filters={
+            <ColdFilters
+              basePath={PATH}
+              query={{ ...queryOf(params), pohled: 'volat' }}
+              filters={[
+                { param: 'obor', label: 'Obor', all: 'Všechny obory', options: data.industries, value: filters.industry },
+                { param: 'seznam', label: 'Seznam', all: 'Všechny seznamy', options: data.lists, value: filters.list },
+              ]}
+            />
+          }
+        />
+      )}
+    </PageShell>
+  )
+}
+
+export async function FirmsView({ params, nowIso }: { params: Params; nowIso: string }) {
+  const now = new Date(nowIso)
+  const status = one(params.stav)
+  const q = one(params.q)?.trim().slice(0, 100) || null
+  const filters = {
+    industry: keyOrNull(one(params.obor)),
+    list: uuidOrNull(one(params.seznam)),
+    status: isColdStatus(status) ? status : null,
+    caller: uuidOrNull(one(params.volajici)),
+    q,
+  }
+  const table = parseTableParams(params, { allowed: COLD_FIRM_SORT, defaultSort: 'pridano', pageSize: 50, tiebreak: 'l.id' })
+  const firmId = uuidOrNull(one(params.firma))
+  const [data, detail] = await Promise.all([loadColdFirms(table, filters), firmId ? loadColdLead(firmId) : null])
+  const base = queryOf(params, ['firma'])
+  const rowHref = (r: ColdFirmRow) => tableHref(PATH, base, { firma: r.id })
+
+  const columns: AdminColumn<ColdFirmRow>[] = [
+    {
+      key: 'firma',
+      header: 'Firma',
+      sortable: true,
+      mobile: 'title',
+      cell: (r) => (
+        <span className="flex flex-col">
+          <span className="font-semibold text-ink">{r.company}</span>
+          {(r.city || r.contactName) && <span className="text-sm text-quiet">{[r.contactName, r.city].filter(Boolean).join(' · ')}</span>}
+        </span>
+      ),
+    },
+    { key: 'stav', header: 'Stav', sortable: true, mobile: 'badge', cell: (r) => <Badge variant={STATUS_BADGE[r.status]}>{COLD_STATUS_LABELS[r.status]}</Badge> },
+    { key: 'obor', header: 'Obor', cell: (r) => r.industry ?? <span className="text-quiet">—</span> },
+    { key: 'telefon', header: 'Telefon', cell: (r) => <span className="font-num whitespace-nowrap">{formatPhone(r.phone) ?? r.phone}</span> },
+    { key: 'pokusy', header: 'Hovory', sortable: true, align: 'right', cell: (r) => <span className="font-num">{r.attempts}</span> },
+    {
+      key: 'posledni',
+      header: 'Poslední hovor',
+      sortable: true,
+      align: 'right',
+      cell: (r) => (r.lastCallAt ? <span className="font-num">{formatColdWhen(r.lastCallAt, now)}</span> : <span className="text-quiet">—</span>),
+    },
+    {
+      key: 'pristi',
+      header: 'Další hovor',
+      sortable: true,
+      align: 'right',
+      cell: (r) =>
+        r.nextCallAt && (r.status === 'callback' || r.status === 'no_answer') ? (
+          <span className="font-num">{formatColdWhen(r.nextCallAt, now)}</span>
+        ) : (
+          <span className="text-quiet">—</span>
+        ),
+    },
+  ]
+
+  return (
+    <PageShell width="table">
+      <PageHeader
+        title="Cold calling"
+        subtitle="Všechny obvolávané firmy. Klikněte na firmu pro historii hovorů a doplnění údajů."
+        subtitleFont="sans"
+        action={data.available && data.totalLeads > 0 ? START_LINK : undefined}
+      />
+      {viewNav('firmy')}
+      {!data.available ? (
+        MISSING
+      ) : (
+        <>
+          <DataTable
+            rows={data.rows}
+            columns={columns}
+            rowKey={(r) => r.id}
+            href={rowHref}
+            sort={{ params: table, links: tableLinks(PATH, base) }}
+            page={{ params: table, total: data.total, links: tableLinks(PATH, base) }}
+            empty={
+              data.totalLeads === 0
+                ? { title: 'Nahrajte první seznam firem', description: 'Firmy přibudou importem seznamu.', action: UPLOAD_LINK }
+                : { title: 'Tomuhle filtru nic neodpovídá', description: 'Zkuste jiný obor, stav nebo hledaný text.' }
+            }
+            toolbar={
+              <div className="flex flex-col gap-3">
+                <TableSearch action={PATH} searchParams={base} placeholder="Hledat firmu, jméno, město nebo telefon" />
+                <ColdFilters
+                  basePath={PATH}
+                  query={base}
+                  filters={
+                    [
+                      { param: 'obor', label: 'Obor', all: 'Všechny obory', options: data.industries, value: filters.industry },
+                      { param: 'seznam', label: 'Seznam', all: 'Všechny seznamy', options: data.lists, value: filters.list },
+                      {
+                        param: 'stav',
+                        label: 'Stav',
+                        all: 'Všechny stavy',
+                        options: COLD_STATUSES.map((s) => ({ value: s, label: COLD_STATUS_LABELS[s] })),
+                        value: filters.status,
+                      },
+                      ...(data.callers.length > 1
+                        ? [{ param: 'volajici', label: 'Volající', all: 'Všichni', options: data.callers, value: filters.caller }]
+                        : []),
+                    ] satisfies ColdFilterDef[]
+                  }
+                />
+              </div>
+            }
+          />
+          {detail && <FirmPanelRoute key={detail.id} lead={detail} nowIso={nowIso} closeHref={tableHref(PATH, base, {})} />}
+        </>
+      )}
+    </PageShell>
+  )
+}
+
+export async function ImportsView({ creating }: { creating: boolean }) {
+  const data = await loadColdImports()
+  return (
+    <PageShell width="table">
+      <PageHeader
+        title="Cold calling"
+        subtitle="Seznamy firem k obvolání. Do Hovorů jde jen ten, kdo má zájem nebo domluvenou schůzku."
+        subtitleFont="sans"
+        action={data.available && !creating ? UPLOAD_LINK : undefined}
+      />
+      {data.available && data.totalLeads > 0 && viewNav('importy')}
+
+      {!data.available ? (
+        MISSING
+      ) : (
+        <>
+          {creating && (
+            <Card>
+              <CardHead title="Nový seznam" hint="Soubor CSV, nebo tabulka zkopírovaná z Excelu či Google Sheets. Před nahráním uvidíte, co přibude." />
+              <div className="mt-5">
+                <ImportWizard industries={data.industries} />
+              </div>
+              <div className="mt-4">
+                <Link href={`${PATH}?pohled=importy`} className="text-sm font-semibold text-navy-700 underline-offset-4 hover:underline dark:text-navy-200">
+                  Zrušit
+                </Link>
+              </div>
+            </Card>
+          )}
+
+          {(data.lists.length > 0 || !creating) && (
+            <DataTable
+              rows={data.lists}
+              columns={listColumns}
+              rowKey={(r) => r.id}
+              empty={{
+                title: 'Nahrajte první seznam firem',
+                description: 'Stačí CSV s hlavičkou, třeba: Firma; Telefon; E-mail; Web; Obor; Město. Telefon je povinný.',
+                action: UPLOAD_LINK,
+              }}
+              toolbar={
+                data.totalLeads > 0 ? (
+                  <p className="text-sm text-quiet">
+                    Celkem <span className="font-num text-ink">{data.totalLeads}</span> firem ve všech seznamech.
+                  </p>
+                ) : undefined
+              }
+            />
+          )}
+        </>
+      )}
+    </PageShell>
+  )
+}

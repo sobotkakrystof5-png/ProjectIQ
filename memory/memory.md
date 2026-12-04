@@ -34,8 +34,9 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 
 **Cold calling (R-179, od 2026-12-04):** plán `docs/admin/COLDCALLING-PLAN.md`, prompty
 `new - area of zakaziq/prompty/cold-calling/` (CC01–CC06), větev `admin/cold-calling` (worktree `.claude/worktrees/cold-calling`).
-CC01 v kódu 2026-12-04 (migrace 165 a import seznamů z CSV nebo Excelu se stránkou `/dashboard/cold-calling`), migrace 165 neaplikovaná
-nikde, za přihlášením neověřené. Další krok CC02 (firmy a volací režim). Otázky k dalšímu rozvoji v plánu, oddíl 13.
+CC01 a CC02 v kódu 2026-12-04: migrace 165, import seznamů z CSV nebo Excelu, volací režim (fronta, výsledek jedním klikem,
+Zpět, termín, Vzdát) a Firmy s panelem a ARES. Migrace 165 jen na testovacím Neonu, za přihlášením nic neověřené. Další krok
+CC03 (schůzky a předání do Hovorů) nebo CC04 (přehled), jdou souběžně. Otázky k dalšímu rozvoji v plánu, oddíl 13.
 
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
 `new - area of zakaziq/prompty/schuzky/` (SC01–SC06), větev `admin/schuzky-jednotne` (worktree `.claude/worktrees/schuzky-jednotne`).
@@ -373,11 +374,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Cold calling CC01 (R-179) — migrace 165 a průchod:** kód na větvi `admin/cold-calling`, migrace 165 neaplikovaná nikde
-  (ani testovací Neon). Bez ní stránka `/dashboard/cold-calling` ukáže „čeká na nastavení" a import vrací 503. Po aplikaci
-  `node scripts/admin-create-role.js --env …`, pak projít: Nahrát seznam → CSV s hlavičkou (středník i čárka, Windows-1250
-  z Excelu) → náhled s přeskočenými → Nahrát → seznam ve výpisu; vložení tabulky z Google Sheets; druhý import stejného souboru
-  nepřidá nic. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty (390 a 1280 px) · od 2026-12-04
+- [ ] **Cold calling CC01–CC02 (R-179) — průchod za přihlášením:** kód na větvi `admin/cold-calling`, migrace 165 na testovacím
+  Neonu od 2026-12-04 (souhlas Kryštofa, práva `admin_app` z migrace; produkce až CC06). Import ověřen naostro proti testovacímu
+  Neonu jen z kódu (2 firmy přidané, duplicita a řádek bez telefonu přeskočené, druhý import nic nepřidal; zůstal tam „Zkušební
+  seznam (agent CC01)" se dvěma vymyšlenými firmami). Projít přihlášený: Nahrát seznam (CSV z Excelu ve Windows-1250, vložení
+  ze Sheets) → Volat: Zavolat na telefonu, výsledky myší i 1–6, Zavolat znovu s termínem, Zpět, Přeskočit, Upravit údaje, ARES
+  → Firmy: filtry, hledání podle telefonu, panel, Vzdát a Zpět; odznak v menu. Vzhled jen na dočasné stránce (390 a 1280 px) · od 2026-12-04
 - [ ] **Jednotné schůzky (R-177) — ostrý průchod SC06:** kód, migrace 162 a 163 i práva `admin_app` jsou na produkci od 2026-12-03,
   zvenku ověřené (viz changelog). Za přihlášením nikdo neviděl. Projít s vlastním e-mailem a telefonem: Schůzky › Nová schůzka
   za ~70 min → do 15 s e-mail s Meetem a `.ics`, událost v Google Kalendáři; Připojit se; Přidat kontakt (druhý e-mail) → pozvánka
@@ -964,6 +966,19 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-04 (CC02 — volací režim a firmy v cold callingu, R-179)
+- **feat** Cold calling › **Volat**: jedna firma na obrazovce, Zavolat (`tel:`), šest výsledků jedním klikem nebo klávesou 1–6,
+  poznámka, termín u Zavolat znovu (za hodinu, zítra v 9:00, za týden, vlastní), toast se Zpět 10 s, hned další firma, Přeskočit,
+  volající se pamatuje. Fronta: Zavolat znovu a Nedovoláno, kterým nastal čas, a Nové v pořadí seznamu (Nezvedl → za dva pracovní
+  dny v 9:00, po pěti Nezvedl návrh Vzdát). **Firmy**: výpis s filtry (obor, seznam, stav, volající), hledání i podle telefonu,
+  panel s údaji, ARES, historií hovorů a Vzdát se Zpět. Odznak v menu = Zavolat znovu na dnešek. Import drží pořadí řádků.
+  Warm a Schůzka zatím jen přepnou stav (CC03). Soubory: `lib/admin/cold/{model,queue,calls,firms}.ts`, `app/cold-calling-actions.ts`,
+  `components/admin/cold/{call-mode,lead-panel,call-history,filters,firm-panel-route,views}.tsx`, `lib/admin-{nav,counts}.ts`.
+  Bez nové migrace. Ověřeno: `tsc`, nový `cold-calls.test.ts` (21, PGlite), celá sada (2 známé pády: `ws-schema` díra po 161,
+  nic dalšího), `npm run build`, dočasná stránka proti testovacímu Neonu na 390 a 1280 px (klávesnice, focus, panel, bez přetečení).
+- **db** Migrace 165 aplikovaná na testovacím Neonu „ZakazIQ RD test" (souhlas Kryštofa; tabulky, práva `admin_app`, zdroj `cold`
+  ověřené čtením). Produkce ne.
+
 ### 2026-12-04 (CC01 — model a import cold callingu, R-179)
 - **feat** Sekce **Cold calling** v menu za Hovory: import seznamu firem ze CSV nebo z tabulky vložené z Excelu/Sheets
   (kódování UTF-8 i Windows-1250, oddělovač sám, odhad sloupců podle hlavičky i obsahu, ruční přiřazení), náhled

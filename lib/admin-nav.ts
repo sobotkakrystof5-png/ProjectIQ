@@ -11,7 +11,7 @@ export type NavIcon =
   | 'calendar' | 'calls' | 'contacts' | 'invoices' | 'costs' | 'finance' | 'clients' | 'news'
   | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings' | 'coldCalling'
 
-export type CountKey = 'requests' | 'leads' | 'notifications' | 'drafts' | 'messages'
+export type CountKey = 'requests' | 'leads' | 'notifications' | 'drafts' | 'messages' | 'coldCallbacks'
 
 export interface NavItem {
   href: string
@@ -52,7 +52,7 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/dashboard/pozadavky', label: 'Požadavky klientů', icon: 'requests', count: 'requests' },
       { href: '/dashboard/calls', label: 'Hovory', icon: 'calls' },
       // Obvolávání firem ze seznamu s měřením (R-179); do Hovorů jen warm a schůzka.
-      { href: '/dashboard/cold-calling', label: 'Cold calling', icon: 'coldCalling' },
+      { href: '/dashboard/cold-calling', label: 'Cold calling', icon: 'coldCalling', count: 'coldCallbacks' },
       // Hovory z Growth OS: kontakty od robota, denní reporty a analýza (R-118).
       { href: '/dashboard/ai-asistent', label: 'AI asistent', icon: 'assistant' },
       { href: '/dashboard/kontakty', label: 'Kontakty', icon: 'contacts' },
@@ -132,4 +132,4 @@ export function activeHref(pathname: string): string | null {
 export const formatBadge = (n: number): string => (n > 99 ? '99+' : String(n))
 
 export type AdminCounts = Record<CountKey, number>
-export const EMPTY_COUNTS: AdminCounts = { requests: 0, leads: 0, notifications: 0, drafts: 0, messages: 0 }
+export const EMPTY_COUNTS: AdminCounts = { requests: 0, leads: 0, notifications: 0, drafts: 0, messages: 0, coldCallbacks: 0 }

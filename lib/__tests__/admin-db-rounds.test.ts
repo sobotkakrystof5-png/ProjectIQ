@@ -62,7 +62,8 @@ describe('kola do databáze — admin po AD06', () => {
     expect(probe.waves()).toBe(1)
     // Čtvrtý dotaz jsou nepřečtené zprávy od klientů (KP15). Je zvlášť, aby
     // databáze bez schématu portal neshodila ostatní počty (batchTolerant).
-    expect(probe.queries()).toHaveLength(4)
+    // Pátý je Zavolat znovu z cold callingu (R-179, migrace 165), ze stejného důvodu.
+    expect(probe.queries()).toHaveLength(5)
   })
 
   it('kostra + Dnes dohromady: dvě kola ve dvou vlnách', async () => {

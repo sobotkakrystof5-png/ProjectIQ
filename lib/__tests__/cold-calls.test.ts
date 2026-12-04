@@ -1,0 +1,284 @@
+import fs from 'fs'
+import path from 'path'
+import { PGlite } from '@electric-sql/pglite'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+/**
+ * Volací režim cold callingu (R-179, CC02) proti skutečnému Postgresu se SQL
+ * z migrace 165: výsledek hovoru → stav a příští hovor, Zpět, návrh Vzdát po
+ * pěti Nezvedl, pořadí fronty, vynechané stavy, Nevolat, úprava firmy.
+ */
+
+const ROOT = path.resolve(__dirname, '../..')
+let db: PGlite
+
+vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
+
+import { setAdminDbForTests } from '@/lib/admin/db'
+import { setAdminSessionForTests } from '@/lib/auth'
+import { cityFromAddress, giveUpColdLead, recordColdCall, saveColdLead, undoColdCall, undoGiveUpColdLead } from '@/lib/admin/cold/calls'
+import { loadColdQueue } from '@/lib/admin/cold/queue'
+import { loadColdFirms, loadColdLead, COLD_FIRM_SORT } from '@/lib/admin/cold/firms'
+import { commitColdImport } from '@/lib/admin/cold/import'
+import { addWorkdays, coldTransition, COLD_OUTCOMES, type ColdOutcome } from '@/lib/admin/cold/model'
+import { parseTableParams } from '@/lib/admin-table'
+import { recordColdCallAction } from '@/app/cold-calling-actions'
+import { pgliteAdminDriver } from './helpers/admin-pglite'
+
+const BASE = `
+CREATE TABLE contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_name text NOT NULL, phone text, email text, merged_into uuid);
+CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, phone text);
+CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
+CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text);
+CREATE TABLE outreach_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), phone text);
+`
+const MIGRATION = fs.readFileSync(path.join(ROOT, 'migrations/165_cold_calling.sql'), 'utf8')
+
+/** Pátek 4. 12. 2026 v 10:00 v Praze (9:00 UTC). */
+const NOW = new Date('2026-12-04T09:00:00Z')
+const NO_FILTER = { industry: null, list: null }
+
+async function lead(company: string, phone: string, extra: Record<string, unknown> = {}): Promise<string> {
+  const cols = ['company', 'phone', ...Object.keys(extra)]
+  const vals = [company, phone, ...Object.values(extra)]
+  const res = await db.query<{ id: string }>(
+    `INSERT INTO cold_leads (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
+    vals,
+  )
+  return res.rows[0].id
+}
+
+async function state(id: string) {
+  const res = await db.query<{ status: string; attempts: number; next_call_at: Date | null; last_outcome: string | null }>(
+    'SELECT status, attempts, next_call_at, last_outcome FROM cold_leads WHERE id = $1',
+    [id],
+  )
+  return res.rows[0]
+}
+
+const call = (leadId: string, outcome: ColdOutcome, extra: Partial<Parameters<typeof recordColdCall>[0]> = {}) =>
+  recordColdCall({ leadId, outcome, note: null, callbackAt: null, callerId: null, durationS: null, now: NOW, ...extra })
+
+beforeAll(async () => {
+  db = new PGlite()
+  await db.exec(BASE)
+  await db.exec(MIGRATION)
+  await db.exec(MIGRATION)
+  setAdminDbForTests(pgliteAdminDriver(db, { transactional: true }))
+})
+
+afterAll(async () => {
+  setAdminDbForTests(null)
+  setAdminSessionForTests(null)
+  await db.close()
+})
+
+beforeEach(async () => {
+  await db.exec('DELETE FROM cold_calls; DELETE FROM cold_leads; DELETE FROM cold_lists;')
+})
+
+describe('model', () => {
+  it('Nezvedl v pátek = další pokus v úterý v 9:00, víkend se nepočítá', () => {
+    expect(addWorkdays('2026-12-04', 2)).toBe('2026-12-08')
+    expect(addWorkdays('2026-12-07', 2)).toBe('2026-12-09')
+    expect(coldTransition('no_answer', NOW, null)?.nextCallAt?.toISOString()).toBe('2026-12-08T08:00:00.000Z')
+  })
+
+  it('Zavolat znovu bez termínu neprojde', () => {
+    expect(coldTransition('callback', NOW, null)).toBeNull()
+  })
+
+  it('adresa z ARES dá město', () => {
+    expect(cityFromAddress('Na Příkopě 12, 110 00 Praha 1')).toBe('Praha 1')
+    expect(cityFromAddress('Masarykova 5, 60200 Brno')).toBe('Brno')
+  })
+})
+
+describe('výsledek hovoru', () => {
+  const expected: Record<ColdOutcome, string> = {
+    no_answer: 'no_answer',
+    callback: 'callback',
+    warm: 'warm',
+    not_interested: 'not_interested',
+    bad_number: 'bad_number',
+    do_not_call: 'do_not_call',
+    meeting: 'meeting',
+  }
+
+  it.each(COLD_OUTCOMES)('%s zapíše hovor a přepne stav', async (outcome) => {
+    const id = await lead('Firma', '+420777000001', { industry_key: 'kadernictvi' })
+    const callbackAt = new Date('2026-12-07T13:00:00Z')
+    const res = await call(id, outcome, { callbackAt: outcome === 'callback' ? callbackAt : null, note: 'pozn', durationS: 42 })
+    expect(res.ok).toBe(true)
+    const s = await state(id)
+    expect(s.status).toBe(expected[outcome])
+    expect(s.attempts).toBe(1)
+    expect(s.last_outcome).toBe(outcome)
+    if (outcome === 'no_answer') expect(s.next_call_at?.toISOString()).toBe('2026-12-08T08:00:00.000Z')
+    else if (outcome === 'callback') expect(s.next_call_at?.toISOString()).toBe(callbackAt.toISOString())
+    else expect(s.next_call_at).toBeNull()
+    const calls = await db.query<{ note: string; industry_key: string; duration_s: number; caller: string }>(
+      `SELECT c.note, c.industry_key, c.duration_s, cc.name AS caller FROM cold_calls c LEFT JOIN cold_callers cc ON cc.id = c.caller_id`,
+    )
+    expect(calls.rows).toEqual([{ note: 'pozn', industry_key: 'kadernictvi', duration_s: 42, caller: 'Kryštof' }])
+  })
+
+  it('Zavolat znovu bez termínu nic nezapíše', async () => {
+    const id = await lead('Firma', '+420777000001')
+    expect(await call(id, 'callback')).toEqual({ ok: false, error: 'Vyberte prosím, kdy zavolat znovu.' })
+    expect((await state(id)).attempts).toBe(0)
+  })
+
+  it('Nevolat se už volat nedá a ve frontě není', async () => {
+    const id = await lead('Firma', '+420777000001')
+    expect((await call(id, 'do_not_call')).ok).toBe(true)
+    expect((await call(id, 'no_answer')).ok).toBe(false)
+    expect((await state(id)).attempts).toBe(1)
+    const q = await loadColdQueue(NO_FILTER, new Date('2027-06-01T09:00:00Z'))
+    expect(q.available && q.queue).toEqual([])
+  })
+
+  it('po pěti Nezvedl navrhne Vzdát, dřív ne', async () => {
+    const id = await lead('Firma', '+420777000001')
+    for (let i = 1; i <= 5; i++) {
+      const res = await call(id, 'no_answer', { now: new Date(NOW.getTime() + i * 60_000) })
+      expect(res.ok && res.suggestGiveUp).toBe(i >= 5)
+    }
+  })
+})
+
+describe('Zpět', () => {
+  it('vrátí stav, počet pokusů i termín a smaže hovor', async () => {
+    const id = await lead('Firma', '+420777000001')
+    await call(id, 'no_answer')
+    const before = await state(id)
+    const res = await call(id, 'not_interested', { now: new Date(NOW.getTime() + 60_000) })
+    expect(res.ok).toBe(true)
+    if (!res.ok) return
+    expect(await undoColdCall(res.callId, new Date(NOW.getTime() + 70_000))).toEqual({ ok: true, leadId: id })
+    expect(await state(id)).toEqual(before)
+    const n = await db.query('SELECT 1 FROM cold_calls')
+    expect(n.rows).toHaveLength(1)
+    // Podruhé už není co vracet.
+    expect((await undoColdCall(res.callId, new Date(NOW.getTime() + 80_000))).ok).toBe(false)
+  })
+
+  it('starší hovor nevrátí, když po něm přišel další, ani po uplynutí okna', async () => {
+    const id = await lead('Firma', '+420777000001')
+    const first = await call(id, 'no_answer')
+    await call(id, 'no_answer', { now: new Date(NOW.getTime() + 60_000) })
+    expect(first.ok && (await undoColdCall(first.callId, new Date(NOW.getTime() + 90_000))).ok).toBe(false)
+    const id2 = await lead('Jiná', '+420777000002')
+    const late = await call(id2, 'warm')
+    expect(late.ok && (await undoColdCall(late.callId, new Date(NOW.getTime() + 60 * 60_000))).ok).toBe(false)
+  })
+})
+
+describe('fronta', () => {
+  it('Zavolat znovu na řadě → Nové v pořadí seznamu → Nedovoláno po termínu; ostatní vynechá', async () => {
+    const at = (min: number) => new Date(NOW.getTime() + min * 60_000).toISOString()
+    await lead('Callback pozdě', '+420777000011', { status: 'callback', next_call_at: at(-10) })
+    await lead('Callback dřív', '+420777000012', { status: 'callback', next_call_at: at(-120) })
+    await lead('Callback odpoledne', '+420777000013', { status: 'callback', next_call_at: at(240) })
+    await lead('Nedovoláno po termínu', '+420777000014', { status: 'no_answer', next_call_at: at(-1) })
+    await lead('Nedovoláno později', '+420777000015', { status: 'no_answer', next_call_at: at(60 * 24) })
+    for (const [i, s] of ['warm', 'meeting', 'won', 'not_interested', 'bad_number', 'do_not_call', 'gave_up'].entries()) {
+      await lead(`Pryč ${s}`, `+42077700010${i}`, { status: s })
+    }
+    // Starší seznam dřív, uvnitř v pořadí řádků ze souboru.
+    const older = await commitColdImport({
+      bytes: new TextEncoder().encode('Firma;Telefon;Obor\nZebra;777 000 021;Barber\nAlfa;777 000 022;Kadeřnictví'),
+      fileName: 'starsi.csv', hasHeader: null, mapping: null, listName: 'Starší', defaultIndustry: null,
+    })
+    await db.query(`UPDATE cold_lists SET created_at = now() - interval '1 day' WHERE name = 'Starší'`)
+    await commitColdImport({
+      bytes: new TextEncoder().encode('Firma;Telefon\nNovější seznam;777 000 023'),
+      fileName: 'novejsi.csv', hasHeader: null, mapping: null, listName: 'Novější', defaultIndustry: null,
+    })
+
+    const q = await loadColdQueue(NO_FILTER, NOW)
+    expect(q.available).toBe(true)
+    if (!q.available) return
+    expect(q.queue.map((l) => l.company)).toEqual([
+      'Callback dřív',
+      'Callback pozdě',
+      'Zebra',
+      'Alfa',
+      'Novější seznam',
+      'Nedovoláno po termínu',
+    ])
+    expect(q.remaining).toBe(6)
+    expect(q.callers.map((c) => c.label)).toEqual(['Kryštof'])
+
+    // Filtr obor a seznam.
+    const barber = await loadColdQueue({ industry: 'barber', list: null }, NOW)
+    expect(barber.available && barber.queue.map((l) => l.company)).toEqual(['Zebra'])
+    const list = older.ok ? older.listId : null
+    const byList = await loadColdQueue({ industry: null, list }, NOW)
+    expect(byList.available && byList.queue.map((l) => l.company)).toEqual(['Zebra', 'Alfa'])
+  })
+
+  it('u firmy ukáže minulé hovory, nejnovější nahoře', async () => {
+    const id = await lead('Firma', '+420777000001')
+    await call(id, 'no_answer', { note: 'první' })
+    await call(id, 'callback', { note: 'druhý', now: new Date(NOW.getTime() + 60_000), callbackAt: new Date(NOW.getTime() + 120_000) })
+    const q = await loadColdQueue(NO_FILTER, new Date(NOW.getTime() + 180_000))
+    expect(q.available && q.queue[0].calls.map((c) => c.note)).toEqual(['druhý', 'první'])
+  })
+})
+
+describe('Vzdát a úprava údajů', () => {
+  it('Vzdát schová firmu, Zpět ji vrátí do původního stavu', async () => {
+    const next = new Date('2026-12-08T08:00:00Z')
+    const id = await lead('Firma', '+420777000001', { status: 'no_answer', attempts: 5, next_call_at: next.toISOString() })
+    const res = await giveUpColdLead(id)
+    expect(res).toEqual({ ok: true, previous: { status: 'no_answer', nextCallAt: next.toISOString() } })
+    expect((await state(id)).status).toBe('gave_up')
+    expect((await giveUpColdLead(id)).ok).toBe(false)
+    expect(await undoGiveUpColdLead(id, 'no_answer', next)).toEqual({ ok: true })
+    expect((await state(id)).status).toBe('no_answer')
+    // Warm vzdát nejde.
+    const warm = await lead('Warm', '+420777000002', { status: 'warm' })
+    expect((await giveUpColdLead(warm)).ok).toBe(false)
+  })
+
+  it('úprava normalizuje údaje a nepustí cizí telefon', async () => {
+    const id = await lead('Firma', '+420777000001')
+    await lead('Jiná', '+420777000002')
+    const fields = { company: ' Kadeřnictví Eva ', contactName: 'Eva', phone: '777 000 001', email: 'EVA@Example.cz', website: 'eva.cz', ico: '27074358', city: 'Praha', industry: 'Kadeřnictví', note: null }
+    expect(await saveColdLead(id, fields)).toEqual({ ok: true })
+    const detail = await loadColdLead(id)
+    expect(detail).toMatchObject({ company: 'Kadeřnictví Eva', email: 'eva@example.cz', website: 'https://eva.cz/', ico: '27074358', industry: 'Kadeřnictví' })
+    const key = await db.query<{ industry_key: string }>('SELECT industry_key FROM cold_leads WHERE id = $1', [id])
+    expect(key.rows[0].industry_key).toBe('kadernictvi')
+    expect(await saveColdLead(id, { ...fields, phone: '777 000 002' })).toEqual({ ok: false, error: 'Tohle číslo už má jiná firma v cold callingu.' })
+    expect((await saveColdLead(id, { ...fields, email: 'nesmysl' })).ok).toBe(false)
+    expect((await saveColdLead(id, { ...fields, ico: '12345678901' })).ok).toBe(false)
+  })
+
+  it('Firmy: filtr stavu a hledání podle telefonu', async () => {
+    await lead('Kadeřnictví Eva', '+420777000001', { status: 'callback' })
+    await lead('Barber Kuba', '+420777000002')
+    const table = parseTableParams({}, { allowed: COLD_FIRM_SORT, defaultSort: 'firma', tiebreak: 'l.id' })
+    const all = { industry: null, list: null, status: null, caller: null, q: null }
+    const byStatus = await loadColdFirms(table, { ...all, status: 'callback' })
+    expect(byStatus.available && byStatus.rows.map((r) => r.company)).toEqual(['Kadeřnictví Eva'])
+    const byPhone = await loadColdFirms(table, { ...all, q: '000 002' })
+    expect(byPhone.available && byPhone.rows.map((r) => r.company)).toEqual(['Barber Kuba'])
+    const byName = await loadColdFirms(table, { ...all, q: 'eva' })
+    expect(byName.available && byName.total).toBe(1)
+  })
+})
+
+describe('akce', () => {
+  it('bez přihlášení nic nezapíše; termín v minulosti odmítne', async () => {
+    const id = await lead('Firma', '+420777000001')
+    setAdminSessionForTests(async () => null)
+    await expect(recordColdCallAction({ leadId: id, outcome: 'warm' })).rejects.toThrow()
+    setAdminSessionForTests(async () => ({ email: 'admin@example.cz' }) as never)
+    const past = await recordColdCallAction({ leadId: id, outcome: 'callback', callbackAt: '2020-01-01T09:00:00Z' })
+    expect(past).toEqual({ ok: false, error: 'Termín dalšího hovoru je v minulosti.' })
+    expect((await recordColdCallAction({ leadId: id, outcome: 'warm', note: 'Má zájem' })).ok).toBe(true)
+    expect((await state(id)).status).toBe('warm')
+  })
+})

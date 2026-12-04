@@ -1398,3 +1398,15 @@ Platí výsledek prvního běhu. Audit produkce pouštět jednou, ne v cyklu.
   (2) počet sloupců bez stropu (řádek s milionem oddělovačů by vrátil obří náhled) → nejvýš 50 sloupců, test.
 - Přijaté riziko (osobní údaje OSVČ ze seznamů, budoucí export a formule, shoda s Hovory na 9 číslicích): DECISIONS #080.
 - Left open: migrace 165 nikde aplikovaná; po ní `node scripts/admin-create-role.js`. Právní titul a retence v CC06.
+
+## 2026-12-04 — Review CC02: volací režim a firmy v cold callingu (R-179)
+- Rozsah: `app/cold-calling-actions.ts`, `lib/admin/cold/{model,queue,calls,firms}.ts`, `components/admin/cold/*`,
+  `lib/admin-{nav,counts}.ts`, úprava zápisu v `lib/admin/cold/import.ts` (`jsonb_array_elements … WITH ORDINALITY`).
+- Vstupy: šest nových server actions, všechny `requireAuth` a Zod (UUID, výčet výsledků a stavů, délky, termín hovoru jen
+  do budoucna a nejvýš za rok, délka hovoru 0–86 400 s). `?firma=`, `?seznam=`, `?volajici=` z adresy jen jako ověřené UUID,
+  obor jen jako parametr dotazu. Zpět u hovoru jen poslední hovor firmy a do 15 minut; Vzdát vrací jen do povolených stavů.
+- SQL: hodnoty v parametrech, řazení jen z `COLD_FIRM_SORT` přes `parseTableParams`, hledání přes `likeContains`; nové
+  fragmenty (`where`, `orderBy`, `callsJson`, `Number(limit)`) přečtené a zapsané do REVIEWED v `sql-guard`.
+- Výstup: údaje firmy jen jako text Reactu; web jen `http(s)` (normalizace při importu i úpravě), odkaz s `rel="noopener noreferrer"`,
+  `tel:` z E.164. ARES jen čte přes stávající `lib/ares.ts`. V `localStorage` jen id volajícího.
+- Žádná nová tabulka, routa, secret, `NEXT_PUBLIC_` ani změna CSP. Left open: průchod za přihlášením; produkce až CC06.

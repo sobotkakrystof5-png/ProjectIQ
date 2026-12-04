@@ -91,7 +91,7 @@ export function ImportWizard({ industries }: { industries: string[] }) {
     toast.success(`Přidáno: ${firms(imported)}`, {
       description: skipped > 0 ? `${skipped} ${plural(skipped, 'řádek', 'řádky', 'řádků')} přeskočeno.` : undefined,
     })
-    router.push('/dashboard/cold-calling')
+    router.push('/dashboard/cold-calling?pohled=importy')
     router.refresh()
   }
 

@@ -188,8 +188,9 @@ s významem (R-103), žádná knihovna grafů.
 
 ## 7. Volací režim
 
-- Fronta: dnešní a zmeškané **Zavolat znovu** → **Nové** (podle seznamu a pořadí v něm) → **Nedovoláno**
-  po uplynutí `next_call_at`. Filtr obor / seznam. Vynechá `do_not_call`, `bad_number`, `not_interested`, `gave_up`,
+- Fronta: **Zavolat znovu**, kterým nastal domluvený čas (i zmeškané) → **Nové** (podle seznamu a pořadí v něm)
+  → **Nedovoláno** po uplynutí `next_call_at`. *Upřesněno v CC02:* Zavolat znovu na později dnes ve frontě ještě
+  není (firma by jinak vyskočila hned po zavěšení), do odznaku v menu se ale počítá. Filtr obor / seznam. Vynechá `do_not_call`, `bad_number`, `not_interested`, `gave_up`,
   `warm`, `meeting`, `won`.
 - Obrazovka: firma, obor, město, web (odkaz), jméno, poznámka, minulé pokusy. **Zavolat** (`tel:`, 44 px+).
   Výsledky jako sedm tlačítek (zkratky 1–7), poznámka, u Zavolat znovu výběr termínu (zítra, za týden, vlastní),
@@ -261,8 +262,8 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 | Sezení | Stav | Datum | Poznámka |
 |---|---|---|---|
 | CC00 | hotovo | 2026-12-04 | plán, R-179, prompty |
-| CC01 | hotovo (neaplikováno) | 2026-12-04 | migrace 165, import a stránka se seznamy; migrace nikde, za přihlášením neověřeno; pamatování přiřazení sloupců (`localStorage`) odloženo |
-| CC02 | čeká | | |
+| CC01 | hotovo | 2026-12-04 | migrace 165 (testovací Neon 2026-12-04, produkce ne), import a stránka se seznamy; za přihlášením neověřeno; pamatování přiřazení sloupců (`localStorage`) odloženo |
+| CC02 | hotovo | 2026-12-04 | fronta, volací režim (zkratky, Zpět, termín, Vzdát), Firmy s panelem a ARES, odznak; migrace 165 na testovacím Neonu (import ověřen naostro); volání a panel za přihlášením neověřené, jen dočasná stránka |
 | CC03 | čeká | | |
 | CC04 | čeká | | |
 | CC05 | čeká | | |

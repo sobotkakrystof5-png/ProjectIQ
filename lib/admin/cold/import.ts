@@ -209,11 +209,13 @@ export async function commitColdImport(
     q`INSERT INTO cold_lists (id, name, default_industry, file_name, row_count, caller_id)
       VALUES (${listId}, ${res.listName}, ${industry}, ${fileName}, ${res.totalRows},
               (SELECT id FROM cold_callers WHERE active ORDER BY created_at LIMIT 1))`,
-    q`INSERT INTO cold_leads (list_id, company, contact_name, phone, email, website, ico, city, industry, industry_key, note)
-      SELECT ${listId}, r.company, r.contact_name, r.phone, r.email, r.website, r.ico, r.city, r.industry, r.industry_key, r.note
-      FROM jsonb_to_recordset(${payload}::jsonb) AS r(
-        company text, contact_name text, phone text, email text, website text,
-        ico text, city text, industry text, industry_key text, note text)
+    // `created_at` posunutý o pořadí řádku: fronta volá nové firmy v pořadí ze souboru
+    // (plán oddíl 7) a v jedné transakci by jinak měly všechny stejný čas.
+    q`INSERT INTO cold_leads (list_id, company, contact_name, phone, email, website, ico, city, industry, industry_key, note, created_at)
+      SELECT ${listId}, e.v->>'company', e.v->>'contact_name', e.v->>'phone', e.v->>'email', e.v->>'website',
+             e.v->>'ico', e.v->>'city', e.v->>'industry', e.v->>'industry_key', e.v->>'note',
+             now() + e.ord * interval '1 microsecond'
+      FROM jsonb_array_elements(${payload}::jsonb) WITH ORDINALITY AS e(v, ord)
       ON CONFLICT (phone) DO NOTHING
       RETURNING id`,
     q`UPDATE cold_lists
