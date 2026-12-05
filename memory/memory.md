@@ -40,8 +40,9 @@ se značkou, kdy volat, vývoj, seznamy, volající). CC03 v kódu 2026-12-04: S
 (kontext `cold`), Warm do Hovorů a Kontaktů, háčky ve službě schůzek, Proběhla?, klient z převodu na zakázku. CC05 v kódu
 2026-12-04: jednotné obory (vestavěné páry péče o tělo + Importy › Stejné obory, migrace 166), srovnání s AI asistentem
 v Přehledu, karta na Dnes. CC06 rozpracované 2026-12-05: GDPR hotové v kódu (R-180, migrace 167 — výmaz a export kontaktu
-zahrnou cold calling, retence v cronu `client-retention`, souhrn smazaných firem v Přehledu). Migrace 165 jen na testovacím
-Neonu, 166 a 167 nikde; za přihlášením nic neověřené. Zbývá z CC06: sloučit `origin/main`, migrace na produkci, nasazení a průchod.
+zahrnou cold calling, retence v cronu `client-retention`, souhrn smazaných firem v Přehledu). Migrace 165–167 na produkci
+od 2026-12-05 (běhoun s připojením vlastníka, v evidenci; ověřeno čtením včetně práv `admin_app`); za přihlášením nic neověřené.
+Zbývá z CC06: kontrola nasazení a průchod naostro.
 Otázky k dalšímu rozvoji v plánu, oddíl 13.
 
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
@@ -381,8 +382,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Cold calling CC06 (R-180) — nasazení a GDPR naostro:** migrace 167 neaplikovaná nikde (spolu se 165 a 166 na produkci
-  až se souhlasem). Ověřeno jen testy nad PGlite (`cold-gdpr`, `admin-gdpr-kontakt`). Projít: kontakt s firmou z cold callingu →
+- [ ] **Cold calling CC06 (R-180) — GDPR naostro:** migrace 165–167 na produkci od 2026-12-05 (souhlas Kryštofa). Ověřeno jen testy nad PGlite (`cold-gdpr`, `admin-gdpr-kontakt`). Projít: kontakt s firmou z cold callingu →
   Stáhnout údaje (sekce `cold_calling_firmy` a `cold_calling_hovory`) → Smazat na žádost → firma zmizí z Firem, Přehled za „Vše"
   ukazuje stejné počty hovorů; první běh retence v cronu (`cold` ve výstupu). Telemarketing (§ 96 ZEK, opt-in od 2022) je přijaté
   riziko, ověření právníkem `[DOPLNIT]`. Test `ws-schema` na větvi padá na mezeru 161 (migrace R-178 je zatím jen v hlavní složce),
@@ -991,6 +991,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   `segmentLabels`). Soubory: `migrations/167_cold_retence.sql` (aplikována: ne), `lib/admin/contact-gdpr.ts`,
   `lib/admin/cold/{archive,metrics,overview}.ts`, `app/api/cron/client-retention/route.ts`, testy `cold-gdpr` (8),
   `admin-gdpr-kontakt` (+1 výmaz, export), `admin-db-rounds` (+1). Ověřeno: `tsc`, testy cold calling a GDPR. DECISIONS #081.
+- **db** Migrace 165, 166 a 167 **aplikované na produkci** 2026-12-05 (souhlas Kryštofa; `scripts/apply-migration.js` s připojením
+  vlastníka, v `public.schema_migrations`). Ověřeno čtením: tabulky `cold_*` s právy `admin_app`, tři funkce s `EXECUTE`,
+  `cold_leads.anonymized_at`, zdroj `cold` v `calendar_events_source_check`, volající „Kryštof", 0 firem. Testovací Neon má jen 165.
 ### 2026-12-04 (CC05 — srovnání s AI asistentem a jednotné obory, R-179)
 - **feat** Jednotné obory: `industryKey` = `nameKey` + vestavěné shodné názvy pro obory péče o tělo (kadeřnice, barbershop,
   holičství, nehtové studio, …) a vlastní páry z Importy › **Stejné obory** (spojit dva názvy, odpojit se Zpět). Spojení přepíše

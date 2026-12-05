@@ -270,7 +270,7 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 | CC03 | hotovo | 2026-12-04 | kontext `cold` ve formuláři schůzky (klávesa 7), Warm do Hovorů a Kontaktů, háčky ve službě schůzek (`noteColdMeeting`, přesun, zrušení, Zpět), Proběhla? nad volacím režimem, klient z `convertLeadToProject`, odkaz z kontaktu a Hovorů; ověřeno testy nad PGlite, za přihlášením a se skutečným Googlem neověřeno |
 | CC04 | hotovo | 2026-12-04 | `metrics.ts` + loader jednou dávkou, Přehled jako výchozí pohled, sdílené `Stat`/`Bar`/`Heatmap`; čísla ověřena testy, vzhled jen na dočasné stránce s vymyšlenými daty (390–1440 px); za přihlášením neověřeno, schůzky a klienti budou mít čísla až s CC03 |
 | CC05 | hotovo | 2026-12-04 | `industry.ts` (vestavěné shodné obory péče o tělo + vlastní páry, migrace 166 neaplikovaná nikde), Importy › Stejné obory, srovnání s AI asistentem v Přehledu (jen čtení `outreach_*`), karta na Dnes; ověřeno testy nad PGlite, vzhled jen na dočasné stránce s vymyšlenými daty (390–1440 px); za přihlášením neověřeno |
-| CC06 | rozpracováno | 2026-12-05 | GDPR v kódu (R-180, migrace 167): výmaz a export kontaktu s cold callingem, retence v cronu, souhrn smazaných firem v Přehledu za „Vše"; testy nad PGlite. Zbývá sloučit `origin/main`, migrace 165–167 na produkci, nasazení a průchod naostro |
+| CC06 | rozpracováno | 2026-12-05 | GDPR v kódu (R-180, migrace 167): výmaz a export kontaktu s cold callingem, retence v cronu, souhrn smazaných firem v Přehledu za „Vše"; testy nad PGlite; migrace 165–167 na produkci 2026-12-05. Zbývá kontrola nasazení a průchod naostro |
 
 ---
 
