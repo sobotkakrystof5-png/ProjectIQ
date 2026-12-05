@@ -384,7 +384,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Plátci a neplátci DPH ve Fakturách (R-181) — migrace 168 a průchod:** kód na produkci od 2026-12-05, migrace 168 na produkci (viz changelog); bez ní se přehled ani přepínač neukáže a nic nespadne. Projít: `/dashboard/faktury` → dlaždice Plátci / Neplátci / Zatím nevíme,
+- [ ] **Plátci a neplátci DPH ve Fakturách (R-181) — migrace 168 a průchod:** kód i migrace 168 na produkci od 2026-12-05 (ověřeno čtením: sloupce, omezení, index, práva `admin_app`, evidence). Projít: `/dashboard/faktury` → dlaždice Plátci / Neplátci / Zatím nevíme,
   po druhém načtení se faktury s IČO doplní z ARES; klik na dlaždici filtruje, druhý klik zruší; detail faktury → „Odběratel je"
   Plátce DPH / Neplátce → toast „uloženo u N faktur klienta"; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-05
 - [ ] **Smazání nezaplacené faktury (R-178) — migrace 161 a nasazení:** kód na produkci od 2026-12-05, migrace 161 na produkci neaplikovaná. Bez ní „Smazat fakturu" vrátí hlášku, že zaplacenou smazat nejde (starý trigger blokuje všechny vystavené). Projít:
@@ -991,9 +991,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   zaplaceno, vyfakturováno po měnách, bez storna) jsou i filtrem `?dph=`; u řádku „Plátce DPH" / „Neplátce"; v detailu faktury přepínač
   „Odběratel je" pro všechny faktury klienta. Zařazení z ARES (`stavZdrojeDph`) se doplní samo po načtení evidence, bez IČO a DIČ = neplátce.
   Soubory: `lib/admin/invoice-vat.ts`, `lib/admin/invoices.ts`, `lib/invoices.ts`, `lib/ares.ts`, `components/admin/invoices/{vat-panel,client-vat}.tsx`,
-  `app/dashboard/faktury/{page.tsx,dph-actions.ts,[id]/page.tsx}`, migrace 168 (aplikována: ne), test `admin-faktury-dph` (8), `ares` (+1),
+  `app/dashboard/faktury/{page.tsx,dph-actions.ts,[id]/page.tsx}`, migrace 168 (aplikována: produkce 2026-12-05 přes Neon MCP na souhlas Kryštofa, v `schema_migrations`; 11 faktur, 10 s IČO; testovací Neon ne), test `admin-faktury-dph` (8), `ares` (+1),
   `sql-guard` (REVIEWED). Ověřeno: `tsc`, `lib/__tests__` + `components/admin` + `lib/security` + `app` zelené, vzhled na dočasné stránce
   390 a 1280 px. Za přihlášením a se skutečným ARES z aplikace neověřeno. DECISIONS #023 doplněné.
+- **chore** Sloučeno s `origin/main` (rebase): migrace přečíslovaná 162 → 168 a rozhodnutí R-179 → R-181 (162–167 a R-179, R-180 už
+  použité), R-178 s migrací 161 commitnuté, tím zmizela mezera 161 v `ws-schema`. Celá sada 2892 prošlo (1 časový limit `cold-metrics`
+  pod zátěží, samostatně 19/19), `tsc`, `npm run build`. Push na `main` na souhlas Kryštofa.
 ### 2026-12-05 (cold calling — ruční přidání firmy a ruční stav)
 - **feat** Cold calling: „Přidat firmu" (Firmy, Importy, prázdný stav) přidá jednu firmu bez importu rovnou do fronty, duplicity
   jako import, Zpět smaže; panel firmy má „Nastavit stav" bez hovoru (do fronty, termín, Nezájem, Špatné číslo, Nevolat, Vzdáno)
