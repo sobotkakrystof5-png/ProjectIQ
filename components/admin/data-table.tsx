@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import { Pagination } from '@/components/admin/pagination'
+import { RowLinksBody } from '@/components/admin/row-links'
 import { EmptyState } from '@/components/ws/brand'
 import { cn } from '@/lib/ws/utils'
 import { flipDir, rangeLabel, type SortDir, type TableLinks, type TableParams } from '@/lib/admin-table'
@@ -102,16 +103,13 @@ function HeaderCell<T>({ column, sort }: { column: AdminColumn<T>; sort?: { para
 }
 
 /**
- * Odkaz řádku pokrývá každou buňku zvlášť (buňka je `relative`, odkaz
- * `absolute inset-0`). Dřív byl jeden odkaz roztažený přes `<tr>`, jenže
- * `position: relative` na řádku tabulky Safari nebere jako ohraničení —
- * odkazy se pak roztáhly přes celou tabulku a každý klik otevřel poslední
- * řádek. Tlačítka, odkazy a pole v buňkách musí ležet nad odkazem řádku,
- * jinak klik na „Zaplaceno" otevře detail místo akce.
+ * Karta na telefonu má odkaz roztažený přes celou kartu (`<li>` je
+ * `relative`, to drží všude). Tlačítka, odkazy a pole v kartě musí ležet
+ * nad ním, jinak klik na „Zaplaceno" otevře detail místo akce. Tabulka od
+ * 640 px roztažený odkaz nemá — řádek otevírá `RowLinksBody`.
  */
 const ABOVE_ROW_LINK =
-  '[&_a:not([data-row-link])]:relative [&_a:not([data-row-link])]:z-[1] ' +
-  '[&_button]:relative [&_button]:z-[1] [&_input]:relative [&_input]:z-[1] ' +
+  '[&_a]:relative [&_a]:z-[1] [&_button]:relative [&_button]:z-[1] [&_input]:relative [&_input]:z-[1] ' +
   '[&_select]:relative [&_select]:z-[1] [&_label]:relative [&_label]:z-[1]'
 
 /** Karta jednoho řádku na telefonu — stejná data, jiné rozložení. */
@@ -208,52 +206,44 @@ export function DataTable<T>({
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <RowLinksBody>
                 {rows.map((row) => {
                   const rowHref = href?.(row)
                   return (
-                    <tr key={rowKey(row)} className="border-t border-navy-100 transition-colors first:border-t-0 hover:bg-navy-50/60">
-                      {selection && <td className={cn('px-3 py-2.5 align-top', ABOVE_ROW_LINK)}>{selection.cell(row)}</td>}
+                    <tr
+                      key={rowKey(row)}
+                      data-href={rowHref}
+                      className={cn(
+                        'border-t border-navy-100 transition-colors first:border-t-0 hover:bg-navy-50/60',
+                        rowHref && 'cursor-pointer',
+                      )}
+                    >
+                      {selection && <td className="px-3 py-2.5 align-top">{selection.cell(row)}</td>}
                       {columns.map((column) => (
                         <td
                           key={column.key}
                           className={cn(
                             'px-3 py-2.5 text-sm text-ink align-top',
-                            rowHref && 'relative',
                             column.align === 'right' && 'text-right',
                             column.className,
-                            rowHref && column.key !== titleKey && ABOVE_ROW_LINK,
                           )}
                         >
                           {rowHref && column.key === titleKey ? (
                             <Link
                               href={rowHref}
-                              className="font-medium text-ink after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               {column.cell(row)}
                             </Link>
                           ) : (
-                            <>
-                              {/* Klik kamkoli do buňky otevře řádek; pro klávesnici a čtečky je odkaz jen v titulku. */}
-                              {rowHref && (
-                                <Link
-                                  href={rowHref}
-                                  prefetch={false}
-                                  tabIndex={-1}
-                                  aria-hidden="true"
-                                  data-row-link=""
-                                  className="absolute inset-0"
-                                />
-                              )}
-                              {column.cell(row)}
-                            </>
+                            column.cell(row)
                           )}
                         </td>
                       ))}
                     </tr>
                   )
                 })}
-              </tbody>
+              </RowLinksBody>
             </table>
           </div>
 
