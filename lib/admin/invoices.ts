@@ -7,6 +7,10 @@ import type { TableParams } from '@/lib/admin-table'
 import { invoiceSql } from '@/lib/invoice-status'
 import type { InvoiceProjectOption, InvoiceRegistryItem } from '@/lib/admin/invoice-queries'
 import { likeContains } from '@/lib/security/sql'
+import {
+  clientVatSql, isClientVatReady, toVatSplit, vatFilterSql, vatSplitQuery,
+  type VatFilter, type VatSplit,
+} from './invoice-vat'
 
 /**
  * Evidence faktur `/dashboard/faktury` (AD07).
@@ -47,6 +51,8 @@ export type InvoiceFilters = {
   status: InvoiceStatusFilter
   /** Hledaný text (číslo, klient, zakázka, IČO, poznámka). */
   query: string
+  /** Plátci / neplátci DPH (migrace 168); bez migrace se ignoruje. */
+  vat?: VatFilter
 }
 
 /** Součet za měnu — koruny a eura se nikdy nesčítají (R-011). */
@@ -69,13 +75,15 @@ export type InvoiceRegistryScreen = {
   grandTotal: number
   years: number[]
   projects: InvoiceProjectOption[]
+  /** Klienti podle DPH pro tentýž filtr; `null` = migrace 168 ještě neproběhla. */
+  vat: VatSplit | null
 }
 
 /**
  * Podmínky filtru. Hodnoty jdou vždy jako parametry — do textu dotazu se
  * dostane jen tvar podmínky, nikdy vstup z adresy.
  */
-function where(filters: InvoiceFilters): { sql: string; params: unknown[] } {
+function where(filters: InvoiceFilters, vatReady = false): { sql: string; params: unknown[] } {
   const parts: string[] = []
   const params: unknown[] = []
 
@@ -108,6 +116,9 @@ function where(filters: InvoiceFilters): { sql: string; params: unknown[] } {
     )`)
   }
 
+  const vat = vatReady && filters.vat ? vatFilterSql(filters.vat) : null
+  if (vat) parts.push(vat)
+
   return { sql: parts.length ? `WHERE ${parts.join(' AND ')}` : '', params }
 }
 
@@ -120,11 +131,16 @@ async function loadRegistryWith(
   params: TableParams,
   filters: InvoiceFilters,
 ): Promise<InvoiceRegistryScreen> {
-  const filter = where(filters)
+  const vatReady = await isClientVatReady()
+  const filter = where(filters, vatReady)
+  // Rozdělení podle DPH bere tentýž filtr bez DPH samotného — dlaždice
+  // plátců a neplátců pak slouží i jako přepínač filtru.
+  const splitFilter = where({ ...filters, vat: 'vse' }, vatReady)
   const base = `FROM invoices i LEFT JOIN projects p ON p.id = i.project_id`
 
   const page: AdminQuery = {
-    text: `SELECT ${invoiceColumns(L)}, p.description AS project_description, ${OTHER_INCOME_COUNT}
+    text: `SELECT ${invoiceColumns(L)}, p.description AS project_description, ${OTHER_INCOME_COUNT},
+             ${vatReady ? `(${clientVatSql('i')})` : 'NULL::boolean'} AS client_vat_payer
            ${base}
            ${INCOME_JOIN}
            ${filter.sql}
@@ -163,7 +179,10 @@ async function loadRegistryWith(
     params: [],
   }
 
-  const [pageRows, totalRows, yearRows, grandRows, projectRows] = await adminDb.batch([page, totals, years, grand, projects])
+  const [pageRows, totalRows, yearRows, grandRows, projectRows, vatRows] = await adminDb.batch([
+    page, totals, years, grand, projects,
+    ...(vatReady ? [vatSplitQuery(splitFilter.sql, splitFilter.params)] : []),
+  ])
 
   const byCurrency: CurrencyTotal[] = totalRows.map((row) => ({
     currency: String(row.currency),
@@ -181,6 +200,7 @@ async function loadRegistryWith(
     total: byCurrency.reduce((sum, item) => sum + item.count, 0),
     totals: byCurrency,
     grandTotal: Number(grandRows[0]?.pocet ?? 0),
+    vat: vatReady && vatRows ? toVatSplit(vatRows) : null,
     years: yearRows.map((row) => Number(row.rok)),
     projects: (projectRows as unknown as { id: string; client_name: string; description: string | null; lead_origin: string }[]).map(
       (row) => {

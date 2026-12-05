@@ -22,6 +22,8 @@ import { isInvoiceOverdue } from '@/lib/invoice-status'
 import { loadHandover } from '@/lib/admin/handover'
 import { KIND_TITLES, formatPercent } from '@/lib/admin/invoice-kinds'
 import { formatMoney } from '@/lib/money-currency'
+import { loadClientVat } from '@/lib/admin/invoice-vat'
+import { ClientVatControl } from '@/components/admin/invoices/client-vat'
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -98,11 +100,13 @@ export default async function InvoiceDetailPage(props: PageProps) {
 
   // Kandidáty na „tytéž peníze" hledáme jen tam, kde to má smysl: zaplacená
   // faktura se zakázkou, u které se ještě nerozhodlo (AD13).
-  const [projects, candidates, handover] = await Promise.all([
+  const [projects, candidates, handover, clientVat] = await Promise.all([
     getInvoiceProjectOptions(),
     invoice.duplicate_risk ? getPaymentCandidates(invoice.id) : Promise.resolve([]),
     // Má zakázka vyplněný předávací dokument? Pak jde přiložit k faktuře (AD16).
     invoice.project_id ? loadHandover(invoice.project_id) : Promise.resolve(null),
+    // Plátce DPH u odběratele (migrace 168); bez migrace `null` a blok se neukáže.
+    loadClientVat(invoice.id),
   ])
 
   const today = getPragueTodayISO()
@@ -222,6 +226,17 @@ export default async function InvoiceDetailPage(props: PageProps) {
               <Field label="IČO" value={invoice.client_ico} mono />
               <Field label="DIČ" value={invoice.client_dic} mono />
             </dl>
+            {clientVat && (
+              <div className="mt-4">
+                <p className={cn(SECTION_LABEL, 'mb-1.5 text-[11px]')}>Odběratel je</p>
+                <ClientVatControl
+                  invoiceId={invoice.id}
+                  value={clientVat.value}
+                  source={clientVat.source}
+                  sameClient={clientVat.sameClient}
+                />
+              </div>
+            )}
             <div className="mt-4 pt-4 border-t border-navy-100">
               <Field label="Poznámka" value={invoice.note} />
             </div>

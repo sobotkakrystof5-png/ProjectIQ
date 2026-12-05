@@ -194,6 +194,8 @@ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
  */
 export interface InvoiceRegistryItem extends InvoiceListItem {
   project_description: string | null
+  /** Odběratel je plátce DPH (migrace 168); `null` = nevíme nebo migrace chybí. */
+  client_vat_payer: boolean | null
 }
 
 type RegistryRow = InvoiceRegistryRow

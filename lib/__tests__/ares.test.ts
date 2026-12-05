@@ -60,11 +60,23 @@ describe('dotaz do rejstříku', () => {
         name: 'Asseco Central Europe, a.s.',
         address: 'Budějovická 778/3a, Michle, 14000 Praha 4',
         dic: 'CZ27074358',
+        vatPayer: false,
       },
     })
     const [url, options] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/27074358')
     expect(options.redirect).toBe('error')
+  })
+
+  it('pozná plátce DPH podle registrace v rejstříku', async () => {
+    mockFetch(() => json({ ...SUBJECT, seznamRegistraci: { stavZdrojeDph: 'AKTIVNI' } }))
+    const platce = await lookupIco('27074358')
+    expect(platce.status === 'ok' && platce.subject.vatPayer).toBe(true)
+
+    clearAresCache()
+    mockFetch(() => json({ ...SUBJECT, seznamRegistraci: { stavZdrojeDph: 'ZANIKLY' } }))
+    const zanikly = await lookupIco('27074358')
+    expect(zanikly.status === 'ok' && zanikly.subject.vatPayer).toBe(false)
   })
 
   it('neplatné IČO se do sítě vůbec nepošle', async () => {

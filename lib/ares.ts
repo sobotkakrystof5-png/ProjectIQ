@@ -11,7 +11,7 @@ import { z } from 'zod'
  * - IČO se nejdřív ověří kontrolní číslicí (mod 11), takže překlep do sítě
  *   vůbec neodejde,
  * - timeout 3 s, `redirect: 'error'` (odpověď jen z ověřené adresy),
- * - odpověď projde Zodem a bere se z ní jen jméno, adresa a DIČ,
+ * - odpověď projde Zodem a bere se z ní jen jméno, adresa, DIČ a stav registrace k DPH,
  * - výsledek se nikdy nevkládá jako HTML, jen jako hodnota do pole formuláře,
  * - odpověď se drží v paměti 24 h (jedno IČO se při vystavování ptá opakovaně),
  * - **selhání nikdy neblokuje fakturu** — volající jen nechá pole, jak jsou.
@@ -30,6 +30,11 @@ export type AresSubject = {
   name: string
   address: string
   dic: string
+  /**
+   * Registrovaný plátce DPH podle rejstříku (`seznamRegistraci.stavZdrojeDph`
+   * = `AKTIVNI`). Zaniklá nebo chybějící registrace = neplátce.
+   */
+  vatPayer: boolean
 }
 
 export type AresLookup =
@@ -52,12 +57,13 @@ export function isValidIco(value: string): boolean {
   return check === Number(digits[7])
 }
 
-/** Z odpovědi bereme jen tři údaje; zbytek registru nás nezajímá. */
+/** Z odpovědi bereme jen jméno, adresu, DIČ a stav registrace k DPH; zbytek registru nás nezajímá. */
 const subjectSchema = z.object({
   ico: z.string().max(20).optional(),
   obchodniJmeno: z.string().max(400).optional(),
   dic: z.string().max(20).optional(),
   sidlo: z.object({ textovaAdresa: z.string().max(400).optional() }).optional(),
+  seznamRegistraci: z.object({ stavZdrojeDph: z.string().max(40).optional() }).optional(),
 })
 
 const cache = new Map<string, { at: number; value: AresLookup }>()
@@ -110,6 +116,7 @@ export async function lookupIco(rawIco: string): Promise<AresLookup> {
       name: parsed.data.obchodniJmeno.trim(),
       address: parsed.data.sidlo?.textovaAdresa?.trim() ?? '',
       dic: parsed.data.dic?.trim() ?? '',
+      vatPayer: parsed.data.seznamRegistraci?.stavZdrojeDph === 'AKTIVNI',
     },
   })
 }

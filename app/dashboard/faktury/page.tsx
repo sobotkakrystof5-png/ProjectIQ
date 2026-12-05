@@ -25,6 +25,9 @@ import { getPragueTodayISO } from '@/lib/prague-time'
 import { isInvoiceOverdue } from '@/lib/invoice-status'
 import type { InvoiceRegistryItem } from '@/lib/admin/invoice-queries'
 import { formatMoney } from '@/lib/money-currency'
+import { after } from 'next/server'
+import { fillClientVatFromRegistry, toVatFilter } from '@/lib/admin/invoice-vat'
+import { VatPanel } from '@/components/admin/invoices/vat-panel'
 
 /**
  * Evidence faktur. Záměrně ukazuje doklady ze všech zdrojů poptávek —
@@ -111,12 +114,12 @@ function columns(today: string): AdminColumn<InvoiceRegistryItem>[] {
       sortable: true,
       cell: (invoice) => {
         const client = invoice.client_name ?? invoice.project_client_name
+        const vat = invoice.client_vat_payer === true ? 'Plátce DPH' : invoice.client_vat_payer === false ? 'Neplátce' : null
+        const detail = [vat, invoice.project_description].filter(Boolean).join(' · ')
         return (
           <span className="block min-w-0">
             <span className="block truncate">{client ?? 'Bez zakázky'}</span>
-            {invoice.project_description && (
-              <span className="block truncate text-xs text-quiet">{invoice.project_description}</span>
-            )}
+            {detail && <span className="block truncate text-xs text-quiet">{detail}</span>}
           </span>
         )
       },
@@ -153,6 +156,7 @@ export default async function FakturyPage(props: {
   const rawYear = Number.parseInt(Array.isArray(searchParams.rok) ? searchParams.rok[0] : (searchParams.rok ?? ''), 10)
   const year = Number.isFinite(rawYear) && rawYear > 1990 && rawYear < 2200 ? rawYear : null
   const query = (Array.isArray(searchParams.q) ? searchParams.q[0] : searchParams.q) ?? ''
+  const vat = toVatFilter(Array.isArray(searchParams.dph) ? searchParams.dph[0] : searchParams.dph)
 
   const params = parseTableParams(searchParams, {
     allowed: INVOICE_SORT,
@@ -163,7 +167,7 @@ export default async function FakturyPage(props: {
   // Koncepty ke schválení (R-117) jdou souběžně s evidencí; bez migrace 117
   // je seznam prázdný a panel se neukáže.
   const [screen, draftsReady, drafts, issuer] = await Promise.all([
-    loadInvoiceRegistry(params, { year, status, query }),
+    loadInvoiceRegistry(params, { year, status, query, vat }),
     isDraftsReady(),
     listOpenDrafts(),
     loadIssuerProfile(),
@@ -177,7 +181,18 @@ export default async function FakturyPage(props: {
   const overdue = screen.totals.reduce((sum, t) => sum + t.overdueCount, 0)
   const outstandingCount = screen.totals.reduce((sum, t) => sum + t.outstandingCount, 0)
   const paidCount = screen.totals.reduce((sum, t) => sum + t.paidCount, 0)
-  const filtered = year !== null || status !== 'vse' || query.trim() !== ''
+  const filtered = year !== null || status !== 'vse' || query.trim() !== '' || (screen.vat !== null && vat !== 'vse')
+  // Faktury s IČO, u kterých ještě nevíme, jestli je odběratel plátce DPH:
+  // rejstřík se zeptá až po odeslání stránky, výsledek ukáže příští načtení.
+  if (screen.vat && screen.vat.pendingRegistry > 0) {
+    after(async () => {
+      try {
+        await fillClientVatFromRegistry()
+      } catch (err) {
+        console.error('[faktury] doplnění plátců DPH z rejstříku selhalo', err)
+      }
+    })
+  }
 
   return (
     <PageShell width="wide">
@@ -240,6 +255,14 @@ export default async function FakturyPage(props: {
               hint={overdue > 0 ? `${overdue} po splatnosti` : `${outstandingCount} pohledávek`}
             />
           </div>
+
+          {screen.vat && (
+            <VatPanel
+              split={screen.vat}
+              active={vat}
+              hrefFor={(next) => tableHref(PATH, searchParams, { dph: next === 'vse' ? null : next, page: null })}
+            />
+          )}
 
           <DataTable
             rows={screen.rows}
