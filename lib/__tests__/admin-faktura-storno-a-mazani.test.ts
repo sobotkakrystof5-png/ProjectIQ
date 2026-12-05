@@ -6,9 +6,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 /**
  * Dvě věci, které migrace 107 nechala otevřené (AD12, doplněk):
  *
- * 1. **Vystavený doklad se nemaže.** 107 uzavřela jeho *změnu*, ale archivní
- *    cestou (`deleteInvoice` ve Financích) šel smazat celý — a v číselné řadě
- *    by zůstala díra. Zavírá to migrace 108.
+ * 1. **Zaplacený vystavený doklad se nemaže.** 107 uzavřela jeho *změnu*,
+ *    migrace 108 smazání. Od migrace 161 (R-178) jde smazat nezaplacený;
+ *    poslední neodeslané číslo se vrátí do řady.
  * 2. **Storno není pohledávka.** Stornovaná faktura zůstává v evidenci kvůli
  *    souvislé řadě, ale nikdo ji nevymáhá: nesmí být mezi nezaplacenými,
  *    v součtech ani jedním klikem „Zaplaceno" (to by vrátilo příjem, který
@@ -31,7 +31,7 @@ const { setAdminDbForTests } = await import('@/lib/admin/db')
 const { pgliteAdminDriver } = await import('./helpers/admin-pglite')
 const { loadInvoiceRegistry } = await import('@/lib/admin/invoices')
 const { parseTableParams } = await import('@/lib/admin-table')
-const { deleteInvoice, setInvoicePaid } = await import('@/app/dashboard/finance/invoice-actions')
+const { deleteInvoice, deleteIssuedInvoice, setInvoicePaid } = await import('@/app/dashboard/finance/invoice-actions')
 
 const ROOT = path.resolve(__dirname, '../..')
 let db: PGlite
@@ -63,6 +63,9 @@ beforeAll(async () => {
   await db.exec(osmicka)
   // Běhoun smí migraci pustit znovu.
   await db.exec(osmicka)
+  const mazani = fs.readFileSync(path.join(ROOT, 'migrations/161_nezaplacena_faktura_se_smaze.sql'), 'utf8')
+  await db.exec(mazani)
+  await db.exec(mazani)
 
   setAdminDbForTests(pgliteAdminDriver(db))
 
@@ -83,17 +86,65 @@ afterAll(async () => {
   await db.close()
 })
 
-describe('vystavený doklad se nemaže (migrace 108)', () => {
-  it('databáze smazání odmítne a admin to přeloží do češtiny', async () => {
-    const { id } = await jedno<{ id: string }>(`SELECT id FROM invoices WHERE invoice_number = '2026001'`)
+const VYSTAVENA = (cislo: string, extra = '') => `
+  INSERT INTO invoices (invoice_number, number_seq, direction, pdf_generated, issued_on, due_on, amount, client_name, items, issuer, supplied_on${extra ? ', ' + extra.split('=')[0] : ''})
+  VALUES ('${cislo}', ${cislo}, 'issued', true, '2026-06-01', '2026-06-15', 100, 'Na smazání',
+          '[{"description":"Web","quantity":1,"unitPrice":100,"vatRate":0}]'::jsonb,
+          '{"name":"Dodavatel","address":"Ulice 1","ico":"12345679","dic":"","bank":"","vatPayer":false}'::jsonb,
+          '2026-06-01'${extra ? ', ' + extra.split('=')[1] : ''})
+  RETURNING id`
+
+async function pocitadlo(): Promise<number> {
+  const { n } = await jedno<{ n: number }>(`SELECT (invoice_sequences->>'2026')::int AS n FROM admin_settings WHERE id = true`)
+  return n
+}
+
+describe('mazání vystavené faktury (migrace 108 a 161, R-178)', () => {
+  it('zaplacenou databáze smazat nedovolí a admin to přeloží do češtiny', async () => {
+    const { id } = await jedno<{ id: string }>(VYSTAVENA('2026900', "paid_on='2026-06-10'"))
 
     await expect(db.query(`DELETE FROM invoices WHERE id = $1`, [id])).rejects.toThrow(/admin_invoice_undeletable/)
-
-    const vysledek = await deleteInvoice(id)
-    expect(vysledek.error).toBe('Vystavenou fakturu nemažeme — číslo by v řadě chybělo. Použijte storno.')
+    expect((await deleteIssuedInvoice(id)).error).toBe('Zaplacenou fakturu smazat nejde. Použijte Zrušit fakturu a vystavte novou.')
+    expect((await deleteInvoice(id)).error).toBe('Zaplacenou fakturu smazat nejde. Použijte Zrušit fakturu a vystavte novou.')
 
     const { pocet } = await jedno<{ pocet: number }>(`SELECT count(*)::int AS pocet FROM invoices WHERE id = $1`, [id])
     expect(pocet).toBe(1)
+    await db.query(`ALTER TABLE invoices DISABLE TRIGGER trg_admin_invoice_undeletable`)
+    await db.query(`DELETE FROM invoices WHERE id = $1`, [id])
+    await db.query(`ALTER TABLE invoices ENABLE TRIGGER trg_admin_invoice_undeletable`)
+  })
+
+  it('poslední neodeslaná nezaplacená zmizí a číslo se vrátí do řady', async () => {
+    await db.query(`UPDATE admin_settings SET invoice_sequences = '{"2026": 2}'::jsonb WHERE id = true`)
+    const { id } = await jedno<{ id: string }>(VYSTAVENA('2026002'))
+
+    expect(await deleteIssuedInvoice(id)).toEqual({ numberFreed: true })
+    const { pocet } = await jedno<{ pocet: number }>(`SELECT count(*)::int AS pocet FROM invoices WHERE id = $1`, [id])
+    expect(pocet).toBe(0)
+    expect(await pocitadlo()).toBe(1)
+  })
+
+  it('odeslaná faktura číslo nevrací, v řadě zůstane vynechané', async () => {
+    await db.query(`UPDATE admin_settings SET invoice_sequences = '{"2026": 2}'::jsonb WHERE id = true`)
+    const { id } = await jedno<{ id: string }>(VYSTAVENA('2026002', "sent_at=now()"))
+
+    expect(await deleteIssuedInvoice(id)).toEqual({ numberFreed: false })
+    expect(await pocitadlo()).toBe(2)
+  })
+
+  it('faktura uprostřed řady číslo nevrací', async () => {
+    await db.query(`UPDATE admin_settings SET invoice_sequences = '{"2026": 6}'::jsonb WHERE id = true`)
+    const { id } = await jedno<{ id: string }>(VYSTAVENA('2026005'))
+
+    expect(await deleteIssuedInvoice(id)).toEqual({ numberFreed: false })
+    expect(await pocitadlo()).toBe(6)
+  })
+
+  it('zrušenou (stornovanou) jde smazat taky, i přes archivní cestu', async () => {
+    const { id } = await jedno<{ id: string }>(VYSTAVENA('2026007', 'cancelled_at=now()'))
+    expect(await deleteInvoice(id)).toEqual({})
+    const { pocet } = await jedno<{ pocet: number }>(`SELECT count(*)::int AS pocet FROM invoices WHERE id = $1`, [id])
+    expect(pocet).toBe(0)
   })
 
   it('archiv cizích PDF se maže dál', async () => {

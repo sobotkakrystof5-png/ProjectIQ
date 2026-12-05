@@ -113,18 +113,23 @@ export async function setInvoicePaid(id: string, paidOn: string | null): Promise
 export async function deleteInvoice(id: string): Promise<{ error?: string }> {
   try {
     await requireAuth()
-    const rows = await sql`SELECT project_id::text FROM invoices WHERE id = ${id} LIMIT 1`
-    const projectId = (rows[0] as { project_id: string | null } | undefined)?.project_id ?? null
+    const rows = await sql`SELECT project_id::text, number_seq IS NOT NULL AS issued FROM invoices WHERE id = ${id} LIMIT 1`
+    const row = rows[0] as { project_id: string | null; issued: boolean } | undefined
+    // Vystavená faktura jde vlastní cestou: zaplacená se nemaže, nezaplacená
+    // případně vrátí číslo do řady (R-178).
+    if (row?.issued) {
+      const result = await deleteIssuedInvoice(id)
+      return result.error ? { error: result.error } : {}
+    }
 
     await deleteInvoiceRow(id)
-    revalidateInvoicePaths(projectId)
+    revalidateInvoicePaths(row?.project_id ?? null)
     return {}
   } catch (err) {
-    // Pojistka z migrace 108: doklad z vlastní řady se nemaže, aby v číslech
-    // nevznikla díra. Oprava se dělá stornem a novou fakturou.
+    // Pojistka z migrace 108/161: zaplacený doklad z vlastní řady se nemaže.
     const zprava = err instanceof Error ? err.message : ''
     if (zprava.includes('admin_invoice_undeletable')) {
-      return { error: 'Vystavenou fakturu nemažeme — číslo by v řadě chybělo. Použijte storno.' }
+      return { error: 'Zaplacenou fakturu smazat nejde. Použijte Zrušit fakturu a vystavte novou.' }
     }
     return { error: 'Nepodařilo se smazat fakturu' }
   }
@@ -405,6 +410,71 @@ export async function cancelIssuedInvoice(id: string): Promise<{ error?: string 
     return {}
   } catch (err) {
     return { error: issueErrorMessage(err) }
+  }
+}
+
+/**
+ * Smazání nezaplacené vystavené faktury (R-178, migrace 161). Zaplacená je
+ * v daních a maže ji jen storno a nová faktura — to hlídá i trigger.
+ *
+ * Číslo: poslední faktura roku, která nikomu neodešla, vrátí počítadlo o jedna
+ * a číslo dostane další faktura. Jinak číslo v řadě zůstane vynechané
+ * (`numberFreed: false`). Smazání i počítadlo jedním příkazem.
+ */
+export async function deleteIssuedInvoice(id: string): Promise<{ error?: string; numberFreed?: boolean }> {
+  await requireAuth()
+  if (!UUID_RE.test(id)) return { error: 'Faktura nenalezena' }
+  try {
+    const rows = await sql`
+      SELECT paid_on::text FROM invoices WHERE id = ${id} AND number_seq IS NOT NULL LIMIT 1
+    `
+    if (!rows.length) return { error: 'Faktura nenalezena' }
+    if ((rows[0] as { paid_on: string | null }).paid_on !== null) {
+      return { error: 'Zaplacenou fakturu smazat nejde. Použijte Zrušit fakturu a vystavte novou.' }
+    }
+
+    const [, result] = await adminDb.batch([
+      // Nezaplacená faktura příjem mít nemá; kdyby nějaký zbyl, patří jí.
+      {
+        text: `DELETE FROM finance_transactions t USING invoices i
+                WHERE t.source_invoice_id = i.id AND i.id = $1::uuid
+                  AND i.number_seq IS NOT NULL AND i.paid_on IS NULL`,
+        params: [id],
+      },
+      {
+        text: `WITH gone AS (
+                 DELETE FROM invoices
+                  WHERE id = $1::uuid AND number_seq IS NOT NULL AND paid_on IS NULL
+              RETURNING number_seq, sent_at, project_id
+               ), freed AS (
+                 UPDATE admin_settings s
+                    SET invoice_sequences = jsonb_set(
+                          s.invoice_sequences,
+                          ARRAY[(g.number_seq / 1000)::text],
+                          to_jsonb(g.number_seq % 1000 - 1)
+                        ),
+                        updated_at = now()
+                   FROM gone g
+                  WHERE s.id = true AND g.sent_at IS NULL
+                    AND (s.invoice_sequences ->> ((g.number_seq / 1000)::text))::int = g.number_seq % 1000
+              RETURNING 1
+               )
+               SELECT g.project_id::text AS project_id, (SELECT count(*) FROM freed)::int AS freed
+                 FROM gone g`,
+        params: [id],
+      },
+    ])
+
+    const gone = result[0] as { project_id: string | null; freed: number } | undefined
+    if (!gone) return { error: 'Fakturu se nepodařilo smazat. Obnovte stránku a zkuste to znovu.' }
+    revalidateInvoicePaths(gone.project_id)
+    return { numberFreed: gone.freed > 0 }
+  } catch (err) {
+    const zprava = err instanceof Error ? err.message : ''
+    if (zprava.includes('admin_invoice_undeletable')) {
+      return { error: 'Zaplacenou fakturu smazat nejde. Použijte Zrušit fakturu a vystavte novou.' }
+    }
+    return { error: 'Fakturu se nepodařilo smazat' }
   }
 }
 

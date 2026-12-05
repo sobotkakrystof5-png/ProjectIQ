@@ -3,19 +3,22 @@
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Ban, Mail, PenLine } from 'lucide-react'
+import { Ban, Mail, PenLine, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
-import { cancelIssuedInvoice } from '@/app/dashboard/finance/invoice-actions'
+import { cancelIssuedInvoice, deleteIssuedInvoice } from '@/app/dashboard/finance/invoice-actions'
 
 /**
  * Akce u faktury vystavené v adminu (AD12).
  *
- * Co tu schválně **není**: Upravit na místě a Smazat. Vystavený doklad je
- * neměnný (trigger v migraci 107). „Opravit" otevře formulář nové faktury
- * s jejími údaji a po vystavení ji sám stornuje (R-148) — jen dokud není
- * zaplacená; zaplacenou opraví ruční storno a nová faktura.
+ * Co tu schválně **není**: Upravit na místě. Vystavený doklad je neměnný
+ * (trigger v migraci 107). „Opravit" otevře formulář nové faktury s jejími
+ * údaji a po vystavení ji sám stornuje (R-148) — jen dokud není zaplacená;
+ * zaplacenou opraví „Zrušit fakturu" (storno) a nová faktura.
+ *
+ * „Smazat fakturu" jen u nezaplacené (R-178, migrace 161): doklad zmizí celý,
+ * poslední neodeslané číslo se vrátí do řady.
  *
  * E-mail odchází jen na kliknutí a přes vlastní route, protože se k němu
  * vyrábí PDF — Chromium patří jen tam, kde pro něj build stopuje binárku.
@@ -43,7 +46,7 @@ export function IssuedInvoiceActions({
   const [email, setEmail] = useState(defaultEmail ?? '')
   const [predani, setPredani] = useState(false)
   const [composing, setComposing] = useState(false)
-  const [confirming, setConfirming] = useState(false)
+  const [confirming, setConfirming] = useState<null | 'cancel' | 'delete'>(null)
   const [sending, setSending] = useState(false)
   const [pending, start] = useTransition()
 
@@ -77,14 +80,60 @@ export function IssuedInvoiceActions({
         toast.error(result.error)
         return
       }
-      toast.success(`Faktura ${number} stornovaná`)
-      setConfirming(false)
+      toast.success(`Faktura ${number} zrušená`)
+      setConfirming(null)
       router.refresh()
     })
   }
 
+  const remove = () => {
+    start(async () => {
+      const result = await deleteIssuedInvoice(id)
+      if (result.error) {
+        toast.error(result.error)
+        return
+      }
+      toast.success(
+        result.numberFreed
+          ? `Faktura ${number} smazaná. Číslo dostane další faktura.`
+          : `Faktura ${number} smazaná. Číslo ${number} v řadě zůstane vynechané.`,
+      )
+      router.push('/dashboard/faktury')
+      router.refresh()
+    })
+  }
+
+  const deleteConfirm = confirming === 'delete' && (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-sm text-ink">
+        {sentAt ? 'Faktura už klientovi odešla. Opravdu ji smazat?' : 'Opravdu smazat? Vrátit to nejde.'}
+      </span>
+      <Button type="button" variant="danger" onClick={remove} disabled={pending}>
+        {pending ? 'Mažu…' : 'Ano, smazat'}
+      </Button>
+      <Button type="button" variant="ghost" onClick={() => setConfirming(null)}>
+        Zpět
+      </Button>
+    </div>
+  )
+
+  const deleteButton = !paid && confirming === null && (
+    <Button type="button" variant="ghost" onClick={() => setConfirming('delete')}>
+      <Trash2 size={16} strokeWidth={1.75} />
+      Smazat fakturu
+    </Button>
+  )
+
   if (cancelled) {
-    return <span className="text-sm text-quiet">Stornováno — opravu vystavte jako novou fakturu.</span>
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {confirming === null && (
+          <span className="text-sm text-quiet">Zrušená — opravu vystavte jako novou fakturu.</span>
+        )}
+        {deleteConfirm}
+        {deleteButton}
+      </div>
+    )
   }
 
   return (
@@ -130,7 +179,7 @@ export function IssuedInvoiceActions({
         </Button>
       )}
 
-      {!paid && !composing && !confirming && (
+      {!paid && !composing && confirming === null && (
         <Button asChild variant="outline">
           <Link href={`/dashboard/faktury/nova?oprava=${id}`}>
             <PenLine size={16} strokeWidth={1.75} />
@@ -139,22 +188,27 @@ export function IssuedInvoiceActions({
         </Button>
       )}
 
-      {confirming ? (
+      {confirming === 'cancel' ? (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-ink">Opravdu stornovat?</span>
+          <span className="text-sm text-ink">Zrušit fakturu? Zůstane v evidenci jako stornovaná.</span>
           <Button type="button" variant="danger" onClick={cancel} disabled={pending}>
-            {pending ? 'Stornuju…' : 'Ano, stornovat'}
+            {pending ? 'Ruším…' : 'Ano, zrušit'}
           </Button>
-          <Button type="button" variant="ghost" onClick={() => setConfirming(false)}>
+          <Button type="button" variant="ghost" onClick={() => setConfirming(null)}>
             Zpět
           </Button>
         </div>
       ) : (
-        <Button type="button" variant="ghost" onClick={() => setConfirming(true)}>
-          <Ban size={16} strokeWidth={1.75} />
-          Storno
-        </Button>
+        confirming === null && (
+          <Button type="button" variant="ghost" onClick={() => setConfirming('cancel')}>
+            <Ban size={16} strokeWidth={1.75} />
+            Zrušit fakturu
+          </Button>
+        )
       )}
+
+      {deleteConfirm}
+      {deleteButton}
     </div>
   )
 }
