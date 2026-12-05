@@ -236,10 +236,11 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 
 - Obvolávané firmy jsou většinou firmy, ale u OSVČ jde o osobní údaje (jméno, telefon). `eraseContact`
   a `exportContactData` (`lib/admin/contact-gdpr.ts`) doplnit o `cold_leads` a `cold_calls` podle telefonu a e-mailu.
-- **Retence:** firma bez zájmu nebo vzdaná se po 12 měsících od posledního hovoru smaže i s hovory; ze stavu
-  `do_not_call` zůstane jen telefon (aby se znovu nevolalo). Agregovaná čísla zůstanou (počítají se z hovorů,
-  proto se před smazáním přičtou do měsíčního souhrnu `cold_stats_monthly`, nebo se smíříme s tím, že
-  staré měsíce v přehledu zmizí — rozhodnout v CC06).
+- **Retence (R-180, CC06):** firma ve stavu Nezájem, Vzdáno nebo Špatné číslo se 12 měsíců po posledním hovoru smaže i s hovory;
+  ze stavu `do_not_call` zůstane jen telefon (`anonymized_at`), aby se znovu nevolalo. Hovory a firmy se předtím přičtou do
+  měsíčního souhrnu `cold_stats_monthly` (bez osobních údajů) a Přehled za „Vše" je přičte, čísla se tedy nezmění.
+- **Výmaz na žádost (R-180):** Kontakty › Smazat na žádost smaže i firmu z cold callingu celou, včetně telefonu a Nevolat;
+  čísla jdou předtím do souhrnu. Export údajů ji obsahuje i s hovory.
 - Cron: přidat do existujícího denního (R-006), ne nový.
 
 ---
@@ -248,7 +249,7 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 
 | Riziko | Co s tím |
 |---|---|
-| **Pravidla pro telemarketing.** Volání fyzickým osobám (i OSVČ) s nabídkou může podléhat souhlasu podle zákona o elektronických komunikacích. | Neověřeno, `[DOPLNIT]` ověřit (právník nebo zdroj). Do té doby: stav Nevolat se nikdy znovu neimportuje a sloupec „zdroj seznamu" u importu. |
+| **Pravidla pro telemarketing.** Podle ÚOOU a odborných zdrojů platí od 1. 1. 2022 (novela ZEK č. 374/2021 Sb., § 96) pro nabídkové hovory předchozí souhlas, i vůči právnickým osobám; výjimka je kontakt od vlastního zákazníka. Zdroje: [výkladové stanovisko ÚOOU](https://uoou.gov.cz/media/verejnost/telemarketing-vykladove-stanovisko-s-odpovedmi-na-nejcastejsi-dotazy-verejnosti.pdf), [BusinessInfo](https://www.businessinfo.cz/clanky/otravny-marketing-po-telefonu-v-cervenci-konci-firmy-potrebuji-souhlas-predem/). | Kryštof riziko přijal (R-180, 2026-12-05): sekce se nasadí, koho volat rozhoduje on. Plné znění § 96 `[DOPLNIT]` ověřit právníkem. Stav Nevolat se znovu neimportuje. |
 | Dvojí volání stejné firmě (člověk i robot) | Import přeskočí telefony z `outreach_leads`; volací režim ukáže, že firmu má AI asistent. |
 | Zavádějící čísla na malém vzorku | Značky jen nad prahem, „málo dat" jinak, u procent vždy i počet. |
 | Zrušená schůzka zmizí z čísel | D-C7: stav na cold leadu. |
@@ -269,7 +270,7 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 | CC03 | hotovo | 2026-12-04 | kontext `cold` ve formuláři schůzky (klávesa 7), Warm do Hovorů a Kontaktů, háčky ve službě schůzek (`noteColdMeeting`, přesun, zrušení, Zpět), Proběhla? nad volacím režimem, klient z `convertLeadToProject`, odkaz z kontaktu a Hovorů; ověřeno testy nad PGlite, za přihlášením a se skutečným Googlem neověřeno |
 | CC04 | hotovo | 2026-12-04 | `metrics.ts` + loader jednou dávkou, Přehled jako výchozí pohled, sdílené `Stat`/`Bar`/`Heatmap`; čísla ověřena testy, vzhled jen na dočasné stránce s vymyšlenými daty (390–1440 px); za přihlášením neověřeno, schůzky a klienti budou mít čísla až s CC03 |
 | CC05 | hotovo | 2026-12-04 | `industry.ts` (vestavěné shodné obory péče o tělo + vlastní páry, migrace 166 neaplikovaná nikde), Importy › Stejné obory, srovnání s AI asistentem v Přehledu (jen čtení `outreach_*`), karta na Dnes; ověřeno testy nad PGlite, vzhled jen na dočasné stránce s vymyšlenými daty (390–1440 px); za přihlášením neověřeno |
-| CC06 | čeká | | |
+| CC06 | rozpracováno | 2026-12-05 | GDPR v kódu (R-180, migrace 167): výmaz a export kontaktu s cold callingem, retence v cronu, souhrn smazaných firem v Přehledu za „Vše"; testy nad PGlite. Zbývá sloučit `origin/main`, migrace 165–167 na produkci, nasazení a průchod naostro |
 
 ---
 

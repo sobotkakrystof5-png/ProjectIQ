@@ -1417,3 +1417,8 @@ Platí výsledek prvního běhu. Audit produkce pouštět jednou, ne v cyklu.
 - Výstup: údaje firmy jen jako text Reactu; web jen `http(s)` (normalizace při importu i úpravě), odkaz s `rel="noopener noreferrer"`,
   `tel:` z E.164. ARES jen čte přes stávající `lib/ares.ts`. V `localStorage` jen id volajícího.
 - Žádná nová tabulka, routa, secret, `NEXT_PUBLIC_` ani změna CSP. Left open: průchod za přihlášením; produkce až CC06.
+
+## 2026-12-05 — web-security-review: cold calling GDPR a retence (CC06, R-180)
+Rozsah: `migrations/167_cold_retence.sql`, `lib/admin/contact-gdpr.ts`, `lib/admin/cold/{archive,overview,metrics}.ts`, `app/api/cron/client-retention/route.ts`.
+Zjištění: žádná nová routa ani vstup; výmaz jde přes `eraseContactOnRequest` (`requireAuth`, UUID, potvrzení jménem na serveru), export přes `GET /api/kontakty/[id]/export` (`getAdminSession`, UUID, `no-store`), retence jen z cronu za `verifyCronSecret`. SQL jen parametry (`q```, `= ANY($n)`), nové funkce bez `SECURITY DEFINER`, `search_path` pevný, `EXECUTE` jen `admin_app`. `cold_stats_monthly` nenese jméno, telefon ani poznámku (test `cold-gdpr`). Výmaz cold callingu běží ve stejné transakci před `admin_erase_contact`, chyba vrátí vše zpět.
+Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný výmaz, souhrn bez dne a týdne): DECISIONS #081.

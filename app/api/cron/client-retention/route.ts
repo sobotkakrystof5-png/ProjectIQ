@@ -12,7 +12,7 @@ import { chatStorageConfigured, deleteStoredFiles } from '@/lib/chat/storage'
 import { maintainOfferResearch } from '@/lib/admin/offers/research'
 import { purgeOfferProposals } from '@/lib/admin/offers/proposals'
 import { purgeSummaries } from '@/lib/admin/client-summary/store'
-import { purgeContactRetention } from '@/lib/admin/contact-gdpr'
+import { purgeColdRetention, purgeContactRetention } from '@/lib/admin/contact-gdpr'
 
 // Denní úklid dat klientů po dokončených zakázkách (D-K10, R-076, vercel.json).
 //
@@ -54,7 +54,12 @@ export async function GET(req: NextRequest) {
     const clientSummaries = await purgeSummaries().catch(() => null)
     // Firmy od Growth OS a jejich kontakty bez zakázky po 12 měsících, předávací dokument po 3 letech (Z3, migrace 156).
     const contacts = await purgeContactRetention().catch(() => null)
-    return NextResponse.json({ success: true, ...result, memory, outreach, outreachEmails, attachments, voice, meetingNotes, offerResearch, offerProposals, clientSummaries, contacts })
+    // Cold calling: nezájem, vzdané a špatné číslo po 12 měsících, z Nevolat jen telefon; čísla do souhrnu (R-179, migrace 167).
+    const cold = await purgeColdRetention().catch((err: unknown) => {
+      console.error('[cron] retence cold callingu selhala:', err instanceof Error ? err.name : 'unknown')
+      return null
+    })
+    return NextResponse.json({ success: true, ...result, memory, outreach, outreachEmails, attachments, voice, meetingNotes, offerResearch, offerProposals, clientSummaries, contacts, cold })
   } catch (e) {
     console.error('cron.client-retention: úklid selhal', { error: e instanceof Error ? e.message : 'unknown' })
     return NextResponse.json({ success: false, error: 'Retention failed' }, { status: 500 })

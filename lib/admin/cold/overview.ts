@@ -4,6 +4,7 @@ import { isMissingSchema } from '@/lib/admin/contact-sync'
 import { loadParts, type BatchPart } from '@/lib/admin/batch-parts'
 import { aliasMap, canonicalIndustry, type IndustryAlias } from '@/lib/admin/cold/industry'
 import { aliasesQuery, mapAliases } from '@/lib/admin/cold/industry-aliases'
+import { archiveQuery, mapArchiveRows, withArchive, type ColdArchiveRow } from '@/lib/admin/cold/archive'
 import { compareWithAi, type AiCall, type AiComparison, type AiMeeting } from '@/lib/admin/cold/compare'
 import { isColdOutcome, isColdStatus } from '@/lib/admin/cold/model'
 import { mapOptions, optionQueries, type ColdOption } from '@/lib/admin/cold/queue'
@@ -138,7 +139,13 @@ export async function loadColdOverview(period: ColdPeriod, filter: MetricsFilter
     map: ([calls, meetings]) => ({ calls: mapAiCalls(calls), meetings: mapAiMeetings(meetings) }),
     onError: missingOr(null),
   }
-  const [cold, aliases, robot] = await loadParts([coldPart, aliasPart, aiPart] as const)
+  // Souhrn smazaných firem (migrace 167) jen za „Vše"; retence maže až po 12 měsících.
+  const archivePart: BatchPart<ColdArchiveRow[]> = {
+    queries: from ? [] : [archiveQuery()],
+    map: (rows) => (rows[0] ? mapArchiveRows(rows[0]) : []),
+    onError: missingOr([]),
+  }
+  const [cold, aliases, robot, archive] = await loadParts([coldPart, aliasPart, aiPart, archivePart] as const)
   if (!cold) return { available: false }
 
   const [callRows, leadRows, allCallers, activeCallers, industries, lists, total] = cold
@@ -153,14 +160,16 @@ export async function loadColdOverview(period: ColdPeriod, filter: MetricsFilter
     const key = canonicalIndustry(o.value, custom) ?? o.value
     if (!industryLabels[key] || key === o.value) industryLabels[key] = o.label
   }
-  const metrics = coldMetrics({
+  const labels = { industries: industryLabels, lists: toRecord(options.lists), callers: toRecord(callerNames) }
+  const live = coldMetrics({
     calls: mapCallRows(truncated ? callRows.slice(1) : callRows).map(canon),
     leads: mapLeadRows(leadRows).map(canon),
     from,
     now,
     filter,
-    labels: { industries: industryLabels, lists: toRecord(options.lists), callers: toRecord(callerNames) },
+    labels,
   })
+  const metrics = withArchive(live, archive, { filter, labels, canon: (k) => canonicalIndustry(k, custom) })
   const ai = robot
     ? compareWithAi({ humanIndustries: metrics.industries, aiCalls: robot.calls, aiMeetings: robot.meetings, from, now, custom })
     : null

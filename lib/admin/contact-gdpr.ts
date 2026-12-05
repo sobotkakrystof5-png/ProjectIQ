@@ -11,6 +11,10 @@ import { deleteMeetingInGoogle } from '@/lib/admin/meetings/google'
  * vystavené faktury se nemění. Tady jen zbývá smazat schůzky v Googlu,
  * na které databáze nedosáhne.
  *
+ * Cold calling (R-179, migrace 167): firma, kterou kontakt má z obvolávání,
+ * se smaže celá i s hovory (i stav Nevolat), ve stejné transakci a dřív, než
+ * zmizí vazby na kontakt a Hovory. Její čísla se předtím přičtou do souhrnu.
+ *
  * Export čte tytéž tabulky. Každá skupina je samostatný dotaz v jedné dávce,
  * a když tabulka na databázi chybí, skupina je prázdná a zbytek projde.
  */
@@ -23,13 +27,18 @@ export type EraseDeps = { deleteGoogle?: (id: string) => Promise<void> }
 
 export async function eraseContact(contactId: string, deps: EraseDeps = {}): Promise<EraseResult> {
   let raw: Record<string, unknown>
+  let coldLeads = 0
   try {
-    const rows = await adminDb<{ r: Record<string, unknown> }>`SELECT admin_erase_contact(${contactId}::uuid) AS r`
-    raw = rows[0]?.r ?? {}
+    const [cold, erased] = await adminDb.batch([
+      q`SELECT admin_erase_cold_for_contact(${contactId}::uuid) AS n`,
+      q`SELECT admin_erase_contact(${contactId}::uuid) AS r`,
+    ])
+    coldLeads = Number(cold[0]?.n ?? 0)
+    raw = (erased[0]?.r as Record<string, unknown> | undefined) ?? {}
   } catch (err) {
     const code = (err as { code?: string })?.code
     if (code === 'P0002') return { ok: false, error: 'Kontakt už neexistuje.' }
-    if (code === '42883') return { ok: false, error: 'Výmaz zatím nejde: v databázi chybí migrace 156.' }
+    if (code === '42883' || code === '42P01') return { ok: false, error: 'Výmaz zatím nejde: v databázi chybí migrace 156 nebo 167.' }
     console.error('[gdpr] výmaz kontaktu selhal', { code: code ?? 'unknown' })
     return { ok: false, error: 'Výmaz se nepovedl, nic se nesmazalo. Zkuste to znovu.' }
   }
@@ -48,6 +57,7 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   const counts: Record<string, number> = {}
   for (const [key, value] of Object.entries(raw)) if (typeof value === 'number') counts[key] = value
   counts.google_events = google.length - googleFailed
+  counts.cold_leads = coldLeads
   return { ok: true, counts, googleFailed }
 }
 
@@ -75,6 +85,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     'hovory', 'poznamky_k_hovorum', 'zakazky', 'konzultace', 'kalendar', 'dotazniky',
     'pozadavky', 'zpravy_o_praci', 'faktury', 'od_ai_asistenta', 'hovory_ai_asistenta',
     'ai_leady', 'schuzky_voice', 'rozbory_firmy', 'nabidky', 'pamet',
+    'cold_calling_firmy', 'cold_calling_hovory',
   ] as const
   const results = await batchTolerant([
     q`SELECT to_jsonb(l) AS row FROM client_leads l
@@ -120,6 +131,21 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     q`SELECT jsonb_build_object('created_at', m.created_at, 'kind', m.kind, 'text', m.text) AS row FROM project_memory m
        WHERE (m.scope = 'contact' AND m.ref_id = ANY(${ids}::uuid[]))
           OR (m.scope = 'project' AND m.ref_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[])))`,
+    // Cold calling (R-179): firma a každý hovor s ní; stav před hovorem (jen pro Zpět) ne.
+    q`SELECT to_jsonb(x) AS row FROM (
+        SELECT l.company, l.contact_name, l.phone, l.email, l.website, l.ico, l.city, l.industry, l.note,
+               l.status, l.attempts, l.last_call_at, l.next_call_at, l.meeting_at, l.meeting_outcome, l.created_at
+          FROM cold_leads l
+         WHERE l.contact_id = ANY(${ids}::uuid[]) OR l.phone = ANY(${phones}::text[]) OR lower(l.email) = ANY(${emails}::text[])
+            OR l.client_lead_id IN (SELECT id FROM client_leads
+                                     WHERE contact_id = ANY(${ids}::uuid[]) OR lower(email) = ANY(${emails}::text[]) OR phone = ANY(${phones}::text[]))) x`,
+    q`SELECT jsonb_build_object('company', l.company, 'called_at', c.called_at, 'outcome', c.outcome, 'note', c.note,
+            'duration_s', c.duration_s) AS row
+        FROM cold_calls c JOIN cold_leads l ON l.id = c.lead_id
+       WHERE l.contact_id = ANY(${ids}::uuid[]) OR l.phone = ANY(${phones}::text[]) OR lower(l.email) = ANY(${emails}::text[])
+          OR l.client_lead_id IN (SELECT id FROM client_leads
+                                   WHERE contact_id = ANY(${ids}::uuid[]) OR lower(email) = ANY(${emails}::text[]) OR phone = ANY(${phones}::text[]))
+       ORDER BY c.called_at`,
   ])
 
   const sections: Record<string, AdminRow[]> = {}
@@ -138,6 +164,22 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
 export async function purgeContactRetention(): Promise<Record<string, number> | null> {
   try {
     const rows = await adminDb<{ r: Record<string, number> }>`SELECT purge_contact_retention() AS r`
+    return rows[0]?.r ?? null
+  } catch (err) {
+    const code = (err as { code?: string })?.code
+    if (code === '42883' || code === '42P01') return null
+    throw err
+  }
+}
+
+/**
+ * Denní úklid cold callingu (cron client-retention, R-179, migrace 167): nezájem,
+ * vzdané a špatné číslo po 12 měsících od posledního hovoru pryč, z Nevolat jen
+ * telefon. Čísla se předtím přičtou do `cold_stats_monthly`.
+ */
+export async function purgeColdRetention(): Promise<Record<string, number> | null> {
+  try {
+    const rows = await adminDb<{ r: Record<string, number> }>`SELECT purge_cold_retention() AS r`
     return rows[0]?.r ?? null
   } catch (err) {
     const code = (err as { code?: string })?.code

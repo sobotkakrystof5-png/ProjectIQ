@@ -66,6 +66,14 @@ describe('kola do databáze — admin po AD06', () => {
     expect(probe.queries()).toHaveLength(10)
   })
 
+  it('cold calling › Přehled za „Vše" přidá do téhož kola souhrn smazaných firem (CC06)', async () => {
+    await loadColdOverview('vse', { caller: null, list: null }, new Date('2026-12-04T09:00:00Z'))
+    expect(probe.rounds()).toBe(1)
+    expect(probe.waves()).toBe(1)
+    // 10 jako u 30 dní + souhrn `cold_stats_monthly` (migrace 167)
+    expect(probe.queries()).toHaveLength(11)
+  })
+
   it('odznaky v menu (kostra administrace) stojí jeden požadavek', async () => {
     await loadAdminCounts()
     expect(probe.rounds()).toBe(1)

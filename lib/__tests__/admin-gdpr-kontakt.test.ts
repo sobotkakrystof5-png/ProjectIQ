@@ -62,16 +62,18 @@ CREATE TABLE offer_proposals (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), con
 `
 
 const MIGRATION = fs.readFileSync(path.join(ROOT, 'migrations/156_gdpr_kontakt.sql'), 'utf8')
+// Cold calling (R-179): tabulky z 165, výmaz a souhrn z 167.
+const COLD = ['165_cold_calling.sql', '167_cold_retence.sql'].map((f) => fs.readFileSync(path.join(ROOT, 'migrations', f), 'utf8'))
 
 async function one<T>(sql: string, params: unknown[] = []): Promise<T> {
   return (await db.query<T>(sql, params)).rows[0]
 }
 
-let A: string, A2: string, B: string, P: string, PB: string, E: string
+let A: string, A2: string, B: string, P: string, PB: string, E: string, CJ: string
 const EMAIL = 'jana.smazana@example.cz'
 
 async function seed() {
-  for (const t of ['notifications', 'meeting_reminders', 'calendar_events', 'project_memory', 'invoices', 'finance_transactions',
+  for (const t of ['cold_stats_monthly', 'cold_calls', 'cold_leads', 'notifications', 'meeting_reminders', 'calendar_events', 'project_memory', 'invoices', 'finance_transactions',
     'client_requests', 'project_surveys', 'project_documents', 'storage_deletions', 'consultation_slots', 'lead_notes', 'client_leads',
     'outreach_calls', 'outreach_leads', 'voice_meeting_turns', 'voice_meetings', 'offer_proposals', 'projects', 'contacts']) {
     await db.exec(`DELETE FROM ${t}`)
@@ -107,6 +109,15 @@ async function seed() {
   const vm = (await one<{ id: string }>(`INSERT INTO voice_meetings (title, contact_id) VALUES ('Schůzka s Janou', $1) RETURNING id`, [A])).id
   await db.query(`INSERT INTO voice_meeting_turns (meeting_id, track, start_ms, text) VALUES ($1, 'other', 0, 'Jsem Jana')`, [vm])
   await db.query(`INSERT INTO offer_proposals (contact_id, company) VALUES ($1, 'Jana s.r.o.')`, [A])
+
+  // Cold calling: firma podle telefonu kontaktu, firma předaná do Hovorů (jen přes Hovory) a cizí firma.
+  CJ = (await one<{ id: string }>(`INSERT INTO cold_leads (company, contact_name, phone, status, last_call_at)
+    VALUES ('Jana Kadeřnictví', 'Jana', '+420777000111', 'not_interested', now()) RETURNING id`)).id
+  await db.query(`INSERT INTO cold_calls (lead_id, outcome, note, industry_key) VALUES ($1, 'no_answer', NULL, 'kadernictvi'),
+    ($1, 'not_interested', 'Jana nemá zájem', 'kadernictvi')`, [CJ])
+  await db.query(`INSERT INTO cold_leads (company, phone, email, status, client_lead_id)
+    VALUES ('Salon u Jany', '+420605000999', NULL, 'do_not_call', $1)`, [lead])
+  await db.query(`INSERT INTO cold_leads (company, phone, status) VALUES ('Petrova dílna', '+420606111222', 'new')`)
 }
 
 beforeAll(async () => {
@@ -114,6 +125,7 @@ beforeAll(async () => {
   await db.exec(SCHEMA)
   await db.exec(MIGRATION)
   await db.exec(MIGRATION) // idempotentní
+  for (const sql of [...COLD, ...COLD]) await db.exec(sql)
   setAdminDbForTests(pgliteAdminDriver(db))
 })
 afterAll(async () => {
@@ -167,6 +179,16 @@ describe('Výmaz kontaktu na žádost (Z3)', () => {
     expect((await db.query(`SELECT title FROM notifications`)).rows).toEqual([{ title: 'Petr' }])
   })
 
+  it('cold calling: firma podle telefonu i přes Hovory pryč celá, i Nevolat; čísla v souhrnu, cizí firma zůstane', async () => {
+    const result = await eraseContact(A, { deleteGoogle: async () => {} })
+    expect(result).toMatchObject({ ok: true, counts: { cold_leads: 2 } })
+    expect((await db.query(`SELECT company FROM cold_leads`)).rows).toEqual([{ company: 'Petrova dílna' }])
+    expect((await one<{ n: number }>(`SELECT count(*)::int n FROM cold_calls`)).n).toBe(0)
+    const stats = await one<{ calls: number; reached: number; firms: number }>(
+      `SELECT sum(calls)::int calls, sum(reached)::int reached, sum(firms)::int firms FROM cold_stats_monthly`)
+    expect(stats).toEqual({ calls: 2, reached: 1, firms: 1 })
+  })
+
   it('neexistující kontakt a chyba Googlu výmaz neshodí', async () => {
     expect(await eraseContact('00000000-0000-0000-0000-000000000000')).toEqual({ ok: false, error: 'Kontakt už neexistuje.' })
     const result = await eraseContact(A, { deleteGoogle: async () => { throw new Error('google') } })
@@ -186,6 +208,9 @@ describe('Export údajů kontaktu', () => {
     expect(data.sections.hovory_ai_asistenta).toHaveLength(1)
     expect(JSON.stringify(data.sections.schuzky_voice)).toContain('Jsem Jana')
     expect(data.sections.nabidky).toHaveLength(1)
+    expect(data.sections.cold_calling_firmy.map((f) => f.company).sort()).toEqual(['Jana Kadeřnictví', 'Salon u Jany'])
+    expect(data.sections.cold_calling_hovory).toHaveLength(2)
+    expect(JSON.stringify(data.sections.cold_calling_hovory)).toContain('Jana nemá zájem')
     expect(JSON.stringify(data)).not.toContain('Petr')
   })
   it('neexistující kontakt vrátí null', async () => {

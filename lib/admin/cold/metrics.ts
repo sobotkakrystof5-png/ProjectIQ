@@ -167,7 +167,8 @@ const inRange = (iso: string | null, from: Date | null, now: Date): boolean => {
   return (from === null || t >= from.getTime()) && t <= now.getTime()
 }
 
-const NO_KEY = ''
+/** Klíč segmentu „bez oboru, seznamu, volajícího“. */
+export const NO_KEY = ''
 
 /**
  * Součty nad hovory a firmami, které už prošly filtrem. Firma se do schůzek,
@@ -209,7 +210,7 @@ export function summarize(calls: MetricsCall[], leads: MetricsLead[], from: Date
     }
   }
 
-  return {
+  return totalsFromCounts({
     calls: calls.length,
     firms: firms.size,
     reachedCalls,
@@ -221,12 +222,24 @@ export function summarize(calls: MetricsCall[], leads: MetricsLead[], from: Date
     cancelled,
     clients,
     clientsValue,
-    reachRate: ratio(reachedCalls, calls.length),
-    firmReachRate: ratio(reachedFirmSet.size, firms.size),
-    bookRate: ratio(meetings, reachedFirmSet.size),
-    bookRateDialed: ratio(meetings, firms.size),
-    callsPerMeeting: meetings > 0 ? calls.length / meetings : null,
-    showRate: ratio(held, held + noShow + cancelled),
+  })
+}
+
+export type ColdCounts = Pick<
+  ColdTotals,
+  'calls' | 'firms' | 'reachedCalls' | 'reachedFirms' | 'warmFirms' | 'meetings' | 'held' | 'noShow' | 'cancelled' | 'clients' | 'clientsValue'
+>
+
+/** Podíly z počtů; sdílí ho souhrn smazaných firem (`archive.ts`). */
+export function totalsFromCounts(c: ColdCounts): ColdTotals {
+  return {
+    ...c,
+    reachRate: ratio(c.reachedCalls, c.calls),
+    firmReachRate: ratio(c.reachedFirms, c.firms),
+    bookRate: ratio(c.meetings, c.reachedFirms),
+    bookRateDialed: ratio(c.meetings, c.firms),
+    callsPerMeeting: c.meetings > 0 ? c.calls / c.meetings : null,
+    showRate: ratio(c.held, c.held + c.noShow + c.cancelled),
   }
 }
 
@@ -275,8 +288,20 @@ function segments(
     if (totals.calls === 0 && totals.meetings === 0 && totals.clients === 0 && totals.held + totals.noShow + totals.cancelled === 0) continue
     out.push({ key, label: label(key), totals, mark: segmentMark(totals, average) })
   }
-  // Nejvíc hovorů nahoře, „bez oboru" na konec.
-  return out.sort((x, y) => (x.key === NO_KEY ? 1 : 0) - (y.key === NO_KEY ? 1 : 0) || y.totals.calls - x.totals.calls || x.label.localeCompare(y.label, 'cs'))
+  return sortSegments(out)
+}
+
+/** Nejvíc hovorů nahoře, segment bez klíče na konec. */
+export const sortSegments = (out: ColdSegment[]): ColdSegment[] =>
+  out.sort((x, y) => (x.key === NO_KEY ? 1 : 0) - (y.key === NO_KEY ? 1 : 0) || y.totals.calls - x.totals.calls || x.label.localeCompare(y.label, 'cs'))
+
+/** Popisky segmentů z číselníků Přehledu. */
+export function segmentLabels(labels: MetricsInput['labels']) {
+  return {
+    industry: (k: string) => (k === NO_KEY ? 'Bez oboru' : labels.industries[k] ?? k),
+    list: (k: string) => (k === NO_KEY ? 'Bez seznamu' : labels.lists[k] ?? 'Smazaný seznam'),
+    caller: (k: string) => (k === NO_KEY ? 'Neuvedeno' : labels.callers[k] ?? 'Neuvedeno'),
+  }
 }
 
 /** Mřížka den v týdnu × hodina (Europe/Prague); víkend jen, když se v něm volalo. */
@@ -361,9 +386,7 @@ export function coldMetrics(input: MetricsInput): ColdMetrics {
   const avg = totals.bookRate
   const leadOf = (c: MetricsCall) => leadById.get(c.leadId)
 
-  const industryLabel = (k: string) => (k === NO_KEY ? 'Bez oboru' : labels.industries[k] ?? k)
-  const listLabel = (k: string) => (k === NO_KEY ? 'Bez seznamu' : labels.lists[k] ?? 'Smazaný seznam')
-  const callerLabel = (k: string) => (k === NO_KEY ? 'Neuvedeno' : labels.callers[k] ?? 'Neuvedeno')
+  const { industry: industryLabel, list: listLabel, caller: callerLabel } = segmentLabels(labels)
 
   return {
     totals,
