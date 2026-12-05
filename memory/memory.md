@@ -42,7 +42,7 @@ se značkou, kdy volat, vývoj, seznamy, volající). CC03 v kódu 2026-12-04: S
 v Přehledu, karta na Dnes. CC06 rozpracované 2026-12-05: GDPR hotové v kódu (R-180, migrace 167 — výmaz a export kontaktu
 zahrnou cold calling, retence v cronu `client-retention`, souhrn smazaných firem v Přehledu). Migrace 165–167 na produkci
 od 2026-12-05 (běhoun s připojením vlastníka, v evidenci; ověřeno čtením včetně práv `admin_app`); za přihlášením nic neověřené.
-Zbývá z CC06: kontrola nasazení a průchod naostro.
+Na produkci od 2026-12-05 (`e34ab51`, `dpl_B6vC…`). Zbývá průchod naostro za přihlášením.
 Otázky k dalšímu rozvoji v plánu, oddíl 13.
 
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
@@ -388,7 +388,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   riziko, ověření právníkem `[DOPLNIT]`. Test `ws-schema` na větvi padá na mezeru 161 (migrace R-178 je zatím jen v hlavní složce),
   srovná se sloučením · od 2026-12-05
 - [ ] **Cold calling CC01–CC03 (R-179) — průchod za přihlášením:** kód na větvi `admin/cold-calling`, migrace 165 na testovacím
-  Neonu od 2026-12-04 (souhlas Kryštofa, práva `admin_app` z migrace; produkce až CC06). Import ověřen naostro proti testovacímu
+  Neonu od 2026-12-04 (souhlas Kryštofa, práva `admin_app` z migrace) a na produkci od 2026-12-05 (CC06). Import ověřen naostro proti testovacímu
   Neonu jen z kódu (2 firmy přidané, duplicita a řádek bez telefonu přeskočené, druhý import nic nepřidal; zůstal tam „Zkušební
   seznam (agent CC01)" se dvěma vymyšlenými firmami). Projít přihlášený: Nahrát seznam (CSV z Excelu ve Windows-1250, vložení
   ze Sheets) → Volat: Zavolat na telefonu, výsledky myší i 1–6, Zavolat znovu s termínem, Zpět, Přeskočit, Upravit údaje, ARES
@@ -994,6 +994,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **db** Migrace 165, 166 a 167 **aplikované na produkci** 2026-12-05 (souhlas Kryštofa; `scripts/apply-migration.js` s připojením
   vlastníka, v `public.schema_migrations`). Ověřeno čtením: tabulky `cold_*` s právy `admin_app`, tři funkce s `EXECUTE`,
   `cold_leads.anonymized_at`, zdroj `cold` v `calendar_events_source_check`, volající „Kryštof", 0 firem. Testovací Neon má jen 165.
+- **chore** **Na produkci** 2026-12-05: větev `admin/cold-calling` (CC01–CC06) pushnutá na `main` `eed4a27..e34ab51` (fast-forward,
+  souhlas Kryštofa), nasazení `dpl_B6vC…` Ready. Veřejně: `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard/cold-calling`
+  307, import bez přihlášení 401, cron 401, 30 min bez běhových chyb; `web-security-audit` bez skutečného nálezu (AUDIT-LOG).
 ### 2026-12-04 (CC05 — srovnání s AI asistentem a jednotné obory, R-179)
 - **feat** Jednotné obory: `industryKey` = `nameKey` + vestavěné shodné názvy pro obory péče o tělo (kadeřnice, barbershop,
   holičství, nehtové studio, …) a vlastní páry z Importy › **Stejné obory** (spojit dva názvy, odpojit se Zpět). Spojení přepíše

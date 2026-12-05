@@ -1422,3 +1422,17 @@ Platí výsledek prvního běhu. Audit produkce pouštět jednou, ne v cyklu.
 Rozsah: `migrations/167_cold_retence.sql`, `lib/admin/contact-gdpr.ts`, `lib/admin/cold/{archive,overview,metrics}.ts`, `app/api/cron/client-retention/route.ts`.
 Zjištění: žádná nová routa ani vstup; výmaz jde přes `eraseContactOnRequest` (`requireAuth`, UUID, potvrzení jménem na serveru), export přes `GET /api/kontakty/[id]/export` (`getAdminSession`, UUID, `no-store`), retence jen z cronu za `verifyCronSecret`. SQL jen parametry (`q```, `= ANY($n)`), nové funkce bez `SECURITY DEFINER`, `search_path` pevný, `EXECUTE` jen `admin_app`. `cold_stats_monthly` nenese jméno, telefon ani poznámku (test `cold-gdpr`). Výmaz cold callingu běží ve stejné transakci před `admin_erase_contact`, chyba vrátí vše zpět.
 Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný výmaz, souhrn bez dne a týdne): DECISIONS #081.
+
+## 2026-12-05 — audit po nasazení cold callingu (CC06, R-179, R-180)
+- Target: https://www.zakaziq.cz (build `e34ab51`, `dpl_B6vC…`)
+- Result: skript 10 prošlo / 6 varování / 8 chyb, po ručním ověření **0 skutečných chyb**
+- Findings:
+  - Chybějící hlavičky, CSP a `security.txt` jsou falešný poplach: Vercel po dávce požadavků skriptu vrací
+    výzvu 403 (`x-vercel-mitigated: challenge`), stejně jako 2026-11-14 a 2026-11-21. Nasazení
+    `eed4a27..e34ab51` nezměnilo `next.config.mjs`, `proxy.ts`, `lib/security/` (kromě seznamu REVIEWED
+    v `sql-guard`) ani `vercel.json`, hlavičky a CSP jsou tedy beze změny.
+  - Certifikát platí do 2027-01-16. SPF, DMARC `rua` a CAA na apexu dál chybí (známé, STATE.md).
+  - Nová routa `POST /api/cold-calling/import` bez přihlášení a s cizím `Origin` vrací 401; `/dashboard/cold-calling` 307
+    na přihlášení; cron `client-retention` bez klíče 401; runtime chyby za 30 min po nasazení žádné.
+- Fixed: nic. Migrace 165–167 na produkci (DECISIONS #080, #081).
+- Left open: průchod cold callingu za přihlášením; ověření telemarketingu právníkem (DECISIONS #081 a).
