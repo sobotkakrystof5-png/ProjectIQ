@@ -982,6 +982,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-05 (cold calling — ruční přidání firmy a ruční stav)
+- **feat** Cold calling: „Přidat firmu" (Firmy, Importy, prázdný stav) přidá jednu firmu bez importu rovnou do fronty, duplicity
+  jako import, Zpět smaže; panel firmy má „Nastavit stav" bez hovoru (do fronty, termín, Nezájem, Špatné číslo, Nevolat, Vzdáno)
+  se Zpět, čísla v Přehledu beze změny; Warm, Schůzka, Klient a Nevolat se ručně nemění. Pole údajů sdílí `lead-fields.tsx`,
+  ověření `cleanColdLeadFields`. Soubory: `lib/admin/cold/manual.ts`, `app/cold-calling-actions.ts`,
+  `components/admin/cold/{add-firm,lead-fields,status-setter,lead-panel,views}.tsx`, test `cold-manual` (10). Bez migrace.
+  Ověřeno: `tsc`, testy cold callingu a adminu 121 prošlo, dočasná stránka 390 a 1280 px. Za přihlášením a na produkci ne.
 ### 2026-12-05 (CC06 — GDPR a retence cold callingu, R-180)
 - **decision** R-180: retence se souhrnem `cold_stats_monthly`, výmaz na žádost úplný (i telefon), telemarketing přijaté riziko.
 - **feat** Výmaz kontaktu na žádost smaže i firmu z cold callingu (podle vazby na kontakt a Hovory, telefonu a e-mailu) v téže

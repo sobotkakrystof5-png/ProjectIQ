@@ -66,6 +66,24 @@ export const COLD_MEETING_OUTCOME_LABELS: Record<ColdMeetingOutcome, string> = {
 export const isColdMeetingOutcome = (v: unknown): v is ColdMeetingOutcome =>
   typeof v === 'string' && (COLD_MEETING_OUTCOMES as readonly string[]).includes(v)
 
+/**
+ * Ruční stav firmy bez hovoru (panel firmy). Jen stavy bez vazby do Hovorů,
+ * Kontaktů a kalendáře: Warm a Schůzka jdou přes výsledek hovoru, ať vznikne
+ * kontakt a řádek v Hovorech. Nevolat se ručně nastavit dá, zpátky jen přes Zpět.
+ */
+export const COLD_MANUAL_FROM: readonly ColdStatus[] = ['new', 'no_answer', 'callback', 'not_interested', 'bad_number', 'gave_up']
+export const COLD_MANUAL_TO = ['new', 'callback', 'not_interested', 'bad_number', 'do_not_call', 'gave_up'] as const
+export type ColdManualStatus = (typeof COLD_MANUAL_TO)[number]
+export const COLD_MANUAL_LABELS: Record<ColdManualStatus, string> = {
+  new: 'Zpátky do fronty',
+  callback: 'Zavolat v termínu',
+  not_interested: 'Nezájem',
+  bad_number: 'Špatné číslo',
+  do_not_call: 'Nevolat',
+  gave_up: 'Vzdáno',
+}
+export const canSetColdStatus = (status: ColdStatus): boolean => COLD_MANUAL_FROM.includes(status)
+
 /** Po kolika Nezvedl za sebou nabídnout Vzdát. */
 export const COLD_GIVE_UP_AFTER = 5
 

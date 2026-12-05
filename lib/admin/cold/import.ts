@@ -63,8 +63,8 @@ type Classified = { cells: string[]; status: 'ok' | SkipReason; row?: ColdRow }
 
 const lastNine = (phone: string) => phone.replace(/\D/g, '').slice(-9)
 
-/** Telefony, které už známe, a proč (pořadí = přednost důvodu). */
-async function knownPhones(phones: string[]): Promise<Map<string, SkipReason>> {
+/** Telefony, které už známe, a proč (pořadí = přednost důvodu). Sdílí i ruční přidání firmy. */
+export async function knownPhones(phones: string[]): Promise<Map<string, SkipReason>> {
   const known = new Map<string, SkipReason>()
   if (phones.length === 0) return known
   const tails = [...new Set(phones.map(lastNine))]

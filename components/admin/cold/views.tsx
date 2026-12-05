@@ -8,6 +8,7 @@ import { TableSearch } from '@/components/admin/table-search'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ImportWizard } from '@/components/admin/cold/import-wizard'
+import { AddColdFirm } from '@/components/admin/cold/add-firm'
 import { CallMode } from '@/components/admin/cold/call-mode'
 import { ColdMeetingOutcomes } from '@/components/admin/cold/meeting-outcomes'
 import { ColdOverview } from '@/components/admin/cold/overview'
@@ -67,6 +68,14 @@ const UPLOAD_LINK = (
   <Button asChild>
     <Link href={`${PATH}?pohled=importy&novy=1`}>Nahrát seznam</Link>
   </Button>
+)
+
+/** Prázdný stav: nahrát seznam, nebo přidat jednu firmu ručně. */
+const FIRST_ACTIONS = (
+  <div className="flex flex-wrap gap-2">
+    {UPLOAD_LINK}
+    <AddColdFirm variant="outline" />
+  </div>
 )
 
 const START_LINK = (
@@ -132,8 +141,8 @@ export async function ColdCallingScreen({ params }: { params: Params }) {
         <EmptyState
           size="large"
           title="Nahrajte první seznam firem"
-          description="Stačí CSV s hlavičkou, třeba: Firma; Telefon; E-mail; Web; Obor; Město. Telefon je povinný."
-          action={UPLOAD_LINK}
+          description="Stačí CSV s hlavičkou, třeba: Firma; Telefon; E-mail; Web; Obor; Město. Telefon je povinný. Jednu firmu přidáte i ručně."
+          action={FIRST_ACTIONS}
         />
       ) : (
         <CallMode
@@ -270,9 +279,16 @@ export async function FirmsView({ params, nowIso }: { params: Params; nowIso: st
     <PageShell width="table">
       <PageHeader
         title="Cold calling"
-        subtitle="Všechny obvolávané firmy. Klikněte na firmu pro historii hovorů a doplnění údajů."
+        subtitle="Všechny obvolávané firmy. Klikněte na firmu pro historii hovorů, stav a doplnění údajů."
         subtitleFont="sans"
-        action={data.available && data.totalLeads > 0 ? START_LINK : undefined}
+        action={
+          data.available && data.totalLeads > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              <AddColdFirm variant="outline" />
+              {START_LINK}
+            </div>
+          ) : undefined
+        }
       />
       {viewNav('firmy')}
       {!data.available ? (
@@ -288,7 +304,7 @@ export async function FirmsView({ params, nowIso }: { params: Params; nowIso: st
             page={{ params: table, total: data.total, links: tableLinks(PATH, base) }}
             empty={
               data.totalLeads === 0
-                ? { title: 'Nahrajte první seznam firem', description: 'Firmy přibudou importem seznamu.', action: UPLOAD_LINK }
+                ? { title: 'Nahrajte první seznam firem', description: 'Firmy přibudou importem seznamu, nebo je přidáte ručně.', action: FIRST_ACTIONS }
                 : { title: 'Tomuhle filtru nic neodpovídá', description: 'Zkuste jiný obor, stav nebo hledaný text.' }
             }
             toolbar={
@@ -332,7 +348,14 @@ export async function ImportsView({ creating }: { creating: boolean }) {
         title="Cold calling"
         subtitle="Seznamy firem k obvolání. Do Hovorů jde jen ten, kdo má zájem nebo domluvenou schůzku."
         subtitleFont="sans"
-        action={data.available && !creating ? UPLOAD_LINK : undefined}
+        action={
+          data.available && !creating ? (
+            <div className="flex flex-wrap gap-2">
+              <AddColdFirm variant="outline" />
+              {UPLOAD_LINK}
+            </div>
+          ) : undefined
+        }
       />
       {data.available && data.totalLeads > 0 && viewNav('importy')}
 
@@ -361,8 +384,8 @@ export async function ImportsView({ creating }: { creating: boolean }) {
               rowKey={(r) => r.id}
               empty={{
                 title: 'Nahrajte první seznam firem',
-                description: 'Stačí CSV s hlavičkou, třeba: Firma; Telefon; E-mail; Web; Obor; Město. Telefon je povinný.',
-                action: UPLOAD_LINK,
+                description: 'Stačí CSV s hlavičkou, třeba: Firma; Telefon; E-mail; Web; Obor; Město. Telefon je povinný. Jednu firmu přidáte i ručně.',
+                action: FIRST_ACTIONS,
               }}
               toolbar={
                 data.totalLeads > 0 ? (

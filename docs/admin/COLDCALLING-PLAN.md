@@ -115,6 +115,15 @@ cold_calls     id, lead_id → cold_leads ON DELETE CASCADE, caller_id, called_a
 **Zpět** (toast 10 s): smaže řádek `cold_calls`, vrátí firmu podle `lead_before`. Lead v Hovorech, který tenhle
 hovor založil, smaže taky; schůzku vrací `undoMeeting` služby.
 
+### Ruční práce bez hovoru (2026-12-05, `lib/admin/cold/manual.ts`)
+
+- **Přidat firmu** (Firmy, Importy, prázdný stav): jedna firma bez seznamu (`list_id` NULL), rovnou do fronty jako `new`.
+  Duplicity stejně jako import (cold calling, Nevolat, Kontakty, Hovory, AI asistent) skončí hláškou. Zpět smaže firmu,
+  dokud se jí nevolalo (15 min).
+- **Nastavit stav** v panelu firmy: Zpátky do fronty, Zavolat v termínu, Nezájem, Špatné číslo, Nevolat, Vzdáno. Hovor
+  se nezapisuje, takže čísla v Přehledu se nemění. Ze stavu Warm, Schůzka, Klient a Nevolat ručně nejde (vazby do Hovorů
+  a telefon na Nevolat); Warm a Schůzka jdou jen přes výsledek hovoru. Zpět vrátí stav i termín, jen když se mezitím nezměnil.
+
 ### Přisouzení schůzky a klienta
 
 - Schůzka domluvená v cold callingu se zapíše přímo (`meeting_booked_at`, `meeting_at`, `meeting_event_id`).
@@ -271,6 +280,7 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 | CC04 | hotovo | 2026-12-04 | `metrics.ts` + loader jednou dávkou, Přehled jako výchozí pohled, sdílené `Stat`/`Bar`/`Heatmap`; čísla ověřena testy, vzhled jen na dočasné stránce s vymyšlenými daty (390–1440 px); za přihlášením neověřeno, schůzky a klienti budou mít čísla až s CC03 |
 | CC05 | hotovo | 2026-12-04 | `industry.ts` (vestavěné shodné obory péče o tělo + vlastní páry, migrace 166 neaplikovaná nikde), Importy › Stejné obory, srovnání s AI asistentem v Přehledu (jen čtení `outreach_*`), karta na Dnes; ověřeno testy nad PGlite, vzhled jen na dočasné stránce s vymyšlenými daty (390–1440 px); za přihlášením neověřeno |
 | CC06 | rozpracováno | 2026-12-05 | GDPR v kódu (R-180, migrace 167): výmaz a export kontaktu s cold callingem, retence v cronu, souhrn smazaných firem v Přehledu za „Vše"; testy nad PGlite; migrace 165–167 a kód na produkci 2026-12-05 (`e34ab51`). Zbývá průchod naostro za přihlášením |
+| navíc | v kódu | 2026-12-05 | ruční Přidat firmu a Nastavit stav v panelu firmy (bez migrace); testy nad PGlite, vzhled na dočasné stránce 390 a 1280 px; za přihlášením neověřeno, na produkci ne |
 
 ---
 

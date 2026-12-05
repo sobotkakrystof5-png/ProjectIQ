@@ -25,7 +25,7 @@ import {
 
 export type ColdResult<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
-const MISSING = 'Cold calling čeká na nastavení databáze (migrace 165).'
+export const MISSING = 'Cold calling čeká na nastavení databáze (migrace 165).'
 const GONE = 'Tahle firma už se volat nemá, nebo ji někdo smazal.'
 /** Jak dlouho jde hovor vrátit. Toast nabízí Zpět 10 s, server je shovívavější. */
 const UNDO_WINDOW_MS = 15 * 60 * 1000
@@ -218,8 +218,21 @@ export type ColdLeadFields = {
   note: string | null
 }
 
-/** Doplnění údajů firmy (panel ve Firmách i ve volacím režimu). */
-export async function saveColdLead(id: string, f: ColdLeadFields): Promise<ColdResult> {
+export type ColdLeadValues = {
+  company: string
+  contactName: string | null
+  phone: string
+  email: string | null
+  website: string | null
+  ico: string | null
+  city: string | null
+  industry: string | null
+  industryKey: string | null
+  note: string | null
+}
+
+/** Ověření a úprava údajů firmy: stejné pro úpravu v panelu i ruční přidání. */
+export async function cleanColdLeadFields(f: ColdLeadFields): Promise<ColdResult<{ values: ColdLeadValues }>> {
   const company = trimOrNull(f.company)
   if (!company) return { ok: false, error: 'Napište prosím název firmy.' }
   const phone = normalizePhone(f.phone)
@@ -235,17 +248,36 @@ export async function saveColdLead(id: string, f: ColdLeadFields): Promise<ColdR
   if (icoRaw && (!ico || ico.length > 10)) return { ok: false, error: 'IČO má 8 číslic.' }
   const industry = trimOrNull(f.industry)?.slice(0, COLD_LIMITS.industry) ?? null
   const custom = await loadIndustryAliasMap()
+  return {
+    ok: true,
+    values: {
+      company: company.slice(0, COLD_LIMITS.company),
+      contactName: trimOrNull(f.contactName)?.slice(0, COLD_LIMITS.contact_name) ?? null,
+      phone,
+      email,
+      website,
+      ico,
+      city: trimOrNull(f.city)?.slice(0, COLD_LIMITS.city) ?? null,
+      industry,
+      industryKey: industryKey(industry, custom),
+      note: trimOrNull(f.note)?.slice(0, COLD_LIMITS.note) ?? null,
+    },
+  }
+}
+
+/** Doplnění údajů firmy (panel ve Firmách i ve volacím režimu). */
+export async function saveColdLead(id: string, f: ColdLeadFields): Promise<ColdResult> {
+  const cleaned = await cleanColdLeadFields(f)
+  if (!cleaned.ok) return cleaned
+  const v = cleaned.values
 
   try {
     const [rows] = await adminDb.batch([
       q`UPDATE cold_leads
-        SET company = ${company.slice(0, COLD_LIMITS.company)},
-            contact_name = ${trimOrNull(f.contactName)?.slice(0, COLD_LIMITS.contact_name) ?? null},
-            phone = ${phone}, email = ${email}, website = ${website}, ico = ${ico},
-            city = ${trimOrNull(f.city)?.slice(0, COLD_LIMITS.city) ?? null},
-            industry = ${industry}, industry_key = ${industryKey(industry, custom)},
-            note = ${trimOrNull(f.note)?.slice(0, COLD_LIMITS.note) ?? null},
-            updated_at = now()
+        SET company = ${v.company}, contact_name = ${v.contactName},
+            phone = ${v.phone}, email = ${v.email}, website = ${v.website}, ico = ${v.ico},
+            city = ${v.city}, industry = ${v.industry}, industry_key = ${v.industryKey},
+            note = ${v.note}, updated_at = now()
         WHERE id = ${id}
         RETURNING id`,
     ])

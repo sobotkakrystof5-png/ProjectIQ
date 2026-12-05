@@ -15,7 +15,8 @@ import {
   type GiveUpOk,
   type RecordColdCallOk,
 } from '@/lib/admin/cold/calls'
-import { COLD_MEETING_OUTCOMES, COLD_OUTCOMES, COLD_STATUSES } from '@/lib/admin/cold/model'
+import { COLD_MANUAL_TO, COLD_MEETING_OUTCOMES, COLD_OUTCOMES, COLD_STATUSES } from '@/lib/admin/cold/model'
+import { createColdLead, restoreColdLeadStatus, setColdLeadStatus, undoCreateColdLead, type ColdStatusSnapshot } from '@/lib/admin/cold/manual'
 import { coldLeadIdFor, restoreColdMeetingOutcome, setColdMeetingOutcome, type ColdMeetingOutcomeResult } from '@/lib/admin/cold/handoff'
 
 // Cold calling (R-179, CC02, CC03): hovor, Zpět, Vzdát, doplnění údajů, ARES a Proběhla?.
@@ -106,8 +107,7 @@ export async function undoGiveUpColdLeadAction(raw: unknown): Promise<ColdResult
 
 const text = (max: number, msg: string) => z.string().max(max, msg).nullable().optional()
 
-const saveSchema = z.object({
-  id: UUID,
+const fieldsSchema = z.object({
   company: z.string().trim().min(1, 'Napište prosím název firmy.').max(200, 'Název firmy je moc dlouhý.'),
   contactName: text(120, 'Jméno je moc dlouhé.'),
   phone: z.string().trim().min(1, 'Telefon je povinný.').max(40, 'Telefon je moc dlouhý.'),
@@ -119,23 +119,87 @@ const saveSchema = z.object({
   note: text(2000, 'Poznámka je moc dlouhá (nejvýš 2 000 znaků).'),
 })
 
+const saveSchema = fieldsSchema.extend({ id: UUID })
+
 export async function saveColdLeadAction(raw: unknown): Promise<ColdResult> {
   await requireAuth()
   const parsed = saveSchema.safeParse(raw)
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
   const { id, ...f } = parsed.data
-  const res = await saveColdLead(id, {
-    company: f.company,
-    contactName: f.contactName ?? null,
-    phone: f.phone,
-    email: f.email ?? null,
-    website: f.website ?? null,
-    ico: f.ico ?? null,
-    city: f.city ?? null,
-    industry: f.industry ?? null,
-    note: f.note ?? null,
-  })
+  const res = await saveColdLead(id, fieldsOf(f))
   if (res.ok) revalidate()
+  return res
+}
+
+// ─── Ruční přidání a ruční stav ───────────────────────────────────────────────
+
+const fieldsOf = (f: z.infer<typeof fieldsSchema>) => ({
+  company: f.company,
+  contactName: f.contactName ?? null,
+  phone: f.phone,
+  email: f.email ?? null,
+  website: f.website ?? null,
+  ico: f.ico ?? null,
+  city: f.city ?? null,
+  industry: f.industry ?? null,
+  note: f.note ?? null,
+})
+
+export async function createColdLeadAction(raw: unknown): Promise<ColdResult<{ id: string; company: string }>> {
+  await requireAuth()
+  const parsed = fieldsSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
+  const res = await createColdLead(fieldsOf(parsed.data))
+  if (res.ok) revalidatePath(PATH)
+  return res
+}
+
+export async function undoCreateColdLeadAction(id: unknown): Promise<ColdResult> {
+  await requireAuth()
+  const parsed = UUID.safeParse(id)
+  if (!parsed.success) return { ok: false, error: 'Firma nenalezena.' }
+  const res = await undoCreateColdLead(parsed.data)
+  if (res.ok) revalidatePath(PATH)
+  return res
+}
+
+const setStatusSchema = z.object({
+  leadId: UUID,
+  status: z.enum(COLD_MANUAL_TO),
+  nextCallAt: z.string().datetime({ offset: true }).nullable().optional(),
+})
+
+export async function setColdLeadStatusAction(raw: unknown): Promise<ColdResult<{ previous: ColdStatusSnapshot }>> {
+  await requireAuth()
+  const parsed = setStatusSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
+  const d = parsed.data
+  let at: Date | null = null
+  if (d.status === 'callback') {
+    if (!d.nextCallAt) return { ok: false, error: 'Vyberte prosím, kdy zavolat znovu.' }
+    at = new Date(d.nextCallAt)
+    const now = Date.now()
+    if (at.getTime() < now - 5 * 60_000) return { ok: false, error: 'Termín dalšího hovoru je v minulosti.' }
+    if (at.getTime() > now + MAX_CALLBACK_DAYS * 86_400_000) return { ok: false, error: 'Termín je moc daleko, nejvýš za rok.' }
+  }
+  const res = await setColdLeadStatus(d.leadId, d.status, at)
+  if (res.ok) revalidatePath(PATH)
+  return res
+}
+
+const restoreStatusSchema = z.object({
+  leadId: UUID,
+  current: z.enum(COLD_MANUAL_TO),
+  previous: z.object({ status: z.enum(COLD_STATUSES), nextCallAt: z.string().datetime({ offset: true }).nullable() }),
+})
+
+export async function restoreColdLeadStatusAction(raw: unknown): Promise<ColdResult> {
+  await requireAuth()
+  const parsed = restoreStatusSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: 'Neplatné údaje.' }
+  const d = parsed.data
+  const res = await restoreColdLeadStatus(d.leadId, d.current, d.previous)
+  if (res.ok) revalidatePath(PATH)
   return res
 }
 
