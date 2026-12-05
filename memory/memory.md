@@ -375,18 +375,25 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-175** · Přesun a zrušení schůzky jedním kliknutím se zprávou klientovi (2026-12-01)
 - **R-176** · Každá poptávka z webu má kontakt a jde rovnou do Hovorů nebo na schůzku (2026-12-01)
 - **R-177** · Jednotný systém schůzek s Google Meet (2026-12-01)
+- **R-178** · Nezaplacenou vystavenou fakturu jde zrušit i smazat (2026-12-01)
 - **R-179** · Cold calling jako samostatná sekce adminu s měřením (2026-12-04)
 - **R-180** · Cold calling: retence s měsíčním souhrnem, výmaz na žádost úplný, telemarketing jako přijaté riziko (2026-12-05)
+- **R-181** · Faktury rozlišují klienty plátce a neplátce DPH (2026-12-05)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Plátci a neplátci DPH ve Fakturách (R-181) — migrace 168 a průchod:** kód na produkci od 2026-12-05, migrace 168 na produkci (viz changelog); bez ní se přehled ani přepínač neukáže a nic nespadne. Projít: `/dashboard/faktury` → dlaždice Plátci / Neplátci / Zatím nevíme,
+  po druhém načtení se faktury s IČO doplní z ARES; klik na dlaždici filtruje, druhý klik zruší; detail faktury → „Odběratel je"
+  Plátce DPH / Neplátce → toast „uloženo u N faktur klienta"; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-05
+- [ ] **Smazání nezaplacené faktury (R-178) — migrace 161 a nasazení:** kód na produkci od 2026-12-05, migrace 161 na produkci neaplikovaná. Bez ní „Smazat fakturu" vrátí hlášku, že zaplacenou smazat nejde (starý trigger blokuje všechny vystavené). Projít:
+  nezaplacená poslední faktura → Smazat → toast „Číslo dostane další faktura" → nová faktura má totéž číslo; odeslaná → číslo
+  vynechané; zaplacená tlačítko nemá; 390 a 1280 px · od 2026-12-01
 - [ ] **Cold calling CC06 (R-180) — GDPR naostro:** migrace 165–167 na produkci od 2026-12-05 (souhlas Kryštofa). Ověřeno jen testy nad PGlite (`cold-gdpr`, `admin-gdpr-kontakt`). Projít: kontakt s firmou z cold callingu →
   Stáhnout údaje (sekce `cold_calling_firmy` a `cold_calling_hovory`) → Smazat na žádost → firma zmizí z Firem, Přehled za „Vše"
   ukazuje stejné počty hovorů; první běh retence v cronu (`cold` ve výstupu). Telemarketing (§ 96 ZEK, opt-in od 2022) je přijaté
-  riziko, ověření právníkem `[DOPLNIT]`. Test `ws-schema` na větvi padá na mezeru 161 (migrace R-178 je zatím jen v hlavní složce),
-  srovná se sloučením · od 2026-12-05
+  riziko, ověření právníkem `[DOPLNIT]`. · od 2026-12-05
 - [ ] **Cold calling CC01–CC03 (R-179) — průchod za přihlášením:** kód na větvi `admin/cold-calling`, migrace 165 na testovacím
   Neonu od 2026-12-04 (souhlas Kryštofa, práva `admin_app` z migrace) a na produkci od 2026-12-05 (CC06). Import ověřen naostro proti testovacímu
   Neonu jen z kódu (2 firmy přidané, duplicita a řádek bez telefonu přeskočené, druhý import nic nepřidal; zůstal tam „Zkušební
@@ -405,9 +412,6 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   → pozvánka, admin posune (klient vidí nový čas a dostal e-mail) a zruší; SMS 10 min předem; Schůzky na 390 a 1280 px; Přiřadit
   nahrávku ke schůzce. **Zůstává z SC04:** konzultace bez Meetu z `/p` admin posune, ale klientovi zpráva nejde; zrušení klientem
   nepošle zprávu dalším hostům ke konzultaci. Nové nahrávky se ke schůzce samy nepřiřazují · od 2026-12-03
-- [ ] **Test `ws-schema` (číslování migrací) na větvi `admin/schuzky-jednotne` padá:** čeká 161, ta je na `ws/z10-vzhled`
-  (`161_ws_faktura_za_navstevu.sql`); vyřeší se sloučením obou větví do `main`. **Pozor:** v hlavním checkoutu `main` leží necommitnutá
-  `161_nezaplacena_faktura_se_smaze.sql` (R-178), tedy dvě různé migrace 161; jednu přečíslovat před sloučením · od 2026-12-01
 - [ ] **Poptávka do Hovorů a na schůzku (R-176) — projít:** zkušební poptávka z vizeon.cz s gmailem → kontakt v Kontaktech;
   Do Hovorů → řádek v Hovorech s poznámkou a hovor v kalendáři; druhá poptávka → Naplánovat schůzku na vlastní e-mail → Meet,
   pozvánka, řádek v Hovorech s textem poptávky; poptávka s termínem z objednávky → schůzka na tomtéž termínu bez kolize; 390 a 1280 px · od 2026-12-01
@@ -982,6 +986,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-05 (plátci a neplátci DPH ve Fakturách, R-181)
+- **feat** Evidence faktur rozlišuje odběratele plátce a neplátce DPH: dlaždice Plátci DPH / Neplátci DPH / Zatím nevíme (počet klientů,
+  zaplaceno, vyfakturováno po měnách, bez storna) jsou i filtrem `?dph=`; u řádku „Plátce DPH" / „Neplátce"; v detailu faktury přepínač
+  „Odběratel je" pro všechny faktury klienta. Zařazení z ARES (`stavZdrojeDph`) se doplní samo po načtení evidence, bez IČO a DIČ = neplátce.
+  Soubory: `lib/admin/invoice-vat.ts`, `lib/admin/invoices.ts`, `lib/invoices.ts`, `lib/ares.ts`, `components/admin/invoices/{vat-panel,client-vat}.tsx`,
+  `app/dashboard/faktury/{page.tsx,dph-actions.ts,[id]/page.tsx}`, migrace 168 (aplikována: ne), test `admin-faktury-dph` (8), `ares` (+1),
+  `sql-guard` (REVIEWED). Ověřeno: `tsc`, `lib/__tests__` + `components/admin` + `lib/security` + `app` zelené, vzhled na dočasné stránce
+  390 a 1280 px. Za přihlášením a se skutečným ARES z aplikace neověřeno. DECISIONS #023 doplněné.
 ### 2026-12-05 (cold calling — ruční přidání firmy a ruční stav)
 - **feat** Cold calling: „Přidat firmu" (Firmy, Importy, prázdný stav) přidá jednu firmu bez importu rovnou do fronty, duplicity
   jako import, Zpět smaže; panel firmy má „Nastavit stav" bez hovoru (do fronty, termín, Nezájem, Špatné číslo, Nevolat, Vzdáno)
@@ -1193,6 +1205,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   kopie dnešních schůzek do hostů s přeneseným tokenem, `meeting_reminders.guest_id` + nové unikáty, `voice_meetings.calendar_event_id`,
   triggery účasti hostů, druh `meeting_invite`. Testy `lib/__tests__/admin-schuzky-jednotne.test.ts` (18, migrace 2×). DECISIONS #078.
 - **chore** Ověřeno: `tsc`, celá sada (2731 prošlo, mimo časový limit PGlite v `sql-guard`), `npm run build`. V prohlížeči ne.
+### 2026-12-01 (zrušit a smazat nezaplacenou fakturu, R-178)
+- **feat** Detail vystavené faktury: „Storno" přejmenované na **Zrušit fakturu**, u nezaplacené (i zrušené) nové **Smazat fakturu**
+  s potvrzením (u odeslané upozorní, že klientovi už odešla). Poslední neodeslané číslo roku se vrátí do řady, jinak zůstane vynechané.
+  Soubory: `components/admin/invoices/issued-actions.tsx`, `app/dashboard/finance/invoice-actions.ts` (`deleteIssuedInvoice`, `deleteInvoice`
+  posílá vystavené stejnou cestou), migrace 161 (aplikována: ne), test `admin-faktura-storno-a-mazani` (9). Ověřeno: `tsc`, testy faktur 192 prošlo.
+  Za přihlášením neověřeno.
+### 2026-12-01 (plán jednotných schůzek, R-177)
+- **decision** R-177: jedna schůzka s Meetem všude, víc hostů, jedna služba, e-mailová šablona a konzultace stejnou cestou,
+  zrušení nemaže lead, sekce Schůzky = nadcházející + kalendář + proběhlé. Mění R-132.
+- **docs** Plán `docs/admin/SCHUZKY-PLAN.md` (dnešní stav šesti cest se soubory, cílový model, služba, rozhraní, migrace,
+  rizika, stav) a prompty sezení SC01–SC06 v `new - area of zakaziq/prompty/schuzky/`. Kód beze změny.
 ### 2026-12-01 (poptávka → kontakt, Hovory, schůzka, R-176)
 - **feat** Každá poptávka z webu (formulář i objednávka) hned po příjmu založí nebo najde kontakt s telefonem a e-mailem
   a naváže ho na poptávku (`linkWebLeadContact` v `after()`), dřív jen poptávka s webem firmy. Karta poptávky má „Do Hovorů"
@@ -1230,12 +1253,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   Ověřeno: oba testy fakturace 50/50. Opravená 2026002 dostane číslo 2026004.
 
 ### 2026-12-01 (výpis faktur otevíral vždy poslední řádek)
-- **fix** Klik na libovolnou fakturu ve výpisu otevřel vždy poslední řádek (202304, Křivánek). Odkaz řádku byl přes `::after`
-  roztažený na `<tr class="relative">`; kde prohlížeč `position: relative` na řádku tabulky nebere (Safari), roztáhl se přes
-  celou tabulku a nahoře zůstal poslední. Teď je `relative` každá buňka a odkaz ji pokrývá sama (skrytý odkaz `data-row-link`
-  bez fokusu, v titulku dál skutečný odkaz). Platí pro všechny výpisy adminu přes `DataTable`. Soubor: `components/admin/data-table.tsx`.
-  Ověřeno: `tsc`, testy `components/admin`, vygenerované CSS, simulace kliků v Chromu. **Na produkci** od 2026-12-01
-  (`67941ee`, `dpl_DKWt…` Ready; `/`, `/login` 200, `/dashboard/faktury` 307). Klik za přihlášením a v Safari neověřený.
+- **fix** Klik kamkoli do výpisu faktur otevřel vždy poslední řádek (202304, Křivánek) a při najetí svítil jen on. Odkaz
+  řádku byl přes `::after` roztažený na `<tr class="relative">`; Kryštofův prohlížeč to nebere jako ohraničení, takže odkaz
+  posledního řádku ležel přes celou tabulku (v Chromu u agenta se to neprojevilo). První pokus (`67941ee`, `relative` na `<td>`)
+  u Kryštofa nepomohl. Teď tabulka roztažený odkaz nemá: klik na řádek obslouží `RowLinksBody` (`components/admin/row-links.tsx`,
+  `tr[data-href]`, klik na tlačítko/odkaz/pole se ignoruje, ⌘/Ctrl otevře novou kartu), v titulku zůstává obyčejný odkaz pro
+  klávesnici. Karty na telefonu beze změny. Platí pro všechny výpisy přes `DataTable`. Ověřeno: `tsc`, testy `components/admin`,
+  skutečné kliky na dočasné stránce v Chromu (každý řádek svůj detail, tlačítko neotevírá, hover jen pod myší). U Kryštofa ověřit.
 
 ### 2026-12-01 (Z10 — RD15 Workspace)
 - **chore** **Na produkci** 2026-12-01: Z10 (landing `4f26c59` a RD15 `91f706c`) po rebase na R-175 pushnuté na `main` `5644174..91f706c` (souhlas Kryštofa), nasazení `dpl_9Tp6…` Ready. Před pushem `tsc`, celá sada 2715 prošlo, `npm run build`. Veřejně: `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni`, `/podminky`, `/ochrana-udaju`, `robots.txt`, `sitemap.xml` 200, `/dashboard` a `/w` 307, nový titulek a obrázek pro sdílení 200, bez běhových chyb. Lighthouse a přihlášený Workspace na produkci nikdo neviděl.

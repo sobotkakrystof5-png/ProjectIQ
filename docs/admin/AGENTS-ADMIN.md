@@ -334,7 +334,7 @@ Detail sloupců hledej v příslušné migraci a v `lib/types.ts` — tady je je
 | `cold_stats_monthly` | 167 | **Cold calling** (R-180, CC06): měsíční souhrn firem smazaných retencí nebo na žádost — řádek `calls` (měsíc, den, hodina, obor, volající, seznam, hovory, dovoláno) a `firms` (firmy, dovolané, warm, schůzky a jejich výsledek). Bez osobních údajů; Přehled za „Vše" ho přičte (`lib/admin/cold/archive.ts`). `cold_leads.anonymized_at` značí firmu, ze které zůstal jen telefon (Nevolat) |
 | `cold_callers`, `cold_lists`, `cold_leads`, `cold_calls` | 165 | **Cold calling** (R-179): volající, nahrané seznamy, firmy k obvolání (telefon E.164 a unikátní, stav, pokusy, příští hovor, výsledek schůzky) a jeden řádek na každý hovor. Do `contacts` a `client_leads` jde firma až s Warm nebo schůzkou (CC03, `lib/admin/cold/handoff.ts`). Popis v sekci „Cold calling" |
 | `client_requests` | 092 | Požadavky klientů z portálu `/p/[token]` (text nebo přepis hlasu, shrnutí a zadání od AI, stav nové/hotovo/zahozeno); audio se neukládá |
-| `invoices` | 053, 056, **107**, **108**, 132, 140 | Faktury. Archiv cizích PDF (AI přepis, vazba na transakci) **i doklady vystavené tady** (AD12): `direction` (`issued`/`received`), `pdf_generated`, `items`, `issuer` (snímek dodavatele), `client_address`, `supplied_on`, `vat_total`, `number_seq`, `cancelled_at`, `sent_at`, `client_contact` (e-mail a telefon odběratele vytištěné na faktuře, zamčené po vystavení; `client_email` je dál jen „kam poslat“ a měnit se smí, R-153). Vystavená tady = `number_seq IS NOT NULL`. Unikátnost čísla je částečná (`WHERE direction='issued'`), aby přijatá faktura mohla nést číslo dodavatele |
+| `invoices` | 053, 056, **107**, **108**, 132, 140, 160, 161, 168 | Faktury. Archiv cizích PDF (AI přepis, vazba na transakci) **i doklady vystavené tady** (AD12): `direction` (`issued`/`received`), `pdf_generated`, `items`, `issuer` (snímek dodavatele), `client_address`, `supplied_on`, `vat_total`, `number_seq`, `cancelled_at`, `sent_at`, `client_contact` (e-mail a telefon odběratele vytištěné na faktuře, zamčené po vystavení; `client_email` je dál jen „kam poslat“ a měnit se smí, R-153). Vystavená tady = `number_seq IS NOT NULL`. Unikátnost čísla je částečná (`WHERE direction='issued'`), aby přijatá faktura mohla nést číslo dodavatele. `client_vat_payer` + `client_vat_source` (`rejstrik`/`rucne`/`nenalezeno`, 168, R-181): je odběratel plátce DPH; trigger zámku je nehlídá, mění se i u vystavené. Logika `lib/admin/invoice-vat.ts` |
 | `admin_settings` | **107** | Jeden řádek pro celý admin (`id boolean PK CHECK (id)`): `invoice_sequences` (řada čísel po letech) a `issuer_profile` (údaje dodavatele) |
 | `tax_news` | 055 | Novinky z legislativy (RSS FS + ČSSZ, cron) |
 | `project_notes` | 059, 063 | Log schůzek/hovorů u zakázky (autor + snapshot progressu) |
@@ -729,8 +729,10 @@ Nehotové (vystavení faktury, AD12) nic nepředstírá — odkáže na záložk
 - Komponenta `InvoiceRegistry.tsx`; data z `getAllInvoices()` v `app/dashboard/finance/invoice-actions.ts` (veškerá logika faktur žije tam, tahle sekce je jen další pohled)
 
 > **Storno a mazání (AD12).** Vystavený doklad (`number_seq IS NOT NULL`) nejde změnit
-> (trigger `trg_admin_invoice_locked`, migrace 107) **ani smazat** (`trg_admin_invoice_undeletable`,
-> migrace 108) — oprava se dělá stornem a novou fakturou, číslo se nerecykluje. Stornovaná faktura
+> (trigger `trg_admin_invoice_locked`, migrace 107). **Smazat** jde jen nezaplacený (i stornovaný):
+> `trg_admin_invoice_undeletable` (108, od 161 jen pro `paid_on IS NOT NULL`) a `deleteIssuedInvoice`;
+> poslední neodeslané číslo roku vrátí počítadlo o jedna, jinak číslo v řadě zůstane vynechané (R-178).
+> Zaplacená se opravuje stornem a novou fakturou. Stornovaná faktura
 > zůstává v evidenci, ale **není pohledávka**: nepočítá se mezi nezaplacené, „po splatnosti" ani do
 > součtů, má vlastní filtr **Storno** a `setInvoicePaid` ji odmítne. Archiv cizích PDF se dál mění
 > i maže beze změny.
@@ -741,8 +743,9 @@ Nehotové (vystavení faktury, AD12) nic nepředstírá — odkáže na záložk
 - **Přiznaná linie** — jestli faktura v ledgeru příjem založila, nebo jen převzala ten od zakázky (`owned_by_invoice`); bez `paid_on` žádný nemá
 - **Co z PDF přečetla AI** — surový `ai_extracted` pro dohledatelnost; pole, kde se uložená hodnota od přepisu liší, jsou označená jako ručně upravená. Platí vždy uložené údaje, ne přepis
 - Data z `getInvoiceDetail()`; akce v `InvoiceDetailActions.tsx`. **Faktura vystavená v adminu**
-  (AD12) má místo nich `IssuedInvoiceActions` (Poslat e-mailem, Opravit fakturu, Storno) a kartu
-  Položky. Na místě se neupravuje ani nemaže, opravuje se přes „Opravit fakturu“ (R-148)
+  (AD12) má místo nich `IssuedInvoiceActions` (Poslat e-mailem, Opravit fakturu, Zrušit fakturu = storno,
+  u nezaplacené Smazat fakturu, R-178) a kartu Položky. Na místě se neupravuje, opravuje se přes
+  „Opravit fakturu“ (R-148)
 - **Stáhnout PDF** u obou druhů faktur: `/api/invoices/[id]/pdf?stazeni=1` vrací `Content-Disposition: attachment`,
   bez parametru `inline` (náhled, Otevřít v novém okně)
 
