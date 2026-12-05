@@ -280,7 +280,7 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 | CC04 | hotovo | 2026-12-04 | `metrics.ts` + loader jednou dávkou, Přehled jako výchozí pohled, sdílené `Stat`/`Bar`/`Heatmap`; čísla ověřena testy, vzhled jen na dočasné stránce s vymyšlenými daty (390–1440 px); za přihlášením neověřeno, schůzky a klienti budou mít čísla až s CC03 |
 | CC05 | hotovo | 2026-12-04 | `industry.ts` (vestavěné shodné obory péče o tělo + vlastní páry, migrace 166 neaplikovaná nikde), Importy › Stejné obory, srovnání s AI asistentem v Přehledu (jen čtení `outreach_*`), karta na Dnes; ověřeno testy nad PGlite, vzhled jen na dočasné stránce s vymyšlenými daty (390–1440 px); za přihlášením neověřeno |
 | CC06 | rozpracováno | 2026-12-05 | GDPR v kódu (R-180, migrace 167): výmaz a export kontaktu s cold callingem, retence v cronu, souhrn smazaných firem v Přehledu za „Vše"; testy nad PGlite; migrace 165–167 a kód na produkci 2026-12-05 (`e34ab51`). Zbývá průchod naostro za přihlášením |
-| navíc | v kódu | 2026-12-05 | ruční Přidat firmu a Nastavit stav v panelu firmy (bez migrace); testy nad PGlite, vzhled na dočasné stránce 390 a 1280 px; za přihlášením neověřeno, na produkci ne |
+| navíc | v kódu | 2026-12-05 | ruční Přidat firmu a Nastavit stav v panelu firmy (bez migrace); testy nad PGlite, vzhled na dočasné stránce 390 a 1280 px; na produkci 2026-12-05 (`75719a3`), za přihlášením neověřeno |
 
 ---
 
