@@ -19,6 +19,7 @@ import {
   SOCIAL_SECONDARY_THRESHOLD,
   HEALTH_RATE,
   HEALTH_ASSESSMENT_SHARE,
+  TAX_RETURN_INCOME_THRESHOLD,
   TAX_YEAR,
 } from './tax-constants'
 
@@ -70,6 +71,12 @@ export interface TaxResult {
   overLumpSumCap: boolean
   /** Sociální pojištění se platí (daňový základ nad rozhodnou částkou) */
   socialApplies: boolean
+  /**
+   * Přiznání k dani z příjmů se musí podat: příjem přesáhl 50 000 Kč (§ 38g).
+   * Pod hranicí se daň nepřiznává, takže je nulová; přehledy pro pojišťovny
+   * se podávají i tak a zdravotní se platí ze skutečného základu.
+   */
+  taxReturnRequired: boolean
 }
 
 /** Peníze na celé koruny — mezivýpočty zůstávají přesné, zaokrouhluje se až výstup. */
@@ -84,9 +91,14 @@ export function calculateTax({ income, regime = 'secondary_student', year = TAX_
   const expenses = Math.min(EXPENSE_LUMP_SUM_RATE * P, EXPENSE_LUMP_SUM_CAP)
   const taxBase = P - expenses
 
-  const taxBeforeCredit =
+  const taxBeforeCreditRaw =
     TAX_RATE_BASE * Math.min(taxBase, TAX_UPPER_BRACKET_THRESHOLD) +
     TAX_RATE_UPPER * Math.max(0, taxBase - TAX_UPPER_BRACKET_THRESHOLD)
+  // Do 50 000 Kč příjmů se přiznání nepodává, takže se daň neplatí ani
+  // tehdy, kdyby ji sleva nepokryla. S paušálem 60 % na to sleva stačí
+  // vždycky, ale hranice je v zákoně samostatně a nesmí na paušálu záviset.
+  const taxReturnRequired = P > TAX_RETURN_INCOME_THRESHOLD
+  const taxBeforeCredit = taxReturnRequired ? taxBeforeCreditRaw : 0
   const creditUsed = Math.min(taxBeforeCredit, TAXPAYER_CREDIT)
   const tax = taxBeforeCredit - creditUsed
 
@@ -122,6 +134,7 @@ export function calculateTax({ income, regime = 'secondary_student', year = TAX_
     ratesMatchYear: year === TAX_YEAR,
     overLumpSumCap: P > INCOME_CAP_FOR_LUMP_SUM,
     socialApplies,
+    taxReturnRequired,
   }
 }
 

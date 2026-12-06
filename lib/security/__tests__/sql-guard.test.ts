@@ -144,8 +144,9 @@ const REVIEWED: Record<string, string[]> = {
   'lib/admin/costs.ts': ['where(L, kind)', 'params.orderBy'],
   'lib/admin/invoices.ts': ['invoiceColumns(L)', 'base', 'filter.sql', 'params.orderBy'],
   // Přehled podle DPH (migrace 168): `cond` = `where()` z evidence faktur (konstanty a `$n`)
-  // + pevná podmínka na storno; hodnoty filtru jdou do `params`.
-  'lib/admin/invoice-vat.ts': ['cond'],
+  // + pevná podmínka na storno; hodnoty filtru jdou do `params`. Od migrace 169
+  // přibude pevná CTE `CONTACTS_FROM_INVOICES` (konstanta, hodnota jde jako `$2`).
+  'lib/admin/invoice-vat.ts': ['cond', "contacts ? CONTACTS_FROM_INVOICES : ''"],
   'lib/admin/leads.ts': ['params.orderBy'],
   'lib/admin/projects.ts': ['filter.sql', 'params.orderBy', 'originOnly.sql', 'scopeOnly.sql'],
   'lib/admin/waitlist.ts': ['filter', 'params.orderBy'],

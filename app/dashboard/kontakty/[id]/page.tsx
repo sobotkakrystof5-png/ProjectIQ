@@ -12,6 +12,8 @@ import { MeetingGroups } from '@/components/admin/meetings/meeting-list'
 import { listMeetings } from '@/lib/admin/meetings'
 import { loadMailReadiness } from '@/lib/admin/mail-readiness'
 import { ContactForm } from '@/components/admin/contacts/contact-form'
+import { ContactVatControl } from '@/components/admin/contacts/contact-vat'
+import { loadContactVat } from '@/lib/admin/contact-vat'
 import { MergeButton, UnmergeButton } from '@/components/admin/contacts/merge-actions'
 import { MemoryCard } from '@/components/admin/memory/memory-card'
 import { GdprCard } from '@/components/admin/contacts/gdpr-card'
@@ -63,7 +65,7 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
   if (!UUID.test(id)) notFound()
 
   const now = Date.now()
-  const [detail, readiness, meetings] = await Promise.all([
+  const [detail, readiness, meetings, vat] = await Promise.all([
     loadContactDetail(id),
     loadMailReadiness(),
     // Schůzky kontaktu (R-177, SC03): hlavní kontakt i host, dva roky zpět a rok dopředu.
@@ -72,6 +74,8 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
       to: new Date(now + 365 * 86_400_000).toISOString(),
       contactId: id,
     }),
+    // Plátce DPH (migrace 169, R-182); bez migrace `null` a sekce se neukáže.
+    loadContactVat(id),
   ])
   if (detail === null) notFound()
   const upcomingMeetings = meetings.filter((m) => new Date(m.endsAt).getTime() > now)
@@ -289,6 +293,12 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
               }}
             />
           </Section>
+
+          {vat && (
+            <Section title="DPH" hint="Propíše se do faktur klienta a do přehledů plátců a neplátců.">
+              <ContactVatControl contactId={contact.id} value={vat.value} source={vat.source} invoices={vat.invoices} />
+            </Section>
+          )}
 
           {contact.merged_into === null && candidates.length > 0 && (
             <Section

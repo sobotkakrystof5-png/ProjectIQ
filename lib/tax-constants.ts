@@ -70,6 +70,23 @@ export const HEALTH_RATE = 0.135
  */
 export const HEALTH_ASSESSMENT_SHARE = 0.5
 
+// ─── Daňové přiznání ─────────────────────────────────────────────────────────
+
+/**
+ * Přiznání k dani z příjmů se podává, když roční příjmy, které jsou předmětem
+ * daně, přesáhnou tuto částku — § 38g odst. 1 zákona o daních z příjmů.
+ * Počítá se z příjmů (ne ze základu po paušálu) a do hranice patří všechny
+ * zdanitelné příjmy za rok, nejen z podnikání. Do 50 000 Kč včetně se přiznání
+ * nepodává; přehled pro ČSSZ a zdravotní pojišťovnu se podává i tak.
+ *
+ * Zaměstnanec s podepsaným prohlášením má jinou, nižší hranici: ostatní
+ * příjmy do 20 000 Kč (§ 38g odst. 2). Tu kalkulačka nehlídá, jen ji zmiňuje.
+ */
+export const TAX_RETURN_INCOME_THRESHOLD = 50_000
+
+/** Hranice ostatních příjmů pro zaměstnance s prohlášením (§ 38g odst. 2). */
+export const TAX_RETURN_EMPLOYEE_OTHER_INCOME = 20_000
+
 // ─── Ostatní ──────────────────────────────────────────────────────────────────
 
 /** Průměrná mzda 2026 — ČSSZ. */
@@ -105,6 +122,12 @@ export const INCOME_THRESHOLD_LUMP_SUM = INCOME_CAP_FOR_LUMP_SUM
 /** Hranice pro hlídač limitů ve Financích — pořadí odpovídá pořadí v UI. */
 export const INCOME_THRESHOLDS = [
   {
+    key: 'filing' as const,
+    label: 'Daňové přiznání',
+    limit: TAX_RETURN_INCOME_THRESHOLD,
+    consequence: 'Nad touto částkou musíš podat daňové přiznání',
+  },
+  {
     key: 'social' as const,
     label: 'Sociální pojištění',
     limit: INCOME_THRESHOLD_SOCIAL,
@@ -131,5 +154,7 @@ export const TAX_BASIS_NOTE =
   `Počítáno podle sazeb pro rok ${TAX_YEAR}: 60% výdajový paušál, daň 15 % ` +
   `(23 % nad ${TAX_UPPER_BRACKET_THRESHOLD.toLocaleString('cs-CZ')} Kč základu), ` +
   `sleva na poplatníka ${TAXPAYER_CREDIT.toLocaleString('cs-CZ')} Kč, ` +
-  `sociální 29,2 % z 55 % základu (vedlejší činnost), zdravotní 13,5 % z 50 % základu. ` +
+  `sociální 29,2 % z 55 % základu (vedlejší činnost), zdravotní 13,5 % z 50 % základu ` +
+  `(student, bez minimálního základu). Přiznání se podává až nad ` +
+  `${TAX_RETURN_INCOME_THRESHOLD.toLocaleString('cs-CZ')} Kč příjmů za rok (§ 38g). ` +
   `Orientační výpočet, ne daňové poradenství.`

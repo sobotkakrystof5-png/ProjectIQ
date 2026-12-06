@@ -9,7 +9,7 @@ function fmt(n: number) {
 }
 
 /**
- * Hlídač limitů — tři hranice, po jejichž překročení se mění povinnosti.
+ * Hlídač limitů — čtyři hranice, po jejichž překročení se mění povinnosti.
  * Počítá se z přiznaného příjmu za rok; nepřiznaná linie do hranic
  * nevstupuje.
  */
@@ -21,7 +21,7 @@ export default function TaxLimitWatch({ income }: { income: number }) {
         <h4 className="text-sm font-semibold text-ink">Hlídač limitů</h4>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {INCOME_THRESHOLDS.map(t => {
           const remaining = remainingToThreshold(income, t.limit)
           const exceeded = income > t.limit

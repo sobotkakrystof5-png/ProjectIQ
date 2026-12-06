@@ -10,6 +10,8 @@ import type { TaxNewsData } from '@/lib/admin/tax-news-queries'
 import { BASE_CURRENCY, formatMoney } from '@/lib/money-currency'
 import type { BusinessPaymentsPanel } from '@/lib/admin/project-payments'
 import { BusinessIncomeForm } from './BusinessIncomeForm'
+import { VatPanel } from '@/components/admin/invoices/vat-panel'
+import type { VatSplit } from '@/lib/admin/invoice-vat'
 
 function formatAmount(amount: number) {
   return formatMoney(amount, BASE_CURRENCY)
@@ -101,7 +103,10 @@ export function BusinessSection({
   taxNews,
   todayIso,
   payments,
+  vatSplit,
 }: {
+  /** Klienti podle DPH za rok (R-182); `null` = migrace 168 ještě neproběhla. */
+  vatSplit: VatSplit | null
   /** Ruční příjmy a zálohy (R-110). */
   payments: BusinessPaymentsPanel
   summary: BusinessIncomeSummary
@@ -195,6 +200,25 @@ export function BusinessSection({
           description="Doklady k přiznané linii. Zdanitelný příjem vzniká datem zaplacení, ne vystavení."
         />
       </div>
+
+      {/* Plátci a neplátci DPH (R-182): jen přehled. Daň se počítá ze všech
+          přiznaných příjmů — kdyby se brala jen část podle klientů, přiznání
+          by nesedělo. Dlaždice vedou do Faktur s filtrem roku a DPH. */}
+      {vatSplit && (
+        <div className="border-t border-navy-100 pt-6">
+          <VatPanel
+            split={vatSplit}
+            active="vse"
+            title={`Klienti podle DPH · faktury vystavené v roce ${summary.year}`}
+            hrefFor={(filter) =>
+              filter === 'vse'
+                ? `/dashboard/faktury?rok=${summary.year}`
+                : `/dashboard/faktury?rok=${summary.year}&dph=${filter}`
+            }
+            note="Jen přehled podle faktur, bez stornovaných. Daň níže se počítá ze všech přiznaných příjmů bez ohledu na to, jestli je klient plátce. Plátce označíte u kontaktu nebo v detailu faktury."
+          />
+        </div>
+      )}
 
       <div className="border-t border-navy-100 pt-6">
         <TaxCalculator defaultIncome={summary.declared.income} year={summary.year} />

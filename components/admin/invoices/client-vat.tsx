@@ -3,7 +3,7 @@
 import { useOptimistic, useTransition } from 'react'
 import { setInvoiceClientVat } from '@/app/dashboard/faktury/dph-actions'
 import { toast } from '@/components/ui/toast'
-import { cn } from '@/lib/utils'
+import { VatToggle } from './vat-toggle'
 
 /**
  * Plátce DPH u odběratele (migrace 168). Dvě tlačítka místo zaškrtávátka,
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 
 const SOURCE_TEXT = {
   rejstrik: 'Podle rejstříku ARES.',
-  rucne: 'Zadali jste ručně.',
+  rucne: 'Zadali jste ručně, u faktury nebo u kontaktu.',
   nenalezeno: 'IČO v rejstříku není. Určete to prosím sami.',
   'bez-ico': 'Bez IČO a DIČ počítáme jako neplátce.',
 } as const
@@ -59,26 +59,7 @@ export function ClientVatControl({
 
   return (
     <div>
-      <div role="group" aria-label="Je odběratel plátce DPH?" className="inline-flex rounded-full border border-navy-100 bg-surface p-0.5">
-        {[
-          { v: true, label: 'Plátce DPH' },
-          { v: false, label: 'Neplátce' },
-        ].map((option) => (
-          <button
-            key={option.label}
-            type="button"
-            aria-pressed={current === option.v}
-            disabled={isPending}
-            onClick={() => choose(option.v)}
-            className={cn(
-              'h-11 rounded-full px-4 text-sm font-semibold transition-colors',
-              current === option.v ? 'bg-navy-700 text-white' : 'text-quiet hover:text-ink',
-            )}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <VatToggle label="Je odběratel plátce DPH?" value={current} disabled={isPending} onChoose={choose} />
       {hint && <p className="mt-1.5 text-xs text-quiet">{hint}</p>}
       {sameClient > 1 && <p className="mt-0.5 text-xs text-quiet">Platí pro všechny faktury tohoto klienta ({sameClient}).</p>}
     </div>

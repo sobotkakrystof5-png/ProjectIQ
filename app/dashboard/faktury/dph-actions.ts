@@ -27,6 +27,9 @@ export async function setInvoiceClientVat(
     if (count === 0) return { error: 'Fakturu se nepodařilo najít.' }
     revalidatePath('/dashboard/faktury')
     revalidatePath(`/dashboard/faktury/${parsed.data.id}`)
+    // Od migrace 169 se zápis propíše i do kontaktu klienta (R-182).
+    revalidatePath('/dashboard/kontakty', 'layout')
+    revalidatePath('/dashboard/finance')
     return { count }
   } catch (err) {
     console.error('[faktury] uložení plátce DPH selhalo', err)

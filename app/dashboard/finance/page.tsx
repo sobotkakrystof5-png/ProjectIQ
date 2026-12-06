@@ -9,6 +9,7 @@ import { ScenarioSection } from './ScenarioSection'
 import { BusinessSection } from './BusinessSection'
 import { BusinessCalculator } from './BusinessCalculator'
 import { getBusinessOverview } from '@/lib/admin/business-overview'
+import { loadVatSplitForYear } from '@/lib/admin/invoice-vat'
 import { getTransactions, getRecurringCashFlow, getFinanceHealthOverview, getMonthSummary, getAllTimeSummary, getBusinessIncome } from '@/lib/admin/finance-queries'
 import { getCosts } from '@/lib/admin/cost-queries'
 import { getInvoices, getInvoiceProjectOptions } from '@/lib/admin/invoice-queries'
@@ -56,13 +57,15 @@ export default async function FinancePage(
 
   // Výkonnost podnikání (dřív rozcestník /hub/byznys, AD03) patří k Podnikání:
   // jsou to stejné peníze, jen celková a ne daňová optika.
-  const [businessIncome, invoices, projectOptions, taxNews, businessOverview, businessPayments] =
+  const [businessIncome, invoices, projectOptions, taxNews, businessOverview, businessPayments, vatSplit] =
     tab === 'podnikani'
       ? await Promise.all([
           getBusinessIncome(year), getInvoices(year), getInvoiceProjectOptions(), getTaxNews(),
           getBusinessOverview(), loadBusinessPaymentsPanel(year),
+          // Klienti podle DPH (R-182) — jen přehled, do daní nevstupuje.
+          loadVatSplitForYear(year),
         ])
-      : [null, null, null, null, null, null]
+      : [null, null, null, null, null, null, null]
 
   return (
     <PageShell width="wide" className="gap-8">
@@ -96,6 +99,7 @@ export default async function FinancePage(
             projectOptions={projectOptions!}
             taxNews={taxNews!}
             payments={businessPayments!}
+            vatSplit={vatSplit}
             todayIso={getPragueTodayISO()}
           />
           <div className="border-t border-navy-100 pt-6">

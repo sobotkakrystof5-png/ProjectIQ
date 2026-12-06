@@ -49,9 +49,28 @@ export async function isClientVatReady(): Promise<boolean> {
   return ready
 }
 
+let contactReady: boolean | null = null
+
+/** Doběhla migrace 169 (označení u kontaktu)? Bez ní se kontakty nepřepisují. */
+export async function isContactVatReady(): Promise<boolean> {
+  if (contactReady !== null) return contactReady
+  if (!(await isClientVatReady())) return false
+  const [rows] = await adminDb.batch([
+    {
+      text: `SELECT 1 FROM information_schema.columns
+             WHERE table_schema = current_schema() AND table_name = 'contacts' AND column_name = 'vat_payer'
+             LIMIT 1`,
+      params: [],
+    },
+  ])
+  contactReady = rows.length > 0
+  return contactReady
+}
+
 /** Jen pro testy. */
 export function resetClientVatReadyForTests(): void {
   ready = null
+  contactReady = null
 }
 
 const blank = (expr: string) => `NULLIF(btrim(${expr}), '')`
@@ -148,6 +167,19 @@ export function toVatSplit(rows: AdminRow[]): VatSplit {
 }
 
 /**
+ * Klienti podle DPH za rok vystavení — pro Finance › Podnikání (R-182).
+ * Stejné počítání jako dlaždice ve Fakturách s filtrem roku, takže proklik
+ * ukáže tytéž faktury. Jen přehled: do daní nevstupuje.
+ */
+export async function loadVatSplitForYear(year: number): Promise<VatSplit | null> {
+  if (!(await isClientVatReady())) return null
+  const [rows] = await adminDb.batch([
+    vatSplitQuery('WHERE i.issued_on >= make_date($1, 1, 1) AND i.issued_on < make_date($1 + 1, 1, 1)', [year]),
+  ])
+  return toVatSplit(rows)
+}
+
+/**
  * Doplní zařazení z rejstříku ARES u faktur, které ho nemají. Volá se po
  * vykreslení evidence (`after()`), takže stránku nezdrží. Na jedno IČO se
  * ptá jednou a odpověď zapíše všem jeho fakturám. Když rejstřík neodpoví,
@@ -215,8 +247,13 @@ export async function loadClientVat(id: string): Promise<ClientVatState | null> 
   }
 }
 
-/** Ruční zařazení — zapíše se všem fakturám téhož klienta. Vrací počet faktur. */
+/**
+ * Ruční zařazení — zapíše se všem fakturám téhož klienta a od migrace 169
+ * i kontaktům, ke kterým ty faktury patří (přes zakázku, u sloučeného
+ * kontaktu cílový), a kontaktům se stejným IČO. Vrací počet faktur.
+ */
 export async function setClientVat(id: string, value: boolean): Promise<number> {
+  const contacts = await isContactVatReady()
   const [rows] = await adminDb.batch([
     {
       text: `WITH cil AS (
@@ -227,12 +264,30 @@ export async function setClientVat(id: string, value: boolean): Promise<number> 
              dotcene AS (
                SELECT i.id FROM invoices i LEFT JOIN projects p ON p.id = i.project_id, cil
                WHERE ${clientKeySql('i', 'p')} = cil.klic
-             )
-             UPDATE invoices SET client_vat_payer = $2, client_vat_source = 'rucne'
-             WHERE id IN (SELECT id FROM dotcene)
-             RETURNING id`,
+             ),
+             faktury AS (
+               UPDATE invoices SET client_vat_payer = $2, client_vat_source = 'rucne'
+               WHERE id IN (SELECT id FROM dotcene)
+               RETURNING id, project_id, NULLIF(regexp_replace(COALESCE(client_ico, ''), '\\s', '', 'g'), '') AS ico
+             )${contacts ? CONTACTS_FROM_INVOICES : ''}
+             SELECT id FROM faktury`,
       params: [id, value],
     },
   ])
   return rows.length
 }
+
+/** Kontakty dotčených faktur (CTE `faktury`), jen když se hodnota mění. */
+const CONTACTS_FROM_INVOICES = `,
+             kontakty AS (
+               UPDATE contacts SET vat_payer = $2
+               WHERE vat_payer IS DISTINCT FROM $2 AND id IN (
+                 SELECT COALESCE(c.merged_into, c.id)
+                 FROM faktury f JOIN projects p ON p.id = f.project_id JOIN contacts c ON c.id = p.contact_id
+                 UNION
+                 SELECT c.id FROM contacts c JOIN faktury f
+                   ON f.ico = regexp_replace(COALESCE(c.ico, ''), '\\s', '', 'g')
+                 WHERE c.merged_into IS NULL
+               )
+               RETURNING id
+             )`

@@ -1,9 +1,14 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Calculator, RotateCcw, AlertTriangle, Info } from 'lucide-react'
+import { Calculator, RotateCcw, AlertTriangle, Info, FileCheck2 } from 'lucide-react'
 import { calculateTax } from '@/lib/tax'
-import { TAX_BASIS_NOTE, TAX_YEAR } from '@/lib/tax-constants'
+import {
+  TAX_BASIS_NOTE,
+  TAX_YEAR,
+  TAX_RETURN_INCOME_THRESHOLD,
+  TAX_RETURN_EMPLOYEE_OTHER_INCOME,
+} from '@/lib/tax-constants'
 import TaxLimitWatch from './TaxLimitWatch'
 
 function fmt(n: number) {
@@ -131,6 +136,46 @@ export default function TaxCalculator({
         </p>
       )}
 
+      {/* Podmínky, ze kterých výpočet vychází — ať je jasné, proč vychází zrovna tohle. */}
+      <ul className="grid grid-cols-2 gap-2 text-xs xl:grid-cols-4">
+        <li className="rounded-chip border border-navy-100 bg-surface px-3 py-2">
+          <p className="font-semibold text-ink">Vedlejší činnost</p>
+          <p className="mt-0.5 leading-snug text-quiet">Sociální až nad rozhodnou částkou, bez záloh</p>
+        </li>
+        <li className="rounded-chip border border-navy-100 bg-surface px-3 py-2">
+          <p className="font-semibold text-ink">Paušál 60/40</p>
+          <p className="mt-0.5 leading-snug text-quiet">60 % příjmů jsou výdaje, daní se 40 %</p>
+        </li>
+        <li className="rounded-chip border border-navy-100 bg-surface px-3 py-2">
+          <p className="font-semibold text-ink">Student</p>
+          <p className="mt-0.5 leading-snug text-quiet">Zdravotní za tebe platí stát, ty jen z čistého základu</p>
+        </li>
+        <li className="rounded-chip border border-navy-100 bg-surface px-3 py-2">
+          <p className="font-semibold text-ink">Přiznání od {fmt(TAX_RETURN_INCOME_THRESHOLD)} Kč</p>
+          <p className="mt-0.5 leading-snug text-quiet">Do té částky příjmů za rok se daň nepřiznává</p>
+        </li>
+      </ul>
+
+      {r.taxReturnRequired ? (
+        <p className="flex items-start gap-2 rounded-chip border border-navy-100 bg-navy-50/60 px-3 py-2 text-xs text-quiet">
+          <FileCheck2 size={14} className="mt-0.5 shrink-0 text-navy-600" strokeWidth={1.5} />
+          <span>
+            Příjem přesáhl {fmt(TAX_RETURN_INCOME_THRESHOLD)} Kč, takže za rok {year} <strong className="text-ink">podáváš
+            daňové přiznání</strong>. Spolu s ním přehledy pro ČSSZ a zdravotní pojišťovnu.
+          </span>
+        </p>
+      ) : (
+        <p className="flex items-start gap-2 rounded-chip border border-navy-100 bg-navy-50/60 px-3 py-2 text-xs text-quiet">
+          <FileCheck2 size={14} className="mt-0.5 shrink-0 text-navy-600" strokeWidth={1.5} />
+          <span>
+            Do {fmt(TAX_RETURN_INCOME_THRESHOLD)} Kč příjmů za rok <strong className="text-ink">daňové přiznání
+            nepodáváš</strong> a daň z příjmu neplatíš. Přehled pro ČSSZ (bez přiznání do 31. 7.) a pro zdravotní
+            pojišťovnu ale podáváš i tak. Do hranice se počítají všechny zdanitelné příjmy za rok; když jsi zároveň
+            zaměstnanec s podepsaným prohlášením, platí pro ostatní příjmy hranice {fmt(TAX_RETURN_EMPLOYEE_OTHER_INCOME)} Kč.
+          </span>
+        </p>
+      )}
+
       {!r.ratesMatchYear && (
         <p className="flex items-start gap-2 rounded-chip border border-navy-100 bg-navy-50/60 px-3 py-2 text-xs text-quiet">
           <Info size={14} className="shrink-0 mt-0.5" strokeWidth={1.5} />
@@ -189,9 +234,11 @@ export default function TaxCalculator({
           label="Sleva na poplatníka"
           value={`− ${fmt(r.creditUsed)} Kč`}
           hint={
-            r.tax === 0 && r.taxBeforeCredit > 0
-              ? 'Sleva pokryje celou daň — na dani neplatíš nic'
-              : undefined
+            !r.taxReturnRequired
+              ? `Do ${fmt(TAX_RETURN_INCOME_THRESHOLD)} Kč příjmů se přiznání nepodává — daň nevzniká`
+              : r.tax === 0 && r.taxBeforeCredit > 0
+                ? 'Sleva pokryje celou daň — na dani neplatíš nic'
+                : undefined
           }
           accent="green"
         />

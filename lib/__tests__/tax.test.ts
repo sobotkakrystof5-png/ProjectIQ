@@ -168,3 +168,32 @@ describe('remainingToThreshold', () => {
     expect(remainingToThreshold(400_000, 293_802)).toBe(0)
   })
 })
+
+describe('calculateTax — hranice daňového přiznání (§ 38g)', () => {
+  it('do 50 000 Kč včetně se přiznání nepodává a daň je nulová', () => {
+    const r = calculateTax({ income: 50_000 })
+    expect(r.taxReturnRequired).toBe(false)
+    expect(r.taxBeforeCredit).toBe(0)
+    expect(r.tax).toBe(0)
+  })
+
+  it('pod hranicí se zdravotní platí dál ze skutečného základu', () => {
+    const r = calculateTax({ income: 40_000 })
+    expect(r.taxBase).toBe(16_000)
+    expect(r.health).toBe(Math.round(0.135 * 0.5 * 16_000))
+    expect(r.social).toBe(0)
+  })
+
+  it('nad 50 000 Kč vzniká povinnost podat přiznání', () => {
+    const r = calculateTax({ income: 50_001 })
+    expect(r.taxReturnRequired).toBe(true)
+    expect(r.taxBeforeCredit).toBeGreaterThan(0)
+    expect(r.tax).toBe(0)
+  })
+
+  it('hlídač limitů začíná hranicí přiznání', async () => {
+    const { INCOME_THRESHOLDS, TAX_RETURN_INCOME_THRESHOLD } = await import('../tax-constants')
+    expect(INCOME_THRESHOLDS[0]).toMatchObject({ key: 'filing', limit: TAX_RETURN_INCOME_THRESHOLD })
+    expect(TAX_RETURN_INCOME_THRESHOLD).toBe(50_000)
+  })
+})

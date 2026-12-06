@@ -24,10 +24,15 @@ export function VatPanel({
   split,
   active,
   hrefFor,
+  title = 'Klienti podle DPH',
+  note,
 }: {
   split: VatSplit
   active: VatFilter
   hrefFor: (filter: VatFilter) => string
+  title?: string
+  /** Věta pod dlaždicemi, např. že jde jen o přehled. */
+  note?: string
 }) {
   const groups = [split.groups.platci, split.groups.neplatci, split.groups.nezjisteno].filter(
     (group) => group.key !== 'nezjisteno' || group.invoices > 0 || active === 'nezjisteno',
@@ -35,7 +40,7 @@ export function VatPanel({
   return (
     <section aria-labelledby="dph-nadpis" className="flex flex-col gap-2">
       <h2 id="dph-nadpis" className="text-xs font-semibold uppercase tracking-wide text-quiet">
-        Klienti podle DPH
+        {title}
       </h2>
       <div className={cn('grid gap-3', groups.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
         {groups.map((group) => {
@@ -70,6 +75,7 @@ export function VatPanel({
           )
         })}
       </div>
+      {note && <p className="text-xs leading-snug text-quiet">{note}</p>}
     </section>
   )
 }
