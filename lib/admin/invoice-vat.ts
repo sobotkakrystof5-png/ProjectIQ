@@ -34,9 +34,12 @@ export function toVatFilter(value: unknown): VatFilter {
 
 let ready: boolean | null = null
 
-/** Doběhla migrace 168? Do té doby se přehled neukazuje a dotazy na sloupec nejdou. */
+/**
+ * Doběhla migrace 168? Do té doby se přehled neukazuje a dotazy na sloupec nejdou.
+ * Pamatuje si jen „ano": po migraci se běžící server dozví hned, ne až po restartu.
+ */
 export async function isClientVatReady(): Promise<boolean> {
-  if (ready !== null) return ready
+  if (ready === true) return true
   const [rows] = await adminDb.batch([
     {
       text: `SELECT 1 FROM information_schema.columns
@@ -45,15 +48,15 @@ export async function isClientVatReady(): Promise<boolean> {
       params: [],
     },
   ])
-  ready = rows.length > 0
-  return ready
+  ready = rows.length > 0 ? true : null
+  return ready === true
 }
 
 let contactReady: boolean | null = null
 
 /** Doběhla migrace 169 (označení u kontaktu)? Bez ní se kontakty nepřepisují. */
 export async function isContactVatReady(): Promise<boolean> {
-  if (contactReady !== null) return contactReady
+  if (contactReady === true) return true
   if (!(await isClientVatReady())) return false
   const [rows] = await adminDb.batch([
     {
@@ -63,8 +66,8 @@ export async function isContactVatReady(): Promise<boolean> {
       params: [],
     },
   ])
-  contactReady = rows.length > 0
-  return contactReady
+  contactReady = rows.length > 0 ? true : null
+  return contactReady === true
 }
 
 /** Jen pro testy. */

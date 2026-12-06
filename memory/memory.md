@@ -385,7 +385,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Plátce DPH u kontaktu (R-182) — migrace 169 a průchod:** kód na produkci od 2026-12-06 (`144c8d6`, `dpl_9DdY…`), migrace 169 nikde neaplikovaná (bez ní se sekce DPH u kontaktu neukáže, zbytek běží). Projít: kontakt firmy s fakturou → DPH › Plátce DPH → toast „uloženo i u faktur klienta (N)" → `/dashboard/faktury` dlaždice; nová faktura ze zakázky kontaktu má zařazení hned; Finance › Podnikání › Klienti podle DPH a proklik; kalkulačka pod 50 000 Kč a nad; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-06
+- [ ] **Plátce DPH u kontaktu (R-182) — migrace 169 a průchod:** kód na produkci od 2026-12-06 (`144c8d6`), migrace 169 na produkci od 2026-12-06 (Neon MCP, v evidenci; ověřeno čtením: sloupec, trigger zapnutý, práva `admin_app`); testovací Neon ne. Projít: kontakt firmy s fakturou → DPH › Plátce DPH → toast „uloženo i u faktur klienta (N)" → `/dashboard/faktury` dlaždice; nová faktura ze zakázky kontaktu má zařazení hned; Finance › Podnikání › Klienti podle DPH a proklik; kalkulačka pod 50 000 Kč a nad; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-06
 - [ ] **Plátci a neplátci DPH ve Fakturách (R-181) — migrace 168 a průchod:** kód i migrace 168 na produkci od 2026-12-05 (ověřeno čtením: sloupce, omezení, index, práva `admin_app`, evidence). Projít: `/dashboard/faktury` → dlaždice Plátci / Neplátci / Zatím nevíme,
   po druhém načtení se faktury s IČO doplní z ARES; klik na dlaždici filtruje, druhý klik zruší; detail faktury → „Odběratel je"
   Plátce DPH / Neplátce → toast „uloženo u N faktur klienta"; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-05
@@ -993,12 +993,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   převezmou hodnotu triggerem, ruční volba u faktury zapíše i kontakt. Finance › Podnikání ukazuje Klienti podle DPH za faktury vystavené v roce
   (jen přehled, daň dál ze všech přiznaných příjmů). Soubory: `lib/admin/{contact-vat,invoice-vat}.ts`, `components/admin/contacts/contact-vat.tsx`,
   `components/admin/invoices/{vat-toggle,vat-panel,client-vat}.tsx`, `app/dashboard/kontakty/{dph-actions.ts,[id]/page.tsx}`,
-  `app/dashboard/finance/{page,BusinessSection}.tsx`, migrace 169 (aplikována: ne), test `admin-kontakt-dph` (10), `sql-guard` (REVIEWED).
+  `app/dashboard/finance/{page,BusinessSection}.tsx`, migrace 169 (aplikována: produkce 2026-12-06), test `admin-kontakt-dph` (10), `sql-guard` (REVIEWED).
 - **feat** Kalkulačka daní: podmínky (vedlejší činnost, paušál 60/40, student, přiznání od 50 000 Kč), hranice § 38g — do 50 000 Kč příjmů se
   přiznání nepodává a daň je nulová, zdravotní a přehledy zůstávají; hlídač limitů s hranicí Daňové přiznání. Soubory: `lib/{tax,tax-constants}.ts`,
   `components/{TaxCalculator,TaxLimitWatch}.tsx`, `lib/__tests__/tax.test.ts` (+4). Ověřeno: `tsc`, celá sada 2905 prošlo (2 časové limity pod zátěží, `cold-metrics` a `sql-guard`, samostatně 31/31), `npm run build`, dočasná stránka 390 a 1280 px.
 - **chore** **Na produkci** 2026-12-06 (`144c8d6`, `dpl_9DdY…` Ready): `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200,
-  `/dashboard/{faktury,finance,kontakty}` 307, bez běhových chyb. Migrace 169 neaplikovaná, sekce DPH u kontaktu se do ní neukáže.
+  `/dashboard/{faktury,finance,kontakty}` 307, bez běhových chyb.
+- **db** Migrace 169 **aplikovaná na produkci** 2026-12-06 (Neon MCP na souhlas Kryštofa, v `public.schema_migrations`): `contacts.vat_payer`,
+  trigger `trg_admin_invoice_vat_contact` zapnutý, `admin_app` smí funkci i sloupec; 0 označených kontaktů.
+- **fix** Kontrola „proběhla migrace 168/169" si pamatuje jen kladný výsledek, takže běžící server po migraci sekci ukáže bez restartu (`lib/admin/invoice-vat.ts`).
 ### 2026-12-05 (plátci a neplátci DPH ve Fakturách, R-181)
 - **feat** Evidence faktur rozlišuje odběratele plátce a neplátce DPH: dlaždice Plátci DPH / Neplátci DPH / Zatím nevíme (počet klientů,
   zaplaceno, vyfakturováno po měnách, bez storna) jsou i filtrem `?dph=`; u řádku „Plátce DPH" / „Neplátce"; v detailu faktury přepínač
