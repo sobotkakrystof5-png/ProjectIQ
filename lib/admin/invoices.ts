@@ -2,6 +2,7 @@ import 'server-only'
 import { adminDb, type AdminQuery } from './db'
 import { INCOME_JOIN, invoiceColumns, OTHER_INCOME_COUNT, toInvoiceRegistryItem, type InvoiceRegistryRow } from '@/lib/invoices'
 import { withLedger, type LedgerSql } from './ledger'
+import { invoiceDeliveryColumns, isInvoiceDeliveryReady } from './invoice-delivery'
 import { DEFAULT_LEAD_ORIGIN, LEAD_ORIGINS, toLeadOrigin } from '@/lib/lead-origins'
 import type { TableParams } from '@/lib/admin-table'
 import { invoiceSql } from '@/lib/invoice-status'
@@ -131,7 +132,7 @@ async function loadRegistryWith(
   params: TableParams,
   filters: InvoiceFilters,
 ): Promise<InvoiceRegistryScreen> {
-  const vatReady = await isClientVatReady()
+  const [vatReady, deliveryReady] = await Promise.all([isClientVatReady(), isInvoiceDeliveryReady()])
   const filter = where(filters, vatReady)
   // Rozdělení podle DPH bere tentýž filtr bez DPH samotného — dlaždice
   // plátců a neplátců pak slouží i jako přepínač filtru.
@@ -140,7 +141,8 @@ async function loadRegistryWith(
 
   const page: AdminQuery = {
     text: `SELECT ${invoiceColumns(L)}, p.description AS project_description, ${OTHER_INCOME_COUNT},
-             ${vatReady ? `(${clientVatSql('i')})` : 'NULL::boolean'} AS client_vat_payer
+             ${vatReady ? `(${clientVatSql('i')})` : 'NULL::boolean'} AS client_vat_payer,
+             ${invoiceDeliveryColumns(deliveryReady)}
            ${base}
            ${INCOME_JOIN}
            ${filter.sql}

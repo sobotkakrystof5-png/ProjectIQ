@@ -9,18 +9,25 @@ const NOTIFY_FROM = 'ZakazIQ <info@vizeon.cz>'
  * Záloha přes Gmail SMTP a balíček `nodemailer` odešly (R-171, audit J4):
  * od 2026-08 Gmail odmítal heslo aplikace a nic přes něj neodcházelo.
  */
-async function deliver(mail: {
+type OutgoingMail = {
   to: string
   subject: string
   html: string
   text?: string
   from?: string
   attachments?: { filename: string; content: Buffer; contentType?: string }[]
-}): Promise<boolean> {
+}
+
+async function deliver(mail: OutgoingMail): Promise<boolean> {
+  return (await deliverWithId(mail)).ok
+}
+
+/** Jako `deliver`, ale vrátí i id e-mailu od Resendu (pro sledování doručení, R-146). */
+async function deliverWithId(mail: OutgoingMail): Promise<{ ok: boolean; id: string | null }> {
   if (!vizeonMailConfigured()) {
     // Bez tohohle logu by „chybí klíč" vypadalo stejně jako e-mail, který nikdy nedorazil.
     console.error('[Email] Chybí VIZEON_RESEND_API_KEY — e-mail se neodeslal.')
-    return false
+    return { ok: false, id: null }
   }
   const res = await sendVizeonMail({
     to: mail.to,
@@ -30,8 +37,11 @@ async function deliver(mail: {
     from: mail.from,
     attachments: mail.attachments,
   })
-  if (!res.ok) console.error('[Email] Selhání odesílání (Resend):', res.error)
-  return res.ok
+  if (!res.ok) {
+    console.error('[Email] Selhání odesílání (Resend):', res.error)
+    return { ok: false, id: null }
+  }
+  return { ok: true, id: res.id }
 }
 
 export interface EmailField {
@@ -144,7 +154,8 @@ export async function sendOpsSummaryEmail(opts: { to: string; subject: string; t
  *
  * Posílá se **jen na kliknutí**, nikdy automaticky při vystavení: fakturu si
  * chce Kryštof před odesláním přečíst. Text píše odesílatel, tady se jen
- * doplní obálka a příloha.
+ * doplní obálka a příloha. Vrací i id e-mailu od Resendu, podle kterého
+ * webhook zapíše doručení (R-146).
  */
 export async function sendInvoiceEmail(opts: {
   to: string
@@ -152,8 +163,8 @@ export async function sendInvoiceEmail(opts: {
   text: string
   /** Faktura, a od AD16 volitelně i předávací dokument. */
   pdfs: { filename: string; content: Buffer }[]
-}): Promise<boolean> {
-  return deliver({
+}): Promise<{ ok: boolean; id: string | null }> {
+  return deliverWithId({
     to: opts.to,
     subject: opts.subject,
     text: opts.text,

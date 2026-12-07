@@ -12,6 +12,7 @@ import { getInvoiceDetail, getInvoiceProjectOptions, getPaymentCandidates } from
 import type { InvoiceDetail } from '@/lib/admin/invoice-queries'
 import { InvoiceDetailActions } from '@/components/InvoiceDetailActions'
 import { IssuedInvoiceActions } from '@/components/admin/invoices/issued-actions'
+import { InvoiceDeliveryBadge } from '@/components/admin/invoices/delivery-badge'
 import { PaymentMatch } from '@/components/admin/invoices/payment-match'
 import { ContactActions } from '@/components/admin/contact-actions'
 import { INVOICE_INCOME_CATEGORY } from '@/lib/invoice-constants'
@@ -134,6 +135,15 @@ export default async function InvoiceDetailPage(props: PageProps) {
               <Badge variant={toneVariant(invoiceTone(Boolean(invoice.paid_on), overdue))}>
                 {invoice.paid_on ? 'Zaplaceno' : overdue ? <><Clock size={10} strokeWidth={1.5} aria-hidden="true" />Po splatnosti</> : 'Pohledávka'}
               </Badge>
+              {invoice.issued && (
+                <InvoiceDeliveryBadge
+                  issuedHere
+                  cancelled={invoice.issued.cancelled_at !== null}
+                  sentAt={invoice.issued.sent_at}
+                  tracked={invoice.delivery_tracked ?? false}
+                  status={invoice.delivery_status ?? null}
+                />
+              )}
               {/* Vystavený doklad se neupravuje ani nemaže — opravuje se stornem (AD12). */}
               {invoice.issued ? (
                 <IssuedInvoiceActions
@@ -209,7 +219,9 @@ export default async function InvoiceDetailPage(props: PageProps) {
               <p className="mt-3 text-xs text-quiet">
                 Dodavatel: {invoice.issued.issuer.name}, IČO {invoice.issued.issuer.ico}
                 {invoice.issued.issuer.vatPayer ? `, DIČ ${invoice.issued.issuer.dic}` : ' — neplátce DPH'}
-                {invoice.issued.sent_at ? ` · odesláno ${formatDate(invoice.issued.sent_at.slice(0, 10))}` : ''}
+                {invoice.issued.sent_at
+                  ? ` · odesláno ${formatDateTime(invoice.issued.sent_at.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'))}${invoice.project_client_email ? ` na ${invoice.project_client_email}` : ''}`
+                  : ''}
               </p>
             </Card>
           )}

@@ -11,6 +11,7 @@ import { isInvoiceKind, type InvoiceKind, type ProjectBilling } from '@/lib/admi
 import { loadProjectBilling } from '@/lib/admin/project-billing'
 import { loadInvoiceEmailTemplate } from '@/lib/admin/invoice-email-settings'
 import { ledgerSql, withLedger } from '@/lib/admin/ledger'
+import { invoiceDeliveryColumns, isInvoiceDeliveryReady } from '@/lib/admin/invoice-delivery'
 import type { InvoiceAiExtract } from '@/lib/types'
 
 export interface InvoiceListItem {
@@ -196,6 +197,11 @@ export interface InvoiceRegistryItem extends InvoiceListItem {
   project_description: string | null
   /** Odběratel je plátce DPH (migrace 168); `null` = nevíme nebo migrace chybí. */
   client_vat_payer: boolean | null
+  /** Doručení e-mailem (migrace 170); bez migrace false/null. */
+  issued_here?: boolean
+  sent_at?: string | null
+  delivery_tracked?: boolean
+  delivery_status?: string | null
 }
 
 type RegistryRow = InvoiceRegistryRow
@@ -269,7 +275,7 @@ export async function getInvoiceDetail(id: string): Promise<InvoiceDetail | null
   // stejný seznam, jaký používá evidence i archiv. Dřív tu byla čtvrtá kopie
   // osmnácti sloupců a dvě další kola do databáze (ledger a vystavená část);
   // od AD13 je to jedna dávka.
-  const issuingReady = await isIssuingReady()
+  const [issuingReady, deliveryReady] = await Promise.all([isIssuingReady(), isInvoiceDeliveryReady()])
   const L = await ledgerSql()
   const [rows, issuedRows] = await adminDb.batch([
     {
@@ -289,7 +295,8 @@ export async function getInvoiceDetail(id: string): Promise<InvoiceDetail | null
           t.category AS ledger_category,
           t.note AS ledger_note,
           (t.source_invoice_id IS NOT NULL AND t.source_invoice_id = i.id) AS ledger_owned_by_invoice,
-          ${OTHER_INCOME_COUNT}
+          ${OTHER_INCOME_COUNT},
+          ${invoiceDeliveryColumns(deliveryReady)}
         FROM invoices i
         LEFT JOIN projects p ON p.id = i.project_id
         LEFT JOIN finance_transactions t ON t.id = i.finance_transaction_id

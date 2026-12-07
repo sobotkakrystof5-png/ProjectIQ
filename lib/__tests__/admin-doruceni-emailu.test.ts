@@ -19,7 +19,7 @@ const createNotification = vi.fn(async (_n: unknown) => {})
 vi.mock('@/lib/notifications', () => ({ createNotification: (n: unknown) => createNotification(n) }))
 
 import { setAdminDbForTests } from '@/lib/admin/db'
-import { ADMIN_MAIL_TAG, parseResendEvent } from '@/lib/admin/email-delivery'
+import { ADMIN_MAIL_TAG, invoiceDeliveryView, parseResendEvent } from '@/lib/admin/email-delivery'
 import { handleAdminResendEvent, recordDelivery } from '@/lib/admin/email-deliveries'
 import { retryInvite } from '@/lib/admin/meetings'
 import { loadCalendarWindow } from '@/lib/admin/calendar'
@@ -47,6 +47,10 @@ CREATE TABLE client_leads (
   next_action text, next_action_type text, next_action_date date, next_action_time time,
   phone text, email text, lead_status text NOT NULL DEFAULT 'cold', estimated_value numeric, notes text,
   calendar_event_id uuid
+);
+CREATE TABLE invoices (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), invoice_number text NOT NULL, number_seq int,
+  client_email text, sent_at timestamptz, cancelled_at timestamptz
 );
 `
 
@@ -99,7 +103,7 @@ async function delivery(providerId: string) {
 beforeAll(async () => {
   db = new PGlite()
   await db.exec(SCHEMA)
-  for (const m of ['115_schuzky_google_meet.sql', '135_doruceni_emailu.sql']) {
+  for (const m of ['115_schuzky_google_meet.sql', '135_doruceni_emailu.sql', '170_faktura_doruceni.sql']) {
     const sql = fs.readFileSync(path.join(ROOT, 'migrations', m), 'utf8')
     await db.exec(sql)
     await db.exec(sql) // idempotence
@@ -111,7 +115,7 @@ afterAll(() => setAdminDbForTests(null))
 
 beforeEach(async () => {
   createNotification.mockClear()
-  await db.exec('DELETE FROM email_deliveries; DELETE FROM calendar_events;')
+  await db.exec('DELETE FROM email_deliveries; DELETE FROM calendar_events; DELETE FROM invoices;')
 })
 
 describe('rozbor události z webhooku', () => {
@@ -214,6 +218,44 @@ describe('upozornění na pozvánku, která nedorazila', () => {
   it('e-mail bez našeho štítku se neuloží vůbec', async () => {
     expect(await handleAdminResendEvent(event('email.bounced', 'growth-1', { tags: {} }))).toBe('ignored')
     expect(await delivery('growth-1')).toBeUndefined()
+  })
+})
+
+describe('upozornění na fakturu, která nedorazila (migrace 170)', () => {
+  async function insertInvoice(providerId: string, cancelled = false) {
+    const { rows } = await db.query<{ id: string }>(
+      `INSERT INTO invoices (invoice_number, number_seq, client_email, sent_at, sent_provider_id, cancelled_at)
+       VALUES ('2026007', 7, 'klient@example.cz', now(), $1, $2) RETURNING id::text`,
+      [providerId, cancelled ? new Date().toISOString() : null],
+    )
+    return rows[0].id
+  }
+
+  it('vrácená faktura → jedno upozornění s odkazem na detail', async () => {
+    const id = await insertInvoice('fak-1')
+    const evt = event('email.bounced', 'fak-1', { bounce: { type: 'Permanent' } })
+    expect(await handleAdminResendEvent(evt)).toBe('recorded')
+    expect(await handleAdminResendEvent(evt)).toBe('recorded')
+    expect(createNotification).toHaveBeenCalledTimes(1)
+    expect(createNotification.mock.calls[0][0]).toMatchObject({
+      type: 'invoice_undelivered',
+      title: 'Faktura 2026007 nedorazila',
+      link: `/dashboard/faktury/${id}`,
+    })
+    expect(String((createNotification.mock.calls[0][0] as { body?: string }).body)).toContain('klient@example.cz')
+  })
+
+  it('doručená ani stornovaná faktura upozornění nedělá', async () => {
+    await insertInvoice('fak-2')
+    await handleAdminResendEvent(event('email.delivered', 'fak-2'))
+    await insertInvoice('fak-3', true)
+    await handleAdminResendEvent(event('email.failed', 'fak-3'))
+    expect(createNotification).not.toHaveBeenCalled()
+    expect((await delivery('fak-2')).status).toBe('delivered')
+  })
+
+  it('sloupec nepřijme cizí znaky', async () => {
+    await expect(insertInvoice("x'; DROP TABLE invoices; --")).rejects.toThrow()
   })
 })
 
@@ -327,5 +369,23 @@ describe('odeslání', () => {
     }
     const init = (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1]
     expect(JSON.parse(String(init.body)).tags).toEqual([{ name: 'zakaziq', value: 'admin' }])
+  })
+})
+
+describe('štítek doručení faktury', () => {
+  const base = { issuedHere: true, cancelled: false, sentAt: '2026-12-07 10:50:13+00', tracked: true, status: null }
+  it('ukáže stav podle webhooku', () => {
+    expect(invoiceDeliveryView({ ...base, sentAt: null })?.label).toBe('Neodesláno')
+    expect(invoiceDeliveryView(base)?.label).toBe('Odesláno')
+    expect(invoiceDeliveryView({ ...base, status: 'delivered' })?.label).toBe('Doručeno')
+    expect(invoiceDeliveryView({ ...base, status: 'delayed' })?.tone).toBe('signal')
+    for (const status of ['bounced', 'failed', 'suppressed']) {
+      expect(invoiceDeliveryView({ ...base, status })).toMatchObject({ label: 'Nedorazila', tone: 'danger' })
+    }
+    expect(invoiceDeliveryView({ ...base, status: 'complained' })?.label).toBe('Ve spamu')
+  })
+  it('archiv a storno štítek nemají', () => {
+    expect(invoiceDeliveryView({ ...base, issuedHere: false })).toBeNull()
+    expect(invoiceDeliveryView({ ...base, cancelled: true })).toBeNull()
   })
 })

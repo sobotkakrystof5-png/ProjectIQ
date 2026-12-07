@@ -1828,6 +1828,14 @@ SC05 smazalo staré zakladatele Meetu; co zbylo a co hlídá test, je v bodu „
   úpravu s předvolenou volbou Meet, `EditableEvent.startAsMeeting`). „Odešla" = e-mail převzal
   Resend a zprávu o doručení zatím nemáme. Konzultace z volna značku nemají (rezervuje si je
   klient sám). Test `admin-pozvanka-znacka.test.ts`.
+- **Doručení faktur (R-146, migrace 170):** `sendIssuedInvoice` uloží k faktuře `sent_at`, `client_email`
+  a `sent_provider_id` (id e-mailu od Resendu, jen `[A-Za-z0-9-]`); na databázi bez 170 zapíše postaru.
+  Výpis i detail faktury čtou stav z `email_deliveries` přes `invoiceDeliveryColumns` (`lib/admin/invoice-delivery.ts`,
+  kontrola migrace si pamatuje jen „ano") a ukazují štítek `InvoiceDeliveryBadge`: Neodesláno, Odesláno, Doručeno,
+  Zdržuje se, Nedorazila, Ve spamu (`invoiceDeliveryView` v `lib/admin/email-delivery.ts`; archiv a storno bez štítku).
+  Nedoručená nestornovaná faktura založí upozornění `invoice_undelivered` s odkazem na detail. Detail má
+  „Odeslat znovu" na uložený e-mail (`components/admin/invoices/issued-actions.tsx`). Faktury odeslané před 170
+  mají jen „Odesláno". Webhook je týž jako u pozvánek (nastavení níž).
 - **Doručení pozvánek (R-146, migrace 135):** každý e-mail ze `sendVizeonMail` nese štítek
   `zakaziq=admin`. Webhook Resendu `POST /api/resend/vizeon` (podpis Svix, tajemství
   `VIZEON_RESEND_WEBHOOK_SECRET`, bez něj 503, tělo do 64 kB) zahodí všechno bez štítku (Growth OS

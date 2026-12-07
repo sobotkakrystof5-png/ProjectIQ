@@ -591,7 +591,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - [ ] **DECISIONS má dvakrát číslo 052** (Wispr Flow a doručení pozvánek); paměť u R-146 odkazuje na #054.
   Sjednotit číslování v `.claude/security/DECISIONS.md` · od 2026-11-26
 
-- [ ] **Doručení pozvánek (R-146) — nastavit a projít:** ~~(1) migrace 135 na produkci~~ (2026-11-25), (2) v Resendu (účet
+- [ ] **Doručení pozvánek a faktur (R-146) — nastavit a projít:** ~~(1) migrace 135 na produkci~~ (2026-11-25), ~~migrace 170 (faktury)~~ (2026-12-07), (2) v Resendu (účet
   s doménou vizeon.cz) Webhooks → Add endpoint `https://www.zakaziq.cz/api/resend/vizeon` s událostmi
   `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed`,
   `email.suppressed`, (3) podpisový klíč `whsec_…` do Vercel Production jako `VIZEON_RESEND_WEBHOOK_SECRET`,
@@ -988,6 +988,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-07 (doručení faktur podle webhooku Resendu, R-146)
+- **feat** Faktura si při odeslání uloží id e-mailu od Resendu (`invoices.sent_provider_id`, migrace 170); webhook `/api/resend/vizeon`
+  podle něj zapíše doručení. Výpis i detail faktur mají štítek Neodesláno / Odesláno / Doručeno / Zdržuje se / Nedorazila / Ve spamu,
+  detail ukazuje čas a adresu odeslání, nedoručená faktura přijde do zvonku (`invoice_undelivered`). Bez migrace 170 vše jede postaru.
+  Soubory: `lib/email.ts`, `lib/admin/{invoice-send,invoice-delivery,email-delivery,email-deliveries,invoices,invoice-queries}.ts`,
+  `lib/invoices.ts`, `components/admin/invoices/delivery-badge.tsx`, `app/dashboard/faktury/{page,[id]/page}.tsx`, `lib/notifications.ts`,
+  `components/NotificationList.tsx`, migrace 170 (aplikována: produkce 2026-12-07 přes Neon MCP na souhlas Kryštofa, v `schema_migrations`; ověřeno čtením: sloupec, omezení, index, práva `admin_app`), testy `admin-doruceni-emailu` (+6), `email-route` (+1), `sql-guard` (REVIEWED).
+  Ověřeno: `tsc`, 2344 testů, `npm run build`; v prohlížeči ne. Webhook v Resendu a `VIZEON_RESEND_WEBHOOK_SECRET` ve Vercelu chybí.
 ### 2026-12-07 (Odeslat znovu u faktury)
 - **feat** Detail vystavené faktury má vedle „Poslat e-mailem" tlačítko **Odeslat znovu**: po potvrzení „Odeslat fakturu znovu na …?"
   pošle PDF na e-mail uložený u faktury (jinak u zakázky), bez psaní adresy; nápověda ukáže čas posledního odeslání. „Poslat e-mailem"

@@ -67,7 +67,7 @@ beforeEach(() => {
   session = { email: 'admin@example.cz' }
   loadIssuedMock.mockReset().mockResolvedValue(invoice)
   renderMock.mockReset().mockResolvedValue(Buffer.from('%PDF-1.4 test'))
-  sendMock.mockReset().mockResolvedValue(true)
+  sendMock.mockReset().mockResolvedValue({ ok: true, id: "4ef9a417-02e9-4d39-ad75-9611e0fcc33c" })
   templateMock.mockReset().mockResolvedValue({ template: { ...DEFAULT_INVOICE_EMAIL_TEMPLATE }, custom: false })
   sqlMock.mockReset().mockResolvedValue([])
   limitedMock.mockReset().mockResolvedValue(false)
@@ -91,6 +91,16 @@ describe('POST /api/invoices/[id]/email', () => {
     expect(opts.pdfs.map((pdf) => pdf.filename)).toEqual(['faktura-2026001.pdf'])
     // `sent_at` se zapíše až po úspěšném odeslání
     expect(sqlMock).toHaveBeenCalledTimes(1)
+    // …i s id e-mailu od Resendu, podle kterého webhook zapíše doručení (migrace 170)
+    expect(sqlMock.mock.calls[0].slice(1)).toEqual(['klient@example.cz', '4ef9a417-02e9-4d39-ad75-9611e0fcc33c', ID])
+  })
+
+  it('databáze bez migrace 170 zapíše odeslání postaru', async () => {
+    sqlMock.mockRejectedValueOnce(Object.assign(new Error('column'), { code: '42703' }))
+    const res = await POST(request({ to: 'klient@example.cz' }), { params })
+    expect(res.status).toBe(200)
+    expect(sqlMock).toHaveBeenCalledTimes(2)
+    expect(sqlMock.mock.calls[1].slice(1)).toEqual(['klient@example.cz', ID])
   })
 
   it('bez přihlášení nic neodešle', async () => {
@@ -172,7 +182,7 @@ describe('POST /api/invoices/[id]/email', () => {
   })
 
   it('když pošta selže, `sent_at` se nezapíše', async () => {
-    sendMock.mockResolvedValue(false)
+    sendMock.mockResolvedValue({ ok: false, id: null })
     const res = await POST(request({ to: 'klient@example.cz' }), { params })
     expect(res.status).toBe(502)
     expect(sqlMock).not.toHaveBeenCalled()

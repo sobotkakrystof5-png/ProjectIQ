@@ -49,6 +49,8 @@ export type NotificationType =
   | 'voice_cost_cap'
   /** Pozvánka na schůzku se klientovi vrátila nebo nedorazila (R-146). */
   | 'meeting_invite_undelivered'
+  /** Faktura se klientovi vrátila nebo nedorazila (R-146, migrace 170). */
+  | 'invoice_undelivered'
   /** Rozbor firmy pro navrhovač nabídek doběhl v Claude Code (R-149). */
   | 'offer_research_done'
   /** Rozbor firmy se vzdal nebo nedoběhl (R-158). */

@@ -1,4 +1,5 @@
 import { requireAdminPage } from '@/lib/auth'
+import { InvoiceDeliveryBadge } from '@/components/admin/invoices/delivery-badge'
 import Link from 'next/link'
 import { AlertTriangle, Building2, FilePlus2, Paperclip } from 'lucide-react'
 import { PageHeader, PageShell } from '@/components/ws/app/page-header'
@@ -94,6 +95,13 @@ function columns(today: string): AdminColumn<InvoiceRegistryItem>[] {
               overdue={overdue}
               todayIso={today}
               cancelled={invoice.cancelled_at !== null}
+            />
+            <InvoiceDeliveryBadge
+              issuedHere={invoice.issued_here ?? false}
+              cancelled={invoice.cancelled_at !== null}
+              sentAt={invoice.sent_at ?? null}
+              tracked={invoice.delivery_tracked ?? false}
+              status={invoice.delivery_status ?? null}
             />
             {invoice.duplicate_risk && (
               <Badge

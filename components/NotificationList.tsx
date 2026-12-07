@@ -43,6 +43,7 @@ const TYPE_META: Record<NotificationType, { icon: React.ElementType; color: stri
   meeting_reminder_failed: { icon: Calendar,       color: ICON, label: 'Připomínka schůzky' },
   voice_cost_cap:        { icon: Mic,               color: ICON, label: 'Diktování' },
   meeting_invite_undelivered: { icon: MailWarning, color: ICON, label: 'Pozvánka nedorazila' },
+  invoice_undelivered:   { icon: MailWarning,       color: ICON, label: 'Faktura nedorazila' },
   meeting_attendance:    { icon: CalendarClock,     color: ICON, label: 'Účast na schůzce' },
   offer_research_done:   { icon: Search,            color: ICON, label: 'Rozbor firmy' },
   offer_research_failed: { icon: SearchX,           color: ICON, label: 'Rozbor firmy se nepovedl' },

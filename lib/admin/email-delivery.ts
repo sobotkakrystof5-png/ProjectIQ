@@ -81,3 +81,31 @@ export function parseResendEvent(evt: unknown, now: Date = new Date()): Delivery
     bounceType: status === 'bounced' && typeof bounce === 'string' && BOUNCE_TYPE.test(bounce) ? bounce : null,
   }
 }
+
+export type InvoiceDeliveryTone = 'outline' | 'neutral' | 'signal' | 'danger'
+
+/**
+ * Štítek doručení faktury pro výpis a detail (migrace 170). `null` = nic
+ * neukazovat (nahraný archiv, storno). Faktura odeslaná před sledováním má
+ * jen „Odesláno" — stav od Resendu k ní nemáme.
+ */
+export function invoiceDeliveryView(d: {
+  issuedHere: boolean
+  cancelled: boolean
+  sentAt: string | null
+  tracked: boolean
+  status: string | null
+}): { label: string; tone: InvoiceDeliveryTone; hint: string } | null {
+  if (!d.issuedHere || d.cancelled) return null
+  if (!d.sentAt) return { label: 'Neodesláno', tone: 'neutral', hint: 'Klientovi zatím neodešla. Pošlete ji z detailu faktury.' }
+  if (isUndelivered(d.status)) {
+    return { label: 'Nedorazila', tone: 'danger', hint: 'E-mail se vrátil nebo nešel doručit. Zkontrolujte adresu a pošlete znovu.' }
+  }
+  if (d.status === 'complained') return { label: 'Ve spamu', tone: 'danger', hint: 'Příjemce e-mail označil jako spam.' }
+  if (d.status === 'delivered') return { label: 'Doručeno', tone: 'outline', hint: 'Poštovní server klienta e-mail převzal.' }
+  if (d.status === 'delayed') {
+    return { label: 'Zdržuje se', tone: 'signal', hint: 'Server klienta e-mail zatím nepřevzal, Resend to zkouší znovu.' }
+  }
+  if (!d.tracked) return { label: 'Odesláno', tone: 'outline', hint: 'Odesláno před sledováním doručení, stav nevíme.' }
+  return { label: 'Odesláno', tone: 'outline', hint: 'Resend e-mail odeslal, čeká se na potvrzení doručení.' }
+}

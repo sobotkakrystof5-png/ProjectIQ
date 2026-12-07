@@ -56,7 +56,14 @@ export type InvoiceRow = Omit<InvoiceListItem, 'project_href' | 'duplicate_risk'
 }
 
 /** Řádek evidence: navíc popis zakázky (AD07 ho používá i při hledání). */
-export type InvoiceRegistryRow = InvoiceRow & { project_description: string | null; client_vat_payer?: boolean | null }
+export type InvoiceRegistryRow = InvoiceRow & {
+  project_description: string | null
+  client_vat_payer?: boolean | null
+  issued_here?: boolean
+  sent_at?: string | null
+  delivery_tracked?: boolean
+  delivery_status?: string | null
+}
 
 /**
  * „Kolik příjmů zakázky tahle faktura nezastupuje" — jediný signál dvojího
@@ -74,8 +81,16 @@ export function toInvoiceItem(row: InvoiceRow): InvoiceListItem {
 }
 
 export function toInvoiceRegistryItem(row: InvoiceRegistryRow): InvoiceRegistryItem {
-  const { project_description, client_vat_payer, ...base } = row
-  return { ...toInvoiceItem(base), project_description, client_vat_payer: client_vat_payer ?? null }
+  const { project_description, client_vat_payer, issued_here, sent_at, delivery_tracked, delivery_status, ...base } = row
+  return {
+    ...toInvoiceItem(base),
+    project_description,
+    client_vat_payer: client_vat_payer ?? null,
+    issued_here: issued_here ?? false,
+    sent_at: sent_at ?? null,
+    delivery_tracked: delivery_tracked ?? false,
+    delivery_status: delivery_status ?? null,
+  }
 }
 
 /**

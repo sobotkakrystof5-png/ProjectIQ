@@ -94,17 +94,31 @@ export async function sendIssuedInvoice(
   }
 
   const sent = await sendInvoiceEmail({ to: opts.to, subject, text, pdfs: attachments })
-  if (!sent) return { ok: false, error: 'E-mail se nepodařilo odeslat. Zkuste to prosím znovu.', status: 502 }
+  if (!sent.ok) return { ok: false, error: 'E-mail se nepodařilo odeslat. Zkuste to prosím znovu.', status: 502 }
 
-  // `client_email` přidala migrace 117; bez ní se zapíše aspoň čas odeslání.
+  // `sent_provider_id` (id e-mailu od Resendu, podle něj webhook zapíše doručení)
+  // přidala migrace 170, `client_email` migrace 117. Na starší databázi se
+  // zapíše, co jde — e-mail už odešel, chyba zápisu nesmí tvrdit opak.
+  const providerId = sent.id && /^[A-Za-z0-9-]{1,100}$/.test(sent.id) ? sent.id : null
   try {
-    await sql`UPDATE invoices SET sent_at = now(), client_email = ${opts.to} WHERE id = ${invoiceId}`
+    await sql`
+      UPDATE invoices
+         SET sent_at = now(), client_email = ${opts.to}, sent_provider_id = ${providerId}
+       WHERE id = ${invoiceId}
+    `
   } catch (err) {
-    // E-mail už odešel — chyba zápisu nesmí tvrdit opak, jen se zaloguje.
-    if ((err as { code?: string })?.code === '42703') {
-      await sql`UPDATE invoices SET sent_at = now() WHERE id = ${invoiceId}`
-    } else {
+    if ((err as { code?: string })?.code !== '42703') {
       console.error('[Faktury] Odeslání se nepodařilo zapsat.', err instanceof Error ? err.message : String(err))
+    } else {
+      try {
+        await sql`UPDATE invoices SET sent_at = now(), client_email = ${opts.to} WHERE id = ${invoiceId}`
+      } catch (inner) {
+        if ((inner as { code?: string })?.code === '42703') {
+          await sql`UPDATE invoices SET sent_at = now() WHERE id = ${invoiceId}`
+        } else {
+          console.error('[Faktury] Odeslání se nepodařilo zapsat.', inner instanceof Error ? inner.message : String(inner))
+        }
+      }
     }
   }
   return { ok: true, number: issued.invoice.number }

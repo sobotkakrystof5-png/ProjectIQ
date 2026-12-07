@@ -67,6 +67,42 @@ async function notifyUndeliveredInvite(
   return true
 }
 
+const UNDELIVERED_INVOICE_BODY: Record<string, (to: string) => string> = {
+  bounced: (to) => `Adresa ${to} fakturu vrátila. Opravte e-mail a pošlete ji znovu z detailu faktury.`,
+  suppressed: (to) =>
+    `Na ${to} Resend nic nepošle, dřív se z ní e-maily vracely. Opravte e-mail a pošlete fakturu znovu.`,
+  failed: (to) => `Fakturu na ${to} se nepodařilo doručit. Pošlete ji znovu z detailu faktury.`,
+}
+
+/** Faktura nedorazila → upozornění do zvonku s odkazem na detail (migrace 170). */
+async function notifyUndeliveredInvoice(
+  providerId: string,
+  status: string,
+  notify: typeof createNotification,
+): Promise<boolean> {
+  let invoice: { id: string; invoice_number: string; client_email: string | null } | undefined
+  try {
+    ;[invoice] = await adminDb<{ id: string; invoice_number: string; client_email: string | null }>`
+      SELECT id::text, invoice_number, client_email FROM invoices
+       WHERE sent_provider_id = ${providerId} AND cancelled_at IS NULL
+       LIMIT 1
+    `
+  } catch (err) {
+    // Databáze bez migrace 170 sloupec nemá — pozvánky musí fungovat dál.
+    if (['42703', '42P01'].includes((err as { code?: string })?.code ?? '')) return false
+    throw err
+  }
+  if (!invoice) return false
+  const body = UNDELIVERED_INVOICE_BODY[status] ?? UNDELIVERED_INVOICE_BODY.failed
+  await notify({
+    type: 'invoice_undelivered',
+    title: `Faktura ${invoice.invoice_number} nedorazila`.slice(0, 200),
+    body: body(invoice.client_email ?? 'klienta').slice(0, 500),
+    link: `/dashboard/faktury/${invoice.id}`,
+  })
+  return true
+}
+
 export async function handleAdminResendEvent(
   evt: unknown,
   deps: { notify?: typeof createNotification; now?: Date } = {},
@@ -78,7 +114,10 @@ export async function handleAdminResendEvent(
   // Jen při změně na „nedorazila" — opakovaný webhook ani druhá zpráva o témž
   // vrácení upozornění nezdvojí.
   if (isUndelivered(after) && !isUndelivered(before)) {
-    await notifyUndeliveredInvite(delivery.providerId, after, deps.notify ?? createNotification)
+    const notify = deps.notify ?? createNotification
+    if (!(await notifyUndeliveredInvite(delivery.providerId, after, notify))) {
+      await notifyUndeliveredInvoice(delivery.providerId, after, notify)
+    }
   }
   return 'recorded'
 }

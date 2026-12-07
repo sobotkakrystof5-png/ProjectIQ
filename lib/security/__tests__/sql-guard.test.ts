@@ -142,7 +142,8 @@ const REVIEWED: Record<string, string[]> = {
   // `where`/`filter.sql` skládají konstanty a `$n`, hodnoty jdou do `params`.
   'lib/admin/contacts.ts': ['where', 'filter.sql', 'params.orderBy', 'countFilter.sql', 'family'],
   'lib/admin/costs.ts': ['where(L, kind)', 'params.orderBy'],
-  'lib/admin/invoices.ts': ['invoiceColumns(L)', 'base', 'filter.sql', 'params.orderBy'],
+  // `invoiceDeliveryColumns(deliveryReady)` = pevné sloupce doručení podle příznaku migrace 170 (boolean z kódu).
+  'lib/admin/invoices.ts': ['invoiceColumns(L)', 'base', 'filter.sql', 'params.orderBy', 'invoiceDeliveryColumns(deliveryReady)'],
   // Přehled podle DPH (migrace 168): `cond` = `where()` z evidence faktur (konstanty a `$n`)
   // + pevná podmínka na storno; hodnoty filtru jdou do `params`. Od migrace 169
   // přibude pevná CTE `CONTACTS_FROM_INVOICES` (konstanta, hodnota jde jako `$2`).
@@ -152,7 +153,7 @@ const REVIEWED: Record<string, string[]> = {
   'lib/admin/waitlist.ts': ['filter', 'params.orderBy'],
   'lib/ws/admin/clients.ts': ['params.orderBy'],
   // `invoiceColumns(L)` = sloupce podle `ledgerSql()`; L je objekt z kódu, ne vstup.
-  'lib/admin/invoice-queries.ts': ['invoiceColumns(L)'],
+  'lib/admin/invoice-queries.ts': ['invoiceColumns(L)', 'invoiceDeliveryColumns(deliveryReady)'],
   // Tabulka a podmínka z konstanty BILLING_TARGETS, klíč a sloupec z pevného seznamu polí.
   'lib/admin/contact-sync.ts': ['table', 'key', 'where', 'col', "same(col, '$3::text')", "same(`coalesce(${col}, '')`, '$2::text')", 'meetingPhone'],
   'lib/admin/agent-leads.ts': ['open'],
