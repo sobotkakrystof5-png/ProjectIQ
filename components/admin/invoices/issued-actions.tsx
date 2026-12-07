@@ -3,10 +3,11 @@
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Ban, Mail, PenLine, Trash2 } from 'lucide-react'
+import { Ban, Mail, PenLine, RotateCw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
+import { formatDateTime } from '@/lib/utils'
 import { cancelIssuedInvoice, deleteIssuedInvoice } from '@/app/dashboard/finance/invoice-actions'
 
 /**
@@ -22,6 +23,10 @@ import { cancelIssuedInvoice, deleteIssuedInvoice } from '@/app/dashboard/financ
  *
  * E-mail odchází jen na kliknutí a přes vlastní route, protože se k němu
  * vyrábí PDF — Chromium patří jen tam, kde pro něj build stopuje binárku.
+ *
+ * „Odeslat znovu" pošle PDF na e-mail uložený u faktury (nebo u zakázky)
+ * po jednom potvrzení, bez psaní adresy. „Poslat e-mailem" zůstává pro jinou
+ * adresu a pro přiložení předávacího dokumentu.
  */
 export function IssuedInvoiceActions({
   id,
@@ -46,25 +51,28 @@ export function IssuedInvoiceActions({
   const [email, setEmail] = useState(defaultEmail ?? '')
   const [predani, setPredani] = useState(false)
   const [composing, setComposing] = useState(false)
-  const [confirming, setConfirming] = useState<null | 'cancel' | 'delete'>(null)
+  const [confirming, setConfirming] = useState<null | 'cancel' | 'delete' | 'resend'>(null)
   const [sending, setSending] = useState(false)
   const [pending, start] = useTransition()
 
-  const send = async () => {
+  const savedEmail = defaultEmail?.trim() || null
+
+  const send = async (to: string, withHandover: boolean) => {
     setSending(true)
     try {
       const response = await fetch(`/api/invoices/${id}/email`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ to: email, predani }),
+        body: JSON.stringify({ to, predani: withHandover }),
       })
       const data = (await response.json().catch(() => ({}))) as { error?: string }
       if (!response.ok) {
         toast.error(data.error ?? 'E-mail se nepodařilo odeslat.')
         return
       }
-      toast.success(predani ? 'Faktura a předávací dokument odeslané' : 'Faktura odeslaná')
+      toast.success(withHandover ? `Faktura a předávací dokument odeslané na ${to}` : `Faktura odeslaná na ${to}`)
       setComposing(false)
+      setConfirming(null)
       router.refresh()
     } catch {
       toast.error('E-mail se nepodařilo odeslat. Zkontrolujte připojení.')
@@ -159,7 +167,7 @@ export function IssuedInvoiceActions({
             className="w-56"
             aria-label="E-mail odběratele"
           />
-          <Button type="button" onClick={() => void send()} disabled={sending || email.trim() === ''}>
+          <Button type="button" onClick={() => void send(email.trim(), predani)} disabled={sending || email.trim() === ''}>
             {sending ? 'Posílám…' : 'Odeslat s PDF'}
           </Button>
           <Button type="button" variant="ghost" onClick={() => setComposing(false)}>
@@ -172,11 +180,36 @@ export function IssuedInvoiceActions({
             Upravit text e-mailu
           </Link>
         </div>
+      ) : confirming === 'resend' && savedEmail ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-ink">Odeslat fakturu znovu na {savedEmail}?</span>
+          <Button type="button" onClick={() => void send(savedEmail, false)} disabled={sending}>
+            {sending ? 'Posílám…' : 'Ano, odeslat'}
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setConfirming(null)} disabled={sending}>
+            Zpět
+          </Button>
+        </div>
       ) : (
-        <Button type="button" variant="outline" onClick={() => setComposing(true)}>
-          <Mail size={16} strokeWidth={1.75} />
-          {sentAt ? 'Poslat znovu' : 'Poslat e-mailem'}
-        </Button>
+        confirming === null && (
+          <>
+            {savedEmail && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirming('resend')}
+                title={sentAt ? `Naposledy odesláno ${formatSent(sentAt)}` : `Poslat na ${savedEmail}`}
+              >
+                <RotateCw size={16} strokeWidth={1.75} />
+                Odeslat znovu
+              </Button>
+            )}
+            <Button type="button" variant="outline" onClick={() => setComposing(true)}>
+              <Mail size={16} strokeWidth={1.75} />
+              Poslat e-mailem
+            </Button>
+          </>
+        )
       )}
 
       {!paid && !composing && confirming === null && (
@@ -211,4 +244,13 @@ export function IssuedInvoiceActions({
       {deleteButton}
     </div>
   )
+}
+
+/**
+ * Čas odeslání pro nápovědu u tlačítka. `sent_at::text` z Postgresu má tvar
+ * „2026-11-26 17:04:01.985+00", který Safari jako datum nepřečte.
+ */
+function formatSent(value: string): string {
+  const iso = value.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00')
+  return Number.isNaN(new Date(iso).getTime()) ? value : formatDateTime(iso)
 }
