@@ -995,7 +995,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   Soubory: `lib/email.ts`, `lib/admin/{invoice-send,invoice-delivery,email-delivery,email-deliveries,invoices,invoice-queries}.ts`,
   `lib/invoices.ts`, `components/admin/invoices/delivery-badge.tsx`, `app/dashboard/faktury/{page,[id]/page}.tsx`, `lib/notifications.ts`,
   `components/NotificationList.tsx`, migrace 170 (aplikována: produkce 2026-12-07 přes Neon MCP na souhlas Kryštofa, v `schema_migrations`; ověřeno čtením: sloupec, omezení, index, práva `admin_app`), testy `admin-doruceni-emailu` (+6), `email-route` (+1), `sql-guard` (REVIEWED).
-  Ověřeno: `tsc`, 2344 testů, `npm run build`; v prohlížeči ne. Webhook v Resendu a `VIZEON_RESEND_WEBHOOK_SECRET` ve Vercelu chybí.
+  Ověřeno: `tsc`, 2344 testů, `npm run build`; v prohlížeči ne.
+  **Na produkci** 2026-12-07 (`3dd0198`, `dpl_2aZ3…` Ready): `VIZEON_RESEND_WEBHOOK_SECRET` ve Vercelu Production (přidal Kryštof), webhook bez podpisu 400 (klíč načtený),
+  `/`, `/login` 200, `/dashboard/faktury` 307, bez běhových chyb. Skutečná událost od Resendu zatím nedorazila (`email_deliveries` prázdná).
 ### 2026-12-07 (Odeslat znovu u faktury)
 - **feat** Detail vystavené faktury má vedle „Poslat e-mailem" tlačítko **Odeslat znovu**: po potvrzení „Odeslat fakturu znovu na …?"
   pošle PDF na e-mail uložený u faktury (jinak u zakázky), bez psaní adresy; nápověda ukáže čas posledního odeslání. „Poslat e-mailem"
