@@ -993,6 +993,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   pošle PDF na e-mail uložený u faktury (jinak u zakázky), bez psaní adresy; nápověda ukáže čas posledního odeslání. „Poslat e-mailem"
   zůstává pro jinou adresu a předávací dokument. Toast uvádí adresu. Soubor: `components/admin/invoices/issued-actions.tsx`. Bez migrace.
   Ověřeno: `tsc`, testy `components/admin` 19/19; v prohlížeči ne.
+  **Na produkci** 2026-12-07 (`eee9bea`, `dpl_FqX9…` Ready): `/`, `/login` 200, `/dashboard/faktury` 307, odeslání bez přihlášení 401.
 - **chore** Rozbor „faktury se neodesílají": 2026004–2026006 nemají `sent_at` (2026005 a 2026006 s e-mailem klienta). Resend z vizeon.cz
   funguje (připomínky schůzek odešly 2026-12-06), klíč i práva `admin_app` v pořádku; logy Vercelu (Hobby, 1 h) pokus nezachytily.
   Příčina neprokázaná: buď se nekliklo na odeslání (faktura sama neodchází), nebo spadne PDF/Resend — ověřit novým pokusem a logy do hodiny.
