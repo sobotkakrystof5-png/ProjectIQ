@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Phone, Video } from 'lucide-react'
+import { Mail, Phone, Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
@@ -13,14 +13,16 @@ import { CallHistory } from '@/components/admin/cold/call-history'
 import { ColdLeadPanel, FIELD_CLASS } from '@/components/admin/cold/lead-panel'
 import { COLD_SELECT_CLASS } from '@/components/admin/cold/filters'
 import { MeetingDialog } from '@/components/admin/meetings/meeting-form'
+import { ColdPortfolioDialog } from '@/components/admin/cold/portfolio-dialog'
 import { recordColdCallAction, undoColdCallAction } from '@/app/cold-calling-actions'
 import {
-  COLD_OUTCOMES,
+  COLD_OUTCOME_BUTTONS,
+  COLD_OUTCOME_HINTS,
   COLD_OUTCOME_LABELS,
   callbackPresets,
   formatColdWhen,
   suggestGiveUp,
-  type ColdOutcome,
+  type ColdButtonOutcome,
 } from '@/lib/admin/cold/model'
 import { pragueToUtc } from '@/lib/ws/time'
 import type { ColdOption, ColdQueueLead } from '@/lib/admin/cold/queue'
@@ -31,8 +33,10 @@ import { formatPhone } from '@/lib/contacts/href'
 
 /**
  * Volací režim (R-179, plán oddíl 7, CC02): jedna firma na obrazovce, Zavolat,
- * výsledek jedním klikem (zkratky 1–7), Zpět v upozornění a hned další firma.
- * Schůzka (7) otevře formulář schůzky s kontextem `cold` (CC03): Meet, kontakt
+ * výsledek jedním klikem (zkratky 1–6, R-187), Zpět v upozornění a hned další firma.
+ * Warm call se zeptá na termín hovoru v Hovorech, Zavolat jindy odloží firmu
+ * mimo frontu (vrací ji Kryštof sám) a Poslat portfolio (E) je nepovinný e-mail.
+ * Schůzka (3) otevře formulář schůzky s kontextem `cold` (CC03): Meet, kontakt
  * v Kontaktech i v Hovorech a hovor u firmy vzniknou najednou, Zpět je vrátí.
  * Fronta přijde ze serveru po dávkách; hotové firmy se schovají hned a server
  * po každém výsledku pošle čerstvou frontu (`router.refresh`).
@@ -131,6 +135,9 @@ export function CallMode({
   const [busy, setBusy] = useState(false)
   const [panel, setPanel] = useState(false)
   const [meeting, setMeeting] = useState(false)
+  const [portfolio, setPortfolio] = useState(false)
+  // Odeslané portfolio v tomhle sezení (server ho pošle až s čerstvou frontou).
+  const [sentNow, setSentNow] = useState<Record<string, string>>({})
   const startedAt = useRef<number | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
@@ -146,14 +153,15 @@ export function CallMode({
 
   const refresh = useCallback(() => startTransition(() => router.refresh()), [router])
 
+  /** `warmAt`: `undefined` = zeptat se na termín, `null` = Warm call bez termínu. */
   const record = useCallback(
-    async (outcome: ColdOutcome, callbackAt: Date | null = null) => {
+    async (outcome: ColdButtonOutcome, warmAt?: Date | null) => {
       if (!lead || busy) return
       if (outcome === 'meeting') {
         setMeeting(true)
         return
       }
-      if (outcome === 'callback' && !callbackAt) {
+      if (outcome === 'warm' && warmAt === undefined) {
         setPicking(true)
         return
       }
@@ -163,7 +171,7 @@ export function CallMode({
         leadId: lead.id,
         outcome,
         note: note.trim() === '' ? null : note,
-        callbackAt: callbackAt ? callbackAt.toISOString() : null,
+        warmAt: outcome === 'warm' && warmAt ? warmAt.toISOString() : null,
         callerId,
         durationS,
       })
@@ -176,13 +184,13 @@ export function CallMode({
       setDone((s) => new Set(s).add(current.id))
       if (front?.id === current.id) setFront(null)
       const description =
-        outcome === 'callback' && res.nextCallAt
-          ? `Zavolat ${formatColdWhen(res.nextCallAt, new Date())}.`
-          : outcome === 'warm'
-            ? 'Je v Hovorech a v Kontaktech, příští akce Zavolat.'
-            : res.suggestGiveUp
-              ? `Nezvedá už ${res.attempts}×. Až se objeví znovu, můžete ho vzdát.`
-              : undefined
+        outcome === 'warm'
+          ? warmAt
+            ? `Je v Hovorech a v kalendáři: zavolat ${formatColdWhen(warmAt.toISOString(), new Date())}.`
+            : 'Je v Hovorech a v Kontaktech, termín doplníte v Hovorech.'
+          : outcome === 'later'
+            ? 'Čeká v Zavolat jindy, do fronty ji vrátíte sami.'
+            : undefined
       toast.success(`${current.company}: ${COLD_OUTCOME_LABELS[outcome]}`, {
         description,
         duration: UNDO_MS,
@@ -217,18 +225,18 @@ export function CallMode({
     startedAt.current = Date.now()
   }, [lead])
 
-  // Zkratky: 1–7 výsledek, Z zavolat, P přeskočit, U upravit údaje. Ne při psaní a ne s otevřeným panelem či formulářem.
+  // Zkratky: 1–6 výsledek, Z zavolat, E portfolio, P přeskočit, U upravit údaje. Ne při psaní a ne s otevřeným panelem či formulářem.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (!lead || panel || meeting || e.metaKey || e.ctrlKey || e.altKey || typingTarget(e.target)) return
+      if (!lead || panel || meeting || portfolio || e.metaKey || e.ctrlKey || e.altKey || typingTarget(e.target)) return
       if (picking) {
         if (e.key === 'Escape') setPicking(false)
         return
       }
       const n = Number(e.key)
-      if (Number.isInteger(n) && n >= 1 && n <= COLD_OUTCOMES.length) {
+      if (Number.isInteger(n) && n >= 1 && n <= COLD_OUTCOME_BUTTONS.length) {
         e.preventDefault()
-        void record(COLD_OUTCOMES[n - 1])
+        void record(COLD_OUTCOME_BUTTONS[n - 1])
         return
       }
       const key = e.key.toLowerCase()
@@ -236,6 +244,9 @@ export function CallMode({
         e.preventDefault()
         dial()
         window.location.href = `tel:${lead.phone}`
+      } else if (key === 'e') {
+        e.preventDefault()
+        setPortfolio(true)
       } else if (key === 'p') {
         e.preventDefault()
         skip()
@@ -246,7 +257,7 @@ export function CallMode({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lead, panel, meeting, picking, record, dial, skip])
+  }, [lead, panel, meeting, portfolio, picking, record, dial, skip])
 
   const callerPicker =
     callers.length > 1 ? (
@@ -296,10 +307,10 @@ export function CallMode({
         {strip}
         <EmptyState
           title="Pro teď je obvoláno"
-          description="Nedovolané firmy se vrátí za dva pracovní dny v 9:00, domluvené hovory v čase, který jste vybrali."
+          description="Domluvené hovory přijdou v čase, který jste vybrali. Firmy ze Zavolat jindy vrátíte do fronty sami."
           action={
             <Button asChild variant="outline">
-              <Link href="/dashboard/cold-calling?pohled=firmy">Projít firmy</Link>
+              <Link href="/dashboard/cold-calling?pohled=jindy">Zavolat jindy</Link>
             </Button>
           }
         />
@@ -310,6 +321,7 @@ export function CallMode({
   const details = [lead.industry, lead.city, lead.listName].filter(Boolean).join(' · ')
   const due = lead.status === 'callback' && lead.nextCallAt ? `Domluveno zavolat ${formatColdWhen(lead.nextCallAt, now)}` : null
   const presets = callbackPresets(new Date())
+  const portfolioSentAt = sentNow[lead.id] ?? lead.portfolioSentAt
 
   return (
     <div className="flex flex-col gap-5">
@@ -379,14 +391,20 @@ export function CallMode({
           </div>
 
           {picking ? (
-            <div className="flex flex-col gap-3 rounded-chip border border-navy-100 p-4" role="group" aria-label="Kdy zavolat znovu">
-              <p className="text-sm font-semibold text-ink">Kdy zavolat znovu?</p>
+            <div className="flex flex-col gap-3 rounded-chip border border-navy-100 p-4" role="group" aria-label="Warm call: kdy zavolat">
+              <div>
+                <p className="text-sm font-semibold text-ink">Warm call: kdy zavolat?</p>
+                <p className="mt-0.5 text-sm text-quiet">Firma půjde do Hovorů s tímhle termínem a objeví se v kalendáři.</p>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {presets.map((p) => (
-                  <Button key={p.key} type="button" variant="outline" disabled={busy} onClick={() => void record('callback', p.at)}>
+                  <Button key={p.key} type="button" variant="outline" disabled={busy} onClick={() => void record('warm', p.at)}>
                     {p.label}
                   </Button>
                 ))}
+                <Button type="button" variant="ghost" disabled={busy} onClick={() => void record('warm', null)}>
+                  Bez termínu
+                </Button>
               </div>
               <form
                 className="flex flex-wrap items-end gap-2"
@@ -397,7 +415,7 @@ export function CallMode({
                     return
                   }
                   const [h, m] = customTime.split(':').map(Number)
-                  void record('callback', pragueToUtc(customDate, (h || 0) * 60 + (m || 0)))
+                  void record('warm', pragueToUtc(customDate, (h || 0) * 60 + (m || 0)))
                 }}
               >
                 <label className="flex flex-col gap-1 text-sm font-semibold text-ink">
@@ -409,7 +427,7 @@ export function CallMode({
                   <Input type="time" value={customTime} onChange={(e) => setCustomTime(e.target.value)} className={FIELD_CLASS} />
                 </label>
                 <Button type="submit" variant="outline" disabled={busy}>
-                  Uložit termín
+                  Do Hovorů
                 </Button>
                 <Button type="button" variant="ghost" onClick={() => setPicking(false)}>
                   Zrušit
@@ -420,18 +438,21 @@ export function CallMode({
             <div>
               <p className={SECTION_LABEL}>Výsledek hovoru</p>
               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {COLD_OUTCOMES.map((o, i) => (
+                {COLD_OUTCOME_BUTTONS.map((o, i) => (
                   <Button
                     key={o}
                     type="button"
                     variant="outline"
                     disabled={busy}
                     onClick={() => void record(o)}
-                    className={cn('justify-between', o === 'meeting' && 'sm:col-span-2')}
+                    className="h-auto min-h-11 justify-between py-2 text-left"
                   >
-                    <span className="inline-flex items-center gap-2">
-                      {o === 'meeting' && <Video size={16} strokeWidth={1.5} aria-hidden />}
-                      {COLD_OUTCOME_LABELS[o]}
+                    <span className="flex flex-col">
+                      <span className="inline-flex items-center gap-2">
+                        {o === 'meeting' && <Video size={16} strokeWidth={1.5} aria-hidden />}
+                        {COLD_OUTCOME_LABELS[o]}
+                      </span>
+                      {COLD_OUTCOME_HINTS[o] && <span className="text-xs font-normal text-quiet">{COLD_OUTCOME_HINTS[o]}</span>}
                     </span>
                     <kbd className="hidden font-num text-xs text-quiet sm:inline" aria-hidden>
                       {i + 1}
@@ -449,9 +470,16 @@ export function CallMode({
             <Button type="button" variant="ghost" onClick={() => setPanel(true)}>
               Upravit údaje
             </Button>
+            <Button type="button" variant="ghost" onClick={() => setPortfolio(true)}>
+              <Mail size={16} strokeWidth={1.5} aria-hidden />
+              Poslat portfolio
+            </Button>
+            {portfolioSentAt && (
+              <p className="self-center text-sm text-quiet">Portfolio odešlo {formatColdWhen(portfolioSentAt, new Date())}</p>
+            )}
             <p className="ml-auto hidden self-center text-xs text-quiet md:block">
-              Zkratky: <kbd className="font-num">1–{COLD_OUTCOMES.length}</kbd> výsledek · <kbd className="font-num">Z</kbd> zavolat ·{' '}
-              <kbd className="font-num">P</kbd> přeskočit · <kbd className="font-num">U</kbd> údaje
+              Zkratky: <kbd className="font-num">1–{COLD_OUTCOME_BUTTONS.length}</kbd> výsledek · <kbd className="font-num">Z</kbd> zavolat ·{' '}
+              <kbd className="font-num">E</kbd> portfolio · <kbd className="font-num">P</kbd> přeskočit · <kbd className="font-num">U</kbd> údaje
             </p>
           </div>
         </section>
@@ -497,6 +525,17 @@ export function CallMode({
             return next
           })
           setFront(back)
+          refresh()
+        }}
+      />
+
+      <ColdPortfolioDialog
+        open={portfolio}
+        onOpenChange={setPortfolio}
+        lead={{ id: lead.id, company: lead.company, email: lead.email }}
+        onSent={(at) => {
+          const id = lead.id
+          setSentNow((m) => ({ ...m, [id]: at }))
           refresh()
         }}
       />

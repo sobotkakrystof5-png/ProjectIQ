@@ -279,7 +279,7 @@ describe('Warm', () => {
       `SELECT id::text, lead_status, next_action, next_action_type, notes, contact_id::text AS contact_id FROM client_leads`,
     )
     expect(lead).toMatchObject({ lead_status: 'warm', next_action: 'Zavolat', next_action_type: 'call' })
-    expect(lead.notes.split('\n').slice(1)).toEqual([expect.stringContaining('Nezvedl'), expect.stringContaining('Warm: Ozvat se po Novém roce')])
+    expect(lead.notes.split('\n').slice(1)).toEqual([expect.stringContaining('Nezvedl'), expect.stringContaining('Warm call: Ozvat se po Novém roce')])
     expect(await firm(id)).toMatchObject({ status: 'warm', client_lead_id: lead.id, contact_id: lead.contact_id })
     expect(await coldLeadIdFor({ clientLeadId: lead.id })).toBe(id)
     expect(await coldLeadIdFor({ contactId: lead.contact_id })).toBe(id)

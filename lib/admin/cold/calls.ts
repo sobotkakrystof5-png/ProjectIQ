@@ -6,6 +6,7 @@ import { normalizeEmail, normalizeIco, normalizePhone, trimOrNull } from '@/lib/
 import { COLD_LIMITS, industryKey, normalizeWebsite } from '@/lib/admin/cold/columns'
 import { loadIndustryAliasMap } from '@/lib/admin/cold/industry-aliases'
 import { ensureColdContact, handoffNote, loadColdHandoff, RESTORE_FROM_BEFORE } from '@/lib/admin/cold/handoff'
+import { isoToPragueDateAndTime } from '@/lib/prague-time'
 import {
   coldTransition,
   isColdStatus,
@@ -26,6 +27,9 @@ import {
 export type ColdResult<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
 export const MISSING = 'Cold calling čeká na nastavení databáze (migrace 165).'
+/** Nový výsledek (Zavolat jindy, Nemá cenu volat) na databázi bez migrace 172 narazí na CHECK. */
+export const MISSING_172 = 'Tenhle výsledek čeká na nastavení databáze (migrace 172).'
+export const isCheckViolation = (err: unknown) => (err as { code?: string })?.code === '23514'
 const GONE = 'Tahle firma už se volat nemá, nebo ji někdo smazal.'
 /** Jak dlouho jde hovor vrátit. Toast nabízí Zpět 10 s, server je shovívavější. */
 const UNDO_WINDOW_MS = 15 * 60 * 1000
@@ -36,6 +40,8 @@ export type RecordColdCallInput = {
   note: string | null
   /** Povinný u Zavolat znovu. */
   callbackAt: Date | null
+  /** Warm call: termín hovoru v Hovorech (R-187). Bez něj řádek v Hovorech termín nemá. */
+  warmAt?: Date | null
   callerId: string | null
   durationS: number | null
   now?: Date
@@ -69,10 +75,13 @@ export async function recordColdCall(input: RecordColdCallInput): Promise<ColdRe
       if (!clientLeadId) {
         createdLeadId = randomUUID()
         clientLeadId = createdLeadId
+        // Termín jde do příští akce; kalendář řádek Hovorů s termínem kreslí sám (R-010).
+        const when = input.warmAt ? isoToPragueDateAndTime(input.warmAt.toISOString()) : null
         createdLead = q`INSERT INTO client_leads (id, company_name, contact_name, phone, email, lead_status, next_action,
-                                                  next_action_type, notes, contact_id)
+                                                  next_action_date, next_action_time, next_action_type, notes, contact_id)
                         SELECT ${createdLeadId}, ${lead.company}, ${lead.contactName}, ${lead.phone}, ${lead.email}, 'warm',
-                               'Zavolat', 'call', ${handoffNote(lead, { outcome: 'warm', note, at: now })}, ${contactId}::uuid
+                               'Zavolat', ${when?.date ?? null}::date, ${when?.time ?? null}::time, 'call',
+                               ${handoffNote(lead, { outcome: 'warm', note, at: now })}, ${contactId}::uuid
                          WHERE EXISTS (SELECT 1 FROM cold_calls WHERE id = ${callId})`
       }
     }
@@ -124,6 +133,7 @@ export async function recordColdCall(input: RecordColdCallInput): Promise<ColdRe
     return { ok: true, callId, status: next.status, attempts, nextCallAt: nextIso, suggestGiveUp: suggestGiveUp(next.status, attempts) }
   } catch (err) {
     if (isMissingSchema(err)) return { ok: false, error: MISSING }
+    if (isCheckViolation(err) && (input.outcome === 'later' || input.outcome === 'no_point')) return { ok: false, error: MISSING_172 }
     throw err
   }
 }
@@ -167,7 +177,7 @@ export async function undoColdCall(callId: string, now: Date = new Date()): Prom
 }
 
 /** Stavy, ze kterých jde firmu vzdát (ne Warm, Schůzka, Klient ani Nevolat). Stejný výčet je v SQL níž. */
-const GIVE_UP_FROM: readonly ColdStatus[] = ['new', 'no_answer', 'callback', 'not_interested', 'bad_number']
+const GIVE_UP_FROM: readonly ColdStatus[] = ['new', 'no_answer', 'callback', 'later', 'not_interested', 'no_point', 'bad_number']
 
 /**
  * Poznámka k minulému hovoru (Historie): dopsat nebo opravit, co zaznělo. Výsledek
@@ -194,7 +204,7 @@ export async function giveUpColdLead(leadId: string): Promise<ColdResult<GiveUpO
         UPDATE cold_leads l
         SET status = 'gave_up', next_call_at = NULL, updated_at = now()
         FROM prev
-        WHERE l.id = prev.id AND prev.status IN ('new', 'no_answer', 'callback', 'not_interested', 'bad_number')
+        WHERE l.id = prev.id AND prev.status IN ('new', 'no_answer', 'callback', 'later', 'not_interested', 'no_point', 'bad_number')
         RETURNING prev.status, prev.next_call_at`,
     ])
     const r = rows[0]

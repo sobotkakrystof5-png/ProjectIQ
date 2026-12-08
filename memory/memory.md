@@ -389,6 +389,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-184** · Cold calling: úspěch je schůzka, denní cíl 30 hovorů, výkon a motivace (2026-12-08)
 - **R-185** · Cold calling: Historie jako složky po dnech volání, proklik na hovor (2026-12-08)
 - **R-186** · Cold calling: firmu jde smazat natrvalo, čísla v Přehledu zůstanou (2026-12-08)
+- **R-187** · Cold calling: nové výsledky hovoru, Zavolat jindy ručně, portfolio e-mailem (2026-12-08)
 
 ---
 
@@ -400,6 +401,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   Zkopírovat rozbor pro Claude → vložit do Claude Code), Denní cíl › Změnit a Zpět; Volat → pruh „Dnes N z 30" po každém
   výsledku, hláška po schůzce a po splnění cíle; karta na Dnes s Pokračovat ve volání; 390 a 1280 px. Vzhled ověřen jen na
   dočasné stránce s vymyšlenými daty · od 2026-12-08
+- [ ] **Cold calling R-187 — migrace 172 a průchod:** kód na `main` a na produkci od 2026-12-08, migrace 172 neaplikovaná nikde (spuštění agentem zamítnuté, pustí Kryštof). Bez ní Zavolat jindy a Nemá cenu volat vrátí hlášku „čeká na migraci 172", ostatní jede. Projít: Warm call se Zítra v 9:00 → řádek v Hovorech a v kalendáři; Zavolat jindy → pohled Zavolat jindy → Vrátit (a Zpět) → firma ve frontě mezi domluvenými; Poslat portfolio (E) na vlastní e-mail z firmy bez e-mailu → e-mail se uložil k firmě, v Gmailu odkazy klikací; 390 a 1280 px · od 2026-12-08
 - [ ] **Plátce DPH u kontaktu (R-182) — migrace 169 a průchod:** kód na produkci od 2026-12-06 (`144c8d6`), migrace 169 na produkci od 2026-12-06 (Neon MCP, v evidenci; ověřeno čtením: sloupec, trigger zapnutý, práva `admin_app`); testovací Neon ne. Projít: kontakt firmy s fakturou → DPH › Plátce DPH → toast „uloženo i u faktur klienta (N)" → `/dashboard/faktury` dlaždice; nová faktura ze zakázky kontaktu má zařazení hned; Finance › Podnikání › Klienti podle DPH a proklik; kalkulačka pod 50 000 Kč a nad; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-06
 - [ ] **Plátci a neplátci DPH ve Fakturách (R-181) — migrace 168 a průchod:** kód i migrace 168 na produkci od 2026-12-05 (ověřeno čtením: sloupce, omezení, index, práva `admin_app`, evidence). Projít: `/dashboard/faktury` → dlaždice Plátci / Neplátci / Zatím nevíme,
   po druhém načtení se faktury s IČO doplní z ARES; klik na dlaždici filtruje, druhý klik zruší; detail faktury → „Odběratel je"
@@ -1003,6 +1005,16 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-08 (cold calling: nové výsledky a portfolio, R-187)
+- **feat** Volací režim: výsledky Zavolat jindy, Warm call (den a čas → řádek v Hovorech s termínem, tedy i v kalendáři; nebo Bez termínu),
+  Schůzka, Nezájem, Nemá cenu volat (web bez chyb), Nevolat; zkratky 1–6. Pohled **Zavolat jindy**: firmy mimo frontu, Vrátit jednu
+  nebo 10 nejdéle čekajících (jdou do fronty jako Zavolat znovu „teď"), Zpět. **Poslat portfolio** (klávesa E, i v panelu firmy): šablona
+  s denní dobou a časem hovoru, polem „Na čem jste se domluvili" a odkazy na vizeon.cz; e-mail z okna se uloží k firmě, značka
+  „Portfolio odešlo". Soubory: `lib/admin/cold/{model,calls,manual,metrics,queue,later,portfolio,portfolio-mail}.ts`,
+  `components/admin/cold/{call-mode,portfolio-dialog,later-return,views,lead-panel}.tsx`, `app/cold-calling-actions.ts`,
+  migrace 172 (aplikována: ne), testy `cold-calls` (+9), `cold-progress` (Zavolat jindy = Nedovoláno, Nemá cenu volat = Ne), `cold-gdpr` (+1), `cold-manual`, `cold-schuzky`, `sql-guard` (REVIEWED).
+  Ověřeno: `tsc`, testy cold callingu 113 a `lib/security` + `components/admin` zelené, vzhled na dočasné stránce 390 a 1280 px
+  (bez přetečení, konzole čistá). Za přihlášením a skutečné odeslání neověřeno.
 ### 2026-12-08 (cold calling na produkci)
 - **db** Migrace 171 **aplikovaná na produkci** 2026-12-08 (souhlas Kryštofa; `scripts/apply-migration.js` s `DATABASE_URL_OWNER`,
   v `public.schema_migrations`). Ověřeno čtením: `cold_callers.daily_goal` výchozí 30, omezení 1–500, `admin_app` smí UPDATE.

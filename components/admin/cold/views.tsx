@@ -26,6 +26,8 @@ import { loadColdImports, type ColdListRow } from '@/lib/admin/cold/lists'
 import { loadColdQueue } from '@/lib/admin/cold/queue'
 import { loadColdSnapshots } from '@/lib/admin/cold/progress-load'
 import { COLD_FIRM_SORT, loadColdFirms, loadColdLead, loadColdLeadByCall, type ColdFirmRow } from '@/lib/admin/cold/firms'
+import { loadColdLater, type ColdLaterLead } from '@/lib/admin/cold/later'
+import { ReturnLaterButton } from '@/components/admin/cold/later-return'
 import { COLD_STATUSES, COLD_STATUS_LABELS, formatColdWhen, isColdStatus, type ColdStatus } from '@/lib/admin/cold/model'
 import { parseTableParams, tableHref, tableLinks, type SearchParamsLike } from '@/lib/admin-table'
 import { formatDate } from '@/lib/utils'
@@ -34,12 +36,12 @@ import { isIsoDate, pragueToday } from '@/lib/ws/time'
 
 /**
  * Obrazovky cold callingu (R-179, plán docs/admin/COLDCALLING-PLAN.md). Pohledy v adrese
- * (`?pohled=`): Přehled (výchozí, když jsou firmy; CC04), Volat, Firmy, Historie (složky po dnech) a Importy.
+ * (`?pohled=`): Přehled (výchozí, když jsou firmy; CC04), Volat, Zavolat jindy (R-187), Firmy, Historie (složky po dnech) a Importy.
  * Přihlášení hlídá stránka `app/dashboard/cold-calling/page.tsx`, tady už ne.
  */
 
 const PATH = '/dashboard/cold-calling'
-type View = 'prehled' | 'volat' | 'firmy' | 'historie' | 'importy'
+type View = 'prehled' | 'volat' | 'jindy' | 'firmy' | 'historie' | 'importy'
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -51,10 +53,12 @@ const STATUS_BADGE: Record<ColdStatus, 'neutral' | 'confirmed' | 'strong' | 'dan
   new: 'outline',
   no_answer: 'neutral',
   callback: 'confirmed',
+  later: 'neutral',
   warm: 'strong',
   meeting: 'strong',
   won: 'strong',
   not_interested: 'neutral',
+  no_point: 'neutral',
   bad_number: 'neutral',
   do_not_call: 'danger',
   gave_up: 'neutral',
@@ -93,6 +97,7 @@ function viewNav(view: View) {
   const items: { key: View; label: string }[] = [
     { key: 'prehled', label: 'Přehled' },
     { key: 'volat', label: 'Volat' },
+    { key: 'jindy', label: 'Zavolat jindy' },
     { key: 'firmy', label: 'Firmy' },
     { key: 'historie', label: 'Historie' },
     { key: 'importy', label: 'Importy' },
@@ -131,6 +136,7 @@ export async function ColdCallingScreen({ params }: { params: Params }) {
   const nowIso = new Date().toISOString()
 
   if (requested === 'firmy') return <FirmsView params={params} nowIso={nowIso} />
+  if (requested === 'jindy') return <LaterView params={params} nowIso={nowIso} />
   if (requested === 'importy') return <ImportsView creating={one(params.novy) === '1'} />
   if (requested === 'historie') return <HistoryView params={params} nowIso={nowIso} />
   if (requested !== 'volat') return <OverviewView params={params} />
@@ -413,6 +419,91 @@ export async function HistoryView({ params, nowIso }: { params: Params; nowIso: 
         MISSING
       ) : (
         <HistoryDays days={data.days} olderBefore={data.olderBefore} newerHref={pred ? `${PATH}?pohled=historie` : null} nowIso={nowIso} />
+      )}
+    </PageShell>
+  )
+}
+
+/** Kolik nejdéle čekajících firem vrátí jedno tlačítko nad výpisem. */
+const RETURN_BATCH = 10
+
+export async function LaterView({ params, nowIso }: { params: Params; nowIso: string }) {
+  const now = new Date(nowIso)
+  const firmId = uuidOrNull(one(params.firma))
+  const [data, detail] = await Promise.all([loadColdLater(), firmId ? loadColdLead(firmId) : null])
+  const base = { pohled: 'jindy' }
+  const rowHref = (r: ColdLaterLead) => tableHref(PATH, base, { firma: r.id })
+
+  const columns: AdminColumn<ColdLaterLead>[] = [
+    {
+      key: 'firma',
+      header: 'Firma',
+      mobile: 'title',
+      cell: (r) => (
+        <span className="flex flex-col">
+          <span className="font-semibold text-ink">{r.company}</span>
+          {(r.industry || r.city) && <span className="text-sm text-quiet">{[r.industry, r.city].filter(Boolean).join(' · ')}</span>}
+        </span>
+      ),
+    },
+    { key: 'telefon', header: 'Telefon', cell: (r) => <span className="font-num whitespace-nowrap">{formatPhone(r.phone) ?? r.phone}</span> },
+    {
+      key: 'od',
+      header: 'Čeká od',
+      cell: (r) => (r.lastCallAt ? <span className="font-num whitespace-nowrap">{formatColdWhen(r.lastCallAt, now)}</span> : <span className="text-quiet">—</span>),
+    },
+    {
+      key: 'poznamka',
+      header: 'Poznámka z hovoru',
+      cell: (r) => (r.calls[0]?.note ? <span className="line-clamp-2 text-sm">{r.calls[0].note}</span> : <span className="text-quiet">—</span>),
+    },
+    {
+      key: 'akce',
+      header: 'Do fronty',
+      align: 'right',
+      cell: (r) => <ReturnLaterButton ids={[r.id]} label="Vrátit" />,
+    },
+  ]
+
+  return (
+    <PageShell width="table">
+      <PageHeader
+        title="Cold calling"
+        subtitle="Firmy, kterým máte zavolat jindy. Do fronty je vracíte sami, přijdou na řadu mezi domluvenými hovory."
+        subtitleFont="sans"
+        action={data.available && data.total > 0 ? START_LINK : undefined}
+      />
+      {viewNav('jindy')}
+      {!data.available ? (
+        MISSING
+      ) : (
+        <>
+          <DataTable
+            rows={data.rows}
+            columns={columns}
+            rowKey={(r) => r.id}
+            href={rowHref}
+            empty={{
+              title: 'Nikdo nečeká',
+              description: 'Když u hovoru vyberete Zavolat jindy, firma se objeví tady. Do fronty ji pak vrátíte, až se vám to hodí.',
+            }}
+            toolbar={
+              data.total > 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-quiet">
+                    Čeká <span className="font-num text-ink">{data.total}</span> {data.total === 1 ? 'firma' : data.total <= 4 ? 'firmy' : 'firem'}, nejdéle čekající nahoře.
+                  </p>
+                  <ReturnLaterButton
+                    count={RETURN_BATCH}
+                    label={data.total <= RETURN_BATCH ? 'Vrátit všechny do fronty' : `Vrátit ${RETURN_BATCH} nejdéle čekajících`}
+                    variant="primary"
+                  />
+                </div>
+              ) : undefined
+            }
+          />
+          {detail && <FirmPanelRoute key={detail.id} lead={detail} nowIso={nowIso} closeHref={tableHref(PATH, base, {})} />}
+        </>
       )}
     </PageShell>
   )

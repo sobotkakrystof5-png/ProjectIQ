@@ -9,10 +9,12 @@ export const COLD_STATUSES = [
   'new',
   'no_answer',
   'callback',
+  'later',
   'warm',
   'meeting',
   'won',
   'not_interested',
+  'no_point',
   'bad_number',
   'do_not_call',
   'gave_up',
@@ -23,33 +25,52 @@ export const COLD_STATUS_LABELS: Record<ColdStatus, string> = {
   new: 'Nová',
   no_answer: 'Nedovoláno',
   callback: 'Zavolat znovu',
+  later: 'Zavolat jindy',
   warm: 'Warm',
   meeting: 'Schůzka',
   won: 'Klient',
   not_interested: 'Nezájem',
+  no_point: 'Nemá cenu volat',
   bad_number: 'Špatné číslo',
   do_not_call: 'Nevolat',
   gave_up: 'Vzdáno',
 }
 
-/** Stavy, které do fronty nepatří (plán oddíl 7). */
-export const COLD_OUT_OF_QUEUE: readonly ColdStatus[] = ['warm', 'meeting', 'won', 'not_interested', 'bad_number', 'do_not_call', 'gave_up']
+/** Stavy, které do fronty nepatří (plán oddíl 7). Zavolat jindy vrací do fronty Kryštof sám (R-187). */
+export const COLD_OUT_OF_QUEUE: readonly ColdStatus[] = ['later', 'warm', 'meeting', 'won', 'not_interested', 'no_point', 'bad_number', 'do_not_call', 'gave_up']
 
 /**
- * Výsledky v pořadí tlačítek; číslo = klávesová zkratka. Schůzka je poslední
- * (klávesa 7): otevře formulář schůzky, ostatní se zapíšou hned.
+ * Všechny výsledky hovoru, které můžou být v historii. Nezvedl, Zavolat znovu
+ * a Špatné číslo už tlačítko nemají (R-187), starší hovory je ale nesou.
  */
-export const COLD_OUTCOMES = ['no_answer', 'callback', 'warm', 'not_interested', 'bad_number', 'do_not_call', 'meeting'] as const
+export const COLD_OUTCOMES = ['no_answer', 'callback', 'later', 'warm', 'not_interested', 'no_point', 'bad_number', 'do_not_call', 'meeting'] as const
 export type ColdOutcome = (typeof COLD_OUTCOMES)[number]
+
+/**
+ * Tlačítka volacího režimu v pořadí; číslo = klávesová zkratka (R-187).
+ * Warm call se ptá na termín hovoru v Hovorech, Schůzka otevře formulář schůzky,
+ * ostatní se zapíšou hned.
+ */
+export const COLD_OUTCOME_BUTTONS = ['later', 'warm', 'meeting', 'not_interested', 'no_point', 'do_not_call'] as const
+export type ColdButtonOutcome = (typeof COLD_OUTCOME_BUTTONS)[number]
 
 export const COLD_OUTCOME_LABELS: Record<ColdOutcome, string> = {
   no_answer: 'Nezvedl',
   callback: 'Zavolat znovu',
-  warm: 'Warm',
+  later: 'Zavolat jindy',
+  warm: 'Warm call',
   not_interested: 'Nezájem',
+  no_point: 'Nemá cenu volat',
   bad_number: 'Špatné číslo',
   do_not_call: 'Nevolat',
   meeting: 'Schůzka',
+}
+
+/** Druhý řádek na tlačítku výsledku. */
+export const COLD_OUTCOME_HINTS: Partial<Record<ColdOutcome, string>> = {
+  later: 'Vrátíte sami',
+  warm: 'Do Hovorů s termínem',
+  no_point: 'Web je bez chyb',
 }
 
 /** Výsledky, které se zapíšou jedním klikem. Schůzka jde přes formulář schůzky (CC03). */
@@ -71,14 +92,15 @@ export const isColdMeetingOutcome = (v: unknown): v is ColdMeetingOutcome =>
  * Kontaktů a kalendáře: Warm a Schůzka jdou přes výsledek hovoru, ať vznikne
  * kontakt a řádek v Hovorech. Nevolat se ručně nastavit dá, zpátky jen přes Zpět.
  */
-export const COLD_MANUAL_FROM: readonly ColdStatus[] = ['new', 'no_answer', 'callback', 'not_interested', 'bad_number', 'gave_up']
-export const COLD_MANUAL_TO = ['new', 'callback', 'not_interested', 'bad_number', 'do_not_call', 'gave_up'] as const
+export const COLD_MANUAL_FROM: readonly ColdStatus[] = ['new', 'no_answer', 'callback', 'later', 'not_interested', 'no_point', 'bad_number', 'gave_up']
+export const COLD_MANUAL_TO = ['new', 'callback', 'later', 'not_interested', 'no_point', 'do_not_call', 'gave_up'] as const
 export type ColdManualStatus = (typeof COLD_MANUAL_TO)[number]
 export const COLD_MANUAL_LABELS: Record<ColdManualStatus, string> = {
   new: 'Zpátky do fronty',
   callback: 'Zavolat v termínu',
+  later: 'Zavolat jindy',
   not_interested: 'Nezájem',
-  bad_number: 'Špatné číslo',
+  no_point: 'Nemá cenu volat',
   do_not_call: 'Nevolat',
   gave_up: 'Vzdáno',
 }
@@ -125,6 +147,10 @@ export function coldTransition(outcome: ColdOutcome, now: Date, callbackAt: Date
       return { status: 'no_answer', nextCallAt: noAnswerRetryAt(now) }
     case 'callback':
       return callbackAt ? { status: 'callback', nextCallAt: callbackAt } : null
+    case 'later':
+      return { status: 'later', nextCallAt: null }
+    case 'no_point':
+      return { status: 'no_point', nextCallAt: null }
     case 'warm':
       return { status: 'warm', nextCallAt: null }
     case 'meeting':
@@ -145,6 +171,15 @@ export function suggestGiveUp(status: ColdStatus, attempts: number): boolean {
 
 export const isColdStatus = (v: unknown): v is ColdStatus => typeof v === 'string' && (COLD_STATUSES as readonly string[]).includes(v)
 export const isColdOutcome = (v: unknown): v is ColdOutcome => typeof v === 'string' && (COLD_OUTCOMES as readonly string[]).includes(v)
+
+/** „ranní", „dopolední", „polední", „odpolední", „večerní" podle pražské hodiny a minuty. */
+export function dayPeriodAdjective(minutes: number): string {
+  if (minutes < 9 * 60) return 'ranní'
+  if (minutes < 11 * 60 + 30) return 'dopolední'
+  if (minutes < 13 * 60) return 'polední'
+  if (minutes < 18 * 60) return 'odpolední'
+  return 'večerní'
+}
 
 /** „dnes v 14:05", „zítra v 9:00", „pá 9. 10. v 9:00" (Europe/Prague). */
 export function formatColdWhen(iso: string, now: Date): string {

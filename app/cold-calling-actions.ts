@@ -16,7 +16,9 @@ import {
   type GiveUpOk,
   type RecordColdCallOk,
 } from '@/lib/admin/cold/calls'
-import { COLD_MANUAL_TO, COLD_MEETING_OUTCOMES, COLD_OUTCOMES, COLD_STATUSES } from '@/lib/admin/cold/model'
+import { COLD_MANUAL_TO, COLD_MEETING_OUTCOMES, COLD_OUTCOME_BUTTONS, COLD_STATUSES } from '@/lib/admin/cold/model'
+import { COLD_RETURN_MAX, returnColdLater, undoReturnColdLater, type ColdReturnOk } from '@/lib/admin/cold/later'
+import { sendColdPortfolio } from '@/lib/admin/cold/portfolio'
 import {
   createColdLead,
   deleteColdLead,
@@ -45,11 +47,13 @@ function revalidate() {
 
 const MAX_CALLBACK_DAYS = 366
 
+// Jen výsledky, které má volací režim jako tlačítko (R-187). Schůzku zapisuje
+// služba schůzek, sem chodí zbytek.
 const recordSchema = z.object({
   leadId: UUID,
-  outcome: z.enum(COLD_OUTCOMES),
+  outcome: z.enum(COLD_OUTCOME_BUTTONS).exclude(['meeting']),
+  warmAt: z.string().datetime({ offset: true }).nullable().optional(),
   note: z.string().max(2000, 'Poznámka je moc dlouhá (nejvýš 2 000 znaků).').nullable().optional(),
-  callbackAt: z.string().datetime({ offset: true }).nullable().optional(),
   callerId: z.string().uuid().nullable().optional(),
   durationS: z.number().int().min(0).max(86_400).nullable().optional(),
 })
@@ -60,19 +64,19 @@ export async function recordColdCallAction(raw: unknown): Promise<ColdResult<Rec
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
   const d = parsed.data
   const now = new Date()
-  let callbackAt: Date | null = null
-  if (d.outcome === 'callback') {
-    if (!d.callbackAt) return { ok: false, error: 'Vyberte prosím, kdy zavolat znovu.' }
-    callbackAt = new Date(d.callbackAt)
+  let warmAt: Date | null = null
+  if (d.outcome === 'warm' && d.warmAt) {
+    warmAt = new Date(d.warmAt)
     // Pár minut do minulosti je v pořádku (vybráno „teď"), dál ne.
-    if (callbackAt.getTime() < now.getTime() - 5 * 60_000) return { ok: false, error: 'Termín dalšího hovoru je v minulosti.' }
-    if (callbackAt.getTime() > now.getTime() + MAX_CALLBACK_DAYS * 86_400_000) return { ok: false, error: 'Termín je moc daleko, nejvýš za rok.' }
+    if (warmAt.getTime() < now.getTime() - 5 * 60_000) return { ok: false, error: 'Termín hovoru je v minulosti.' }
+    if (warmAt.getTime() > now.getTime() + MAX_CALLBACK_DAYS * 86_400_000) return { ok: false, error: 'Termín je moc daleko, nejvýš za rok.' }
   }
   const res = await recordColdCall({
     leadId: d.leadId,
     outcome: d.outcome,
     note: d.note ?? null,
-    callbackAt,
+    callbackAt: null,
+    warmAt,
     callerId: d.callerId ?? null,
     durationS: d.durationS ?? null,
     now,
@@ -319,5 +323,65 @@ export async function setColdDailyGoalAction(raw: unknown): Promise<ColdResult<{
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
   const res = await setColdDailyGoal(parsed.data.callerId, parsed.data.goal)
   if (res.ok) revalidatePath(PATH)
+  return res
+}
+
+// ─── Zavolat jindy (R-187) ───────────────────────────────────────────────────
+
+const returnSchema = z.union([
+  z.object({ ids: z.array(UUID).min(1).max(COLD_RETURN_MAX) }),
+  z.object({ count: z.number().int().min(1).max(COLD_RETURN_MAX) }),
+])
+
+/** Vrátí vybrané firmy (nebo `count` nejdéle čekajících) ze Zavolat jindy do fronty. */
+export async function returnColdLaterAction(raw: unknown): Promise<ColdResult<ColdReturnOk>> {
+  await requireAuth()
+  const parsed = returnSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: 'Neplatné údaje.' }
+  const res = await returnColdLater(parsed.data)
+  if (res.ok) revalidatePath(PATH)
+  return res
+}
+
+const undoReturnSchema = z.object({
+  ids: z.array(UUID).min(1).max(COLD_RETURN_MAX),
+  at: z.string().datetime({ offset: true }),
+})
+
+export async function undoReturnColdLaterAction(raw: unknown): Promise<ColdResult<{ count: number }>> {
+  await requireAuth()
+  const parsed = undoReturnSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: 'Neplatné údaje.' }
+  const res = await undoReturnColdLater(parsed.data.ids, parsed.data.at)
+  if (res.ok) revalidatePath(PATH)
+  return res
+}
+
+// ─── Portfolio e-mailem (R-187) ──────────────────────────────────────────────
+
+// Hranaté závorky jsou místa k dopsání; e-mail s nimi by klient dostal doslova.
+const portfolioSchema = z.object({
+  leadId: UUID,
+  email: z.string().trim().min(1, 'Napište prosím e-mail.').max(254, 'E-mail je moc dlouhý.'),
+  subject: z
+    .string()
+    .trim()
+    .min(1, 'Předmět je povinný.')
+    .max(200, 'Předmět je moc dlouhý.')
+    .refine((s) => !/[\r\n]/.test(s), 'Předmět musí být na jednom řádku.'),
+  body: z
+    .string()
+    .trim()
+    .min(1, 'Text e-mailu je povinný.')
+    .max(4000, 'Text e-mailu je moc dlouhý.')
+    .refine((s) => !/\[(doplnit|sem )/i.test(s), 'V textu zůstalo místo k dopsání v hranatých závorkách.'),
+})
+
+export async function sendColdPortfolioAction(raw: unknown): Promise<ColdResult<{ to: string; sentAt: string }>> {
+  await requireAuth()
+  const parsed = portfolioSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
+  const res = await sendColdPortfolio(parsed.data)
+  if (res.ok) revalidate()
   return res
 }

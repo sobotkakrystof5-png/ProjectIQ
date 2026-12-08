@@ -26,7 +26,7 @@ CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), compan
 CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), price numeric);
 CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text);
 `
-const MIGRATIONS = ['165_cold_calling.sql', '166_cold_stejne_obory.sql', '167_cold_retence.sql'].map((f) =>
+const MIGRATIONS = ['165_cold_calling.sql', '166_cold_stejne_obory.sql', '167_cold_retence.sql', '172_cold_vysledky_portfolio.sql'].map((f) =>
   fs.readFileSync(path.join(ROOT, 'migrations', f), 'utf8'),
 )
 
@@ -112,6 +112,21 @@ describe('Retence cold callingu (migrace 167)', () => {
       contact_name: null, email: null, industry: null, list_id: null, note: null,
     })
     expect(stub.anonymized_at).not.toBeNull()
+  })
+
+  it('Nemá cenu volat po 12 měsících pryč, Zavolat jindy zůstane a do dovolaných se nepočítá (R-187)', async () => {
+    const noPoint = await firm('Dobrý web', '+420601000006', 'no_point', 400, ['no_point'])
+    const later = await firm('Jindy', '+420601000007', 'later', 400, ['later'])
+    await purgeColdRetention()
+    const ids = (await db.query<{ id: string }>(`SELECT id FROM cold_leads`)).rows.map((r) => r.id)
+    expect(ids).not.toContain(noPoint)
+    expect(ids).toContain(later)
+    await db.exec('DELETE FROM cold_stats_monthly')
+    await db.query(`SELECT public.cold_archive_leads(ARRAY[$1]::uuid[])`, [later])
+    const row = await one<{ calls: number; reached: number }>(
+      `SELECT sum(calls)::int AS calls, sum(reached)::int AS reached FROM cold_stats_monthly WHERE kind = 'calls'`,
+    )
+    expect(row).toEqual({ calls: 1, reached: 0 })
   })
 
   it('druhý běh nic nesmaže ani nepřičte', async () => {

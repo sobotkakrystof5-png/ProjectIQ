@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Phone, PhoneForwarded, Trash2 } from 'lucide-react'
+import { Mail, Phone, PhoneForwarded, Trash2 } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
@@ -11,6 +11,7 @@ import { SECTION_LABEL } from '@/components/admin/card'
 import { CallHistory } from '@/components/admin/cold/call-history'
 import { ColdLeadFields, toColdForm, type ColdLeadForm } from '@/components/admin/cold/lead-fields'
 import { ColdStatusSetter } from '@/components/admin/cold/status-setter'
+import { ColdPortfolioDialog } from '@/components/admin/cold/portfolio-dialog'
 import { deleteColdLeadAction, saveColdLeadAction } from '@/app/cold-calling-actions'
 import { COLD_STATUS_LABELS, formatColdWhen } from '@/lib/admin/cold/model'
 import type { ColdCallRow, ColdLeadCore } from '@/lib/admin/cold/queue'
@@ -56,6 +57,7 @@ export function ColdLeadPanel({
   const now = new Date(nowIso)
   const [form, setForm] = useState<ColdLeadForm>(() => toColdForm(lead))
   const [saving, setSaving] = useState(false)
+  const [portfolio, setPortfolio] = useState(false)
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
@@ -74,6 +76,7 @@ export function ColdLeadPanel({
     COLD_STATUS_LABELS[lead.status],
     lead.attempts > 0 ? `${lead.attempts}× voláno` : 'ještě nevoláno',
     lead.nextCallAt && (lead.status === 'callback' || lead.status === 'no_answer') ? `další hovor ${formatColdWhen(lead.nextCallAt, now)}` : null,
+    lead.portfolioSentAt ? `portfolio odešlo ${formatColdWhen(lead.portfolioSentAt, now)}` : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -108,7 +111,19 @@ export function ColdLeadPanel({
               </a>
             </Button>
           )}
+          {lead.status !== 'do_not_call' && (
+            <Button type="button" variant="ghost" onClick={() => setPortfolio(true)}>
+              <Mail size={16} strokeWidth={1.5} aria-hidden />
+              Poslat portfolio
+            </Button>
+          )}
         </div>
+        <ColdPortfolioDialog
+          open={portfolio}
+          onOpenChange={setPortfolio}
+          lead={{ id: lead.id, company: lead.company, email: lead.email }}
+          onSent={() => router.refresh()}
+        />
 
         <ColdStatusSetter
           key={`${lead.status}-${lead.nextCallAt ?? ''}`}

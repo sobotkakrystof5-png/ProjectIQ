@@ -34,7 +34,9 @@ CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
 CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text);
 CREATE TABLE outreach_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), phone text);
 `
-const MIGRATION = fs.readFileSync(path.join(ROOT, 'migrations/165_cold_calling.sql'), 'utf8')
+const MIGRATION = ['165_cold_calling.sql', '172_cold_vysledky_portfolio.sql']
+  .map((f) => fs.readFileSync(path.join(ROOT, 'migrations', f), 'utf8'))
+  .join('\n')
 
 const FIELDS = {
   company: ' Kadeřnictví Eva ',
@@ -168,10 +170,10 @@ describe('ruční stav', () => {
 
   it('Zpět nepřepíše stav, který se mezitím změnil', async () => {
     const id = await lead('Firma', '+420777000001')
-    const res = await setColdLeadStatus(id, 'bad_number', null)
+    const res = await setColdLeadStatus(id, 'no_point', null)
     if (!res.ok) throw new Error(res.error)
     await db.query(`UPDATE cold_leads SET status = 'warm' WHERE id = $1`, [id])
-    expect((await restoreColdLeadStatus(id, 'bad_number', res.previous)).ok).toBe(false)
+    expect((await restoreColdLeadStatus(id, 'no_point', res.previous)).ok).toBe(false)
     expect((await state(id)).status).toBe('warm')
   })
 

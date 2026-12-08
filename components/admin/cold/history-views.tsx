@@ -33,8 +33,10 @@ export const callAgainHref = (leadId: string): string => `${PATH}?pohled=volat&f
 
 const OUTCOME_BADGE: Record<ColdOutcome, 'neutral' | 'confirmed' | 'strong' | 'danger'> = {
   no_answer: 'neutral',
+  later: 'neutral',
   bad_number: 'neutral',
   not_interested: 'neutral',
+  no_point: 'neutral',
   callback: 'confirmed',
   warm: 'strong',
   meeting: 'strong',

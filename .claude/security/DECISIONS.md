@@ -708,3 +708,12 @@ Zvažované alternativy: **anonymizovat řádek firmy a nechat hovory** (čísla
 Přijaté riziko: (a) Telemarketing: podle ÚOOU platí od 2022 pro nabídkové hovory předchozí souhlas i u firem (§ 96 ZEK); Kryštof riziko přijal, ověření právníkem `[DOPLNIT]` (plán oddíl 11). (b) Po úplném výmazu může firmu nový koupený seznam znovu nahrát a nabídnout k volání. (c) Souhrn nemá den a týden: hovory firmy smazané na žádost dřív než za 12 měsíců chybí v obdobích 7/30/90 dní. (d) Shoda e-mailu přes `lower()`, telefonu přesně v E.164 — firma s jinak zapsaným telefonem než kontakt a bez vazby se nenajde.
 Revize: 2027-06-01.
 
+## 083 — Cold calling: portfolio e-mailem na adresu napsanou v okně (R-187)
+
+**Datum:** 2026-12-08 · **Revize:** při změně odesílání pošty z adminu
+
+- Okno „Poslat e-mail" z Hovorů (#048) posílá jen na e-mail uložený u kontaktu. Firmy z cold callingu e-mail často nemají, Kryštof ho dostane v hovoru.
+- Rozhodnutí: akce `sendColdPortfolioAction` (jen přihlášený admin, Zod včetně délek a zákazu nedopsaného `[doplnit]`) nejdřív uloží normalizovaný e-mail k firmě (`cold_leads.email`) a pak pošle na e-mail přečtený z databáze. Adresát tedy je pořád uložený údaj firmy, jen ho jde v okně zároveň doplnit nebo opravit, jako v Upravit údaje.
+- Firmě na Nevolat se nepíše (kontrola na serveru). Text je prostý (`sendPlainEmail`), předmět na jednom řádku (žádné vložení hlaviček).
+- Přijaté riziko: admin může poslat portfolio na libovolnou adresu, kterou k firmě napíše. Je to jediný uživatel (R-001), stejně jako u ručního doplnění e-mailu.
+

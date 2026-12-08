@@ -60,8 +60,8 @@ export const COLD_BUCKET_LABELS: Record<ColdBucket, string> = {
 export const COLD_BUCKET_HINTS: Record<ColdBucket, string> = {
   yes: 'domluvená schůzka',
   open: 'Warm, Zavolat znovu',
-  no: 'Nezájem, Nevolat',
-  unreached: 'Nezvedl, Špatné číslo',
+  no: 'Nezájem, Nemá cenu volat, Nevolat',
+  unreached: 'Zavolat jindy, Nezvedl',
 }
 
 export function bucketOf(o: ColdOutcome): ColdBucket {
@@ -72,8 +72,10 @@ export function bucketOf(o: ColdOutcome): ColdBucket {
     case 'callback':
       return 'open'
     case 'not_interested':
+    case 'no_point':
     case 'do_not_call':
       return 'no'
+    case 'later':
     case 'no_answer':
     case 'bad_number':
       return 'unreached'

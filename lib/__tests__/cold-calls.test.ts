@@ -13,6 +13,8 @@ const ROOT = path.resolve(__dirname, '../..')
 let db: PGlite
 
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
+const sendPlainEmail = vi.fn(async (_m: { to: string; subject: string; text: string }) => true)
+vi.mock('@/lib/email', () => ({ sendPlainEmail: (m: { to: string; subject: string; text: string }) => sendPlainEmail(m) }))
 
 import { setAdminDbForTests } from '@/lib/admin/db'
 import { setAdminSessionForTests } from '@/lib/auth'
@@ -22,7 +24,9 @@ import { loadColdFirms, loadColdLead, COLD_FIRM_SORT } from '@/lib/admin/cold/fi
 import { commitColdImport } from '@/lib/admin/cold/import'
 import { addWorkdays, coldTransition, COLD_OUTCOMES_DIRECT, type ColdOutcome } from '@/lib/admin/cold/model'
 import { parseTableParams } from '@/lib/admin-table'
-import { recordColdCallAction } from '@/app/cold-calling-actions'
+import { recordColdCallAction, returnColdLaterAction, sendColdPortfolioAction } from '@/app/cold-calling-actions'
+import { loadColdLater, returnColdLater, undoReturnColdLater } from '@/lib/admin/cold/later'
+import { aroundTime, coldPortfolioBody } from '@/lib/admin/cold/portfolio-mail'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
 
 const BASE = `
@@ -33,13 +37,17 @@ CREATE TABLE contacts (
 CREATE TABLE client_leads (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, contact_name text, phone text, email text,
   lead_status text DEFAULT 'cold', next_action text, next_action_type text, notes text,
+  next_action_date date, next_action_time time, portfolio_sent_at timestamptz,
   contact_id uuid REFERENCES contacts(id) ON DELETE SET NULL, created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE lead_notes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), lead_id uuid, content text);
 CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
 CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text);
 CREATE TABLE outreach_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), phone text);
 `
-const MIGRATION = fs.readFileSync(path.join(ROOT, 'migrations/165_cold_calling.sql'), 'utf8')
+const MIGRATION = ['165_cold_calling.sql', '172_cold_vysledky_portfolio.sql']
+  .map((f) => fs.readFileSync(path.join(ROOT, 'migrations', f), 'utf8'))
+  .join('\n')
 
 /** Pátek 4. 12. 2026 v 10:00 v Praze (9:00 UTC). */
 const NOW = new Date('2026-12-04T09:00:00Z')
@@ -105,8 +113,10 @@ describe('výsledek hovoru', () => {
   const expected: Record<ColdOutcome, string> = {
     no_answer: 'no_answer',
     callback: 'callback',
+    later: 'later',
     warm: 'warm',
     not_interested: 'not_interested',
+    no_point: 'no_point',
     bad_number: 'bad_number',
     do_not_call: 'do_not_call',
     meeting: 'meeting',
@@ -289,9 +299,107 @@ describe('akce', () => {
     setAdminSessionForTests(async () => null)
     await expect(recordColdCallAction({ leadId: id, outcome: 'warm' })).rejects.toThrow()
     setAdminSessionForTests(async () => ({ email: 'admin@example.cz' }) as never)
-    const past = await recordColdCallAction({ leadId: id, outcome: 'callback', callbackAt: '2020-01-01T09:00:00Z' })
-    expect(past).toEqual({ ok: false, error: 'Termín dalšího hovoru je v minulosti.' })
+    const past = await recordColdCallAction({ leadId: id, outcome: 'warm', warmAt: '2020-01-01T09:00:00Z' })
+    expect(past).toEqual({ ok: false, error: 'Termín hovoru je v minulosti.' })
+    // Nezvedl, Zavolat znovu a Špatné číslo už tlačítko nemají (R-187).
+    expect((await recordColdCallAction({ leadId: id, outcome: 'no_answer' })).ok).toBe(false)
+    expect((await recordColdCallAction({ leadId: id, outcome: 'bad_number' })).ok).toBe(false)
     expect((await recordColdCallAction({ leadId: id, outcome: 'warm', note: 'Má zájem' })).ok).toBe(true)
     expect((await state(id)).status).toBe('warm')
+  })
+})
+
+describe('R-187: nové výsledky', () => {
+  it('Warm call s termínem jde do Hovorů s pražským dnem a časem; Zpět řádek smaže', async () => {
+    const id = await lead('Salon Eva', '+420777000001', { email: 'eva@salon.cz' })
+    const res = await call(id, 'warm', { warmAt: new Date('2026-12-09T13:30:00Z'), note: 'Chce vidět ceník' })
+    if (!res.ok) throw new Error(res.error)
+    const row = await db.query<{ next_action_date: string; next_action_time: string; lead_status: string; next_action_type: string }>(
+      `SELECT next_action_date::text, next_action_time::text, lead_status, next_action_type FROM client_leads`,
+    )
+    expect(row.rows).toEqual([{ next_action_date: '2026-12-09', next_action_time: '14:30:00', lead_status: 'warm', next_action_type: 'call' }])
+    expect((await undoColdCall(res.callId, NOW)).ok).toBe(true)
+    expect((await db.query('SELECT 1 FROM client_leads')).rows).toHaveLength(0)
+  })
+
+  it('Warm call bez termínu založí řádek bez data', async () => {
+    const id = await lead('Salon Eva', '+420777000001')
+    expect((await call(id, 'warm', { warmAt: null })).ok).toBe(true)
+    const row = await db.query<{ next_action_date: string | null }>(`SELECT next_action_date FROM client_leads`)
+    expect(row.rows[0].next_action_date).toBeNull()
+  })
+
+  it('Zavolat jindy a Nemá cenu volat vyřadí firmu z fronty', async () => {
+    const later = await lead('Později', '+420777000001')
+    const noPoint = await lead('Dobrý web', '+420777000002')
+    await call(later, 'later')
+    await call(noPoint, 'no_point')
+    expect((await state(later)).status).toBe('later')
+    expect((await state(noPoint)).status).toBe('no_point')
+    const queue = await loadColdQueue(NO_FILTER, new Date(NOW.getTime() + 30 * 86_400_000))
+    expect(queue.available && queue.queue.map((l) => l.id)).toEqual([])
+  })
+
+  it('vrácení ze Zavolat jindy: do fronty jako Zavolat znovu teď, Zpět vrátí; nejdéle čekající první', async () => {
+    const a = await lead('Starší', '+420777000001')
+    const b = await lead('Novější', '+420777000002')
+    await call(a, 'later', { now: new Date(NOW.getTime() - 3_600_000) })
+    await call(b, 'later')
+    const list = await loadColdLater()
+    expect(list.available && list.rows.map((r) => r.company)).toEqual(['Starší', 'Novější'])
+
+    const back = await returnColdLater({ count: 1 }, NOW)
+    if (!back.ok) throw new Error(back.error)
+    expect(back.ids).toEqual([a])
+    expect(await state(a)).toMatchObject({ status: 'callback', next_call_at: NOW })
+    const queue = await loadColdQueue(NO_FILTER, NOW)
+    expect(queue.available && queue.queue.map((l) => l.id)).toEqual([a])
+
+    expect((await undoReturnColdLater(back.ids, back.at)).ok).toBe(true)
+    expect(await state(a)).toMatchObject({ status: 'later', next_call_at: null })
+    // Druhé vrácení téže firmy podle id nic nezdvojí.
+    expect((await returnColdLater({ ids: [b] }, NOW)).ok).toBe(true)
+    expect((await returnColdLater({ ids: [b] }, NOW)).ok).toBe(false)
+  })
+
+  it('akce vrácení chce přihlášení a platná id', async () => {
+    setAdminSessionForTests(async () => null)
+    await expect(returnColdLaterAction({ count: 1 })).rejects.toThrow()
+    setAdminSessionForTests(async () => ({ email: 'admin@example.cz' }) as never)
+    expect((await returnColdLaterAction({ ids: ['x'] })).ok).toBe(false)
+  })
+})
+
+describe('R-187: portfolio e-mailem', () => {
+  it('text: denní doba a čas kolem čtvrthodiny, domluva jen když je', () => {
+    // 14:37 v Praze (13:37 UTC v prosinci)
+    const now = new Date('2026-12-04T13:37:00Z')
+    expect(aroundTime(now).label).toBe('14:30')
+    const body = coldPortfolioBody({ now, agreed: 'Že se ozvete po prohlédnutí ukázek' })
+    expect(body).toContain('děkuji za náš dnešní odpolední hovor kolem 14:30. Domluvili jsme se, že se ozvete po prohlédnutí ukázek.')
+    expect(body).toContain('https://www.vizeon.cz/')
+    expect(coldPortfolioBody({ now, agreed: '  ' })).not.toContain('Domluvili')
+    expect(coldPortfolioBody({ now: new Date('2026-12-04T08:05:00Z'), agreed: '' })).toContain('dopolední hovor kolem 9:00')
+  })
+
+  it('odešle na e-mail uložený u firmy, nový e-mail k firmě uloží a zapíše značku', async () => {
+    sendPlainEmail.mockClear()
+    setAdminSessionForTests(async () => ({ email: 'admin@example.cz' }) as never)
+    const id = await lead('Salon Eva', '+420777000001')
+    const res = await sendColdPortfolioAction({ leadId: id, email: ' Eva@Salon.cz ', subject: 'Portfolio', body: 'Dobrý den' })
+    expect(res).toMatchObject({ ok: true, to: 'eva@salon.cz' })
+    expect(sendPlainEmail).toHaveBeenCalledWith({ to: 'eva@salon.cz', subject: 'Portfolio', text: 'Dobrý den' })
+    const row = await db.query<{ email: string; sent: boolean }>(`SELECT email, portfolio_sent_at IS NOT NULL AS sent FROM cold_leads WHERE id = $1`, [id])
+    expect(row.rows[0]).toEqual({ email: 'eva@salon.cz', sent: true })
+  })
+
+  it('Nevolat a nedopsané místo neodešle', async () => {
+    sendPlainEmail.mockClear()
+    setAdminSessionForTests(async () => ({ email: 'admin@example.cz' }) as never)
+    const id = await lead('Firma', '+420777000001', { status: 'do_not_call' })
+    expect((await sendColdPortfolioAction({ leadId: id, email: 'a@b.cz', subject: 'P', body: 'Text' })).ok).toBe(false)
+    const ok = await lead('Firma 2', '+420777000002')
+    expect((await sendColdPortfolioAction({ leadId: ok, email: 'a@b.cz', subject: 'P', body: 'Domluvili jsme [doplnit]' })).ok).toBe(false)
+    expect(sendPlainEmail).not.toHaveBeenCalled()
   })
 })

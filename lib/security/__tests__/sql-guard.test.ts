@@ -122,6 +122,7 @@ const REVIEWED: Record<string, string[]> = {
   // `callsJson(n)` skládá jen kód a číslo, `Number(limit)` je číslo z konstanty v souboru.
   'lib/admin/cold/firms.ts': ['where', 'params.orderBy', 'callsJson(DETAIL_CALLS)'],
   'lib/admin/cold/queue.ts': ['callsJson(CALLS_IN_QUEUE)', 'Number(limit)'],
+  'lib/admin/cold/later.ts': ['callsJson(LATER_CALLS)'],
   // Schůzky s hosty (R-177, SC01): `conflict`, cílová podmínka a `recipient` jsou konstanty
   // vybrané podle `guestsAvailable()` (je migrace 162) a toho, jestli řádek má hosta; id jde v `params`.
   'lib/admin/meeting-reminders.ts': [

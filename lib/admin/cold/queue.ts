@@ -8,7 +8,8 @@ import { endOfPragueDay, isColdOutcome, isColdStatus, type ColdOutcome, type Col
  * (i zmeškané), pak Nové v pořadí seznamu, pak Nedovoláno, kterým už uběhl termín dalšího pokusu.
  * Zavolat znovu na později dnes ve frontě ještě není (jinak by firma vyskočila hned po zavěšení),
  * počítá se ale do odznaku v menu.
- * Vše ostatní (Warm, Schůzka, Klient, Nezájem, Špatné číslo, Nevolat, Vzdáno) ve frontě není.
+ * Vše ostatní (Zavolat jindy, Warm, Schůzka, Klient, Nezájem, Nemá cenu volat, Špatné číslo, Nevolat,
+ * Vzdáno) ve frontě není. Zavolat jindy vrací do fronty Kryštof sám (`later.ts`, R-187).
  */
 
 /** Kolik firem dostane prohlížeč najednou; po každém výsledku se fronta načte znovu. */
@@ -41,6 +42,8 @@ export type ColdLeadCore = {
   lastCallAt: string | null
   nextCallAt: string | null
   listName: string | null
+  /** Kdy firmě naposledy odešlo portfolio e-mailem (R-187); bez migrace 172 vždy `null`. */
+  portfolioSentAt: string | null
 }
 
 export type ColdQueueLead = ColdLeadCore & { calls: ColdCallRow[] }
@@ -83,6 +86,7 @@ export function mapLeadCore(r: AdminRow): ColdLeadCore {
     lastCallAt: iso(r.last_call_at),
     nextCallAt: iso(r.next_call_at),
     listName: str(r.list_name),
+    portfolioSentAt: iso(r.portfolio_sent_at),
   }
 }
 

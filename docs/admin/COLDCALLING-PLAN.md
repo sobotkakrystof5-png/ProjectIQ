@@ -288,6 +288,7 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 | CC08 | v kódu | 2026-12-08 | pruh „Dnes N z 30" a oslavy ve volacím režimu, karta na Dnes s pruhem a Pokračovat ve volání; za přihlášením neověřeno |
 | CC09 | hotovo | 2026-12-08 | dokumentace (oddíl 15), R-184, paměť |
 | navíc | v kódu | 2026-12-05 | ruční Přidat firmu a Nastavit stav v panelu firmy (bez migrace); testy nad PGlite, vzhled na dočasné stránce 390 a 1280 px; na produkci 2026-12-05 (`75719a3`), za přihlášením neověřeno |
+| R-187 | v kódu | 2026-12-08 | nové výsledky (Zavolat jindy, Warm call s termínem do Hovorů, Schůzka, Nezájem, Nemá cenu volat, Nevolat; Nezvedl, Zavolat znovu a Špatné číslo bez tlačítka), pohled Zavolat jindy s vrácením do fronty, Poslat portfolio e-mailem (klávesa E); migrace 172 neaplikovaná nikde; testy nad PGlite, vzhled na dočasné stránce 390 a 1280 px |
 
 ---
 

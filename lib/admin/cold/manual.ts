@@ -2,7 +2,7 @@ import 'server-only'
 import { randomUUID } from 'crypto'
 import { adminDb, q } from '@/lib/admin/db'
 import { isMissingSchema } from '@/lib/admin/contact-sync'
-import { cleanColdLeadFields, MISSING, type ColdLeadFields, type ColdResult } from '@/lib/admin/cold/calls'
+import { cleanColdLeadFields, isCheckViolation, MISSING, MISSING_172, type ColdLeadFields, type ColdResult } from '@/lib/admin/cold/calls'
 import { knownPhones } from '@/lib/admin/cold/import'
 import { COLD_MANUAL_FROM, isColdStatus, type ColdManualStatus, type ColdStatus } from '@/lib/admin/cold/model'
 import type { SkipReason } from '@/lib/admin/cold/columns'
@@ -94,6 +94,7 @@ export async function setColdLeadStatus(
     return { ok: true, previous: { status: r.status, nextCallAt: isoOrNull(r.next_call_at) } }
   } catch (err) {
     if (isMissingSchema(err)) return { ok: false, error: MISSING }
+    if (isCheckViolation(err)) return { ok: false, error: MISSING_172 }
     throw err
   }
 }

@@ -145,7 +145,8 @@ export type ColdMetrics = {
 // ── Pomocné ──────────────────────────────────────────────────────────────────
 
 /** Dovoláno = mluvil jsem s člověkem (vše kromě Nezvedl a Špatné číslo). */
-export const isReached = (o: ColdOutcome): boolean => o !== 'no_answer' && o !== 'bad_number'
+/** Zavolat jindy (R-187) nahradilo Nezvedl, počítá se proto jako nedovoláno. */
+export const isReached = (o: ColdOutcome): boolean => o !== 'no_answer' && o !== 'bad_number' && o !== 'later'
 
 export const ratio = (n: number, of: number): Ratio => ({ n, of })
 
