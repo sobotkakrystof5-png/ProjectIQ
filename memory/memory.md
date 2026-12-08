@@ -44,7 +44,8 @@ zahrnou cold calling, retence v cronu `client-retention`, souhrn smazaných fire
 od 2026-12-05 (běhoun s připojením vlastníka, v evidenci; ověřeno čtením včetně práv `admin_app`); za přihlášením nic neověřené.
 Na produkci od 2026-12-05 (`e34ab51`, `dpl_B6vC…`). Zbývá průchod naostro za přihlášením.
 CC07–CC09 v kódu 2026-12-08 (R-184, větev `admin/cold-vykon`, worktree `.claude/worktrees/cold-vykon`): výkon v Přehledu,
-denní cíl 30, pruh a oslavy ve volacím režimu, karta na Dnes; migrace 171 neaplikovaná nikde.
+denní cíl 30, pruh a oslavy ve volacím režimu, karta na Dnes; migrace 171 na produkci od 2026-12-08 (testovací Neon ne).
+CC07–CC09, Historie (R-185) a smazání firmy (R-186) pushnuté na `main` 2026-12-08, za přihlášením neověřené.
 Historie (R-185) v kódu 2026-12-08 na větvi `admin/cold-historie` (nad `admin/cold-vykon`, týž worktree): složky po dnech
 volání → seznamy → hovory, proklik na hovor s poznámkou a Zavolat znovu; bez migrace, za přihlášením neověřené.
 Smazání firmy natrvalo z panelu (R-186) v kódu 2026-12-08 na téže větvi; bez migrace, v prohlížeči neověřené.
@@ -393,8 +394,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Cold calling výkon (R-184) — migrace 171, nasazení a průchod:** kód na větvi `admin/cold-vykon`, migrace 171 neaplikovaná
-  nikde (bez ní cíl 30 a Změnit vrátí hlášku). Projít přihlášený: Přehled › Výkon (skóre, graf, kalendář, měsíce, milníky,
+- [ ] **Cold calling výkon, Historie a smazání firmy (R-184–R-186) — průchod:** ~~migrace 171~~ a ~~push~~ (produkce 2026-12-08).
+  Projít přihlášený: Historie (den → složka → hovor, poznámka, Zavolat znovu); panel firmy › Smazat firmu → firma zmizí,
+  Přehled za „Vše" stejná čísla; Přehled › Výkon (skóre, graf, kalendář, měsíce, milníky,
   Zkopírovat rozbor pro Claude → vložit do Claude Code), Denní cíl › Změnit a Zpět; Volat → pruh „Dnes N z 30" po každém
   výsledku, hláška po schůzce a po splnění cíle; karta na Dnes s Pokračovat ve volání; 390 a 1280 px. Vzhled ověřen jen na
   dočasné stránce s vymyšlenými daty · od 2026-12-08
@@ -1001,6 +1003,10 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-08 (cold calling na produkci)
+- **db** Migrace 171 **aplikovaná na produkci** 2026-12-08 (souhlas Kryštofa; `scripts/apply-migration.js` s `DATABASE_URL_OWNER`,
+  v `public.schema_migrations`). Ověřeno čtením: `cold_callers.daily_goal` výchozí 30, omezení 1–500, `admin_app` smí UPDATE.
+- **chore** Push `admin/cold-historie` na `main` (R-184, R-185, R-186), souhlas Kryštofa; před pushem `tsc`, testy cold callingu a `npm run build`.
 ### 2026-12-08 (cold calling — smazání firmy, R-186)
 - **feat** Panel firmy (Firmy, Historie, volací režim) má **Smazat firmu** s potvrzením: firma i hovory pryč, čísla předtím
   do `cold_stats_monthly`, Přehled za „Vše" beze změny; kontakt a Hovory zůstanou. Soubory: `lib/admin/cold/manual.ts`
