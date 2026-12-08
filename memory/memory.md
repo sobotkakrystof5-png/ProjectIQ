@@ -43,6 +43,8 @@ v Přehledu, karta na Dnes. CC06 rozpracované 2026-12-05: GDPR hotové v kódu 
 zahrnou cold calling, retence v cronu `client-retention`, souhrn smazaných firem v Přehledu). Migrace 165–167 na produkci
 od 2026-12-05 (běhoun s připojením vlastníka, v evidenci; ověřeno čtením včetně práv `admin_app`); za přihlášením nic neověřené.
 Na produkci od 2026-12-05 (`e34ab51`, `dpl_B6vC…`). Zbývá průchod naostro za přihlášením.
+CC07–CC09 v kódu 2026-12-08 (R-184, větev `admin/cold-vykon`, worktree `.claude/worktrees/cold-vykon`): výkon v Přehledu,
+denní cíl 30, pruh a oslavy ve volacím režimu, karta na Dnes; migrace 171 neaplikovaná nikde.
 Otázky k dalšímu rozvoji v plánu, oddíl 13.
 
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
@@ -380,11 +382,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-180** · Cold calling: retence s měsíčním souhrnem, výmaz na žádost úplný, telemarketing jako přijaté riziko (2026-12-05)
 - **R-181** · Faktury rozlišují klienty plátce a neplátce DPH (2026-12-05)
 - **R-182** · Plátce DPH u kontaktu, přehled ve Financích, hranice přiznání 50 000 Kč (2026-12-06)
+- **R-184** · Cold calling: úspěch je schůzka, denní cíl 30 hovorů, výkon a motivace (2026-12-08)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Cold calling výkon (R-184) — migrace 171, nasazení a průchod:** kód na větvi `admin/cold-vykon`, migrace 171 neaplikovaná
+  nikde (bez ní cíl 30 a Změnit vrátí hlášku). Projít přihlášený: Přehled › Výkon (skóre, graf, kalendář, měsíce, milníky,
+  Zkopírovat rozbor pro Claude → vložit do Claude Code), Denní cíl › Změnit a Zpět; Volat → pruh „Dnes N z 30" po každém
+  výsledku, hláška po schůzce a po splnění cíle; karta na Dnes s Pokračovat ve volání; 390 a 1280 px. Vzhled ověřen jen na
+  dočasné stránce s vymyšlenými daty · od 2026-12-08
 - [ ] **Plátce DPH u kontaktu (R-182) — migrace 169 a průchod:** kód na produkci od 2026-12-06 (`144c8d6`), migrace 169 na produkci od 2026-12-06 (Neon MCP, v evidenci; ověřeno čtením: sloupec, trigger zapnutý, práva `admin_app`); testovací Neon ne. Projít: kontakt firmy s fakturou → DPH › Plátce DPH → toast „uloženo i u faktur klienta (N)" → `/dashboard/faktury` dlaždice; nová faktura ze zakázky kontaktu má zařazení hned; Finance › Podnikání › Klienti podle DPH a proklik; kalkulačka pod 50 000 Kč a nad; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-06
 - [ ] **Plátci a neplátci DPH ve Fakturách (R-181) — migrace 168 a průchod:** kód i migrace 168 na produkci od 2026-12-05 (ověřeno čtením: sloupce, omezení, index, práva `admin_app`, evidence). Projít: `/dashboard/faktury` → dlaždice Plátci / Neplátci / Zatím nevíme,
   po druhém načtení se faktury s IČO doplní z ARES; klik na dlaždici filtruje, druhý klik zruší; detail faktury → „Odběratel je"
@@ -988,6 +996,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-08 (cold calling — výkon, denní cíl a motivace, R-184)
+- **decision** R-184: úspěch = domluvená schůzka, skupiny Ano / Ne / Nedovoláno / Rozjednané, denní cíl 30 hovorů, motivace
+  „mezi střídmě a naplno", rozbory pravidly a zadáním pro Claude bez placeného API.
+- **feat** Přehled cold callingu má nahoře blok Výkon: skóre Dnes / Týden / Měsíc proti minulému úseku, série dní se splněným
+  cílem, rekordy, graf 30 dní s čarou cíle, kalendář 16 týdnů, věty „co z čísel plyne" se Zkopírovat rozbor pro Claude, rozpad
+  výsledků, měsíce, milníky a Denní cíl › Změnit se Zpět. Volací režim má pruh „Dnes N z 30" s dílky a jednu hlášku po schůzce,
+  milníku, rekordu nebo splnění cíle; karta na Dnes pruh a Pokračovat ve volání. Soubory: `lib/admin/cold/{progress,progress-load,
+  insights,analysis-prompt,goal,overview,today}.ts`, `app/cold-calling-actions.ts`, `components/admin/cold/{progress/,call-mode,
+  views,today-card}.tsx`, migrace 171 (aplikována: ne), test `cold-progress` (29), `admin-db-rounds` (strop 15/16 dotazů, jedno kolo).
+  Ověřeno: `tsc`, celá sada 2942 prošlo, `npm run build`, dočasná stránka 390/768/1280/1440 px bez přetečení a chyb v konzoli.
+  Za přihlášením neověřeno. AUDIT-LOG 2026-12-08.
 ### 2026-12-07 (doručení faktur podle webhooku Resendu, R-146)
 - **feat** Faktura si při odeslání uloží id e-mailu od Resendu (`invoices.sent_provider_id`, migrace 170); webhook `/api/resend/vizeon`
   podle něj zapíše doručení. Výpis i detail faktur mají štítek Neodesláno / Odesláno / Doručeno / Zdržuje se / Nedorazila / Ve spamu,

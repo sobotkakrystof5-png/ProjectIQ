@@ -24,6 +24,8 @@ import {
 } from '@/lib/admin/cold/model'
 import { pragueToUtc } from '@/lib/ws/time'
 import type { ColdOption, ColdQueueLead } from '@/lib/admin/cold/queue'
+import { celebrationFor, type ColdCelebration, type ColdProgressSnapshot, type ColdSnapshots } from '@/lib/admin/cold/progress'
+import { TodayStrip } from '@/components/admin/cold/progress/today-strip'
 import { cn } from '@/lib/utils'
 import { formatPhone } from '@/lib/contacts/href'
 
@@ -52,6 +54,7 @@ export function CallMode({
   callers,
   filters,
   nowIso,
+  snapshots,
 }: {
   queue: ColdQueueLead[]
   remaining: number
@@ -59,6 +62,8 @@ export function CallMode({
   /** Výběry obor a seznam (vykreslí je stránka). */
   filters: React.ReactNode
   nowIso: string
+  /** Dnešní skóre a cíl (R-184); po každém výsledku přijde čerstvé s frontou. */
+  snapshots: ColdSnapshots | null
 }) {
   const router = useRouter()
   const [, startTransition] = useTransition()
@@ -85,6 +90,28 @@ export function CallMode({
     const saved = window.localStorage.getItem(CALLER_KEY)
     if (saved && callers.some((c) => c.value === saved)) setCallerId(saved)
   }, [callers])
+
+  // Dnešní skóre volajícího; oslava, když po obnovení čísla vyrostla (R-184).
+  const snapshot = snapshots ? (callerId ? snapshots.byCaller[callerId] : undefined) ?? snapshots.all : null
+  const previous = useRef<{ callerId: string | null; snap: ColdProgressSnapshot } | null>(null)
+  const [celebration, setCelebration] = useState<ColdCelebration | null>(null)
+  useEffect(() => {
+    const before = previous.current
+    previous.current = snapshot ? { callerId, snap: snapshot } : null
+    if (!before || !snapshot || before.callerId !== callerId) return
+    const next = celebrationFor(before.snap, snapshot)
+    if (next) setCelebration(next)
+  }, [snapshot, callerId])
+  useEffect(() => {
+    if (!celebration) return
+    const t = window.setTimeout(() => setCelebration(null), 8000)
+    return () => window.clearTimeout(t)
+  }, [celebration])
+  const strip = snapshot ? (
+    <section aria-label="Dnešní cíl" className={cn(CARD_CLASS, 'py-4')}>
+      <TodayStrip snapshot={snapshot} celebration={celebration} />
+    </section>
+  ) : null
 
   const [note, setNote] = useState('')
   const [picking, setPicking] = useState(false)
@@ -255,6 +282,7 @@ export function CallMode({
     return (
       <div className="flex flex-col gap-5">
         {top}
+        {strip}
         <EmptyState
           title="Pro teď je obvoláno"
           description="Nedovolané firmy se vrátí za dva pracovní dny v 9:00, domluvené hovory v čase, který jste vybrali."
@@ -275,6 +303,7 @@ export function CallMode({
   return (
     <div className="flex flex-col gap-5">
       {top}
+      {strip}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className={cn(CARD_CLASS, 'flex flex-col gap-5')} aria-labelledby="cold-lead-name">

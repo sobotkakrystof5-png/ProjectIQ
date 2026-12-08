@@ -6,6 +6,7 @@ import { coldFirmHrefFor } from '@/lib/admin/cold/links'
 import { formatColdWhen } from '@/lib/admin/cold/model'
 import { plural } from '@/lib/ws/plural'
 import { cn } from '@/lib/utils'
+import { TodayStrip } from '@/components/admin/cold/progress/today-strip'
 
 /**
  * Cold calling na Dnes (R-179, CC05): Zavolat znovu na dnešek a „Proběhla
@@ -24,6 +25,10 @@ export async function ColdTodayCard({ nowIso }: { nowIso: string }) {
         </span>
         Cold calling
       </h2>
+
+      <div className="mt-4">
+        <TodayStrip snapshot={data.snapshot} compact />
+      </div>
 
       {data.callbacks > 0 && (
         <div className="mt-4">
@@ -66,7 +71,13 @@ export async function ColdTodayCard({ nowIso }: { nowIso: string }) {
         href="/dashboard/cold-calling?pohled=volat"
         className="mt-3 inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-navy-700 hover:text-navy-900"
       >
-        {data.callbacks > 0 ? 'Začít volat' : 'Zapsat, jak dopadly'}
+        {data.queued > 0 || data.callbacks > 0
+          ? data.snapshot.calls > 0
+            ? 'Pokračovat ve volání'
+            : 'Začít volat'
+          : data.meetings.length > 0
+            ? 'Zapsat, jak dopadly'
+            : 'Otevřít cold calling'}
         <ArrowRight size={15} strokeWidth={1.5} aria-hidden="true" />
       </Link>
     </Card>

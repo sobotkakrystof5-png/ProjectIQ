@@ -314,11 +314,12 @@ describe('loader Přehledu', () => {
     expect([res.metrics.totals.calls, res.metrics.totals.firms]).toEqual([3, 2])
   })
 
+  // Nová PGlite uvnitř testu startuje pod zátěží celé sady přes 5 s.
   it('bez tabulek hlásí nedostupné', async () => {
     const empty = new PGlite()
     setAdminDbForTests(pgliteAdminDriver(empty))
     expect(await loadColdOverview('30', { caller: null, list: null }, NOW)).toEqual({ available: false })
     setAdminDbForTests(pgliteAdminDriver(db))
     await empty.close()
-  })
+  }, 30_000)
 })

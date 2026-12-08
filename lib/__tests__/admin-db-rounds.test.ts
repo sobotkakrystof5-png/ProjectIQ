@@ -63,15 +63,16 @@ describe('kola do databáze — admin po AD06', () => {
     expect(probe.waves()).toBe(1)
     // hovory + firmy + všichni volající + 4 volby filtrů + stejné obory (CC05)
     // + hovory a schůzky AI asistenta (srovnání, CC05)
-    expect(probe.queries()).toHaveLength(10)
+    // + výkon (R-184, CC07): hovory po dnech a hodinách, schůzky po dnech a hodinách, cíle volajících
+    expect(probe.queries()).toHaveLength(15)
   })
 
   it('cold calling › Přehled za „Vše" přidá do téhož kola souhrn smazaných firem (CC06)', async () => {
     await loadColdOverview('vse', { caller: null, list: null }, new Date('2026-12-04T09:00:00Z'))
     expect(probe.rounds()).toBe(1)
     expect(probe.waves()).toBe(1)
-    // 10 jako u 30 dní + souhrn `cold_stats_monthly` (migrace 167)
-    expect(probe.queries()).toHaveLength(11)
+    // 15 jako u 30 dní + souhrn `cold_stats_monthly` (migrace 167)
+    expect(probe.queries()).toHaveLength(16)
   })
 
   it('odznaky v menu (kostra administrace) stojí jeden požadavek', async () => {

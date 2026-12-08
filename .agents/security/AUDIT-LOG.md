@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-08 — review: cold calling, výkon a denní cíl (R-184)
+Spouštěč: před commitem (`web-security-review`), větev `admin/cold-vykon`
+Rozsah: `lib/admin/cold/{progress,progress-load,goal,insights,analysis-prompt,today,overview}.ts`, `app/cold-calling-actions.ts` (`setColdDailyGoalAction`), `components/admin/cold/progress/`, volací režim, karta na Dnes, migrace 171.
+Výsledek: 0 chyb. Nová akce volá `requireAuth` a Zod (UUID volajícího, celé číslo 1–500); SQL jen parametry (formáty `to_char` jdou jako parametr). Zadání „Zkopírovat rozbor pro Claude" se skládá na serveru jen z čísel, názvů oborů a seznamů (bez firem, jmen, telefonů a poznámek); názvy z nahraných CSV jdou přes `cleanForPrompt`, do stránky jako text. Nic se neposílá ven, jen schránka. Bez nové routy, env, závislosti a změny CSP; hlídače `sql-guard` a `prompt-guard` prošly.
+Nálezy: žádné.
+Zůstává: —
+
 ## 2026-12-04 — review: cold calling CC03, schůzky a Hovory (R-179)
 Spouštěč: před commitem (`web-security-review`), větev `admin/cold-calling`
 Rozsah: `lib/admin/cold/{handoff,calls,links}.ts`, háčky v `lib/admin/meetings/{entry,service}.ts`, `app/{cold-calling,meeting,calls}-actions.ts`, karta Proběhla?, odkaz Historie z cold callingu.

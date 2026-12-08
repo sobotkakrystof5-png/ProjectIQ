@@ -332,7 +332,7 @@ Detail sloupců hledej v příslušné migraci a v `lib/types.ts` — tady je je
 | `admin_deferred` | 158 | Fronta odložených zpráv kvůli „Zpět" (Z6): záměr, `send_after`, stav `pending`/`sending`/`sent`/`cancelled`/`failed`, pokusy. `payload` jen id; odkaz pozvánky do prostoru zašifrovaný a po doručení smazaný. Od 162 i druh `meeting_invite` (pozvánka hostovi). Hotové řádky maže denní cron po 30 dnech. Popis v sekci „Odklad kvůli Zpět (Z6)" |
 | `cold_industry_aliases` | 166 | **Cold calling** (R-179, CC05): vlastní shodné obory „tenhle obor = tamten" (klíč `nameKey` → klíč oboru, bez osobních údajů). Popis v sekci „Cold calling" |
 | `cold_stats_monthly` | 167 | **Cold calling** (R-180, CC06): měsíční souhrn firem smazaných retencí nebo na žádost — řádek `calls` (měsíc, den, hodina, obor, volající, seznam, hovory, dovoláno) a `firms` (firmy, dovolané, warm, schůzky a jejich výsledek). Bez osobních údajů; Přehled za „Vše" ho přičte (`lib/admin/cold/archive.ts`). `cold_leads.anonymized_at` značí firmu, ze které zůstal jen telefon (Nevolat) |
-| `cold_callers`, `cold_lists`, `cold_leads`, `cold_calls` | 165 | **Cold calling** (R-179): volající, nahrané seznamy, firmy k obvolání (telefon E.164 a unikátní, stav, pokusy, příští hovor, výsledek schůzky) a jeden řádek na každý hovor. Do `contacts` a `client_leads` jde firma až s Warm nebo schůzkou (CC03, `lib/admin/cold/handoff.ts`). Popis v sekci „Cold calling" |
+| `cold_callers`, `cold_lists`, `cold_leads`, `cold_calls` | 165, 171 | **Cold calling** (R-179): volající (od 171 `daily_goal`, denní cíl hovorů 1–500, výchozí 30, R-184), nahrané seznamy, firmy k obvolání (telefon E.164 a unikátní, stav, pokusy, příští hovor, výsledek schůzky) a jeden řádek na každý hovor. Do `contacts` a `client_leads` jde firma až s Warm nebo schůzkou (CC03, `lib/admin/cold/handoff.ts`). Popis v sekci „Cold calling" |
 | `client_requests` | 092 | Požadavky klientů z portálu `/p/[token]` (text nebo přepis hlasu, shrnutí a zadání od AI, stav nové/hotovo/zahozeno); audio se neukládá |
 | `invoices` | 053, 056, **107**, **108**, 132, 140, 160, 161, 168, 169 | Faktury. Archiv cizích PDF (AI přepis, vazba na transakci) **i doklady vystavené tady** (AD12): `direction` (`issued`/`received`), `pdf_generated`, `items`, `issuer` (snímek dodavatele), `client_address`, `supplied_on`, `vat_total`, `number_seq`, `cancelled_at`, `sent_at`, `client_contact` (e-mail a telefon odběratele vytištěné na faktuře, zamčené po vystavení; `client_email` je dál jen „kam poslat“ a měnit se smí, R-153). Vystavená tady = `number_seq IS NOT NULL`. Unikátnost čísla je částečná (`WHERE direction='issued'`), aby přijatá faktura mohla nést číslo dodavatele. `client_vat_payer` + `client_vat_source` (`rejstrik`/`rucne`/`nenalezeno`, 168, R-181): je odběratel plátce DPH; trigger zámku je nehlídá, mění se i u vystavené. Logika `lib/admin/invoice-vat.ts`. Od 169 trigger `trg_admin_invoice_vat_contact` doplní zařazení z kontaktu (přes zakázku nebo IČO) u nové faktury a konceptu, kterému se změní zakázka nebo IČO (R-182) |
 | `admin_settings` | **107** | Jeden řádek pro celý admin (`id boolean PK CHECK (id)`): `invoice_sequences` (řada čísel po letech) a `issuer_profile` (údaje dodavatele) |
@@ -2495,3 +2495,21 @@ Vzdáno a Špatné číslo 12 měsíců od `greatest(last_call_at, meeting_outco
 za „Vše" jako samostatnou část dávky (`archiveQuery`, chybějící tabulka = bez souhrnu) a `withArchive` ho přičte
 k celkům, trychtýři, oborům, seznamům, volajícím a mřížce; vývoj po týdnech ne. Firmy smazaných firem jsou u volajícího
 podle vlastníka (`owner_caller_id`), hovory podle volajícího hovoru. Testy `cold-gdpr`, `admin-gdpr-kontakt`.
+
+**Výkon, denní cíl a motivace (CC07–CC08, R-184, migrace 171):** plán oddíl 15. Úspěch = domluvená schůzka.
+- `lib/admin/cold/progress.ts` (čisté): skupiny výsledků `bucketOf` (Ano = Schůzka, Ne = Nezájem a Nevolat,
+  Nedovoláno = Nezvedl a Špatné číslo, Rozjednané = Warm a Zavolat znovu), dny (Europe/Prague), série pracovních dnů
+  se splněným cílem (víkend a svátek z `czechHolidays` ji nepřeruší, dnešek až po skončení), skóre Dnes / Týden / Měsíc
+  proti předchozímu stejně dlouhému úseku do téže hodiny, rekordy, 16 milníků, tabulka měsíců, kalendář 16 týdnů,
+  odhad „schůzka zhruba za N hovorů" a `celebrationFor(před, po)` (nejvýš jedna hláška). Prahy v `PROGRESS`.
+- `lib/admin/cold/progress-load.ts`: pět souhrnných dotazů za celou historii (dny hovorů, hodiny 70 dní, dny schůzek,
+  proběhlých a klientů, hodiny schůzek, volající s cílem přes `to_jsonb` — bez migrace 171 cíl 30). Jako část dávky
+  Přehledu (`loadParts`, pořád jedno kolo, 15/16 dotazů) i samostatně `loadColdSnapshots` pro volací režim.
+- `lib/admin/cold/insights.ts` (věty z pravidel, jen nad prahem dat), `analysis-prompt.ts` (zadání „Zkopírovat rozbor
+  pro Claude" jen z čísel; názvy oborů a seznamů přes `cleanForPrompt`), `goal.ts` + `setColdDailyGoalAction`
+  (`requireAuth`, Zod 1–500, toast se Zpět).
+- UI `components/admin/cold/progress/`: `progress-section.tsx` (horní blok Přehledu: skóre, série a rekordy, graf
+  30 dní s čarou cíle, kalendář dní, co z čísel plyne, rozpad výsledků, měsíce, milníky), `today-strip.tsx` (pruh
+  v hlavičce volacího režimu a na kartě Dnes), `goal-tiles.tsx`, `goal-editor.tsx`, `copy-prompt.tsx`. Volací režim
+  porovná snímek před a po `router.refresh()` a ukáže oslavu 8 s v pruhu (`aria-live`), ne toastem. Karta na Dnes
+  se ukáže i jen s firmami ve frontě. Test `cold-progress` (29).

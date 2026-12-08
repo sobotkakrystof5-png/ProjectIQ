@@ -17,6 +17,8 @@ import {
 } from '@/lib/admin/cold/calls'
 import { COLD_MANUAL_TO, COLD_MEETING_OUTCOMES, COLD_OUTCOMES, COLD_STATUSES } from '@/lib/admin/cold/model'
 import { createColdLead, restoreColdLeadStatus, setColdLeadStatus, undoCreateColdLead, type ColdStatusSnapshot } from '@/lib/admin/cold/manual'
+import { setColdDailyGoal } from '@/lib/admin/cold/goal'
+import { COLD_GOAL_MAX, COLD_GOAL_MIN } from '@/lib/admin/cold/progress'
 import { coldLeadIdFor, restoreColdMeetingOutcome, setColdMeetingOutcome, type ColdMeetingOutcomeResult } from '@/lib/admin/cold/handoff'
 
 // Cold calling (R-179, CC02, CC03): hovor, Zpět, Vzdát, doplnění údajů, ARES a Proběhla?.
@@ -266,4 +268,23 @@ export async function coldHistoryLinkAction(raw: unknown): Promise<string | null
   if (clientLeadId) return coldLeadIdFor({ clientLeadId })
   if (contactId) return coldLeadIdFor({ contactId })
   return null
+}
+
+const goalSchema = z.object({
+  callerId: z.string().uuid('Volající nenalezen.'),
+  goal: z
+    .number({ error: 'Napište počet hovorů číslem.' })
+    .int('Napište celý počet hovorů.')
+    .min(COLD_GOAL_MIN, `Cíl je aspoň ${COLD_GOAL_MIN} hovor.`)
+    .max(COLD_GOAL_MAX, `Cíl je nejvýš ${COLD_GOAL_MAX} hovorů denně.`),
+})
+
+/** Denní cíl hovorů (R-184). Vrací předchozí hodnotu pro Zpět. */
+export async function setColdDailyGoalAction(raw: unknown): Promise<ColdResult<{ previous: number }>> {
+  await requireAuth()
+  const parsed = goalSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
+  const res = await setColdDailyGoal(parsed.data.callerId, parsed.data.goal)
+  if (res.ok) revalidatePath(PATH)
+  return res
 }

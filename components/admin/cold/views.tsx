@@ -12,6 +12,7 @@ import { AddColdFirm } from '@/components/admin/cold/add-firm'
 import { CallMode } from '@/components/admin/cold/call-mode'
 import { ColdMeetingOutcomes } from '@/components/admin/cold/meeting-outcomes'
 import { ColdOverview } from '@/components/admin/cold/overview'
+import { ColdProgressSection } from '@/components/admin/cold/progress/progress-section'
 import { ColdVsAi } from '@/components/admin/cold/vs-ai'
 import { SameIndustries } from '@/components/admin/cold/same-industries'
 import { loadSameIndustries } from '@/lib/admin/cold/industry-aliases'
@@ -21,6 +22,7 @@ import { ColdFilters, type ColdFilterDef } from '@/components/admin/cold/filters
 import { FirmPanelRoute } from '@/components/admin/cold/firm-panel-route'
 import { loadColdImports, type ColdListRow } from '@/lib/admin/cold/lists'
 import { loadColdQueue } from '@/lib/admin/cold/queue'
+import { loadColdSnapshots } from '@/lib/admin/cold/progress-load'
 import { COLD_FIRM_SORT, loadColdFirms, loadColdLead, type ColdFirmRow } from '@/lib/admin/cold/firms'
 import { COLD_STATUSES, COLD_STATUS_LABELS, formatColdWhen, isColdStatus, type ColdStatus } from '@/lib/admin/cold/model'
 import { parseTableParams, tableHref, tableLinks, type SearchParamsLike } from '@/lib/admin-table'
@@ -129,7 +131,7 @@ export async function ColdCallingScreen({ params }: { params: Params }) {
   if (requested !== 'volat') return <OverviewView params={params} />
 
   const filters = { industry: keyOrNull(one(params.obor)), list: uuidOrNull(one(params.seznam)) }
-  const data = await loadColdQueue(filters, new Date(nowIso))
+  const [data, snapshots] = await Promise.all([loadColdQueue(filters, new Date(nowIso)), loadColdSnapshots(new Date(nowIso))])
   return (
     <PageShell width="default">
       <PageHeader title="Cold calling" subtitle="Jedna firma po druhé. Výsledek jedním klikem, Zpět v upozornění." subtitleFont="sans" />
@@ -150,6 +152,7 @@ export async function ColdCallingScreen({ params }: { params: Params }) {
           remaining={data.remaining}
           callers={data.callers}
           nowIso={nowIso}
+          snapshots={snapshots}
           filters={
             <ColdFilters
               basePath={PATH}
@@ -171,7 +174,7 @@ const PERIOD_NAV_LABEL = 'Období přehledu'
 export async function OverviewView({ params }: { params: Params }) {
   const period = parseColdPeriod(one(params.obdobi))
   const filter = { caller: uuidOrNull(one(params.volajici)), list: uuidOrNull(one(params.seznam)) }
-  const data = await loadColdOverview(period, filter)
+  const data = await loadColdOverview(period, filter, new Date(), COLD_PERIOD_LABELS[period].toLocaleLowerCase('cs'))
   // Bez jediné firmy není co počítat: rovnou Importy s prázdným stavem.
   if (data.available && data.totalLeads === 0) return <ImportsView creating={false} />
   const base = queryOf(params)
@@ -180,7 +183,7 @@ export async function OverviewView({ params }: { params: Params }) {
     <PageShell width="table">
       <PageHeader
         title="Cold calling"
-        subtitle="Kolik hovorů vede ke schůzce a ke klientovi, které obory fungují a kdy volat."
+        subtitle="Jak se vám daří proti dennímu cíli, kolik hovorů vede ke schůzce a ke klientovi a kdy volat."
         subtitleFont="sans"
         action={data.available ? START_LINK : undefined}
       />
@@ -210,6 +213,15 @@ export async function OverviewView({ params }: { params: Params }) {
               ]}
             />
           </div>
+          <ColdProgressSection
+            progress={data.progress}
+            insights={data.insights}
+            analysisPrompt={data.analysisPrompt}
+            goalCaller={data.goalCaller}
+            goalCallerName={data.callers.length > 1 ? (data.callers.find((c) => c.value === data.goalCaller?.id)?.label ?? null) : null}
+            periodLabel={COLD_PERIOD_LABELS[period].toLocaleLowerCase('cs')}
+          />
+          <h2 className="-mb-2 text-lg font-semibold text-ink">Cesta ke schůzce a klientovi · {COLD_PERIOD_LABELS[period].toLocaleLowerCase('cs')}</h2>
           <ColdOverview metrics={data.metrics} truncated={data.truncated} />
           {data.ai && data.ai.ai.calls > 0 && (
             <ColdVsAi human={data.metrics.totals} ai={data.ai} filtered={Boolean(filter.caller || filter.list)} />

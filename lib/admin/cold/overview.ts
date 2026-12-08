@@ -18,6 +18,10 @@ import {
   type MetricsFilter,
   type MetricsLead,
 } from '@/lib/admin/cold/metrics'
+import { coldProgress, type ColdProgress } from '@/lib/admin/cold/progress'
+import { goalFor, mapProgressRows, progressQueries, type ColdCallerGoal, type ProgressRows } from '@/lib/admin/cold/progress-load'
+import { coldInsights, type ColdInsight } from '@/lib/admin/cold/insights'
+import { buildColdAnalysisPrompt } from '@/lib/admin/cold/analysis-prompt'
 
 /**
  * Přehled cold callingu (R-179, plán oddíl 6): řádky období jednou dávkou,
@@ -40,6 +44,13 @@ export type ColdOverviewScreen =
       lists: ColdOption[]
       /** Srovnání s AI asistentem; `null`, když tabulky robota chybí. */
       ai: AiComparison | null
+      /** Výkon: dnešek, cíl, série, rekordy, milníky, měsíce (R-184). */
+      progress: ColdProgress
+      insights: ColdInsight[]
+      /** Zadání pro rozbor v Claude (jen čísla, bez lidí). */
+      analysisPrompt: string
+      /** Čí cíl se mění: vybraný volající, jinak první aktivní. */
+      goalCaller: ColdCallerGoal | null
     }
 
 const iso = (v: unknown): string | null => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString() : String(v))
@@ -130,7 +141,12 @@ const missingOr = <T,>(value: T) => (err: unknown): T => {
   throw err
 }
 
-export async function loadColdOverview(period: ColdPeriod, filter: MetricsFilter, now: Date = new Date()): Promise<ColdOverviewScreen> {
+export async function loadColdOverview(
+  period: ColdPeriod,
+  filter: MetricsFilter,
+  now: Date = new Date(),
+  periodLabel: string = period === 'vse' ? 'vše' : `${period} dní`,
+): Promise<ColdOverviewScreen> {
   const from = coldPeriodStart(period, now)
   const coldPart: BatchPart<AdminRow[][] | null> = { queries: overviewQueries(from), map: (rows) => rows, onError: missingOr(null) }
   const aliasPart: BatchPart<IndustryAlias[]> = { queries: [aliasesQuery()], map: ([rows]) => mapAliases(rows), onError: missingOr([]) }
@@ -145,8 +161,9 @@ export async function loadColdOverview(period: ColdPeriod, filter: MetricsFilter
     map: (rows) => (rows[0] ? mapArchiveRows(rows[0]) : []),
     onError: missingOr([]),
   }
-  const [cold, aliases, robot, archive] = await loadParts([coldPart, aliasPart, aiPart, archivePart] as const)
-  if (!cold) return { available: false }
+  const progressPart: BatchPart<ProgressRows | null> = { queries: progressQueries(now), map: mapProgressRows, onError: missingOr(null) }
+  const [cold, aliases, robot, archive, progressRows] = await loadParts([coldPart, aliasPart, aiPart, archivePart, progressPart] as const)
+  if (!cold || !progressRows) return { available: false }
 
   const [callRows, leadRows, allCallers, activeCallers, industries, lists, total] = cold
   const custom = aliasMap(aliases)
@@ -173,8 +190,15 @@ export async function loadColdOverview(period: ColdPeriod, filter: MetricsFilter
   const ai = robot
     ? compareWithAi({ humanIndustries: metrics.industries, aiCalls: robot.calls, aiMeetings: robot.meetings, from, now, custom })
     : null
+  const progress = coldProgress({ ...progressRows, goal: goalFor(progressRows.callers, filter.caller), now, filter, from })
+  const goalCaller =
+    (filter.caller ? progressRows.callers.find((c) => c.id === filter.caller) : progressRows.callers.find((c) => c.active)) ?? null
   return {
     available: true,
+    progress,
+    insights: coldInsights(progress, metrics),
+    analysisPrompt: buildColdAnalysisPrompt({ progress, metrics, periodLabel, generatedAt: progress.today }),
+    goalCaller,
     metrics,
     totalLeads: Number(total[0]?.n ?? 0),
     truncated,

@@ -280,6 +280,9 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 | CC04 | hotovo | 2026-12-04 | `metrics.ts` + loader jednou dávkou, Přehled jako výchozí pohled, sdílené `Stat`/`Bar`/`Heatmap`; čísla ověřena testy, vzhled jen na dočasné stránce s vymyšlenými daty (390–1440 px); za přihlášením neověřeno, schůzky a klienti budou mít čísla až s CC03 |
 | CC05 | hotovo | 2026-12-04 | `industry.ts` (vestavěné shodné obory péče o tělo + vlastní páry, migrace 166 neaplikovaná nikde), Importy › Stejné obory, srovnání s AI asistentem v Přehledu (jen čtení `outreach_*`), karta na Dnes; ověřeno testy nad PGlite, vzhled jen na dočasné stránce s vymyšlenými daty (390–1440 px); za přihlášením neověřeno |
 | CC06 | rozpracováno | 2026-12-05 | GDPR v kódu (R-180, migrace 167): výmaz a export kontaktu s cold callingem, retence v cronu, souhrn smazaných firem v Přehledu za „Vše"; testy nad PGlite; migrace 165–167 a kód na produkci 2026-12-05 (`e34ab51`). Zbývá průchod naostro za přihlášením |
+| CC07 | v kódu | 2026-12-08 | výkon v Přehledu (R-184, migrace 171 neaplikovaná nikde): skóre, série, rekordy, graf, kalendář, měsíce, milníky, rozbor a zadání pro Claude, denní cíl; testy nad PGlite, vzhled na dočasné stránce 390–1440 px; za přihlášením neověřeno |
+| CC08 | v kódu | 2026-12-08 | pruh „Dnes N z 30" a oslavy ve volacím režimu, karta na Dnes s pruhem a Pokračovat ve volání; za přihlášením neověřeno |
+| CC09 | hotovo | 2026-12-08 | dokumentace (oddíl 15), R-184, paměť |
 | navíc | v kódu | 2026-12-05 | ruční Přidat firmu a Nastavit stav v panelu firmy (bez migrace); testy nad PGlite, vzhled na dočasné stránce 390 a 1280 px; na produkci 2026-12-05 (`75719a3`), za přihlášením neověřeno |
 
 ---
@@ -288,7 +291,7 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 
 1. **Skript a námitky:** mít ve volacím režimu text hovoru a zaškrtávat námitky („nemáme čas", „web máme",
    „drahé")? Pak by šlo měřit, která námitka padá nejčastěji v kterém oboru (robot to už měří).
-2. **Denní cíl:** např. 50 hovorů denně, ukazatel na Dnes a v hlavičce volacího režimu.
+2. ~~**Denní cíl:** např. 50 hovorů denně, ukazatel na Dnes a v hlavičce volacího režimu.~~ Hotové v CC07–CC08 (R-184, 30 hovorů, oddíl 15).
 3. **Nahrávka hovoru přes ZakazIQ Voice** (R-151, R-152) a AI návrh výsledku a poznámky z přepisu.
 4. **Po warm hovoru jedním klikem e-mail** s portfoliem nebo nabídkou (šablony R-132) nebo ukázka webu
    od Growth OS (R-160).
@@ -308,3 +311,31 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 - Přehled ukazuje hovory, dovolatelnost, schůzky, book rate, proběhlé, klienty, obory, nejlepší čas a srovnání s AI
   a čísla sedí s ručním přepočtem na zkušebních datech.
 - Výmaz kontaktu maže i cold calling, retence běží v denním cronu.
+
+---
+
+## 15. Výkon a motivace (CC07–CC09, R-184, 2026-12-08)
+
+**Úspěch = domluvená schůzka.** Výsledky hovorů ve čtyřech skupinách: **Ano** = Schůzka · **Ne** = Nezájem, Nevolat ·
+**Nedovoláno** = Nezvedl, Špatné číslo · **Rozjednané** = Warm, Zavolat znovu (ani úspěch, ani prohra).
+
+- **Dny** podle `called_at` v Europe/Prague; **Ano po dnech** = firmy s `meeting_booked_at` v ten den (jako „Domluvené
+  schůzky" v oddílu 6, takže se započte i schůzka domluvená později z Hovorů). **Úspěšnost** = schůzky / dovolané
+  hovory, vždy s počty („2 z 14").
+- **Denní cíl** `cold_callers.daily_goal` (migrace 171, 1–500, výchozí 30); bez filtru volajícího součet aktivních
+  volajících. Nad cílem se počítá dál (1,5× a 2× mají vlastní hlášku).
+- **Série** = pracovní dny v řadě s hovory ≥ cíl; víkend a státní svátek bez hovorů ji nepřeruší, pracovní den bez
+  splněného cíle ano, dnešek až po skončení. Víkend se splněným cílem sérii prodlouží.
+- **Skóre** Dnes / Týden / Měsíc proti předchozímu stejně dlouhému úseku do téže hodiny (týden do téhož dne a hodiny
+  minulý týden). **Rekordy**: nejvíc hovorů a schůzek za den, schůzek za týden, nejdelší série, nejlepší úspěšnost
+  dne s aspoň 15 dovolanými. **Milníky** (16) se neukládají, počítají se z historie s datem dosažení.
+- **Odhad** „schůzka zhruba za N hovorů": hovory na schůzku za 30 dní minus hovory od poslední schůzky; pod 3
+  schůzkami se neukáže.
+- **Co z čísel plyne**: věty z pravidel (týden proti minulému, hovorů na schůzku, nejlepší a nejhorší hodina a den,
+  obor nad a pod průměrem, podíl nedovolaných nad 60 %, dny se splněným cílem). Hlubší rozbor bez placeného API:
+  „Zkopírovat rozbor pro Claude" poskládá čísla do zadání pro Claude Code (bez firem, jmen a telefonů).
+- **Oslavy** ve volacím režimu: nejvýš jedna, pořadí schůzka → milník hovorů → rekord dne → splněný cíl (se sérií)
+  → 2× → 1,5× cíle. Odchylka od plánu: ukazují se 8 s v pruhu (`aria-live`), ne toastem, aby nepřekryly toast se Zpět;
+  a pruh se obnoví z `router.refresh()`, ne z návratové hodnoty akce zápisu.
+- Kde: horní blok Přehledu, pruh v hlavičce volacího režimu, karta na Dnes (ukáže se i jen s firmami ve frontě).
+
