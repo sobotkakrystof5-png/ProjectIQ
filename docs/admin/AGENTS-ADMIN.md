@@ -2416,7 +2416,8 @@ jsou v `components/admin/cold/views.tsx`.
 - UI: `components/admin/cold/call-mode.tsx` (jedna firma, Zavolat `tel:`, šest výsledků se zkratkami 1–6,
   Z zavolat, P přeskočit, U údaje; poznámka k hovoru, výběr termínu u Zavolat znovu, toast se Zpět 10 s, délka
   hovoru od klepnutí na Zavolat; volající v `localStorage` `zakaziq.cold.caller`), `lead-panel.tsx` (panel s údaji,
-  ARES, historií a Vzdát), `call-history.tsx`, `filters.tsx`, `firm-panel-route.tsx` (Firmy: panel podle `?firma=`).
+  ARES, historií, Vzdát a Smazat firmu: `deleteColdLead` v `lib/admin/cold/manual.ts` přičte firmu do
+  `cold_stats_monthly` a smaže ji i s hovory, bez Zpět, s potvrzením; kontakt a Hovory zůstanou, R-186), `call-history.tsx`, `filters.tsx`, `firm-panel-route.tsx` (Firmy: panel podle `?firma=`).
 
 **Schůzky a Hovory (CC03):** plán oddíl 4. Jediné místo napojení je `lib/admin/cold/handoff.ts`.
 - **Warm** (`recordColdCall`): kontakt v Kontaktech přes `ensureContact` se zdrojem `cold` a nový řádek

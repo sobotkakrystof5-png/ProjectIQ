@@ -17,7 +17,14 @@ import {
   type RecordColdCallOk,
 } from '@/lib/admin/cold/calls'
 import { COLD_MANUAL_TO, COLD_MEETING_OUTCOMES, COLD_OUTCOMES, COLD_STATUSES } from '@/lib/admin/cold/model'
-import { createColdLead, restoreColdLeadStatus, setColdLeadStatus, undoCreateColdLead, type ColdStatusSnapshot } from '@/lib/admin/cold/manual'
+import {
+  createColdLead,
+  deleteColdLead,
+  restoreColdLeadStatus,
+  setColdLeadStatus,
+  undoCreateColdLead,
+  type ColdStatusSnapshot,
+} from '@/lib/admin/cold/manual'
 import { setColdDailyGoal } from '@/lib/admin/cold/goal'
 import { COLD_GOAL_MAX, COLD_GOAL_MIN } from '@/lib/admin/cold/progress'
 import { coldLeadIdFor, restoreColdMeetingOutcome, setColdMeetingOutcome, type ColdMeetingOutcomeResult } from '@/lib/admin/cold/handoff'
@@ -177,6 +184,16 @@ export async function undoCreateColdLeadAction(id: unknown): Promise<ColdResult>
   const parsed = UUID.safeParse(id)
   if (!parsed.success) return { ok: false, error: 'Firma nenalezena.' }
   const res = await undoCreateColdLead(parsed.data)
+  if (res.ok) revalidatePath(PATH)
+  return res
+}
+
+/** Smazání firmy natrvalo (R-186). Bez Zpět, proto s potvrzením v panelu. */
+export async function deleteColdLeadAction(id: unknown): Promise<ColdResult<{ company: string }>> {
+  await requireAuth()
+  const parsed = UUID.safeParse(id)
+  if (!parsed.success) return { ok: false, error: 'Firma nenalezena.' }
+  const res = await deleteColdLead(parsed.data)
   if (res.ok) revalidatePath(PATH)
   return res
 }

@@ -112,3 +112,28 @@ export async function restoreColdLeadStatus(id: string, current: ColdManualStatu
     throw err
   }
 }
+
+/**
+ * Smazání firmy z cold callingu natrvalo (R-186): firma i všechny její hovory.
+ * Čísla se předtím přičtou do měsíčního souhrnu (`cold_archive_leads`, migrace 167),
+ * takže Přehled ukazuje pořád stejné počty, jen bez jména firmy. Kontakt, řádek
+ * v Hovorech, schůzka ani zakázka, které z firmy vznikly, se nemažou: mají svůj
+ * vlastní výmaz (GDPR v kartě kontaktu). Archiv i smazání jdou jednou dávkou,
+ * na Neonu v jedné transakci.
+ */
+export async function deleteColdLead(id: string): Promise<ColdResult<{ company: string }>> {
+  try {
+    const [, rows] = await adminDb.batch([
+      q`SELECT cold_archive_leads(ARRAY[${id}::uuid])`,
+      q`DELETE FROM cold_leads WHERE id = ${id}::uuid RETURNING company`,
+    ])
+    const r = rows[0]
+    if (!r) return { ok: false, error: 'Tahle firma už v cold callingu není.' }
+    return { ok: true, company: String(r.company) }
+  } catch (err) {
+    const code = (err as { code?: string })?.code
+    if (code === '42883') return { ok: false, error: 'Mazání firem čeká na nastavení databáze (migrace 167).' }
+    if (isMissingSchema(err)) return { ok: false, error: MISSING }
+    throw err
+  }
+}

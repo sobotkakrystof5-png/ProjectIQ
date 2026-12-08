@@ -47,6 +47,7 @@ CC07–CC09 v kódu 2026-12-08 (R-184, větev `admin/cold-vykon`, worktree `.cla
 denní cíl 30, pruh a oslavy ve volacím režimu, karta na Dnes; migrace 171 neaplikovaná nikde.
 Historie (R-185) v kódu 2026-12-08 na větvi `admin/cold-historie` (nad `admin/cold-vykon`, týž worktree): složky po dnech
 volání → seznamy → hovory, proklik na hovor s poznámkou a Zavolat znovu; bez migrace, za přihlášením neověřené.
+Smazání firmy natrvalo z panelu (R-186) v kódu 2026-12-08 na téže větvi; bez migrace, v prohlížeči neověřené.
 Otázky k dalšímu rozvoji v plánu, oddíl 13.
 
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
@@ -386,6 +387,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-182** · Plátce DPH u kontaktu, přehled ve Financích, hranice přiznání 50 000 Kč (2026-12-06)
 - **R-184** · Cold calling: úspěch je schůzka, denní cíl 30 hovorů, výkon a motivace (2026-12-08)
 - **R-185** · Cold calling: Historie jako složky po dnech volání, proklik na hovor (2026-12-08)
+- **R-186** · Cold calling: firmu jde smazat natrvalo, čísla v Přehledu zůstanou (2026-12-08)
 
 ---
 
@@ -999,6 +1001,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-08 (cold calling — smazání firmy, R-186)
+- **feat** Panel firmy (Firmy, Historie, volací režim) má **Smazat firmu** s potvrzením: firma i hovory pryč, čísla předtím
+  do `cold_stats_monthly`, Přehled za „Vše" beze změny; kontakt a Hovory zůstanou. Soubory: `lib/admin/cold/manual.ts`
+  (`deleteColdLead`), `app/cold-calling-actions.ts`, `components/admin/cold/{lead-panel,call-mode}.tsx`, test `cold-delete` (5).
+  Bez migrace (potřebuje 167, na produkci je). Ověřeno: `tsc`, testy cold callingu; v prohlížeči ne.
 ### 2026-12-08 (cold calling — Historie po dnech a proklik na hovor, R-185)
 - **decision** R-185: Historie = složky po dnech volání, v nich seznamy (soubory) a hovory; proklik = detail + Zavolat znovu.
 - **feat** Cold calling › **Historie** (`?pohled=historie`): dny od nejnovějšího (30 na stránku, Starší dny), u dne součty

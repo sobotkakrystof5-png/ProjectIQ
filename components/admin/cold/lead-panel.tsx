@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Phone, PhoneForwarded } from 'lucide-react'
+import { Phone, PhoneForwarded, Trash2 } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
@@ -11,7 +11,7 @@ import { SECTION_LABEL } from '@/components/admin/card'
 import { CallHistory } from '@/components/admin/cold/call-history'
 import { ColdLeadFields, toColdForm, type ColdLeadForm } from '@/components/admin/cold/lead-fields'
 import { ColdStatusSetter } from '@/components/admin/cold/status-setter'
-import { saveColdLeadAction } from '@/app/cold-calling-actions'
+import { deleteColdLeadAction, saveColdLeadAction } from '@/app/cold-calling-actions'
 import { COLD_STATUS_LABELS, formatColdWhen } from '@/lib/admin/cold/model'
 import type { ColdCallRow, ColdLeadCore } from '@/lib/admin/cold/queue'
 import { formatPhone } from '@/lib/contacts/href'
@@ -20,7 +20,7 @@ export { FIELD_CLASS } from '@/components/admin/cold/lead-fields'
 
 /**
  * Detail firmy v pravém panelu (R-179, CC02): doplnění údajů s ARES podle IČO,
- * ruční stav se Zpět a historie hovorů. Stejný panel otevírají Firmy (z adresy)
+ * ruční stav se Zpět, historie hovorů a smazání firmy natrvalo (R-186). Stejný panel otevírají Firmy (z adresy)
  * i volací režim (bez opuštění režimu).
  */
 
@@ -32,6 +32,7 @@ export function ColdLeadPanel({
   onClose,
   onGaveUp,
   onRestored,
+  onDeleted,
   highlightCallId,
   callAgainHref,
 }: {
@@ -48,6 +49,8 @@ export function ColdLeadPanel({
   onGaveUp?: (leadId: string) => void
   /** …a po Zpět ji zase ukáže. */
   onRestored?: (leadId: string) => void
+  /** Volací režim smazanou firmu vyřadí z fronty. */
+  onDeleted?: (leadId: string) => void
 }) {
   const router = useRouter()
   const now = new Date(nowIso)
@@ -136,7 +139,87 @@ export function ColdLeadPanel({
           <p className={SECTION_LABEL}>Hovory</p>
           <CallHistory calls={calls} nowIso={nowIso} className="mt-3" highlightId={highlightCallId} editable />
         </div>
+
+        <DeleteColdLead
+          leadId={lead.id}
+          company={lead.company}
+          callCount={calls.length}
+          onDeleted={() => {
+            onDeleted?.(lead.id)
+            onClose()
+            router.refresh()
+          }}
+        />
       </SheetContent>
     </Sheet>
+  )
+}
+
+/**
+ * Smazání firmy natrvalo. Vrátit nejde (kopie se nedrží), proto jako jediná akce
+ * v panelu nejde hned, ale přes potvrzení. Čísla v Přehledu zůstanou.
+ */
+function DeleteColdLead({
+  leadId,
+  company,
+  callCount,
+  onDeleted,
+}: {
+  leadId: string
+  company: string
+  callCount: number
+  onDeleted: () => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const [pending, setPending] = useState(false)
+
+  async function remove() {
+    setPending(true)
+    const res = await deleteColdLeadAction(leadId)
+    setPending(false)
+    if (!res.ok) {
+      toast.error(res.error)
+      return
+    }
+    toast.success(`Firma ${res.company} je smazaná`, { description: 'Čísla v Přehledu zůstala.' })
+    onDeleted()
+  }
+
+  const calls =
+    callCount === 0 ? 'Firma ještě nemá žádný hovor.' : callCount === 1 ? 'Smaže se i 1 hovor s poznámkou.' : `Smaže se i ${callCount} hovorů s poznámkami.`
+
+  return (
+    <div className="mt-10 border-t border-navy-100 pt-6">
+      {!confirming ? (
+        <Button type="button" variant="ghost" onClick={() => setConfirming(true)}>
+          <Trash2 size={16} strokeWidth={1.5} aria-hidden />
+          Smazat firmu
+        </Button>
+      ) : (
+        <div
+          className="flex flex-col gap-3 rounded-box border border-danger/40 p-4"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              setConfirming(false)
+            }
+          }}
+        >
+          <p className="text-sm font-semibold text-ink">Smazat {company} z cold callingu natrvalo?</p>
+          <p className="text-sm text-quiet">
+            {calls} Vrátit to nepůjde. Počty hovorů a schůzek v Přehledu zůstanou. Kontakt, řádek v Hovorech nebo
+            schůzka, které z firmy vznikly, zůstanou taky.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="danger" disabled={pending} onClick={remove} autoFocus>
+              {pending ? 'Mažu…' : 'Smazat natrvalo'}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setConfirming(false)}>
+              Nechat
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

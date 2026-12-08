@@ -252,6 +252,8 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
   měsíčního souhrnu `cold_stats_monthly` (bez osobních údajů) a Přehled za „Vše" je přičte, čísla se tedy nezmění.
 - **Výmaz na žádost (R-180):** Kontakty › Smazat na žádost smaže i firmu z cold callingu celou, včetně telefonu a Nevolat;
   čísla jdou předtím do souhrnu. Export údajů ji obsahuje i s hovory.
+- **Smazání firmy (R-186):** panel firmy › Smazat firmu smaže firmu z cold callingu natrvalo i s hovory (s potvrzením,
+  bez Zpět); čísla jdou předtím do souhrnu jako u retence. Kontakt, Hovory a schůzka, které z firmy vznikly, zůstanou.
 - Cron: přidat do existujícího denního (R-006), ne nový.
 
 ---

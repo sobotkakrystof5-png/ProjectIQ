@@ -509,6 +509,7 @@ export function CallMode({
         open={panel}
         onClose={() => setPanel(false)}
         onGaveUp={(id) => setDone((s) => new Set(s).add(id))}
+        onDeleted={(id) => setDone((s) => new Set(s).add(id))}
         onRestored={(id) =>
           setDone((s) => {
             const next = new Set(s)
