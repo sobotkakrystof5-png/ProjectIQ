@@ -33,7 +33,7 @@ export function GoalTiles({ calls, goal, meetings, size = 'md' }: { calls: numbe
               className={cn(
                 'rounded-[3px]',
                 size === 'sm' ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5',
-                meeting ? 'bg-navy-900 dark:bg-white' : filled ? 'bg-navy-500' : 'bg-navy-100 dark:bg-navy-800',
+                meeting ? 'bg-navy-900 dark:bg-navy-50' : filled ? 'bg-navy-500' : 'bg-navy-100 dark:bg-navy-800',
                 // Poslední přibylý dílek naskočí (vypne ho prefers-reduced-motion).
                 filled && i === Math.min(calls, goal) - 1 && 'motion-safe:animate-zq-pop-in',
               )}

@@ -2445,6 +2445,16 @@ jsou v `components/admin/cold/views.tsx`.
   v kartě kontaktu a v rozbaleném řádku Hovorů; firmu dohledá až prohlížeč, stránky nečekají na dotaz navíc.
 
 
+**Historie (R-185):** `?pohled=historie` — složky po pražských dnech, kdy se volalo nebo nahrál seznam, v nich
+složky podle seznamu (`list_id` firmy; bez seznamu „Přidané ručně", klíč `rucne`) a hovory. `lib/admin/cold/history.ts`:
+`loadColdHistory(before)` (jeden dotaz, 30 dnů + 1 kvůli „Starší dny", `buildHistoryDays` je čistá), `loadColdDay(day)`
+(hovory dne podle `called_at` v rozsahu pražského dne, nahrané seznamy, nejbližší předchozí a další den). Proklik
+`&hovor=<id>` → `loadColdLeadByCall` (`lib/admin/cold/firms.ts`) a `FirmPanelRoute` se zvýrazněným hovorem.
+Poznámka k minulému hovoru: `updateColdCallNote` / `updateColdCallNoteAction` (jen `cold_calls.note`, stav firmy beze změny).
+**Zavolat znovu** (panel v Historii i ve Firmách) vede na `?pohled=volat&firma=<id>`: stránka firmu načte a `CallMode`
+ji dostane jako `pinned` (první na řadě, kromě Nevolat); parametr se po načtení odebere `history.replaceState`, aby
+po výsledku a `router.refresh` nepřišla znovu. Řádek v Importech vede na Firmy filtrované seznamem. Bez migrace.
+
 **Přehled (CC04):** výchozí pohled sekce, plán oddíl 6. Období `?obdobi=7|30|90|vse` (výchozí 30 dní od pražské
 půlnoci), filtry `?volajici=` a `?seznam=`.
 - `lib/admin/cold/metrics.ts` (čisté, bez DB): `coldMetrics` nad řádky hovorů a firem → dlaždice (hovory, dovoláno

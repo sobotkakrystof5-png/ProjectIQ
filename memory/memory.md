@@ -45,6 +45,8 @@ od 2026-12-05 (běhoun s připojením vlastníka, v evidenci; ověřeno čtením
 Na produkci od 2026-12-05 (`e34ab51`, `dpl_B6vC…`). Zbývá průchod naostro za přihlášením.
 CC07–CC09 v kódu 2026-12-08 (R-184, větev `admin/cold-vykon`, worktree `.claude/worktrees/cold-vykon`): výkon v Přehledu,
 denní cíl 30, pruh a oslavy ve volacím režimu, karta na Dnes; migrace 171 neaplikovaná nikde.
+Historie (R-185) v kódu 2026-12-08 na větvi `admin/cold-historie` (nad `admin/cold-vykon`, týž worktree): složky po dnech
+volání → seznamy → hovory, proklik na hovor s poznámkou a Zavolat znovu; bez migrace, za přihlášením neověřené.
 Otázky k dalšímu rozvoji v plánu, oddíl 13.
 
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
@@ -383,6 +385,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-181** · Faktury rozlišují klienty plátce a neplátce DPH (2026-12-05)
 - **R-182** · Plátce DPH u kontaktu, přehled ve Financích, hranice přiznání 50 000 Kč (2026-12-06)
 - **R-184** · Cold calling: úspěch je schůzka, denní cíl 30 hovorů, výkon a motivace (2026-12-08)
+- **R-185** · Cold calling: Historie jako složky po dnech volání, proklik na hovor (2026-12-08)
 
 ---
 
@@ -996,6 +999,18 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-08 (cold calling — Historie po dnech a proklik na hovor, R-185)
+- **decision** R-185: Historie = složky po dnech volání, v nich seznamy (soubory) a hovory; proklik = detail + Zavolat znovu.
+- **feat** Cold calling › **Historie** (`?pohled=historie`): dny od nejnovějšího (30 na stránku, Starší dny), u dne součty
+  (hovory, schůzky, zájem, čas na telefonu) a složky seznamů; den `&den=YYYY-MM-DD` s dlaždicemi, složkami a hovory v pořadí,
+  Předchozí / Další den; proklik `&hovor=` otevře panel firmy se zvýrazněným hovorem. Poznámku k minulému hovoru jde dopsat
+  nebo opravit (`updateColdCallNoteAction`, i ve Firmách), **Zavolat znovu** v panelu (Historie i Firmy) otevře volací režim
+  s firmou na řadě (`?pohled=volat&firma=`, Nevolat ne; parametr se po načtení z adresy odebere). Řádek v Importech vede
+  na Firmy toho seznamu. Soubory: `lib/admin/cold/{history,firms,calls}.ts`, `components/admin/cold/{history-views,call-note,
+  call-history,lead-panel,firm-panel-route,call-mode,views}.tsx`, `app/cold-calling-actions.ts`, test `cold-history` (8). Bez migrace.
+- **fix** Grafy výkonu (R-184) měly `dark:bg-white`, což shazovalo hlídací test barev adminu; teď `dark:bg-navy-50`.
+- **chore** Ověřeno: `tsc`, celá sada 2950 prošlo, `npm run build`, dočasná stránka s vymyšlenými daty 390 a 1280 px (bez přetečení,
+  plochy ≥ 44 px, konzole čistá, panel sjede na zvýrazněný hovor). Za přihlášením a na skutečných datech neověřeno.
 ### 2026-12-08 (cold calling — výkon, denní cíl a motivace, R-184)
 - **decision** R-184: úspěch = domluvená schůzka, skupiny Ano / Ne / Nedovoláno / Rozjednané, denní cíl 30 hovorů, motivace
   „mezi střídmě a naplno", rozbory pravidly a zadáním pro Claude bez placeného API.

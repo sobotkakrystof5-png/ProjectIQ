@@ -42,7 +42,7 @@ const monthLabel = (ym: string) =>
 
 /** Barva skupiny jen s významem (R-103): Ano nejtmavší, Ne tlumeně červené, zbytek neutrální. */
 const BUCKET_FILL: Record<ColdBucket, string> = {
-  yes: 'bg-navy-900 dark:bg-white',
+  yes: 'bg-navy-900 dark:bg-navy-50',
   open: 'bg-navy-500',
   no: 'bg-danger/60',
   unreached: 'bg-navy-200 dark:bg-navy-700',
@@ -161,7 +161,7 @@ function DayChart({ days, goal }: { days: ProgressDay[]; goal: number }) {
                   ) : null,
                 )
               )}
-              {d.meetings > d.buckets.yes && <span className="mx-auto mb-1 h-1.5 w-1.5 rounded-full bg-navy-900 dark:bg-white" />}
+              {d.meetings > d.buckets.yes && <span className="mx-auto mb-1 h-1.5 w-1.5 rounded-full bg-navy-900 dark:bg-navy-50" />}
             </div>
           ))}
         </div>
@@ -189,7 +189,7 @@ function calendarTone(calls: number, goal: number): string {
   if (calls < goal / 2) return 'bg-navy-100 dark:bg-navy-700'
   if (calls < goal) return 'bg-navy-300 dark:bg-navy-500'
   if (calls < goal * 1.5) return 'bg-navy-700 dark:bg-navy-300'
-  return 'bg-navy-900 dark:bg-white'
+  return 'bg-navy-900 dark:bg-navy-50'
 }
 
 function DayCalendar({ weeks, goal }: { weeks: CalendarWeek[]; goal: number }) {

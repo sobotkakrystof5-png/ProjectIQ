@@ -96,14 +96,23 @@ export async function loadColdFirms(params: TableParams, filters: ColdFirmFilter
   }
 }
 
-export async function loadColdLead(id: string): Promise<ColdLeadDetail | null> {
+export function loadColdLead(id: string): Promise<ColdLeadDetail | null> {
+  return loadLeadDetail('l.id = $1', id)
+}
+
+/** Firma, které patří hovor (Historie › proklik na hovor). */
+export function loadColdLeadByCall(callId: string): Promise<ColdLeadDetail | null> {
+  return loadLeadDetail('l.id = (SELECT lead_id FROM cold_calls WHERE id = $1)', callId)
+}
+
+async function loadLeadDetail(where: string, param: string): Promise<ColdLeadDetail | null> {
   try {
     const [rows] = await adminDb.batch([
       {
         text: `SELECT l.*, lst.name AS list_name, ${callsJson(DETAIL_CALLS)} AS calls
                FROM cold_leads l LEFT JOIN cold_lists lst ON lst.id = l.list_id
-               WHERE l.id = $1`,
-        params: [id],
+               WHERE ${where}`,
+        params: [param],
       },
     ])
     const r = rows[0]

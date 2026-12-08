@@ -217,7 +217,9 @@ s významem (R-103), žádná knihovna grafů.
 
 - `lib/admin-nav.ts`, skupina Práce, hned za Hovory: **Cold calling**, ikona `PhoneOutgoing`, cesta
   `/dashboard/cold-calling`. Odznak = dnešní Zavolat znovu (nový `CountKey`).
-- Pohledy přes `PillNav` (`?pohled=`): Přehled · Volat · Firmy · Importy. Hlavní akce v hlavičce **Začít volat**.
+- Pohledy přes `PillNav` (`?pohled=`): Přehled · Volat · Firmy · Historie · Importy. Hlavní akce v hlavičce **Začít volat**.
+- Historie (R-185, 2026-12-08): složky po dnech volání → seznamy (soubory) → hovory; proklik na hovor otevře panel
+  firmy se zvýrazněným hovorem, poznámkou k doplnění a Zavolat znovu (firma první ve volacím režimu).
 - Firmy: `DataTable` + `parseTableParams`, detail v pravém panelu (`components/ui/sheet.tsx`).
 - Prázdný stav: „Nahrajte první seznam firem" s tlačítkem Importovat a ukázkou hlaviček CSV.
 - Karta kontaktu a rozbalený řádek v Hovorech: odkaz „Historie z cold callingu (5 hovorů)".

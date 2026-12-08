@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Phone } from 'lucide-react'
+import { Phone, PhoneForwarded } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
@@ -31,12 +32,18 @@ export function ColdLeadPanel({
   onClose,
   onGaveUp,
   onRestored,
+  highlightCallId,
+  callAgainHref,
 }: {
   lead: ColdLeadCore
   calls: ColdCallRow[]
   nowIso: string
   open: boolean
   onClose: () => void
+  /** Historie: hovor, na který se kliklo (zvýrazněný v seznamu hovorů). */
+  highlightCallId?: string | null
+  /** Firmy a Historie: odkaz do volacího režimu s touhle firmou na řadě. */
+  callAgainHref?: string
   /** Volací režim firmu po ruční změně stavu schová z fronty. */
   onGaveUp?: (leadId: string) => void
   /** …a po Zpět ji zase ukáže. */
@@ -77,6 +84,14 @@ export function ColdLeadPanel({
         </SheetHeader>
 
         <div className="mt-4 flex flex-wrap gap-2">
+          {callAgainHref && lead.status !== 'do_not_call' && (
+            <Button asChild>
+              <Link href={callAgainHref}>
+                <PhoneForwarded size={16} strokeWidth={1.5} aria-hidden />
+                Zavolat znovu
+              </Link>
+            </Button>
+          )}
           <Button asChild variant="outline">
             <a href={`tel:${lead.phone}`}>
               <Phone size={16} strokeWidth={1.5} aria-hidden />
@@ -119,7 +134,7 @@ export function ColdLeadPanel({
 
         <div className="mt-8">
           <p className={SECTION_LABEL}>Hovory</p>
-          <CallHistory calls={calls} nowIso={nowIso} className="mt-3" />
+          <CallHistory calls={calls} nowIso={nowIso} className="mt-3" highlightId={highlightCallId} editable />
         </div>
       </SheetContent>
     </Sheet>

@@ -11,6 +11,7 @@ import {
   saveColdLead,
   undoColdCall,
   undoGiveUpColdLead,
+  updateColdCallNote,
   type ColdResult,
   type GiveUpOk,
   type RecordColdCallOk,
@@ -79,6 +80,21 @@ export async function undoColdCallAction(callId: unknown): Promise<ColdResult<{ 
   if (!parsed.success) return { ok: false, error: 'Hovor nenalezen.' }
   const res = await undoColdCall(parsed.data)
   if (res.ok) revalidate()
+  return res
+}
+
+const callNoteSchema = z.object({
+  callId: z.string().uuid('Hovor nenalezen.'),
+  note: z.string().max(2000, 'Poznámka je moc dlouhá (nejvýš 2 000 znaků).').nullable(),
+})
+
+/** Poznámka k minulému hovoru (Historie i panel firmy). */
+export async function updateColdCallNoteAction(raw: unknown): Promise<ColdResult<{ note: string | null }>> {
+  await requireAuth()
+  const parsed = callNoteSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
+  const res = await updateColdCallNote(parsed.data.callId, parsed.data.note)
+  if (res.ok) revalidatePath(PATH)
   return res
 }
 

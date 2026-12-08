@@ -20,23 +20,26 @@ import { loadColdOverview } from '@/lib/admin/cold/overview'
 import { COLD_DEFAULT_PERIOD, COLD_PERIODS, COLD_PERIOD_LABELS, parseColdPeriod } from '@/lib/admin/cold/metrics'
 import { ColdFilters, type ColdFilterDef } from '@/components/admin/cold/filters'
 import { FirmPanelRoute } from '@/components/admin/cold/firm-panel-route'
+import { HistoryDay, HistoryDays, callAgainHref } from '@/components/admin/cold/history-views'
+import { loadColdDay, loadColdHistory } from '@/lib/admin/cold/history'
 import { loadColdImports, type ColdListRow } from '@/lib/admin/cold/lists'
 import { loadColdQueue } from '@/lib/admin/cold/queue'
 import { loadColdSnapshots } from '@/lib/admin/cold/progress-load'
-import { COLD_FIRM_SORT, loadColdFirms, loadColdLead, type ColdFirmRow } from '@/lib/admin/cold/firms'
+import { COLD_FIRM_SORT, loadColdFirms, loadColdLead, loadColdLeadByCall, type ColdFirmRow } from '@/lib/admin/cold/firms'
 import { COLD_STATUSES, COLD_STATUS_LABELS, formatColdWhen, isColdStatus, type ColdStatus } from '@/lib/admin/cold/model'
 import { parseTableParams, tableHref, tableLinks, type SearchParamsLike } from '@/lib/admin-table'
 import { formatDate } from '@/lib/utils'
 import { formatPhone } from '@/lib/contacts/href'
+import { isIsoDate, pragueToday } from '@/lib/ws/time'
 
 /**
  * Obrazovky cold callingu (R-179, plán docs/admin/COLDCALLING-PLAN.md). Pohledy v adrese
- * (`?pohled=`): Přehled (výchozí, když jsou firmy; CC04), Volat, Firmy a Importy.
+ * (`?pohled=`): Přehled (výchozí, když jsou firmy; CC04), Volat, Firmy, Historie (složky po dnech) a Importy.
  * Přihlášení hlídá stránka `app/dashboard/cold-calling/page.tsx`, tady už ne.
  */
 
 const PATH = '/dashboard/cold-calling'
-type View = 'prehled' | 'volat' | 'firmy' | 'importy'
+type View = 'prehled' | 'volat' | 'firmy' | 'historie' | 'importy'
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -91,6 +94,7 @@ function viewNav(view: View) {
     { key: 'prehled', label: 'Přehled' },
     { key: 'volat', label: 'Volat' },
     { key: 'firmy', label: 'Firmy' },
+    { key: 'historie', label: 'Historie' },
     { key: 'importy', label: 'Importy' },
   ]
   return (
@@ -128,10 +132,18 @@ export async function ColdCallingScreen({ params }: { params: Params }) {
 
   if (requested === 'firmy') return <FirmsView params={params} nowIso={nowIso} />
   if (requested === 'importy') return <ImportsView creating={one(params.novy) === '1'} />
+  if (requested === 'historie') return <HistoryView params={params} nowIso={nowIso} />
   if (requested !== 'volat') return <OverviewView params={params} />
 
   const filters = { industry: keyOrNull(one(params.obor)), list: uuidOrNull(one(params.seznam)) }
-  const [data, snapshots] = await Promise.all([loadColdQueue(filters, new Date(nowIso)), loadColdSnapshots(new Date(nowIso))])
+  // „Zavolat znovu" z Historie nebo Firem: firma jde na řadu první (Nevolat ne).
+  const pinnedId = uuidOrNull(one(params.firma))
+  const [data, snapshots, pinnedLead] = await Promise.all([
+    loadColdQueue(filters, new Date(nowIso)),
+    loadColdSnapshots(new Date(nowIso)),
+    pinnedId ? loadColdLead(pinnedId) : null,
+  ])
+  const pinned = pinnedLead && pinnedLead.status !== 'do_not_call' ? { ...pinnedLead, calls: pinnedLead.calls.slice(0, 5) } : null
   return (
     <PageShell width="default">
       <PageHeader title="Cold calling" subtitle="Jedna firma po druhé. Výsledek jedním klikem, Zpět v upozornění." subtitleFont="sans" />
@@ -153,6 +165,7 @@ export async function ColdCallingScreen({ params }: { params: Params }) {
           callers={data.callers}
           nowIso={nowIso}
           snapshots={snapshots}
+          pinned={pinned}
           filters={
             <ColdFilters
               basePath={PATH}
@@ -345,8 +358,61 @@ export async function FirmsView({ params, nowIso }: { params: Params; nowIso: st
               </div>
             }
           />
-          {detail && <FirmPanelRoute key={detail.id} lead={detail} nowIso={nowIso} closeHref={tableHref(PATH, base, {})} />}
+          {detail && (
+            <FirmPanelRoute key={detail.id} lead={detail} nowIso={nowIso} closeHref={tableHref(PATH, base, {})} callAgainHref={callAgainHref(detail.id)} />
+          )}
         </>
+      )}
+    </PageShell>
+  )
+}
+
+export async function HistoryView({ params, nowIso }: { params: Params; nowIso: string }) {
+  const day = one(params.den)
+  const header = (
+    <PageHeader
+      title="Cold calling"
+      subtitle="Každý den má svou složku, v ní seznamy, které jste volali, a jednotlivé hovory. Klikněte na hovor a vraťte se k němu."
+      subtitleFont="sans"
+    />
+  )
+
+  if (isIsoDate(day)) {
+    const callId = uuidOrNull(one(params.hovor))
+    const [data, lead] = await Promise.all([loadColdDay(day), callId ? loadColdLeadByCall(callId) : null])
+    return (
+      <PageShell width="table">
+        {header}
+        {viewNav('historie')}
+        {!data.available ? (
+          MISSING
+        ) : (
+          <HistoryDay
+            day={day}
+            totals={data.totals}
+            folders={data.folders}
+            prevDay={data.prevDay}
+            nextDay={data.nextDay}
+            activeCallId={lead ? callId : null}
+            lead={lead}
+            nowIso={nowIso}
+          />
+        )}
+      </PageShell>
+    )
+  }
+
+  const before = one(params.pred)
+  const pred = isIsoDate(before) && before <= pragueToday(new Date(nowIso)) ? before : null
+  const data = await loadColdHistory(pred)
+  return (
+    <PageShell width="table">
+      {header}
+      {viewNav('historie')}
+      {!data.available ? (
+        MISSING
+      ) : (
+        <HistoryDays days={data.days} olderBefore={data.olderBefore} newerHref={pred ? `${PATH}?pohled=historie` : null} nowIso={nowIso} />
       )}
     </PageShell>
   )
@@ -394,6 +460,7 @@ export async function ImportsView({ creating }: { creating: boolean }) {
               rows={data.lists}
               columns={listColumns}
               rowKey={(r) => r.id}
+              href={(r) => `${PATH}?pohled=firmy&seznam=${r.id}`}
               empty={{
                 title: 'Nahrajte první seznam firem',
                 description: 'Stačí CSV s hlavičkou, třeba: Firma; Telefon; E-mail; Web; Obor; Město. Telefon je povinný. Jednu firmu přidáte i ručně.',

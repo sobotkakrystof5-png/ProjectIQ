@@ -55,6 +55,7 @@ export function CallMode({
   filters,
   nowIso,
   snapshots,
+  pinned = null,
 }: {
   queue: ColdQueueLead[]
   remaining: number
@@ -64,6 +65,8 @@ export function CallMode({
   nowIso: string
   /** Dnešní skóre a cíl (R-184); po každém výsledku přijde čerstvé s frontou. */
   snapshots: ColdSnapshots | null
+  /** „Zavolat znovu" z Historie nebo Firem (`?firma=`): tahle firma jde na řadu první. */
+  pinned?: ColdQueueLead | null
 }) {
   const router = useRouter()
   const [, startTransition] = useTransition()
@@ -73,7 +76,15 @@ export function CallMode({
   const [done, setDone] = useState<ReadonlySet<string>>(new Set())
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set())
   // Firma vrácená přes Zpět jde zase na řadu, i když server ještě neposlal novou frontu.
-  const [front, setFront] = useState<ColdQueueLead | null>(null)
+  const [front, setFront] = useState<ColdQueueLead | null>(pinned)
+  // Parametr `firma` z adresy pryč, ať po výsledku a obnovení fronty nepřijde na řadu znovu.
+  useEffect(() => {
+    if (!pinned) return
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('firma')) return
+    url.searchParams.delete('firma')
+    window.history.replaceState(window.history.state, '', url.toString())
+  }, [pinned])
 
   const visible = useMemo(() => {
     const fromServer = queue.filter((l) => !done.has(l.id) && !skipped.has(l.id))

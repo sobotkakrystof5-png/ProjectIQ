@@ -169,6 +169,22 @@ export async function undoColdCall(callId: string, now: Date = new Date()): Prom
 /** Stavy, ze kterých jde firmu vzdát (ne Warm, Schůzka, Klient ani Nevolat). Stejný výčet je v SQL níž. */
 const GIVE_UP_FROM: readonly ColdStatus[] = ['new', 'no_answer', 'callback', 'not_interested', 'bad_number']
 
+/**
+ * Poznámka k minulému hovoru (Historie): dopsat nebo opravit, co zaznělo. Výsledek
+ * hovoru ani stav firmy se nemění; prázdný text poznámku smaže.
+ */
+export async function updateColdCallNote(callId: string, note: string | null): Promise<ColdResult<{ note: string | null }>> {
+  const clean = trimOrNull(note)?.slice(0, 2000) ?? null
+  try {
+    const [rows] = await adminDb.batch([q`UPDATE cold_calls SET note = ${clean} WHERE id = ${callId} RETURNING id`])
+    if (rows.length === 0) return { ok: false, error: 'Hovor nenalezen. Možná ho mezitím někdo vrátil přes Zpět.' }
+    return { ok: true, note: clean }
+  } catch (err) {
+    if (isMissingSchema(err)) return { ok: false, error: MISSING }
+    throw err
+  }
+}
+
 export type GiveUpOk = { previous: { status: ColdStatus; nextCallAt: string | null } }
 
 export async function giveUpColdLead(leadId: string): Promise<ColdResult<GiveUpOk>> {

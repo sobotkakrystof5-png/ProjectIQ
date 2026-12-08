@@ -5,8 +5,20 @@ import { useRouter } from 'next/navigation'
 import { ColdLeadPanel } from '@/components/admin/cold/lead-panel'
 import type { ColdLeadDetail } from '@/lib/admin/cold/firms'
 
-/** Panel firmy ve Firmách: otevřený, dokud je v adrese `?firma=…`; zavření parametr odebere. */
-export function FirmPanelRoute({ lead, nowIso, closeHref }: { lead: ColdLeadDetail; nowIso: string; closeHref: string }) {
+/** Panel firmy ve Firmách a v Historii: otevřený, dokud je v adrese `?firma=…` (Historie `?hovor=…`); zavření parametr odebere. */
+export function FirmPanelRoute({
+  lead,
+  nowIso,
+  closeHref,
+  highlightCallId,
+  callAgainHref,
+}: {
+  lead: ColdLeadDetail
+  nowIso: string
+  closeHref: string
+  highlightCallId?: string | null
+  callAgainHref?: string
+}) {
   const router = useRouter()
   const [open, setOpen] = useState(true)
   return (
@@ -14,6 +26,8 @@ export function FirmPanelRoute({ lead, nowIso, closeHref }: { lead: ColdLeadDeta
       lead={lead}
       calls={lead.calls}
       nowIso={nowIso}
+      highlightCallId={highlightCallId}
+      callAgainHref={callAgainHref}
       open={open}
       onClose={() => {
         setOpen(false)
