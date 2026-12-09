@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { requireAuth } from '@/lib/auth'
 import { lookupIco } from '@/lib/ares'
 import {
+  changeColdCallOutcome,
   cityFromAddress,
   giveUpColdLead,
   recordColdCall,
@@ -16,7 +17,10 @@ import {
   type GiveUpOk,
   type RecordColdCallOk,
 } from '@/lib/admin/cold/calls'
-import { COLD_MANUAL_TO, COLD_MEETING_OUTCOMES, COLD_OUTCOME_BUTTONS, COLD_STATUSES } from '@/lib/admin/cold/model'
+import { COLD_MANUAL_TO, COLD_MEETING_OUTCOMES, COLD_OUTCOME_BUTTONS, COLD_OUTCOMES, COLD_STATUSES, type ColdOutcome } from '@/lib/admin/cold/model'
+import { addColdAdjustment, deleteColdAdjustment, restoreColdAdjustment } from '@/lib/admin/cold/adjustments'
+import { COLD_ADJUSTMENT_KINDS, COLD_ADJUSTMENT_MAX, type ColdAdjustment } from '@/lib/admin/cold/adjustments-model'
+import { pragueToday } from '@/lib/ws/time'
 import { COLD_RETURN_MAX, returnColdLater, undoReturnColdLater, type ColdReturnOk } from '@/lib/admin/cold/later'
 import { sendColdPortfolio } from '@/lib/admin/cold/portfolio'
 import {
@@ -383,5 +387,74 @@ export async function sendColdPortfolioAction(raw: unknown): Promise<ColdResult<
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
   const res = await sendColdPortfolio(parsed.data)
   if (res.ok) revalidate()
+  return res
+}
+
+// ── Opravy čísel: výsledek minulého hovoru a ruční úpravy (migrace 173) ──────
+
+const changeOutcomeSchema = z.object({
+  callId: z.string().uuid('Hovor nenalezen.'),
+  outcome: z.enum(COLD_OUTCOMES).exclude(['meeting']),
+})
+
+/** Opravit výsledek minulého hovoru (jen statistika; stav firmy zůstává). */
+export async function changeColdCallOutcomeAction(raw: unknown): Promise<ColdResult<{ previous: ColdOutcome }>> {
+  await requireAuth()
+  const parsed = changeOutcomeSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
+  const res = await changeColdCallOutcome(parsed.data.callId, parsed.data.outcome)
+  if (res.ok) revalidatePath(PATH)
+  return res
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+const adjustmentSchema = z.object({
+  day: z.string().regex(DAY, 'Vyberte den.'),
+  kind: z.enum(COLD_ADJUSTMENT_KINDS),
+  delta: z
+    .number()
+    .int('Počet musí být celé číslo.')
+    .min(-COLD_ADJUSTMENT_MAX, `Najednou nejvýš ${COLD_ADJUSTMENT_MAX}.`)
+    .max(COLD_ADJUSTMENT_MAX, `Najednou nejvýš ${COLD_ADJUSTMENT_MAX}.`)
+    .refine((n) => n !== 0, 'Zadejte počet větší než 0.'),
+  callerId: z.string().uuid().nullable(),
+  note: z.string().trim().max(500, 'Poznámka je moc dlouhá (nejvýš 500 znaků).').nullable(),
+})
+
+/** Ruční přičtení nebo odečtení schůzek či warm callů za den (Přehled). */
+export async function addColdAdjustmentAction(raw: unknown): Promise<ColdResult<{ adjustment: ColdAdjustment }>> {
+  await requireAuth()
+  const parsed = adjustmentSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
+  const d = parsed.data
+  const date = new Date(`${d.day}T12:00:00Z`)
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== d.day) return { ok: false, error: 'Neplatný den.' }
+  if (d.day > pragueToday(new Date())) return { ok: false, error: 'Den nesmí být v budoucnu.' }
+  const res = await addColdAdjustment({ ...d, note: d.note || null })
+  if (res.ok) revalidatePath(PATH)
+  return res
+}
+
+export async function deleteColdAdjustmentAction(id: unknown): Promise<ColdResult<{ adjustment: ColdAdjustment }>> {
+  await requireAuth()
+  const parsed = z.string().uuid().safeParse(id)
+  if (!parsed.success) return { ok: false, error: 'Úprava nenalezena.' }
+  const res = await deleteColdAdjustment(parsed.data)
+  if (res.ok) revalidatePath(PATH)
+  return res
+}
+
+const restoreAdjustmentSchema = adjustmentSchema.extend({
+  id: z.string().uuid(),
+  createdAt: z.string().datetime({ offset: true }),
+})
+
+export async function restoreColdAdjustmentAction(raw: unknown): Promise<ColdResult> {
+  await requireAuth()
+  const parsed = restoreAdjustmentSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: 'Neplatné údaje.' }
+  const res = await restoreColdAdjustment({ ...parsed.data, note: parsed.data.note || null })
+  if (res.ok) revalidatePath(PATH)
   return res
 }

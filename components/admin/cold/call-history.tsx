@@ -3,13 +3,14 @@
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { CallNote } from '@/components/admin/cold/call-note'
+import { CallOutcomeFix } from '@/components/admin/cold/call-outcome'
 import { COLD_OUTCOME_LABELS, formatColdDuration, formatColdWhen } from '@/lib/admin/cold/model'
 import type { ColdCallRow } from '@/lib/admin/cold/queue'
 
 /**
  * Minulé hovory s firmou: kdy, výsledek, kdo, poznámka (R-179, CC02). Z Historie
  * přijde `highlightId`: ten hovor je zvýrazněný a panel na něj sjede. S `editable`
- * jde poznámku k hovoru dopsat nebo opravit.
+ * jde poznámku k hovoru dopsat nebo opravit a opravit výsledek (jen statistika).
  */
 export function CallHistory({
   calls,
@@ -55,6 +56,7 @@ export function CallHistory({
               {active && <span className="font-num text-xs font-semibold text-navy-700 dark:text-navy-200">Tento hovor</span>}
             </p>
             <CallNote key={`${c.id}-${c.note ?? ''}`} callId={c.id} note={c.note} editable={editable} />
+            {editable && <CallOutcomeFix key={`${c.id}-${c.outcome}`} callId={c.id} outcome={c.outcome} />}
           </li>
         )
       })}

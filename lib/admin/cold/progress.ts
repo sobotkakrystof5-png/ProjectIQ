@@ -3,6 +3,7 @@ import { czechHolidays } from '@/lib/tax-deadlines'
 import { plural } from '@/lib/ws/plural'
 import { COLD_OUTCOMES, type ColdOutcome } from '@/lib/admin/cold/model'
 import { isReached, ratio, type MetricsFilter, type Ratio } from '@/lib/admin/cold/metrics'
+import { adjustmentInstant, adjustmentPasses, type ColdAdjustment } from '@/lib/admin/cold/adjustments-model'
 
 /**
  * Výkon v cold callingu (R-184, plán oddíl 15): dnešek a denní cíl, Ano / Ne /
@@ -108,6 +109,8 @@ export type ProgressInput = {
   filter: MetricsFilter
   /** Začátek období Přehledu pro rozpad výsledků; `null` = vše. */
   from: Date | null
+  /** Ruční úpravy schůzek a warm callů (migrace 173); bez tabulky prázdné. */
+  adjustments?: ColdAdjustment[]
 }
 
 const passes = (r: { callerId: string | null; listId: string | null }, f: MetricsFilter) =>
@@ -139,7 +142,12 @@ const emptyDay = (date: string): ProgressDay => ({
   outcomes: zeroOutcomes(),
 })
 
-export function aggregateDays(callDays: DayCallRow[], leadDays: DayLeadRow[], filter: MetricsFilter): Map<string, ProgressDay> {
+export function aggregateDays(
+  callDays: DayCallRow[],
+  leadDays: DayLeadRow[],
+  filter: MetricsFilter,
+  adjustments: ColdAdjustment[] = [],
+): Map<string, ProgressDay> {
   const out = new Map<string, ProgressDay>()
   const get = (date: string) => {
     let d = out.get(date)
@@ -161,6 +169,16 @@ export function aggregateDays(callDays: DayCallRow[], leadDays: DayLeadRow[], fi
     d.meetings += r.booked
     d.won += r.won
     d.held += r.held
+  }
+  // Ruční úpravy: schůzky do „Ano", warm cally do Rozjednaných (počet hovorů se nemění).
+  for (const a of adjustments) {
+    if (!adjustmentPasses(a, filter)) continue
+    const d = get(a.day)
+    if (a.kind === 'meeting') d.meetings = Math.max(0, d.meetings + a.delta)
+    else {
+      d.buckets.open = Math.max(0, d.buckets.open + a.delta)
+      d.outcomes.warm = Math.max(0, d.outcomes.warm + a.delta)
+    }
   }
   return out
 }
@@ -243,7 +261,13 @@ export type ColdScoreCard = {
 }
 
 /** Skóre z hodinových řádků v polootevřeném intervalu [from, to). */
-export function scoreBetween(calls: HourCallRow[], leads: HourLeadRow[], from: Date, to: Date): ColdScore {
+export function scoreBetween(
+  calls: HourCallRow[],
+  leads: HourLeadRow[],
+  from: Date,
+  to: Date,
+  adjustments: ColdAdjustment[] = [],
+): ColdScore {
   const a = from.getTime()
   const b = to.getTime()
   const inside = (hour: string) => {
@@ -261,6 +285,14 @@ export function scoreBetween(calls: HourCallRow[], leads: HourLeadRow[], from: D
   }
   let meetings = 0
   for (const r of leads) if (inside(r.hour)) meetings += r.n
+  for (const a of adjustments) {
+    const t = adjustmentInstant(a).getTime()
+    if (t < from.getTime() || t >= to.getTime()) continue
+    if (a.kind === 'meeting') meetings += a.delta
+    else buckets.open += a.delta
+  }
+  meetings = Math.max(0, meetings)
+  buckets.open = Math.max(0, buckets.open)
   return { calls: total, reached, meetings, buckets, success: ratio(meetings, reached) }
 }
 
@@ -284,8 +316,10 @@ export function scoreCards(input: {
   days: Map<string, ProgressDay>
   goal: number
   now: Date
+  adjustments?: ColdAdjustment[]
 }): ColdScoreCard[] {
   const { calls, leads, days, goal, now } = input
+  const adj = input.adjustments ?? []
   const today = pragueToday(now)
   const elapsed = (start: Date) => now.getTime() - start.getTime()
   const card = (key: ColdScoreKey, startIso: string, prevIso: string): ColdScoreCard => {
@@ -306,8 +340,8 @@ export function scoreCards(input: {
     }
     return {
       key,
-      current: scoreBetween(calls, leads, start, now),
-      previous: scoreBetween(calls, leads, prev, prevEnd),
+      current: scoreBetween(calls, leads, start, now, adj),
+      previous: scoreBetween(calls, leads, prev, prevEnd, adj),
       goalDays,
     }
   }
@@ -630,7 +664,8 @@ export type ColdProgress = {
 export function coldProgress(input: ProgressInput): ColdProgress {
   const { goal, now, filter } = input
   const today = pragueToday(now)
-  const days = aggregateDays(input.callDays, input.leadDays, filter)
+  const adjustments = (input.adjustments ?? []).filter((a) => adjustmentPasses(a, filter))
+  const days = aggregateDays(input.callDays, input.leadDays, filter, adjustments)
   const calls = input.callHours.filter((r) => passes(r, filter))
   const leads = input.leadHours.filter((r) => passes(r, filter))
   const estimate = nextMeetingEstimate(calls, leads, now)
@@ -667,7 +702,7 @@ export function coldProgress(input: ProgressInput): ColdProgress {
     goal,
     today,
     snapshot: snapshotOf(days, estimate, goal, now),
-    scores: scoreCards({ calls, leads, days, goal, now }),
+    scores: scoreCards({ calls, leads, days, goal, now, adjustments }),
     records: records(sorted, longest),
     milestones: list,
     next: nextMilestone(list),
@@ -683,7 +718,7 @@ export function coldProgress(input: ProgressInput): ColdProgress {
 
 /** Jen souhrn pro volací režim a Dnes (bez tabulek Přehledu). */
 export function coldSnapshot(input: Omit<ProgressInput, 'from'>): ColdProgressSnapshot {
-  const days = aggregateDays(input.callDays, input.leadDays, input.filter)
+  const days = aggregateDays(input.callDays, input.leadDays, input.filter, input.adjustments ?? [])
   const calls = input.callHours.filter((r) => passes(r, input.filter))
   const leads = input.leadHours.filter((r) => passes(r, input.filter))
   return snapshotOf(days, nextMeetingEstimate(calls, leads, input.now), input.goal, input.now)

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Mail, Phone, Video } from 'lucide-react'
+import { Mail, Phone, Undo2, Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
@@ -44,6 +44,9 @@ import { formatPhone } from '@/lib/contacts/href'
 
 const CALLER_KEY = 'zakaziq.cold.caller'
 const UNDO_MS = 10_000
+const MAX_STEPS = 20
+
+type Step = { kind: 'skip'; lead: ColdQueueLead } | { kind: 'call'; lead: ColdQueueLead; callId: string }
 
 const plural = (n: number, one: string, few: string, many: string) => (n === 1 ? one : n >= 2 && n <= 4 ? few : many)
 
@@ -81,6 +84,9 @@ export function CallMode({
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set())
   // Firma vrácená přes Zpět jde zase na řadu, i když server ještě neposlal novou frontu.
   const [front, setFront] = useState<ColdQueueLead | null>(pinned)
+  // Kroky tohohle sezení pro „O krok zpět": přeskočená firma, nebo zapsaný hovor (server ho vrátí do 15 minut).
+  const [steps, setSteps] = useState<Step[]>([])
+  const [stepping, setStepping] = useState(false)
   // Parametr `firma` z adresy pryč, ať po výsledku a obnovení fronty nepřijde na řadu znovu.
   useEffect(() => {
     if (!pinned) return
@@ -183,6 +189,7 @@ export function CallMode({
       const current = lead
       setDone((s) => new Set(s).add(current.id))
       if (front?.id === current.id) setFront(null)
+      setSteps((st) => [...st.slice(-(MAX_STEPS - 1)), { kind: 'call', lead: current, callId: res.callId }])
       const description =
         outcome === 'warm'
           ? warmAt
@@ -200,6 +207,7 @@ export function CallMode({
             toast.error(back.error)
             return
           }
+          setSteps((st) => st.filter((x) => !(x.kind === 'call' && x.callId === res.callId)))
           setDone((s) => {
             const next = new Set(s)
             next.delete(current.id)
@@ -216,23 +224,62 @@ export function CallMode({
 
   const skip = useCallback(() => {
     if (!lead) return
-    setSkipped((s) => new Set(s).add(lead.id))
-    if (front?.id === lead.id) setFront(null)
+    const current = lead
+    setSkipped((s) => new Set(s).add(current.id))
+    if (front?.id === current.id) setFront(null)
+    setSteps((st) => [...st.slice(-(MAX_STEPS - 1)), { kind: 'skip', lead: current }])
   }, [lead, front])
+
+  /** O krok zpět: předchozí firma znovu na řadě; u zapsaného hovoru se výsledek smaže. */
+  const stepBack = useCallback(async () => {
+    const last = steps[steps.length - 1]
+    if (!last || stepping) return
+    if (last.kind === 'call') {
+      setStepping(true)
+      const back = await undoColdCallAction(last.callId)
+      setStepping(false)
+      setSteps((st) => st.slice(0, -1))
+      if (!back.ok) {
+        toast.error(`${last.lead.company}: ${back.error}`)
+        return
+      }
+      setDone((s) => {
+        const next = new Set(s)
+        next.delete(last.lead.id)
+        return next
+      })
+      toast.success(`${last.lead.company}: výsledek hovoru smazaný`)
+      refresh()
+    } else {
+      setSteps((st) => st.slice(0, -1))
+      setSkipped((s) => {
+        const next = new Set(s)
+        next.delete(last.lead.id)
+        return next
+      })
+    }
+    setFront(last.lead)
+  }, [steps, stepping, refresh])
 
   const dial = useCallback(() => {
     if (!lead) return
     startedAt.current = Date.now()
   }, [lead])
 
-  // Zkratky: 1–6 výsledek, Z zavolat, E portfolio, P přeskočit, U upravit údaje. Ne při psaní a ne s otevřeným panelem či formulářem.
+  // Zkratky: 1–6 výsledek, Z zavolat, E portfolio, P přeskočit, Backspace krok zpět, U upravit údaje. Ne při psaní a ne s otevřeným panelem či formulářem.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (!lead || panel || meeting || portfolio || e.metaKey || e.ctrlKey || e.altKey || typingTarget(e.target)) return
+      if (panel || meeting || portfolio || e.metaKey || e.ctrlKey || e.altKey || typingTarget(e.target)) return
       if (picking) {
         if (e.key === 'Escape') setPicking(false)
         return
       }
+      if (e.key === 'Backspace') {
+        e.preventDefault()
+        void stepBack()
+        return
+      }
+      if (!lead) return
       const n = Number(e.key)
       if (Number.isInteger(n) && n >= 1 && n <= COLD_OUTCOME_BUTTONS.length) {
         e.preventDefault()
@@ -257,7 +304,7 @@ export function CallMode({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lead, panel, meeting, portfolio, picking, record, dial, skip])
+  }, [lead, panel, meeting, portfolio, picking, record, dial, skip, stepBack])
 
   const callerPicker =
     callers.length > 1 ? (
@@ -286,17 +333,38 @@ export function CallMode({
         {callerPicker}
         {filters}
       </div>
-      <p className="text-sm text-quiet" aria-live="polite">
-        Ve frontě <span className="font-num text-ink">{left}</span> {plural(left, 'firma', 'firmy', 'firem')}
-        {skipped.size > 0 && (
-          <>
-            {' · '}
-            <button type="button" className="font-semibold text-navy-700 underline-offset-4 hover:underline dark:text-navy-200" onClick={() => setSkipped(new Set())}>
-              Vrátit přeskočené ({skipped.size})
-            </button>
-          </>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {steps.length > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void stepBack()}
+            disabled={stepping}
+            title={`Zpět na ${steps[steps.length - 1].lead.company} (Backspace)`}
+          >
+            <Undo2 size={16} strokeWidth={1.5} aria-hidden />
+            O krok zpět
+          </Button>
         )}
-      </p>
+        <p className="text-sm text-quiet" aria-live="polite">
+          Ve frontě <span className="font-num text-ink">{left}</span> {plural(left, 'firma', 'firmy', 'firem')}
+          {skipped.size > 0 && (
+            <>
+              {' · '}
+              <button
+                type="button"
+                className="font-semibold text-navy-700 underline-offset-4 hover:underline dark:text-navy-200"
+                onClick={() => {
+                  setSkipped(new Set())
+                  setSteps((st) => st.filter((x) => x.kind !== 'skip'))
+                }}
+              >
+                Vrátit přeskočené ({skipped.size})
+              </button>
+            </>
+          )}
+        </p>
+      </div>
     </div>
   )
 
@@ -479,7 +547,7 @@ export function CallMode({
             )}
             <p className="ml-auto hidden self-center text-xs text-quiet md:block">
               Zkratky: <kbd className="font-num">1–{COLD_OUTCOME_BUTTONS.length}</kbd> výsledek · <kbd className="font-num">Z</kbd> zavolat ·{' '}
-              <kbd className="font-num">E</kbd> portfolio · <kbd className="font-num">P</kbd> přeskočit · <kbd className="font-num">U</kbd> údaje
+              <kbd className="font-num">E</kbd> portfolio · <kbd className="font-num">P</kbd> přeskočit · <kbd className="font-num">⌫</kbd> krok zpět · <kbd className="font-num">U</kbd> údaje
             </p>
           </div>
         </section>

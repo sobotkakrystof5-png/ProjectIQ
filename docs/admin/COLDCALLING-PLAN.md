@@ -192,6 +192,10 @@ Období 7 / 30 / 90 dní / vše, filtr volající a seznam. Vše z `cold_calls` 
   schůzka, po oborech vedle sebe. Robotův „souhlas" není schůzka — popisek to řekne. Obory se párují přes
   `industry_key` (`nameKey` + tabulka shodných názvů v `lib/admin/cold/industry.ts`, ručně doplnitelná).
 
+- **Ruční úpravy (2026-12-09, migrace 173):** Přehled › Ruční úpravy přičte nebo odečte domluvené schůzky a warm
+  cally za den (schůzka mimo volací režim, špatně zapsané číslo). Počítají se do souhrnu, trychtýře, volajících, týdnů
+  a Výkonu, ne do oborů a seznamů. Výsledek jednoho hovoru jde opravit v panelu firmy (jen statistika, stav firmy zůstává).
+
 Vzhled: sdílené `Stat`, `Bar` a mřížka vytažené z `overview-view.tsx` do `components/admin/stats/`; Dílky, barva jen
 s významem (R-103), žádná knihovna grafů.
 

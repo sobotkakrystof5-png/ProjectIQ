@@ -331,6 +331,7 @@ Detail sloupců hledej v příslušné migraci a v `lib/types.ts` — tady je je
 | `meeting_guests` | 162 | Hosté schůzky s Meetem (R-177): kontakt, jméno, e-mail, telefon, pozvánka (`invite_status`, `invite_send_after`, `invite_provider_id`), účast a `attendance_token`, `removed_at`. Popis v sekci „Schůzky s Google Meet (R-177)". Výmaz události smaže hosty (CASCADE) |
 | `admin_deferred` | 158 | Fronta odložených zpráv kvůli „Zpět" (Z6): záměr, `send_after`, stav `pending`/`sending`/`sent`/`cancelled`/`failed`, pokusy. `payload` jen id; odkaz pozvánky do prostoru zašifrovaný a po doručení smazaný. Od 162 i druh `meeting_invite` (pozvánka hostovi). Hotové řádky maže denní cron po 30 dnech. Popis v sekci „Odklad kvůli Zpět (Z6)" |
 | `cold_industry_aliases` | 166 | **Cold calling** (R-179, CC05): vlastní shodné obory „tenhle obor = tamten" (klíč `nameKey` → klíč oboru, bez osobních údajů). Popis v sekci „Cold calling" |
+| `cold_adjustments` | 173 | **Cold calling**: ruční přičtení či odečtení domluvených schůzek a warm callů za den (`day`, `kind` meeting/warm, `delta` ≠ 0 v ±100, volitelně `caller_id` a poznámka). Přehled a Výkon je přičtou, hovory ani firmy se nemění. Popis v sekci „Cold calling" |
 | `cold_stats_monthly` | 167 | **Cold calling** (R-180, CC06): měsíční souhrn firem smazaných retencí nebo na žádost — řádek `calls` (měsíc, den, hodina, obor, volající, seznam, hovory, dovoláno) a `firms` (firmy, dovolané, warm, schůzky a jejich výsledek). Bez osobních údajů; Přehled za „Vše" ho přičte (`lib/admin/cold/archive.ts`). `cold_leads.anonymized_at` značí firmu, ze které zůstal jen telefon (Nevolat) |
 | `cold_callers`, `cold_lists`, `cold_leads`, `cold_calls` | 165, 171, 172 | **Cold calling** (R-179): volající (od 171 `daily_goal`, denní cíl hovorů 1–500, výchozí 30, R-184), nahrané seznamy, firmy k obvolání (telefon E.164 a unikátní, stav, pokusy, příští hovor, výsledek schůzky) a jeden řádek na každý hovor. Do `contacts` a `client_leads` jde firma až s Warm nebo schůzkou (CC03, `lib/admin/cold/handoff.ts`). Popis v sekci „Cold calling". Migrace 172 (R-187): stavy a výsledky `later` (Zavolat jindy, mimo frontu, vrací Kryštof v pohledu Zavolat jindy, `lib/admin/cold/later.ts`) a `no_point` (Nemá cenu volat), `cold_leads.portfolio_sent_at` (Poslat portfolio, `lib/admin/cold/portfolio.ts`) |
 | `client_requests` | 092 | Požadavky klientů z portálu `/p/[token]` (text nebo přepis hlasu, shrnutí a zadání od AI, stav nové/hotovo/zahozeno); audio se neukládá |
@@ -2488,6 +2489,16 @@ půlnoci), filtry `?volajici=` a `?seznam=`.
   termínem v období, volající, volby filtrů); filtry se uplatní ve funkci, ne v SQL. Pojistka 50 000 hovorů.
 - UI `components/admin/cold/overview.tsx`; sdílené `components/admin/stats/stat.tsx` (`Stat`, `Bar`, převzaté
   z AI asistenta beze změny vzhledu) a `heatmap.tsx` (jeden odstín navy v pěti krocích, text v každé buňce).
+
+**Ruční úpravy a oprava výsledku hovoru (2026-12-09, migrace 173):**
+- `lib/admin/cold/adjustments-model.ts` (čisté): `withAdjustments` přičte úpravy do souhrnu, trychtýře, řádku volajícího
+  a týdnů Přehledu (ne do oborů a seznamů; s filtrem seznamu se úprava nepočítá, nic nejde pod nulu). Výkon je bere
+  přes `ProgressInput.adjustments`: schůzka do „Ano" dne, warm call do Rozjednaných, počet hovorů beze změny; skóre
+  ji počítá od půlnoci jejího dne.
+- `lib/admin/cold/adjustments.ts`: `adjustmentsPart` (část dávky, bez tabulky prázdná), `addColdAdjustment`,
+  `deleteColdAdjustment` + `restoreColdAdjustment` (Zpět). Načítá je Přehled, volací režim (`loadColdSnapshots`) i Dnes.
+- `changeColdCallOutcome` v `calls.ts`: oprava výsledku minulého hovoru (ne Schůzka, ne hovor se schůzkou); stav firmy,
+  fronta ani Hovory se nemění. UI `components/admin/cold/{adjustments-card,call-outcome}.tsx` (Přehled, panel firmy).
 
 **Srovnání s AI asistentem a jednotné obory (CC05):**
 - `lib/admin/cold/industry.ts` (čisté): `industryKey(raw, custom)` = `nameKey` (pomlčka, podtržítko a lomítko jako

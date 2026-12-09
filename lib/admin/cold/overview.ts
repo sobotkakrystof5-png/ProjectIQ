@@ -21,6 +21,8 @@ import {
 import { coldProgress, type ColdProgress } from '@/lib/admin/cold/progress'
 import { goalFor, mapProgressRows, progressQueries, type ColdCallerGoal, type ProgressRows } from '@/lib/admin/cold/progress-load'
 import { coldInsights, type ColdInsight } from '@/lib/admin/cold/insights'
+import { adjustmentsPart } from '@/lib/admin/cold/adjustments'
+import { withAdjustments, type ColdAdjustment } from '@/lib/admin/cold/adjustments-model'
 import { buildColdAnalysisPrompt } from '@/lib/admin/cold/analysis-prompt'
 
 /**
@@ -51,6 +53,10 @@ export type ColdOverviewScreen =
       analysisPrompt: string
       /** Čí cíl se mění: vybraný volající, jinak první aktivní. */
       goalCaller: ColdCallerGoal | null
+      /** Ruční úpravy schůzek a warm callů (všechny, nejnovější nahoře). */
+      adjustments: ColdAdjustment[]
+      /** Všichni volající pro formulář úpravy (i neaktivní kvůli popiskům). */
+      callerNames: ColdOption[]
     }
 
 const iso = (v: unknown): string | null => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString() : String(v))
@@ -162,7 +168,14 @@ export async function loadColdOverview(
     onError: missingOr([]),
   }
   const progressPart: BatchPart<ProgressRows | null> = { queries: progressQueries(now), map: mapProgressRows, onError: missingOr(null) }
-  const [cold, aliases, robot, archive, progressRows] = await loadParts([coldPart, aliasPart, aiPart, archivePart, progressPart] as const)
+  const [cold, aliases, robot, archive, progressRows, adjustments] = await loadParts([
+    coldPart,
+    aliasPart,
+    aiPart,
+    archivePart,
+    progressPart,
+    adjustmentsPart,
+  ] as const)
   if (!cold || !progressRows) return { available: false }
 
   const [callRows, leadRows, allCallers, activeCallers, industries, lists, total] = cold
@@ -186,11 +199,12 @@ export async function loadColdOverview(
     filter,
     labels,
   })
-  const metrics = withArchive(live, archive, { filter, labels, canon: (k) => canonicalIndustry(k, custom) })
+  const archived = withArchive(live, archive, { filter, labels, canon: (k) => canonicalIndustry(k, custom) })
+  const metrics = withAdjustments(archived, adjustments, { from, now, filter, labels })
   const ai = robot
     ? compareWithAi({ humanIndustries: metrics.industries, aiCalls: robot.calls, aiMeetings: robot.meetings, from, now, custom })
     : null
-  const progress = coldProgress({ ...progressRows, goal: goalFor(progressRows.callers, filter.caller), now, filter, from })
+  const progress = coldProgress({ ...progressRows, adjustments, goal: goalFor(progressRows.callers, filter.caller), now, filter, from })
   const goalCaller =
     (filter.caller ? progressRows.callers.find((c) => c.id === filter.caller) : progressRows.callers.find((c) => c.active)) ?? null
   return {
@@ -205,5 +219,7 @@ export async function loadColdOverview(
     callers: options.callers,
     lists: options.lists,
     ai,
+    adjustments,
+    callerNames,
   }
 }

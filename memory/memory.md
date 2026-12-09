@@ -396,6 +396,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
+- [ ] **Cold calling — ruční úpravy (migrace 173) a O krok zpět:** ~~migrace 173~~ a ~~push~~ (produkce 2026-12-09). Projít: Přehled › Upravit ručně (+2 schůzky včera, −1 warm dnes) → čísla v souhrnu, Výkonu a pruhu ve volacím
+  režimu; Smazat a Zpět; panel firmy › Opravit výsledek a Zpět; volací režim › O krok zpět (Backspace) po Přeskočit
+  i po výsledku; 390 a 1280 px · od 2026-12-09
 - [ ] **Cold calling výkon, Historie a smazání firmy (R-184–R-186) — průchod:** ~~migrace 171~~ a ~~push~~ (produkce 2026-12-08).
   Projít přihlášený: Historie (den → složka → hovor, poznámka, Zavolat znovu); panel firmy › Smazat firmu → firma zmizí,
   Přehled za „Vše" stejná čísla; Přehled › Výkon (skóre, graf, kalendář, měsíce, milníky,
@@ -1007,6 +1010,20 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-09 (cold calling — ruční úpravy čísel a oprava výsledku)
+- **feat** Přehled cold callingu má kartu **Ruční úpravy**: den, Domluvená schůzka nebo Warm call, Přičíst/Odečíst počet,
+  volající, poznámka; seznam se Smazat a Zpět. Přehled (souhrn, trychtýř, volající, týdny) i Výkon (Ano, Rozjednané,
+  skóre, pruh ve volacím režimu, Dnes) je přičtou; hovory, firmy, obory a seznamy beze změny. V panelu firmy **Opravit
+  výsledek** u minulého hovoru (ne schůzka): mění jen statistiku, stav firmy zůstává, se Zpět. Soubory:
+  `lib/admin/cold/{adjustments,adjustments-model,calls,progress,progress-load,overview,today}.ts`, `app/cold-calling-actions.ts`,
+  `components/admin/cold/{adjustments-card,call-outcome,call-history,views}.tsx`, migrace 173 (aplikována: produkce 2026-12-09
+  běhounem s `DATABASE_URL_OWNER`, v `schema_migrations`; ověřeno čtením: sloupce, práva `admin_app`; testovací Neon ne), test `cold-adjustments` (9), `admin-db-rounds` (+1 dotaz, jedno kolo), `cold-industry` (M173).
+  Ověřeno: `tsc`, testy cold callingu + `lib/security` + `components/admin` (340), `npm run build`; v prohlížeči ne.
+### 2026-12-09 (cold calling — O krok zpět)
+- **feat** Volací režim má tlačítko **O krok zpět** (a klávesu Backspace): vrátí na řadu poslední firmu. U přeskočené ji jen
+  vrátí, u zapsaného výsledku ho smaže stejně jako Zpět v upozornění (`undoColdCallAction`, server to dovolí do 15 minut
+  a jen u posledního hovoru firmy). Pamatuje si až 20 kroků v otevřené stránce. Schůzka se vrací vlastním Zpět.
+  Soubor: `components/admin/cold/call-mode.tsx`. Bez migrace. Ověřeno: `tsc`, testy `components/admin` a `cold-calls`; v prohlížeči ne.
 ### 2026-12-09 (migrace 161 a 172 na produkci, push R-183)
 - **db** Migrace 161 a 172 **aplikované na produkci** 2026-12-09 (souhlas Kryštofa; `scripts/apply-migration.js` s `DATABASE_URL_OWNER`,
   v `public.schema_migrations`). Ověřeno čtením: nové tělo `admin_invoice_undeletable` a zapnutý trigger, omezení stavů a výsledků

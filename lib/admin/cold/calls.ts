@@ -9,6 +9,7 @@ import { ensureColdContact, handoffNote, loadColdHandoff, RESTORE_FROM_BEFORE } 
 import { isoToPragueDateAndTime } from '@/lib/prague-time'
 import {
   coldTransition,
+  isColdOutcome,
   isColdStatus,
   suggestGiveUp,
   type ColdOutcome,
@@ -172,6 +173,34 @@ export async function undoColdCall(callId: string, now: Date = new Date()): Prom
     return { ok: true, leadId: String(rows[0].id) }
   } catch (err) {
     if (isMissingSchema(err)) return { ok: false, error: MISSING }
+    throw err
+  }
+}
+
+/**
+ * Oprava výsledku minulého hovoru (Historie, panel firmy): mění jen to, jak se
+ * hovor počítá v Přehledu a Výkonu. Stav firmy, fronta, Hovory ani kontakt se
+ * nemění. Hovor se schůzkou se tady neopravuje (patří ke schůzce), a na schůzku
+ * se hovor změnit nedá; schůzku navíc jde přičíst ruční úpravou.
+ */
+export async function changeColdCallOutcome(
+  callId: string,
+  outcome: Exclude<ColdOutcome, 'meeting'>,
+): Promise<ColdResult<{ previous: ColdOutcome }>> {
+  try {
+    const [rows] = await adminDb.batch([
+      q`WITH prev AS (SELECT id, outcome FROM cold_calls WHERE id = ${callId} FOR UPDATE)
+        UPDATE cold_calls c SET outcome = ${outcome}
+        FROM prev
+        WHERE c.id = prev.id AND prev.outcome <> 'meeting' AND c.calendar_event_id IS NULL
+        RETURNING prev.outcome AS previous`,
+    ])
+    const r = rows[0]
+    if (!r || !isColdOutcome(r.previous)) return { ok: false, error: 'Tenhle hovor opravit nejde (hovor se schůzkou se mění u schůzky).' }
+    return { ok: true, previous: r.previous }
+  } catch (err) {
+    if (isMissingSchema(err)) return { ok: false, error: MISSING }
+    if (isCheckViolation(err)) return { ok: false, error: MISSING_172 }
     throw err
   }
 }

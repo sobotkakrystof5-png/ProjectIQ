@@ -12,6 +12,7 @@ import { AddColdFirm } from '@/components/admin/cold/add-firm'
 import { CallMode } from '@/components/admin/cold/call-mode'
 import { ColdMeetingOutcomes } from '@/components/admin/cold/meeting-outcomes'
 import { ColdOverview } from '@/components/admin/cold/overview'
+import { ColdAdjustmentsCard } from '@/components/admin/cold/adjustments-card'
 import { ColdProgressSection } from '@/components/admin/cold/progress/progress-section'
 import { ColdVsAi } from '@/components/admin/cold/vs-ai'
 import { SameIndustries } from '@/components/admin/cold/same-industries'
@@ -239,6 +240,12 @@ export async function OverviewView({ params }: { params: Params }) {
             goalCaller={data.goalCaller}
             goalCallerName={data.callers.length > 1 ? (data.callers.find((c) => c.value === data.goalCaller?.id)?.label ?? null) : null}
             periodLabel={COLD_PERIOD_LABELS[period].toLocaleLowerCase('cs')}
+          />
+          <ColdAdjustmentsCard
+            adjustments={data.adjustments}
+            callers={data.callers}
+            callerNames={data.callerNames}
+            today={data.progress.today}
           />
           <h2 className="-mb-2 text-lg font-semibold text-ink">Cesta ke schůzce a klientovi · {COLD_PERIOD_LABELS[period].toLocaleLowerCase('cs')}</h2>
           <ColdOverview metrics={data.metrics} truncated={data.truncated} />

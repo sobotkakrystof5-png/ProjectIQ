@@ -1,6 +1,9 @@
 import 'server-only'
-import { adminDb, q, type AdminQuery, type AdminRow } from '@/lib/admin/db'
+import { q, type AdminQuery, type AdminRow } from '@/lib/admin/db'
 import { isMissingSchema } from '@/lib/admin/contact-sync'
+import { loadParts, type BatchPart } from '@/lib/admin/batch-parts'
+import { adjustmentsPart } from '@/lib/admin/cold/adjustments'
+import type { ColdAdjustment } from '@/lib/admin/cold/adjustments-model'
 import { isColdOutcome } from '@/lib/admin/cold/model'
 import type { MetricsFilter } from '@/lib/admin/cold/metrics'
 import {
@@ -32,6 +35,8 @@ export type ProgressRows = {
   leadDays: DayLeadRow[]
   leadHours: HourLeadRow[]
   callers: ColdCallerGoal[]
+  /** Ruční úpravy (migrace 173), načtené zvlášť (`adjustmentsPart`). */
+  adjustments?: ColdAdjustment[]
 }
 
 // Formát pro `to_char` (jde do dotazu jako parametr).
@@ -113,12 +118,20 @@ export function snapshotsFrom(rows: ProgressRows, now: Date): ColdSnapshots {
   return { all: coldSnapshot(input(null)), byCaller }
 }
 
+/** Výkon jako část dávky; bez migrace 165 `null`. */
+export function progressPart(now: Date): BatchPart<ProgressRows | null> {
+  return {
+    queries: progressQueries(now),
+    map: mapProgressRows,
+    onError: (err) => {
+      if (isMissingSchema(err)) return null
+      throw err
+    },
+  }
+}
+
 /** Souhrny samostatně (volací režim); bez migrace 165 `null`. */
 export async function loadColdSnapshots(now: Date = new Date()): Promise<ColdSnapshots | null> {
-  try {
-    return snapshotsFrom(mapProgressRows(await adminDb.batch(progressQueries(now))), now)
-  } catch (err) {
-    if (isMissingSchema(err)) return null
-    throw err
-  }
+  const [rows, adjustments] = await loadParts([progressPart(now), adjustmentsPart] as const)
+  return rows ? snapshotsFrom({ ...rows, adjustments }, now) : null
 }

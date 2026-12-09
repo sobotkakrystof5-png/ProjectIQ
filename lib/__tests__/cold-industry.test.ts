@@ -135,6 +135,7 @@ CREATE TABLE outreach_calls (
 `
 const M165 = fs.readFileSync(path.join(ROOT, 'migrations/165_cold_calling.sql'), 'utf8')
 const M166 = fs.readFileSync(path.join(ROOT, 'migrations/166_cold_stejne_obory.sql'), 'utf8')
+const M173 = fs.readFileSync(path.join(ROOT, 'migrations/173_cold_rucni_upravy.sql'), 'utf8')
 
 describe('stejné obory a srovnání nad PGlite (migrace 166)', () => {
   let db: PGlite
@@ -146,6 +147,7 @@ describe('stejné obory a srovnání nad PGlite (migrace 166)', () => {
     await db.exec(M165)
     await db.exec(M166)
     await db.exec(M166)
+    await db.exec(M173)
     setAdminDbForTests(pgliteAdminDriver(db, { transactional: true }))
   })
   afterAll(async () => {
