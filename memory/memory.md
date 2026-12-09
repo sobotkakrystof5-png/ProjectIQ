@@ -32,6 +32,10 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 (`bb9d822`, 94 testů). Certifikát „ZakazIQ Voice vývoj" v Klíčence už je. Od 2026-11-27 Mac sám nabídne nahrání schůzky, když začne hovor (R-152), naostro neověřeno. Zbývá: nainstalovat a projít naostro
 (Otevřené problémy), sloučit `admin/voice-mac` do `admin/zakaziq-voice` a VO12 se souhlasem Kryštofa.
 
+**Rozvoj adminu 2026-12 (plán 2026-12-09):** `docs/admin/ROZVOJ-PLAN.md`, prompty `new - area of zakaziq/prompty/rozvoj/`.
+Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA (náklady AI), SW (Správa webů), PV (provize). Nic nezačato;
+doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
+
 **Cold calling (R-179, od 2026-12-04):** plán `docs/admin/COLDCALLING-PLAN.md`, prompty
 `new - area of zakaziq/prompty/cold-calling/` (CC01–CC06), větev `admin/cold-calling` (worktree `.claude/worktrees/cold-calling`).
 CC01 a CC02 v kódu 2026-12-04: migrace 165, import seznamů z CSV nebo Excelu, volací režim (fronta, výsledek jedním klikem,
@@ -1010,6 +1014,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-09 (plán rozvoje adminu)
+- **docs** Plán pěti nových oblastí adminu podle výběru Kryštofa z rozboru (kód, paměť, průzkum CRM): přijatá nabídka → zakázka a koncept zálohy (NZ),
+  ranní přehled a podklady ke schůzce (RP), náklady z přijatých faktur přes AI (NA), Správa webů v Zakázkách s hlídáním a měsíční zprávou (SW),
+  provize za doporučení s kódy (PV). 16 sezení, rozhodnutí v plánech jsou návrhy k potvrzení v prvním sezení oblasti. Soubory:
+  `docs/admin/{ROZVOJ,NABIDKA-ZAKAZKA,RANNI-PREHLED,NAKLADY-AI,SPRAVA-WEBU,PROVIZE}-PLAN.md`, `new - area of zakaziq/prompty/rozvoj/`. Kód beze změny.
 ### 2026-12-09 (cold calling — Již domluvená schůzka)
 - **feat** Volací režim má 7. výsledek **Již domluvená schůzka** (klávesa 7): firma se schůzkou domluvenou dřív. Zapíše hovor
   jako Schůzka (Ano, přičte `meeting_booked_at`, tedy domluvenou schůzku v Přehledu i Výkonu), firma dostane stav Schůzka
