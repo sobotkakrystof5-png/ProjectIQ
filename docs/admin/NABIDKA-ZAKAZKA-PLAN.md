@@ -118,7 +118,7 @@ zakázka a koncept v adminu → Poslat zálohu na vlastní e-mail → PDF s QR.
 |---|---|---|---|
 | plán | hotovo | 2026-12-09 | tento dokument |
 | NZ01 | hotovo | 2026-12-09 | Větev `admin/nabidka-zakazka`. Migrace 174 (jen PGlite, Neon ne), `lib/admin/offers/accept.ts`, `upsertOfferDepositDraft`, `chooseVariant` volá službu, zvonek `offer_accepted_project`, R-188, DECISIONS #084. 11 testů `admin-nabidka-zakazka`, celá sada zelená, `tsc`, `npm run build`. Bez UI; v prohlížeči nic |
-| NZ02 | rozpracované | 2026-12-09 | Rozhraní hotové: Dnes „Přijatá nabídka … Poslat zálohu“ (`deposits` v `TodayData`, za požadavky), štítek „Z nabídky“ v detailu zakázky (odkaz na náhled nabídky), stránka nabídky drží volbu otevřenou do odeslání zálohy (`offerChoiceOpen`) a slibuje zálohovou fakturu (`autoDeposit`). Odkaz z karty nabídky na zakázku už byl. Vzhled na dočasné stránce 390 a 1280 px (bez přetečení, plochy ≥ 44 px, konzole čistá). Text pro klienta v hlasu stránky („pošlu“), ne „pošleme“ z D-NZ8. Zbývá nasazení a ostrý průchod se souhlasem |
+| NZ02 | nasazeno, čeká průchod | 2026-12-09 | Migrace 174 na produkci, `main` `da5a388`. Rozhraní: Dnes „Přijatá nabídka … Poslat zálohu“ (`deposits` v `TodayData`, za požadavky), štítek „Z nabídky“ v detailu zakázky (odkaz na náhled nabídky), stránka nabídky drží volbu otevřenou do odeslání zálohy (`offerChoiceOpen`) a slibuje zálohovou fakturu (`autoDeposit`). Odkaz z karty nabídky na zakázku už byl. Vzhled na dočasné stránce 390 a 1280 px (bez přetečení, plochy ≥ 44 px, konzole čistá). Text pro klienta v hlasu stránky („pošlu“), ne „pošleme“ z D-NZ8. Zbývá ostrý průchod (oddíl 10) a IBAN v Údajích dodavatele |
 
 ## 10. Hotovo celé, když
 

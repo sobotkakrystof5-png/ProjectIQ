@@ -63,7 +63,7 @@ Platí pro všech 16 sezení a jsou rozepsaná v `new - area of zakaziq/prompty/
 | Oblast | Stav | Poznámka |
 |---|---|---|
 | plán | hotovo 2026-12-09 | tento přehled, pět plánů, 16 promptů |
-| NZ | NZ01 hotovo 2026-12-09 | migrace 174 jen v repu; NZ02 (UI a nasazení) zbývá |
+| NZ | na produkci 2026-12-09 | NZ01 a NZ02 v `main` (`da5a388`), migrace 174 na produkci; zbývá ostrý průchod |
 | RP | nezačato | |
 | NA | nezačato | |
 | SW | nezačato | |

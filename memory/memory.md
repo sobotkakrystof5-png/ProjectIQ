@@ -33,8 +33,8 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 (Otevřené problémy), sloučit `admin/voice-mac` do `admin/zakaziq-voice` a VO12 se souhlasem Kryštofa.
 
 **Rozvoj adminu 2026-12 (plán 2026-12-09):** `docs/admin/ROZVOJ-PLAN.md`, prompty `new - area of zakaziq/prompty/rozvoj/`.
-Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA (náklady AI), SW (Správa webů), PV (provize). **NZ01 hotové 2026-12-09**
-(R-188, větev `admin/nabidka-zakazka`, worktree `.claude/worktrees/nabidka-zakazka`, migrace 174 jen v repu), další NZ02; ostatní nezačaté;
+Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA (náklady AI), SW (Správa webů), PV (provize). **NZ01 a NZ02 v kódu 2026-12-09**
+(R-188, větev `admin/nabidka-zakazka` sloučená do `main`), **na produkci od 2026-12-09 (`da5a388`, migrace 174)**; zbývá ostrý průchod (Otevřené problémy). Ostatní oblasti nezačaté;
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Cold calling (R-179, od 2026-12-04):** plán `docs/admin/COLDCALLING-PLAN.md`, prompty
@@ -402,6 +402,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
+- [ ] **Přijatá nabídka → zakázka (R-188) — ostrý průchod:** kód i migrace 174 na produkci od 2026-12-09 (`da5a388`). Projít: zkušební nabídka
+  na vlastní e-mail → na telefonu vybrat variantu → zvonek, zakázka s cenou, rozsahem a etapami, koncept zálohy 30 % → změnit variantu → cena i koncept
+  se přepočítají → Dnes › Poslat zálohu na vlastní e-mail (PDF, QR jen s IBANem) → na `/nabidka` už jen věta „změníme spolu“; 390 a 1280 px · od 2026-12-09
 - [ ] **Cold calling — ruční úpravy (migrace 173) a O krok zpět:** ~~migrace 173~~ a ~~push~~ (produkce 2026-12-09). Projít: Přehled › Upravit ručně (+2 schůzky včera, −1 warm dnes) → čísla v souhrnu, Výkonu a pruhu ve volacím
   režimu; Smazat a Zpět; panel firmy › Opravit výsledek a Zpět; volací režim › O krok zpět (Backspace) po Přeskočit
   i po výsledku; 390 a 1280 px · od 2026-12-09
@@ -1016,6 +1019,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-09 (NZ — nasazení, R-188)
+- **db** Migrace 174 **aplikovaná na produkci** 2026-12-09 (souhlas Kryštofa; `scripts/apply-migration.js` s `DATABASE_URL_OWNER`, v `schema_migrations`).
+  Ověřeno čtením: `projects.offer_proposal_id`, indexy `projects_offer_proposal_key` a `invoice_drafts_offer_accepted_key`, omezení zdroje s `offer_accepted`,
+  nové tělo `offer_proposals_follow_project`, trigger zapnutý, `admin_app` smí sloupec i tabulky. Testovací Neon ne.
+- **chore** `admin/nabidka-zakazka` sloučená do `main` (fast-forward) a pushnutá `cc3d1e7..da5a388` (souhlas Kryštofa), spolu s dřív nepushnutými
+  `1ecd985` (plán) a `1c5a070` (Již domluvená schůzka). Před pushem celá sada 3013 prošlo a `npm run build`. Nasazení `dpl_qhNX…` Ready:
+  `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard` a `/dashboard/nabidky` 307, `/nabidka/<nesmysl>` 404, cron 401, bez běhových chyb.
 ### 2026-12-09 (NZ02 — rozhraní přijaté nabídky, R-188)
 - **feat** Dnes: hlavní věc „Přijatá nabídka: … Poslat zálohu“ hned za požadavky klientů (`TodayData.deposits`, +1 dotaz v téže dávce, Dnes dál jedno kolo);
   detail zakázky: štítek Z nabídky s odkazem na náhled nabídky; `/nabidka`: věta „Do 24 hodin vám pošlu zálohovou fakturu…“ a volba varianty otevřená,
