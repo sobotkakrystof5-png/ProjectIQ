@@ -93,13 +93,16 @@ export function toLeadOrigin(value: string | null | undefined): LeadOrigin {
 export const LEAD_ORIGIN_KEYS: Record<LeadOrigin, { booking: string | null; lead: string | null }> = {
   vizeon: { booking: 'VIZEON_API_KEY', lead: 'VIZEON_LEAD_WEBHOOK_SECRET' },
   alteno: { booking: 'ALTENO_API_KEY', lead: 'ALTENO_LEAD_WEBHOOK_SECRET' },
-  prvotka: { booking: null, lead: 'PRVOTKA_LEAD_WEBHOOK_SECRET' },
+  // Prvotka: rezervace hovoru z volna (server webu → server, bez CORS).
+  prvotka: { booking: 'PRVOTKA_API_KEY', lead: 'PRVOTKA_LEAD_WEBHOOK_SECRET' },
   jiny: { booking: null, lead: null },
 }
 
 /** Vlastní okno rate limitu per zdroj — tři weby si limit nesmí brát navzájem. */
 export const bookingRateLimitKey = (origin: LeadOrigin): string => `${origin}_booking`
 export const leadRateLimitKey = (origin: LeadOrigin): string => `${origin}_lead`
+/** Výpis volných termínů (GET) má vlastní, velkorysejší okno než rezervace. */
+export const bookingSlotsRateLimitKey = (origin: LeadOrigin): string => `${origin}_booking_slots`
 
 /**
  * Adresa pro admin oznámení. Jeden byznys = jedna schránka: poptávky ze všech

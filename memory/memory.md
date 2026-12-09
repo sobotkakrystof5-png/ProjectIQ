@@ -386,6 +386,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-180** · Cold calling: retence s měsíčním souhrnem, výmaz na žádost úplný, telemarketing jako přijaté riziko (2026-12-05)
 - **R-181** · Faktury rozlišují klienty plátce a neplátce DPH (2026-12-05)
 - **R-182** · Plátce DPH u kontaktu, přehled ve Financích, hranice přiznání 50 000 Kč (2026-12-06)
+- **R-183** · Rezervace hovoru z prvotka.cz z Volna pro klienty (2026-12-07)
 - **R-184** · Cold calling: úspěch je schůzka, denní cíl 30 hovorů, výkon a motivace (2026-12-08)
 - **R-185** · Cold calling: Historie jako složky po dnech volání, proklik na hovor (2026-12-08)
 - **R-186** · Cold calling: firmu jde smazat natrvalo, čísla v Přehledu zůstanou (2026-12-08)
@@ -401,12 +402,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   Zkopírovat rozbor pro Claude → vložit do Claude Code), Denní cíl › Změnit a Zpět; Volat → pruh „Dnes N z 30" po každém
   výsledku, hláška po schůzce a po splnění cíle; karta na Dnes s Pokračovat ve volání; 390 a 1280 px. Vzhled ověřen jen na
   dočasné stránce s vymyšlenými daty · od 2026-12-08
-- [ ] **Cold calling R-187 — migrace 172 a průchod:** kód na `main` a na produkci od 2026-12-08, migrace 172 neaplikovaná nikde (spuštění agentem zamítnuté, pustí Kryštof). Bez ní Zavolat jindy a Nemá cenu volat vrátí hlášku „čeká na migraci 172", ostatní jede. Projít: Warm call se Zítra v 9:00 → řádek v Hovorech a v kalendáři; Zavolat jindy → pohled Zavolat jindy → Vrátit (a Zpět) → firma ve frontě mezi domluvenými; Poslat portfolio (E) na vlastní e-mail z firmy bez e-mailu → e-mail se uložil k firmě, v Gmailu odkazy klikací; 390 a 1280 px · od 2026-12-08
+- [ ] **Cold calling R-187 — průchod:** kód na `main` a na produkci od 2026-12-08, ~~migrace 172~~ na produkci od 2026-12-09 (testovací Neon ne). Projít: Warm call se Zítra v 9:00 → řádek v Hovorech a v kalendáři; Zavolat jindy → pohled Zavolat jindy → Vrátit (a Zpět) → firma ve frontě mezi domluvenými; Poslat portfolio (E) na vlastní e-mail z firmy bez e-mailu → e-mail se uložil k firmě, v Gmailu odkazy klikací; 390 a 1280 px · od 2026-12-08
+- [ ] **Rezervace hovoru z prvotka.cz (R-183) — nasazení:** ~~commit a push~~ (2026-12-09). Zbývá: `PRVOTKA_API_KEY` do Vercelu (Production) a stejná hodnota na server webu Prvotky (do té doby endpointy vše odmítnou), nové nasazení, ve Volnu pro klienty nastavit volno (délka slotu 15–120 min, hovor potřebuje aspoň hodinu souvislého volna). Migrace 123 a 162 na produkci jsou. Naostro neověřeno: Meet z Googlu, výpis a rezervace proti produkční DB · od 2026-12-07
 - [ ] **Plátce DPH u kontaktu (R-182) — migrace 169 a průchod:** kód na produkci od 2026-12-06 (`144c8d6`), migrace 169 na produkci od 2026-12-06 (Neon MCP, v evidenci; ověřeno čtením: sloupec, trigger zapnutý, práva `admin_app`); testovací Neon ne. Projít: kontakt firmy s fakturou → DPH › Plátce DPH → toast „uloženo i u faktur klienta (N)" → `/dashboard/faktury` dlaždice; nová faktura ze zakázky kontaktu má zařazení hned; Finance › Podnikání › Klienti podle DPH a proklik; kalkulačka pod 50 000 Kč a nad; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-06
 - [ ] **Plátci a neplátci DPH ve Fakturách (R-181) — migrace 168 a průchod:** kód i migrace 168 na produkci od 2026-12-05 (ověřeno čtením: sloupce, omezení, index, práva `admin_app`, evidence). Projít: `/dashboard/faktury` → dlaždice Plátci / Neplátci / Zatím nevíme,
   po druhém načtení se faktury s IČO doplní z ARES; klik na dlaždici filtruje, druhý klik zruší; detail faktury → „Odběratel je"
   Plátce DPH / Neplátce → toast „uloženo u N faktur klienta"; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-05
-- [ ] **Smazání nezaplacené faktury (R-178) — migrace 161 a nasazení:** kód na produkci od 2026-12-05, migrace 161 na produkci neaplikovaná. Bez ní „Smazat fakturu" vrátí hlášku, že zaplacenou smazat nejde (starý trigger blokuje všechny vystavené). Projít:
+- [ ] **Smazání nezaplacené faktury (R-178) — průchod:** kód na produkci od 2026-12-05, migrace 161 na produkci od 2026-12-09. Projít:
   nezaplacená poslední faktura → Smazat → toast „Číslo dostane další faktura" → nová faktura má totéž číslo; odeslaná → číslo
   vynechané; zaplacená tlačítko nemá; 390 a 1280 px · od 2026-12-01
 - [ ] **Cold calling CC06 (R-180) — GDPR naostro:** migrace 165–167 na produkci od 2026-12-05 (souhlas Kryštofa). Ověřeno jen testy nad PGlite (`cold-gdpr`, `admin-gdpr-kontakt`). Projít: kontakt s firmou z cold callingu →
@@ -1005,6 +1007,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-09 (migrace 161 a 172 na produkci, push R-183)
+- **db** Migrace 161 a 172 **aplikované na produkci** 2026-12-09 (souhlas Kryštofa; `scripts/apply-migration.js` s `DATABASE_URL_OWNER`,
+  v `public.schema_migrations`). Ověřeno čtením: nové tělo `admin_invoice_undeletable` a zapnutý trigger, omezení stavů a výsledků
+  cold callingu s `later` a `no_point` (dnešní data jim vyhovují), `cold_leads.portfolio_sent_at`, `admin_app` smí sloupec i `cold_archive_leads`.
+  Evidence teď chybí jen starším 001–119, které šly ručně (100 a 101 mažou tabulky, nepouštět).
+- **chore** R-183 (rezervace hovoru z prvotka.cz) commitnuté a pushnuté na `main`; před pushem `tsc`, testy R-183 (25), `npm run build:check`.
 ### 2026-12-08 (cold calling: nové výsledky a portfolio, R-187)
 - **feat** Volací režim: výsledky Zavolat jindy, Warm call (den a čas → řádek v Hovorech s termínem, tedy i v kalendáři; nebo Bez termínu),
   Schůzka, Nezájem, Nemá cenu volat (web bez chyb), Nevolat; zkratky 1–6. Pohled **Zavolat jindy**: firmy mimo frontu, Vrátit jednu
@@ -1047,6 +1055,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   views,today-card}.tsx`, migrace 171 (aplikována: ne), test `cold-progress` (29), `admin-db-rounds` (strop 15/16 dotazů, jedno kolo).
   Ověřeno: `tsc`, celá sada 2942 prošlo, `npm run build`, dočasná stránka 390/768/1280/1440 px bez přetečení a chyb v konzoli.
   Za přihlášením neověřeno. AUDIT-LOG 2026-12-08.
+### 2026-12-07 (rezervace hovoru z prvotka.cz, R-183)
+- **feat** Dva serverové endpointy pro web Prvotky: `GET /api/public/booking/prvotka/slots?days=1–60` (začátky 60min hovorů
+  z Volna pro klienty) a `POST /api/public/booking/prvotka` (rezervace jen ve volnu, pod zámkem `consultation_book`,
+  `ALREADY_BOOKED` na jeden e-mail, Meet synchronně přes `convertToMeeting`, selhání Googlu → `meetUrl: null` a oznámení).
+  Klíč `PRVOTKA_API_KEY` (`x-api-key`), limit na IP návštěvníka z `x-visitor-ip` jen s platným klíčem (60/min výpis,
+  5 / 10 min rezervace). Dosavadní `bookingPostHandler` (vizeon, alteno) se chová stejně, jen e-mail a oznámení po rezervaci
+  jdou ze sdílené `afterBookingSaved`. Soubory: `lib/booking-hours.ts`, `lib/web-leads.ts`, `lib/lead-origins.ts`,
+  `app/api/public/booking/prvotka/{route,slots/route}.ts`, `.env.example`, `docs/AGENTS-REFERENCE.md`, `docs/admin/AGENTS-ADMIN.md`,
+  `.claude/security/{STATE,DECISIONS}.md` (#082), testy `booking-hours` (9), `prvotka-booking` (14). Bez migrace.
+  Ověřeno: `tsc`, celé `vitest` (1 časový limit v `cold-metrics` při plném běhu, samostatně prochází), `npm run build:check`.
+  Necommitnuté, Google ani produkční DB nevolané.
 ### 2026-12-07 (doručení faktur podle webhooku Resendu, R-146)
 - **feat** Faktura si při odeslání uloží id e-mailu od Resendu (`invoices.sent_provider_id`, migrace 170); webhook `/api/resend/vizeon`
   podle něj zapíše doručení. Výpis i detail faktur mají štítek Neodesláno / Odesláno / Doručeno / Zdržuje se / Nedorazila / Ve spamu,

@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import { NextRequest, NextResponse, after } from 'next/server'
 import { sql } from '@/lib/db'
 import { adminDb } from '@/lib/admin/db'
@@ -5,16 +6,19 @@ import type { TableParams } from '@/lib/admin-table'
 import { verifyApiKey, getClientIp } from '@/lib/api-auth'
 import { isApiRateLimited, recordApiRequest } from '@/lib/api-rate-limit'
 import { readJsonLimited } from '@/lib/security/request-body'
-import { bookingSchemaFor } from '@/types/booking'
+import { bookingSchemaFor, type BookingPayload } from '@/types/booking'
 import { webLeadSchemaFor, type WebLeadPayload } from '@/types/web-lead'
-import { pragueWallClockToISO, formatPragueDateTime } from '@/lib/prague-time'
+import { pragueWallClockToISO, formatPragueDateTime, addIsoDays } from '@/lib/prague-time'
+import { groupStartsByDay, hourStartsFromFreeSlots, type FreeSlotRow, type HourStart } from '@/lib/booking-hours'
+import { convertToMeeting, guestsAvailable } from '@/lib/admin/meetings'
+import { googleConfigured } from '@/lib/admin/google/oauth'
 import { sendBrandedEmail } from '@/lib/email'
 import { createNotification } from '@/lib/notifications'
 import { researchAfterWebLead, webLeadResearchNote } from '@/lib/admin/offers/auto-research'
 import { linkWebLeadContact } from '@/lib/admin/web-lead-handoff'
 import {
-  LEAD_ORIGINS, LEAD_ORIGIN_KEYS, LEADS_INBOX_PATH, bookingRateLimitKey, leadRateLimitKey, adminEmail,
-  toLeadOrigin, type LeadOrigin,
+  LEAD_ORIGINS, LEAD_ORIGIN_KEYS, LEADS_INBOX_PATH, bookingRateLimitKey, bookingSlotsRateLimitKey, leadRateLimitKey,
+  adminEmail, projectPath, toLeadOrigin, type LeadOrigin, type LeadOriginConfig,
 } from '@/lib/lead-origins'
 import type { WebLead } from '@/components/LeadCard'
 
@@ -71,6 +75,63 @@ export function bookingOptionsHandler(origin: LeadOrigin) {
   return async function OPTIONS(req: NextRequest): Promise<NextResponse> {
     return new NextResponse(null, { status: 204, headers: corsHeaders(origin, req.headers.get('origin')) })
   }
+}
+
+/** Odkaz na Meet u rezervace s ověřeným volnem (Prvotka); `null` = nevytvořil se. */
+type BookingMeet = { meetUrl: string | null }
+
+/**
+ * Co se po uložené rezervaci děje mimo odpověď webu: kontakt, e-mail adminu,
+ * oznámení a rozbor firmy. Klientovi se odsud nic neposílá. `meet` mají jen
+ * rezervace s ověřeným volnem; bez něj je výstup stejný jako dřív (vizeon, alteno).
+ */
+async function afterBookingSaved(
+  cfg: LeadOriginConfig,
+  data: BookingPayload,
+  projectId: string,
+  scheduledAtISO: string,
+  meet?: BookingMeet,
+): Promise<void> {
+  const to = adminEmail()
+  // Každá poptávka má kontakt (telefon a e-mail) v Kontaktech; nikdy nevyhazuje.
+  await linkWebLeadContact(projectId, { name: data.clientName, email: data.clientEmail, phone: data.clientPhone ?? null })
+  if (to) {
+    await sendBrandedEmail({
+      to,
+      subject: `Nová poptávka z ${cfg.domain} – ZakazIQ`,
+      heading: 'Nová poptávka z webu',
+      intro: `Přes ${cfg.domain} dorazila nová poptávka a byla automaticky zařazena do přehledu poptávek.`,
+      fields: [
+        { label: 'Klient', value: data.clientName },
+        { label: 'Email', value: data.clientEmail },
+        ...(data.clientPhone ? [{ label: 'Telefon', value: data.clientPhone }] : []),
+        { label: 'Typ služby', value: data.projectType },
+        { label: 'Navržený termín', value: formatPragueDateTime(scheduledAtISO) },
+        ...(meet
+          ? [{ label: 'Google Meet', value: meet.meetUrl ?? 'Odkaz se nevytvořil, pošlete ho klientovi sami.' }]
+          : []),
+        ...(data.message ? [{ label: 'Zpráva', value: data.message }] : []),
+      ],
+    })
+  }
+
+  const note = webLeadResearchNote(null, data.clientEmail)
+  await createNotification({
+    type: 'web_lead',
+    title: `Nová poptávka z ${cfg.domain} — ${data.clientName}`,
+    body: `${note ? note + ' ' : ''}${data.projectType} · ${formatPragueDateTime(scheduledAtISO)}${data.message ? ' — ' + data.message : ''}`,
+    link: LEADS_INBOX_PATH,
+  })
+  if (meet && !meet.meetUrl) {
+    await createNotification({
+      type: 'consultation_meet_failed',
+      title: `Odkaz na Meet se nevytvořil — ${data.clientName}`,
+      body: `Hovor z ${cfg.domain} ${formatPragueDateTime(scheduledAtISO)} platí. Pošlete klientovi odkaz sami.`,
+      link: projectPath(projectId),
+    })
+  }
+  // Rozbor firmy pro nabídku se spustí sám (R-158); nikdy nevyhazuje.
+  await researchAfterWebLead({ projectId, name: data.clientName, email: data.clientEmail, phone: data.clientPhone ?? null })
 }
 
 export function bookingPostHandler(origin: LeadOrigin) {
@@ -135,37 +196,7 @@ export function bookingPostHandler(origin: LeadOrigin) {
       // milisekund až sekundy a poptávka je přitom už uložená. `after()`
       // pustí e-mail i oznámení až po odeslání odpovědi — a na rozdíl od
       // plovoucí `void` promise je zaručeně dokončí.
-      const to = adminEmail()
-      after(async () => {
-        // Každá poptávka má kontakt (telefon a e-mail) v Kontaktech; nikdy nevyhazuje.
-        await linkWebLeadContact(projectId, { name: data.clientName, email: data.clientEmail, phone: data.clientPhone ?? null })
-        if (to) {
-          await sendBrandedEmail({
-            to,
-            subject: `Nová poptávka z ${cfg.domain} – ZakazIQ`,
-            heading: 'Nová poptávka z webu',
-            intro: `Přes ${cfg.domain} dorazila nová poptávka a byla automaticky zařazena do přehledu poptávek.`,
-            fields: [
-              { label: 'Klient', value: data.clientName },
-              { label: 'Email', value: data.clientEmail },
-              ...(data.clientPhone ? [{ label: 'Telefon', value: data.clientPhone }] : []),
-              { label: 'Typ služby', value: data.projectType },
-              { label: 'Navržený termín', value: formatPragueDateTime(scheduledAtISO) },
-              ...(data.message ? [{ label: 'Zpráva', value: data.message }] : []),
-            ],
-          })
-        }
-
-        const note = webLeadResearchNote(null, data.clientEmail)
-        await createNotification({
-          type: 'web_lead',
-          title: `Nová poptávka z ${cfg.domain} — ${data.clientName}`,
-          body: `${note ? note + ' ' : ''}${data.projectType} · ${formatPragueDateTime(scheduledAtISO)}${data.message ? ' — ' + data.message : ''}`,
-          link: LEADS_INBOX_PATH,
-        })
-        // Rozbor firmy pro nabídku se spustí sám (R-158); nikdy nevyhazuje.
-        await researchAfterWebLead({ projectId, name: data.clientName, email: data.clientEmail, phone: data.clientPhone ?? null })
-      })
+      after(() => afterBookingSaved(cfg, data, projectId, scheduledAtISO))
 
       return NextResponse.json(
         { success: true, bookingId: projectId, eventId, message: 'Rezervace úspěšně vytvořena' },
@@ -178,6 +209,279 @@ export function bookingPostHandler(origin: LeadOrigin) {
       console.error(`[api/public/booking:${origin}] DB chyba při vytváření zakázky/události:`, err instanceof Error ? err.message : err)
       return errorResponse(origin, requestOrigin, 500, 'Chyba serveru. Zkuste to prosím znovu.', 'SERVER_ERROR')
     }
+  }
+}
+
+// ─── Rezervace s ověřeným volnem (Prvotka) ───────────────────────────────────
+//
+// Web Prvotky volá ZakazIQ ze svého serveru (server-to-server, bez CORS):
+//   GET  …/slots  → volné začátky hovorů na hodinu z „Volna pro klienty"
+//   POST …        → rezervace jednoho z nich, Meet v kalendáři Kryštofa
+// Na rozdíl od bookingPostHandler (vizeon, alteno) se termín mimo volno
+// odmítne. Potvrzení s Meetem a .ics posílá klientovi web Prvotky, ZakazIQ
+// klientovi nic nepíše.
+
+const BOOKING_MINUTES = 60
+const SLOTS_DEFAULT_DAYS = 28
+const SLOTS_MAX_DAYS = 60
+/** Výpis je jen čtení a web si ho drží 30 s v paměti — velkorysý strop. */
+const SLOTS_RATE = { windowMinutes: 1, max: 60 }
+/** Rezervace blokuje kalendář — přísný strop na návštěvníka. */
+const VERIFIED_BOOKING_RATE = { windowMinutes: 10, max: 5 }
+/**
+ * Stejný klíč zámku jako `consultation_book` a přesuny konzultací (migrace 123
+ * a 163): rezervace z webu a konzultace z prostoru se serializují navzájem.
+ */
+const CONSULTATION_LOCK = `SELECT pg_advisory_xact_lock(hashtext('public.consultation_book'))`
+const VISITOR_IP_HEADER = 'x-visitor-ip'
+
+function serverFail(status: number, error: string, code: string): NextResponse {
+  return NextResponse.json({ success: false, error, code }, { status, headers: { 'Cache-Control': 'no-store' } })
+}
+
+/**
+ * IP pro rate limit. Volá server webu, takže spojení má výstupní IP Vercelu
+ * a limit by se dělil mezi všechny návštěvníky. S **platným** klíčem se proto
+ * počítá IP návštěvníka z `x-visitor-ip` (jen skutečná IPv4/IPv6); bez klíče
+ * se hlavička nebere vůbec, ať si ji útočník nemůže střídat.
+ */
+function rateLimitIp(req: NextRequest, keyOk: boolean): string {
+  if (keyOk) {
+    const visitor = req.headers.get(VISITOR_IP_HEADER)?.trim()
+    if (visitor && visitor.length <= 45 && isIP(visitor) !== 0) return visitor
+  }
+  return getClientIp(req)
+}
+
+/** Klíč, pak limit (i neplatný klíč se počítá, podle IP spojení), pak 401. */
+async function guardServerRequest(
+  req: NextRequest,
+  keyEnv: string,
+  endpoint: string,
+  rate: { windowMinutes: number; max: number },
+): Promise<NextResponse | null> {
+  const keyOk = verifyApiKey(req, keyEnv)
+  const ip = rateLimitIp(req, keyOk)
+  if (await isApiRateLimited(endpoint, ip, rate.windowMinutes, rate.max)) {
+    return serverFail(429, 'Příliš mnoho požadavků. Zkuste to prosím později.', 'RATE_LIMITED')
+  }
+  await recordApiRequest(endpoint, ip)
+  if (!keyOk) return serverFail(401, 'Neplatný API klíč', 'UNAUTHORIZED')
+  return null
+}
+
+/** Databáze bez migrace 123 (funkce nebo tabulka volna chybí). */
+function isMissingSlotsSchema(err: unknown): boolean {
+  const code = (err as { code?: string })?.code
+  return code === '42883' || code === '42P01' || code === '42703'
+}
+
+/**
+ * Meet k uložené rezervaci přes službu schůzek (R-177): z události se stane
+ * schůzka bez hostů, bez pozvánek a bez připomínek — klientovi píše web
+ * Prvotky. Selhání rezervaci nezruší; vrátí `null` a Kryštof dostane oznámení.
+ */
+async function attachMeet(eventId: string, origin: LeadOrigin): Promise<string | null> {
+  try {
+    if (!googleConfigured()) {
+      console.error(`[api/public/booking:${origin}] Meet se nevytvořil: Google účet není nastavený.`)
+      return null
+    }
+    if (!(await guestsAvailable())) {
+      console.error(`[api/public/booking:${origin}] Meet se nevytvořil: databáze nemá migraci 162.`)
+      return null
+    }
+    const res = await convertToMeeting(eventId, {
+      guests: [],
+      reminders: false,
+      sendInvites: false,
+      invite: null,
+      source: 'web',
+    })
+    if (res.ok) return res.meetUrl
+    console.error(`[api/public/booking:${origin}] Meet se nevytvořil:`, res.error)
+  } catch (err) {
+    console.error(`[api/public/booking:${origin}] Meet se nevytvořil:`, err instanceof Error ? err.message : err)
+  }
+  return null
+}
+
+/** `GET /api/public/booking/<zdroj>/slots?days=28` — volné začátky hovorů na hodinu. */
+export function bookingSlotsGetHandler(origin: LeadOrigin) {
+  const keyEnv = LEAD_ORIGIN_KEYS[origin].booking
+  if (!keyEnv) throw new Error(`Zdroj ${origin} nemá nastavený booking endpoint (lib/lead-origins.ts)`)
+  const endpoint = bookingSlotsRateLimitKey(origin)
+
+  return async function GET(req: NextRequest): Promise<NextResponse> {
+    const blocked = await guardServerRequest(req, keyEnv, endpoint, SLOTS_RATE)
+    if (blocked) return blocked
+
+    const raw = req.nextUrl.searchParams.get('days')
+    const days = raw === null ? SLOTS_DEFAULT_DAYS : /^\d{1,2}$/.test(raw) ? Number(raw) : NaN
+    if (!(days >= 1 && days <= SLOTS_MAX_DAYS)) {
+      return serverFail(400, `Parametr days musí být celé číslo 1–${SLOTS_MAX_DAYS}`, 'VALIDATION_ERROR')
+    }
+
+    let rows: FreeSlotRow[] = []
+    try {
+      rows = await adminDb<FreeSlotRow>`
+        SELECT starts_at, ends_at FROM consultation_free_slots(now(), now() + make_interval(days => ${days}::int))
+      `
+    } catch (err) {
+      if (!isMissingSlotsSchema(err)) {
+        console.error(`[api/public/booking:${origin}/slots] DB chyba:`, err instanceof Error ? err.message : err)
+        return serverFail(500, 'Chyba serveru. Zkuste to prosím znovu.', 'SERVER_ERROR')
+      }
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        durationMinutes: BOOKING_MINUTES,
+        timezone: 'Europe/Prague',
+        slots: groupStartsByDay(hourStartsFromFreeSlots(rows, BOOKING_MINUTES)),
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+}
+
+/**
+ * `POST /api/public/booking/<zdroj>` — rezervace hovoru jen ve volnu.
+ *
+ * 1. Volné sloty dne a z nich začátky stejnou funkcí jako výpis
+ *    (`hourStartsFromFreeSlots`). Čas, který mezi nimi není → 409 SLOT_TAKEN.
+ * 2. Jedna transakce pod zámkem konzultací: e-mail nemá jinou budoucí
+ *    rezervaci z tohoto webu (jinak 409 ALREADY_BOOKED), sloty, na kterých
+ *    začátek stojí, jsou pořád volné (jinak 409 SLOT_TAKEN), pak zakázka
+ *    a událost na hodinu jedním příkazem. Překryv v kalendáři (23P01) → 409.
+ * 3. Meet synchronně přes službu schůzek; selhání rezervaci nezruší.
+ */
+export function verifiedBookingPostHandler(origin: LeadOrigin) {
+  const cfg = LEAD_ORIGINS[origin]
+  const keyEnv = LEAD_ORIGIN_KEYS[origin].booking
+  if (!cfg.source || !keyEnv) {
+    throw new Error(`Zdroj ${origin} nemá nastavený booking endpoint (lib/lead-origins.ts)`)
+  }
+  const schema = bookingSchemaFor(cfg.source)
+  const endpoint = bookingRateLimitKey(origin)
+  const taken = () => serverFail(409, 'Tento termín už není volný. Zvolte prosím jiný.', 'SLOT_TAKEN')
+
+  return async function POST(req: NextRequest): Promise<NextResponse> {
+    const blocked = await guardServerRequest(req, keyEnv, endpoint, VERIFIED_BOOKING_RATE)
+    if (blocked) return blocked
+
+    const read = await readJsonLimited(req, MAX_BODY_BYTES)
+    if (!read.ok) {
+      return read.reason === 'too-large'
+        ? serverFail(413, 'Tělo požadavku je příliš velké', 'TOO_LARGE')
+        : serverFail(400, 'Neplatné JSON tělo požadavku', 'INVALID_BODY')
+    }
+    const parsed = schema.safeParse(read.value)
+    if (!parsed.success) {
+      return serverFail(400, parsed.error.issues[0]?.message ?? 'Neplatná data', 'VALIDATION_ERROR')
+    }
+    const data = parsed.data
+
+    const [year, month, day] = data.date.split('-').map(Number)
+    if (new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10) !== data.date) {
+      return serverFail(400, 'Neplatné datum', 'VALIDATION_ERROR')
+    }
+    const nextDay = addIsoDays(data.date, 1).split('-').map(Number)
+    const dayFrom = pragueWallClockToISO(year, month, day, 0, 0)
+    const dayTo = pragueWallClockToISO(nextDay[0], nextDay[1], nextDay[2], 0, 0)
+
+    let chosen: HourStart | undefined
+    try {
+      const rows = await adminDb<FreeSlotRow>`
+        SELECT starts_at, ends_at FROM consultation_free_slots(${dayFrom}::timestamptz, ${dayTo}::timestamptz)
+      `
+      chosen = hourStartsFromFreeSlots(rows, BOOKING_MINUTES).find((s) => s.date === data.date && s.time === data.time)
+    } catch (err) {
+      if (!isMissingSlotsSchema(err)) {
+        console.error(`[api/public/booking:${origin}] DB chyba při čtení volna:`, err instanceof Error ? err.message : err)
+        return serverFail(500, 'Chyba serveru. Zkuste to prosím znovu.', 'SERVER_ERROR')
+      }
+    }
+    if (!chosen) return taken()
+
+    const startsAt = chosen.startsAt
+    const endsAt = new Date(new Date(startsAt).getTime() + BOOKING_MINUTES * 60_000).toISOString()
+    const evStarts = chosen.evidence.map((e) => e.startsAt)
+    const evEnds = chosen.evidence.map((e) => e.endsAt)
+    const evFrom = evStarts.reduce((a, b) => (a < b ? a : b))
+    const evTo = new Date(new Date(evStarts.reduce((a, b) => (a > b ? a : b))).getTime() + 60_000).toISOString()
+
+    let row: { fresh: boolean; free: boolean; event_id: string | null; project_id: string | null } | undefined
+    try {
+      const [, rows] = await adminDb.batch([
+        { text: CONSULTATION_LOCK, params: [] },
+        {
+          text: `
+            WITH guard AS (
+              SELECT
+                NOT EXISTS (
+                  SELECT 1 FROM calendar_events e JOIN projects p ON p.id = e.project_id
+                   WHERE p.lead_origin = $1 AND e.lead_origin = $1
+                     AND lower(p.client_email) = lower($2) AND e.starts_at > now()
+                ) AS fresh,
+                (SELECT count(*) FROM consultation_free_slots($3::timestamptz, $4::timestamptz) f
+                   JOIN unnest($5::timestamptz[], $6::timestamptz[]) AS ev(s, e)
+                     ON f.starts_at = ev.s AND f.ends_at = ev.e) = $7::int AS free
+            ),
+            new_project AS (
+              INSERT INTO projects (client_name, client_email, client_phone, service_type, description, status, source, lead_origin)
+              SELECT $8, $2, $9, $10, $11, 'new', $12, $1 FROM guard WHERE guard.fresh AND guard.free
+              RETURNING id
+            ),
+            new_event AS (
+              INSERT INTO calendar_events (title, description, starts_at, ends_at, event_type, project_id, lead_origin)
+              SELECT $13, $14, $15::timestamptz, $16::timestamptz, 'manual', new_project.id, $1 FROM new_project
+              RETURNING id, project_id
+            )
+            SELECT g.fresh, g.free, ev.id::text AS event_id, ev.project_id::text AS project_id
+              FROM guard g LEFT JOIN new_event ev ON true
+          `,
+          params: [
+            origin,
+            data.clientEmail,
+            evFrom,
+            evTo,
+            evStarts,
+            evEnds,
+            chosen.evidence.length,
+            data.clientName,
+            data.clientPhone ?? null,
+            data.projectType,
+            data.message ?? null,
+            cfg.source,
+            `${cfg.name}: hovor s ${data.clientName}`,
+            `Rezervace z ${cfg.domain} · ${data.projectType}`,
+            startsAt,
+            endsAt,
+          ],
+        },
+      ])
+      row = rows[0] as typeof row
+    } catch (err) {
+      if ((err as { code?: string })?.code === '23P01' || isMissingSlotsSchema(err)) return taken()
+      console.error(`[api/public/booking:${origin}] DB chyba při rezervaci:`, err instanceof Error ? err.message : err)
+      return serverFail(500, 'Chyba serveru. Zkuste to prosím znovu.', 'SERVER_ERROR')
+    }
+
+    if (row && !row.fresh) {
+      return serverFail(409, 'Na tenhle e-mail už je hovor zarezervovaný.', 'ALREADY_BOOKED')
+    }
+    if (!row?.event_id || !row.project_id) return taken()
+    const { event_id: eventId, project_id: projectId } = row
+
+    const meetUrl = await attachMeet(eventId, origin)
+    after(() => afterBookingSaved(cfg, data, projectId, startsAt, { meetUrl }))
+
+    return NextResponse.json(
+      { success: true, bookingId: projectId, eventId, meetUrl },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
   }
 }
 

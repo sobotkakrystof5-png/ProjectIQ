@@ -459,6 +459,8 @@ Strom výše ukazuje jádro. **Úplný seznam** souborů server actions, rout a 
 |----------|------|------|
 | `POST /api/public/booking` | `x-api-key` = `VIZEON_API_KEY` | Rezervace z vizeon.cz (`lib/web-leads.ts`) |
 | `POST /api/public/booking/alteno` | `x-api-key` = `ALTENO_API_KEY` | Rezervace z alteno.cz |
+| `GET /api/public/booking/prvotka/slots?days=1–60` | `x-api-key` = `PRVOTKA_API_KEY` (server webu, bez CORS) | Volné začátky 60min hovorů z Volna pro klienty (`bookingSlotsGetHandler`, R-183) |
+| `POST /api/public/booking/prvotka` | `x-api-key` = `PRVOTKA_API_KEY` (server webu, bez CORS) | Rezervace hovoru jen ve volnu + Meet přes službu schůzek (`verifiedBookingPostHandler`, R-183) |
 | `POST /api/public/alteno-leads` | `x-alteno-lead-signature` = `ALTENO_LEAD_WEBHOOK_SECRET` | Kontaktní formulář alteno.cz → nepotvrzená poptávka |
 | `POST /api/public/prvotka-leads` | `x-prvotka-lead-signature` = `PRVOTKA_LEAD_WEBHOOK_SECRET` | Kontaktní formulář prvotka.cz → nepotvrzená poptávka (AD02; web ještě napojený není) |
 | `POST /api/public/vizeon-leads` | `x-vizeon-lead-signature` = `VIZEON_LEAD_WEBHOOK_SECRET` | Kontaktní formulář vizeon.cz → nepotvrzená poptávka (R-136; web volá `www.zakaziq.cz`) |
@@ -1287,10 +1289,27 @@ VIZEON a ALTENO už nejsou dvě firmy. Je to **jeden byznys**, který přijímá
 |---|---|---|---|
 | `vizeon` | vizeon.cz | `vizeon_web` | `POST /api/public/booking` (`VIZEON_API_KEY`), `POST /api/public/vizeon-leads` (`VIZEON_LEAD_WEBHOOK_SECRET`, R-136) |
 | `alteno` | alteno.cz | `alteno_web` | `POST /api/public/booking/alteno` (`ALTENO_API_KEY`), `POST /api/public/alteno-leads` (`ALTENO_LEAD_WEBHOOK_SECRET`) |
-| `prvotka` | prvotka.cz | `prvotka_web` | `POST /api/public/prvotka-leads` (`PRVOTKA_LEAD_WEBHOOK_SECRET`) — web napojený ještě není |
+| `prvotka` | prvotka.cz | `prvotka_web` | `POST /api/public/prvotka-leads` (`PRVOTKA_LEAD_WEBHOOK_SECRET`) — web napojený ještě není; rezervace hovoru `GET /api/public/booking/prvotka/slots` a `POST /api/public/booking/prvotka` (`PRVOTKA_API_KEY`, R-183) |
 | `jiny` | — | — | jen štítek pro data bez webu |
 
 Všechno, co se u zdroje liší, je v `lib/lead-origins.ts`. **Přidání dalšího webu (estetik.cz) je jeden řádek v `LEAD_ORIGINS`** plus případně soubor routy s jedním řádkem; žádná nová logika. Každý zdroj má vlastní klíč a vlastní okno rate limitu (`<zdroj>_booking`, `<zdroj>_lead`), aby si weby limit nebraly navzájem a uniklý klíč nepustil poptávky za ostatní weby.
+
+**Rezervace hovoru z prvotka.cz (R-183)** — jiná cesta než vizeon/alteno: termín se bere jen z Volna pro klienty.
+`GET …/booking/prvotka/slots` vrací `{ success, durationMinutes: 60, timezone: 'Europe/Prague', slots: [{ date, times[] }] }`;
+začátky počítá `hourStartsFromFreeSlots` (`lib/booking-hours.ts`) z `consultation_free_slots(now(), now()+days)`: navazující
+volné sloty téhož pražského dne se slijí a začátek je každý začátek slotu s aspoň 60 min souvislého volna (přes půlnoc ne).
+Bez migrace 123 prázdné `slots`. `POST …/booking/prvotka` (tělo `bookingSchemaFor('prvotka_web')`) spočítá totéž pro den
+rezervace; čas mimo začátky → 409 `SLOT_TAKEN`. Pak jedna transakce (`adminDb.batch`) pod zámkem
+`pg_advisory_xact_lock(hashtext('public.consultation_book'))` (stejný jako `consultation_book` a přesuny konzultací):
+budoucí rezervace téhož e-mailu (`lower`) z prvotka → 409 `ALREADY_BOOKED`; sloty, na kterých začátek stojí, musí
+`consultation_free_slots` pořád vracet (jinak `SLOT_TAKEN`); zakázka + událost 60 min (`lead_origin='prvotka'`) jedním
+příkazem, `23P01` → `SLOT_TAKEN`. Meet synchronně přes `convertToMeeting` (služba schůzek, R-177; bez hostů, pozvánek
+a připomínek, `source='web'`) → `calendar_events.meet_url` a `google_event_id`. Selhání Googlu (nebo chybí Google účet
+či migrace 162) → rezervace platí, `meetUrl: null`, oznámení `consultation_meet_failed`. Admin e-mail a `web_lead`
+v `after()` jako u ostatních (`afterBookingSaved`, s řádkem Google Meet). Klientovi ZakazIQ nic neposílá, potvrzení s .ics
+posílá web. Limity: výpis 60/min, rezervace 5 / 10 min (`prvotka_booking_slots`, `prvotka_booking`) na IP návštěvníka
+z `x-visitor-ip` — jen s platným klíčem a jen platná IPv4/IPv6, jinak IP spojení. Chyby `{ success: false, code, error }`,
+`Cache-Control: no-store`.
 
 **Payload, adresy a klíče volané cizími repozitáři se nemění** — formuláře na vizeon.cz i alteno.cz žijí v jiných repech. `types/booking.ts` a `types/web-lead.ts` jsou proto parametrizované funkcí podle zdroje, ne nová schémata.
 
