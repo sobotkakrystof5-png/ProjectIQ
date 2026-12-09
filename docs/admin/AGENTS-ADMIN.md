@@ -2326,7 +2326,10 @@ vznikla z téhle nabídky, nic není zaplacené a koncept zálohy není `sending
 a rozepsaný koncept; zahozený koncept se nevrací. Ruční zakázka (trigger 142) volbu zamyká jako dřív. Trigger
 `offer_proposals_follow_project` od 174 navazuje zakázku s `offer_proposal_id` přesně na její nabídku. Selže-li
 zakázka, volba klienta zůstane a zvonek `offer_chosen` řekne „založte ji ručně". Bez migrace 174
-(`isOfferAcceptReady`) platí chování před R-188. Testy `lib/__tests__/admin-nabidka-zakazka.test.ts`.
+(`isOfferAcceptReady`) platí chování před R-188. Rozhraní (NZ02): na Dnes hlavní věc „Přijatá nabídka … Poslat zálohu“
+(`TodayData.deposits`, odkaz `/dashboard/faktury#ke-schvaleni`, hned za požadavky klientů), v detailu zakázky štítek **Z nabídky**
+(náhled nabídky), na `/nabidka` věta o zálohové faktuře (`ClientOffer.autoDeposit`) a volba otevřená, dokud záloha neodešla
+(`offerChoiceOpen`, stejná podmínka jako v `chooseVariant`). Testy `lib/__tests__/admin-nabidka-zakazka.test.ts`.
 
 ## Navrhovač nabídek: samo spuštěný rozbor a vstupy ze schůzky (R-158, krok N4)
 

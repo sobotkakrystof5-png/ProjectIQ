@@ -1016,6 +1016,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-09 (NZ02 — rozhraní přijaté nabídky, R-188)
+- **feat** Dnes: hlavní věc „Přijatá nabídka: … Poslat zálohu“ hned za požadavky klientů (`TodayData.deposits`, +1 dotaz v téže dávce, Dnes dál jedno kolo);
+  detail zakázky: štítek Z nabídky s odkazem na náhled nabídky; `/nabidka`: věta „Do 24 hodin vám pošlu zálohovou fakturu…“ a volba varianty otevřená,
+  dokud záloha neodešla (`offerChoiceOpen`; dřív by ji zakázka hned zamkla). Soubory: `lib/admin-today{,-queries}.ts`, `components/admin/project-detail-view.tsx`,
+  `components/offers/offer-choice.tsx`, `lib/admin/offers/{accept,proposals,proposal-model}.ts`, testy `admin-today`, `admin-today-queries`, `admin-db-rounds`,
+  `admin-nabidka-zakazka` (+1). Ověřeno: `tsc`, celá sada 3013, `npm run build`, dočasná stránka 390 a 1280 px. Za přihlášením a naostro ne.
 ### 2026-12-09 (NZ01 — přijatá nabídka → zakázka a záloha, R-188)
 - **decision** R-188: výběr varianty na stránce nabídky hned založí zakázku a koncept zálohy, Kryštof přijal D-NZ1–D-NZ8.
 - **feat** `acceptOfferToProject` (`lib/admin/offers/accept.ts`): zakázka s cenou ze `sent_variants`, popisem, rozsahem v poznámce, kontaktem,

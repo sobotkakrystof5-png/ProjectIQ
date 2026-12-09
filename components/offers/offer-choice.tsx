@@ -61,7 +61,11 @@ export function OfferChoice({
               Děkuji, vybrali jste variantu {chosenVariant.name} za <span className="font-num">{czk(chosenVariant.price)}</span>
               {management ? ' se správou webu.' : '.'}
             </p>
-            <p className="mt-1 text-sm text-quiet">Ozvu se vám do 24 hodin a domluvíme další postup.</p>
+            <p className="mt-1 text-sm text-quiet">
+              {offer.autoDeposit
+                ? 'Do 24 hodin vám pošlu zálohovou fakturu a domluvíme další postup.'
+                : 'Ozvu se vám do 24 hodin a domluvíme další postup.'}
+            </p>
           </div>
         </div>
       )}

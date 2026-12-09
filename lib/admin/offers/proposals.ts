@@ -1,7 +1,7 @@
 import 'server-only'
 import { adminDb } from '@/lib/admin/db'
 import { createNotification } from '@/lib/notifications'
-import { acceptOfferToProject, isOfferAcceptReady } from './accept'
+import { acceptOfferToProject, isOfferAcceptReady, offerChoiceOpen } from './accept'
 import { applyRuleChange, readPricingRules, pricingRulesSchema, VARIANT_NAMES, type PricingRules, type VariantKey } from './pricing'
 import {
   applyProposalEdit,
@@ -336,7 +336,13 @@ export type PublicOffer = { id: string; offer: ClientOffer }
 export async function loadPublicOffer(token: string): Promise<PublicOffer | null> {
   const [row] = await select(`WHERE public_token = $1 AND status <> 'draft'`, [token])
   if (!row) return null
-  return { id: row.id, offer: clientOffer(row) }
+  const offer = clientOffer(row)
+  if (await isOfferAcceptReady()) {
+    offer.autoDeposit = true
+    // Zakázka z téhle nabídky volbu nezamyká, dokud záloha neodešla (R-188).
+    if (row.project_id !== null) offer.locked = !(await offerChoiceOpen(row.id))
+  }
+  return { id: row.id, offer }
 }
 
 /** Náhled pro Kryštofa (i konceptu), stejný obsah jako klient uvidí. */
@@ -344,6 +350,7 @@ export async function loadOfferPreview(id: string): Promise<PublicOffer | null> 
   const row = await getProposal(id)
   if (!row) return null
   const offer = clientOffer(row)
+  if (await isOfferAcceptReady()) offer.autoDeposit = true
   return { id: row.id, offer: row.status === 'draft' ? { ...offer, sentAt: new Date().toISOString() } : offer }
 }
 

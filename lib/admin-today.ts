@@ -86,17 +86,27 @@ export interface MonthMoney {
   ratesMatchYear: boolean
 }
 
+/** Koncept zálohy z přijaté nabídky, který čeká na odeslání (R-188). */
+export interface TodayDeposit {
+  draftId: string
+  projectId: string
+  clientName: string
+  price: number | null
+  href: string
+}
+
 export interface TodayData {
   requests: TodayRequest[]
+  deposits: TodayDeposit[]
   drafts: TodayDraftGroup[]
   overdueInvoices: TodayInvoice[]
   upcoming: TodayEvent[]
   stale: TodayStaleProject[]
 }
 
-export const EMPTY_TODAY: TodayData = { requests: [], drafts: [], overdueInvoices: [], upcoming: [], stale: [] }
+export const EMPTY_TODAY: TodayData = { requests: [], deposits: [], drafts: [], overdueInvoices: [], upcoming: [], stale: [] }
 
-export type FocusKind = 'request' | 'draft' | 'invoice' | 'event' | 'stale'
+export type FocusKind = 'request' | 'deposit' | 'draft' | 'invoice' | 'event' | 'stale'
 
 export interface TodayFocus {
   kind: FocusKind
@@ -118,7 +128,8 @@ export const daysBetween = (from: Date | string, to: Date): number =>
   Math.floor((to.getTime() - new Date(from).getTime()) / 86_400_000)
 
 /**
- * Jedna hlavní věc nahoře. Pořadí: požadavek klienta (čeká klient) → hlášení
+ * Jedna hlavní věc nahoře. Pořadí: požadavek klienta (čeká klient) → přijatá
+ * nabídka se zálohou k odeslání (R-188, čeká klient) → hlášení
  * ke schválení → faktura po splatnosti → blízká schůzka → zakázka bez pohybu.
  * Nic z toho = null (prázdný stav).
  */
@@ -132,6 +143,19 @@ export function pickFocus(data: TodayData, now: Date = new Date()): TodayFocus |
       detail: request.summary?.trim() || (more > 0 ? `A ještě ${more} další.` : 'Podívejte se, co chce změnit.'),
       href: request.href,
       cta: 'Otevřít požadavek',
+    }
+  }
+
+  const deposit = data.deposits[0]
+  if (deposit) {
+    const more = data.deposits.length - 1
+    const price = deposit.price !== null ? ` za ${deposit.price.toLocaleString('cs-CZ')} Kč` : ''
+    return {
+      kind: 'deposit',
+      title: `Přijatá nabídka: ${deposit.clientName}${price}`,
+      detail: more > 0 ? `Zálohová faktura je připravená. A ještě ${more} další.` : 'Zálohová faktura je připravená, zkontrolujte ji a pošlete.',
+      href: deposit.href,
+      cta: 'Poslat zálohu',
     }
   }
 
@@ -190,4 +214,4 @@ export function pickFocus(data: TodayData, now: Date = new Date()): TodayFocus |
 
 /** Je na Dnes vůbec co ukázat? */
 export const isTodayEmpty = (data: TodayData): boolean =>
-  data.requests.length + data.drafts.length + data.overdueInvoices.length + data.upcoming.length + data.stale.length === 0
+  data.requests.length + data.deposits.length + data.drafts.length + data.overdueInvoices.length + data.upcoming.length + data.stale.length === 0

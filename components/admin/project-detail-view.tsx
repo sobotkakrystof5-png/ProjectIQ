@@ -133,7 +133,7 @@ export async function ProjectDetailView({
     ...tabQueries(tab, projectId),
   ])
   if (!projectRows.length) notFound()
-  const project = projectRows[0] as unknown as Project & { lead_origin?: string }
+  const project = projectRows[0] as unknown as Project & { lead_origin?: string; offer_proposal_id?: string | null }
   const origin = LEAD_ORIGINS[toLeadOrigin(project.lead_origin)]
 
   const base = projectPath(projectId)
@@ -174,6 +174,16 @@ export async function ProjectDetailView({
               <Badge variant="neutral" title={origin.domain ? `Poptávka z ${origin.domain}` : 'Zadáno ručně'}>
                 {origin.label}
               </Badge>
+              {project.offer_proposal_id && (
+                // Zakázka vznikla z přijaté nabídky (R-188): proklik na to, co klient viděl.
+                <Link
+                  href={`/dashboard/nabidky/${project.offer_proposal_id}/nahled`}
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-chip px-1"
+                  title="Otevřít nabídku, ze které zakázka vznikla"
+                >
+                  <Badge variant="neutral">Z nabídky</Badge>
+                </Link>
+              )}
               {project.project_url && (
                 <a
                   href={project.project_url}

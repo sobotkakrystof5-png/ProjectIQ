@@ -411,8 +411,10 @@ export type ClientOffer = {
   validUntil: string | null
   expired: boolean
   chosen: { variant: VariantKey; management: boolean; at: string } | null
-  /** Zakázka už vznikla: výběr se nemění. */
+  /** Zakázka už vznikla: výběr se nemění. U zakázky z téhle nabídky až po odeslání zálohy (R-188). */
   locked: boolean
+  /** Po výběru vznikne zakázka a záloha (R-188): klient se dozví, že přijde zálohová faktura. */
+  autoDeposit?: boolean
 }
 
 export type ClientOfferSource = {

@@ -93,6 +93,13 @@ const todayQueries = (now: Date = new Date()): AdminQuery[] => [
         AND NOT lead_pending
       ORDER BY updated_at ASC LIMIT 5
     `,
+    // Zálohy z přijatých nabídek čekají na odeslání (R-188, migrace 174).
+    q`
+      SELECT d.id, p.id AS project_id, p.client_name, p.price::float AS price
+      FROM invoice_drafts d JOIN projects p ON p.id = d.project_id
+      WHERE d.source = 'offer_accepted' AND d.status = 'draft'
+      ORDER BY d.created_at ASC LIMIT 5
+    `,
     ...meetingListQueries({
       from: new Date(now.getTime() - 4 * 3_600_000).toISOString(),
       to: new Date(now.getTime() + MEETINGS_AHEAD_DAYS * 86_400_000).toISOString(),
@@ -113,7 +120,7 @@ function meetingDetail(m: MeetingListItem): string | null {
   return m.contactName
 }
 
-function mapToday([requests, drafts, invoices, slots, calls, stale, meetEvents = [], meetGuests = []]: AdminRow[][], now: Date = new Date()): TodayData {
+function mapToday([requests, drafts, invoices, slots, calls, stale, deposits = [], meetEvents = [], meetGuests = []]: AdminRow[][], now: Date = new Date()): TodayData {
   const meetings = mapMeetingList([meetEvents, meetGuests]).filter((m) => Date.parse(m.endsAt) > now.getTime())
   return {
     requests: (requests as { id: string; ai_summary: string | null; created_at: string; client_name: string }[]).map((r) => ({
@@ -122,6 +129,13 @@ function mapToday([requests, drafts, invoices, slots, calls, stale, meetEvents =
       summary: r.ai_summary,
       createdAt: iso(r.created_at),
       href: '/dashboard/pozadavky',
+    })),
+    deposits: (deposits as { id: string; project_id: string; client_name: string; price: number | null }[]).map((d) => ({
+      draftId: d.id,
+      projectId: d.project_id,
+      clientName: d.client_name,
+      price: d.price === null ? null : Number(d.price),
+      href: '/dashboard/faktury#ke-schvaleni',
     })),
     drafts: (drafts as { project_id: string; client_name: string; count: number; sensitive: number }[]).map((d) => ({
       projectId: d.project_id,

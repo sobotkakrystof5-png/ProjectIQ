@@ -145,16 +145,16 @@ describe('kola do databáze — Dnes', () => {
     await loadTodayScreen('2026-11-11')
     expect(probe.rounds()).toBe(1)
     expect(probe.waves()).toBe(1)
-    // 6 věcí k vyřízení + 2 schůzky s Meetem (SC05) + 2 peníze + 1 karta Diktování (VO10).
-    expect(probe.queries()).toHaveLength(11)
+    // 7 věcí k vyřízení (i zálohy z nabídek, R-188) + 2 schůzky s Meetem (SC05) + 2 peníze + 1 karta Diktování (VO10).
+    expect(probe.queries()).toHaveLength(12)
   })
 
   it('chybějící tabulka shodí dávku, ale ne obrazovku — zbytek se dotáhne jednotlivě', async () => {
     missingTable = 'client_requests'
     const { data } = await loadTodayScreen('2026-11-11')
     expect(data.requests).toEqual([])
-    // 1 neúspěšná dávka + 11 jednotlivých pokusů
-    expect(probe.rounds()).toBe(12)
+    // 1 neúspěšná dávka + 12 jednotlivých pokusů
+    expect(probe.rounds()).toBe(13)
   })
 
   it('bez tabulek ZakazIQ Voice (migrace 138) se karta Diktování jen neukáže', async () => {

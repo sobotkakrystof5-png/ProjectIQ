@@ -67,6 +67,26 @@ export function resetOfferAcceptReadyForTests(): void {
   ready = null
 }
 
+/**
+ * Smí klient u nabídky se zakázkou ještě změnit variantu? Jen když zakázka
+ * vznikla z téhle nabídky, nic není zaplacené a záloha neodešla (D-NZ6).
+ * Stejná podmínka jako v `chooseVariant`.
+ */
+export async function offerChoiceOpen(proposalId: string): Promise<boolean> {
+  const rows = await adminDb<{ open: boolean }>`
+    SELECT EXISTS (
+      SELECT 1 FROM offer_proposals o JOIN projects pr ON pr.id = o.project_id AND pr.offer_proposal_id = o.id
+       WHERE o.id = ${proposalId}
+         AND NOT coalesce(pr.paid, false) AND NOT coalesce(pr.deposit_paid, false)
+         AND NOT EXISTS (
+           SELECT 1 FROM invoice_drafts d
+            WHERE d.project_id = pr.id AND d.source = 'offer_accepted' AND d.status IN ('sending', 'issued')
+         )
+    ) AS open
+  `
+  return rows[0]?.open === true
+}
+
 /** Cena, kterou klient viděl: snímek z odeslání, u starších nabídek varianty. */
 export function chosenVariant(offer: Pick<OfferForProject, 'chosen_variant' | 'variants' | 'sent_variants'>): ProposalVariant | null {
   if (!offer.chosen_variant) return null

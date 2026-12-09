@@ -40,7 +40,7 @@ import { resetIssuingReadyForTests, saveIssuerProfile } from '@/lib/admin/invoic
 import { resetDraftsReadyForTests } from '@/lib/admin/invoice-drafts'
 import { resetKindsReadyForTests } from '@/lib/admin/project-billing'
 import { acceptOfferToProject, chosenVariant, projectTexts, resetOfferAcceptReadyForTests } from '@/lib/admin/offers/accept'
-import { chooseVariant, getProposal, listProposalsForContact, publishProposal, updateProposal } from '@/lib/admin/offers/proposals'
+import { chooseVariant, getProposal, listProposalsForContact, loadPublicOffer, publishProposal, updateProposal } from '@/lib/admin/offers/proposals'
 import { submitResult } from '@/lib/admin/offers/research'
 import type { ProposalVariant } from '@/lib/admin/offers/proposal-model'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
@@ -327,6 +327,18 @@ describe('nabídka → zakázka nad databází (migrace 174)', () => {
     expect(await chooseVariant(token, 'zaklad', false)).toEqual({ ok: false, error: 'locked' })
     expect((await projectsOf(id))[0].price).toBe(plus)
     expect((await getProposal(id))!.chosen_variant).toBe('plus')
+  })
+
+  it('stránka nabídky: po výběru volba zůstane otevřená a slíbí zálohovou fakturu, po odeslání zálohy se zamkne', async () => {
+    const c = await contact('Stránka s.r.o.')
+    const { token } = await sentOffer(c)
+    expect((await loadPublicOffer(token))!.offer).toMatchObject({ locked: false, autoDeposit: true })
+    await chooseVariant(token, 'zaklad', false)
+    const page = (await loadPublicOffer(token))!
+    expect(page.offer).toMatchObject({ locked: false, chosen: { variant: 'zaklad' } })
+    const [project] = await projectsOf(page.id)
+    await db.query(`UPDATE invoice_drafts SET status = 'sending' WHERE project_id = $1 AND source = 'offer_accepted'`, [project.id])
+    expect((await loadPublicOffer(token))!.offer.locked).toBe(true)
   })
 
   it('zaplacená záloha zakázku zamkne i bez konceptu', async () => {
