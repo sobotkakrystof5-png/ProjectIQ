@@ -1010,6 +1010,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-09 (cold calling — Již domluvená schůzka)
+- **feat** Volací režim má 7. výsledek **Již domluvená schůzka** (klávesa 7): firma se schůzkou domluvenou dřív. Zapíše hovor
+  jako Schůzka (Ano, přičte `meeting_booked_at`, tedy domluvenou schůzku v Přehledu i Výkonu), firma dostane stav Schůzka
+  a vypadne z fronty. Termín ani událost v kalendáři nevzniká, Proběhla? ji proto nenabídne; Zpět vrátí vše. Výsledek v DB
+  je `meeting` (`existingMeeting` v `recordColdCall`), **bez migrace**. Soubory: `lib/admin/cold/{model,calls}.ts`,
+  `app/cold-calling-actions.ts`, `components/admin/cold/call-mode.tsx`, test `cold-calls` (+2).
+  Ověřeno: `tsc`, testy cold callingu (12 souborů, 166); v prohlížeči ne.
 ### 2026-12-09 (cold calling — ruční úpravy čísel a oprava výsledku)
 - **feat** Přehled cold callingu má kartu **Ruční úpravy**: den, Domluvená schůzka nebo Warm call, Přičíst/Odečíst počet,
   volající, poznámka; seznam se Smazat a Zpět. Přehled (souhrn, trychtýř, volající, týdny) i Výkon (Ano, Rozjednané,

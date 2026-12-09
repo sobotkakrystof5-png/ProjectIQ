@@ -48,6 +48,11 @@ export type RecordColdCallInput = {
   now?: Date
   /** Jen pro výsledek Schůzka: schůzka už vznikla ve službě schůzek. */
   meeting?: { eventId: string; startsAt: string; clientLeadId: string; contactId: string | null }
+  /**
+   * Jen pro výsledek Schůzka: schůzka byla domluvená už dřív (tlačítko Již
+   * domluvená schůzka). Počítá se do domluvených, termín ani událost nevzniká.
+   */
+  existingMeeting?: boolean
 }
 
 export type RecordColdCallOk = { callId: string; status: ColdStatus; attempts: number; nextCallAt: string | null; suggestGiveUp: boolean }
@@ -56,7 +61,8 @@ export async function recordColdCall(input: RecordColdCallInput): Promise<ColdRe
   const now = input.now ?? new Date()
   const next = coldTransition(input.outcome, now, input.callbackAt)
   if (!next) return { ok: false, error: 'Vyberte prosím, kdy zavolat znovu.' }
-  if (input.outcome === 'meeting' && !input.meeting) return { ok: false, error: 'Schůzku domluvte prosím přes formulář schůzky.' }
+  const existingMeeting = input.outcome === 'meeting' && input.existingMeeting === true && !input.meeting
+  if (input.outcome === 'meeting' && !input.meeting && !existingMeeting) return { ok: false, error: 'Schůzku domluvte prosím přes formulář schůzky.' }
   const callId = randomUUID()
   const note = trimOrNull(input.note)?.slice(0, 2000) ?? null
   const nextIso = next.nextCallAt ? next.nextCallAt.toISOString() : null
@@ -110,14 +116,15 @@ export async function recordColdCall(input: RecordColdCallInput): Promise<ColdRe
         RETURNING id`,
       ...(createdLead ? [createdLead] : []),
       // Schůzka z volacího režimu: do čísel jde první domluvená (`meeting_booked_at`),
-      // čas, událost a výsledek drží ta poslední.
+      // čas, událost a výsledek drží ta poslední. Již domluvená schůzka jen přičte
+      // `meeting_booked_at`, termín a událost nechá, jak jsou.
       q`UPDATE cold_leads
         SET status = ${next.status}, attempts = attempts + 1, last_call_at = ${now.toISOString()},
             last_outcome = ${input.outcome}, next_call_at = ${nextIso},
             owner_caller_id = COALESCE(owner_caller_id, (SELECT caller_id FROM cold_calls WHERE id = ${callId})),
             client_lead_id = COALESCE(${clientLeadId}::uuid, client_lead_id),
             contact_id = COALESCE(contact_id, ${contactId}::uuid),
-            meeting_booked_at = CASE WHEN ${meeting !== null}::boolean THEN COALESCE(meeting_booked_at, ${now.toISOString()}::timestamptz) ELSE meeting_booked_at END,
+            meeting_booked_at = CASE WHEN ${meeting !== null || existingMeeting}::boolean THEN COALESCE(meeting_booked_at, ${now.toISOString()}::timestamptz) ELSE meeting_booked_at END,
             meeting_at = CASE WHEN ${meeting !== null}::boolean THEN ${meeting?.startsAt ?? null}::timestamptz ELSE meeting_at END,
             meeting_event_id = CASE WHEN ${meeting !== null}::boolean THEN ${meeting?.eventId ?? null}::uuid ELSE meeting_event_id END,
             meeting_outcome = CASE WHEN ${meeting !== null}::boolean THEN NULL ELSE meeting_outcome END,

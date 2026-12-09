@@ -49,9 +49,10 @@ export type ColdOutcome = (typeof COLD_OUTCOMES)[number]
 /**
  * Tlačítka volacího režimu v pořadí; číslo = klávesová zkratka (R-187).
  * Warm call se ptá na termín hovoru v Hovorech, Schůzka otevře formulář schůzky,
- * ostatní se zapíšou hned.
+ * ostatní se zapíšou hned. Již domluvená schůzka se zapíše jako Schůzka (počítá
+ * se do domluvených), jen bez nového termínu a události v kalendáři.
  */
-export const COLD_OUTCOME_BUTTONS = ['later', 'warm', 'meeting', 'not_interested', 'no_point', 'do_not_call'] as const
+export const COLD_OUTCOME_BUTTONS = ['later', 'warm', 'meeting', 'not_interested', 'no_point', 'do_not_call', 'meeting_existing'] as const
 export type ColdButtonOutcome = (typeof COLD_OUTCOME_BUTTONS)[number]
 
 export const COLD_OUTCOME_LABELS: Record<ColdOutcome, string> = {
@@ -66,12 +67,27 @@ export const COLD_OUTCOME_LABELS: Record<ColdOutcome, string> = {
   meeting: 'Schůzka',
 }
 
+/** Popisek tlačítka ve volacím režimu. */
+export const COLD_BUTTON_LABELS: Record<ColdButtonOutcome, string> = {
+  later: COLD_OUTCOME_LABELS.later,
+  warm: COLD_OUTCOME_LABELS.warm,
+  meeting: COLD_OUTCOME_LABELS.meeting,
+  not_interested: COLD_OUTCOME_LABELS.not_interested,
+  no_point: COLD_OUTCOME_LABELS.no_point,
+  do_not_call: COLD_OUTCOME_LABELS.do_not_call,
+  meeting_existing: 'Již domluvená schůzka',
+}
+
 /** Druhý řádek na tlačítku výsledku. */
-export const COLD_OUTCOME_HINTS: Partial<Record<ColdOutcome, string>> = {
+export const COLD_OUTCOME_HINTS: Partial<Record<ColdButtonOutcome, string>> = {
   later: 'Vrátíte sami',
   warm: 'Do Hovorů s termínem',
   no_point: 'Web je bez chyb',
+  meeting_existing: 'Bez termínu v kalendáři',
 }
+
+/** Výsledek hovoru, který tlačítko zapíše (Již domluvená schůzka = Schůzka). */
+export const coldButtonOutcome = (b: ColdButtonOutcome): ColdOutcome => (b === 'meeting_existing' ? 'meeting' : b)
 
 /** Výsledky, které se zapíšou jedním klikem. Schůzka jde přes formulář schůzky (CC03). */
 export const COLD_OUTCOMES_DIRECT: readonly ColdOutcome[] = COLD_OUTCOMES.filter((o) => o !== 'meeting')

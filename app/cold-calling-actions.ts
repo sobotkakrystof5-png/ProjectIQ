@@ -17,7 +17,7 @@ import {
   type GiveUpOk,
   type RecordColdCallOk,
 } from '@/lib/admin/cold/calls'
-import { COLD_MANUAL_TO, COLD_MEETING_OUTCOMES, COLD_OUTCOME_BUTTONS, COLD_OUTCOMES, COLD_STATUSES, type ColdOutcome } from '@/lib/admin/cold/model'
+import { COLD_MANUAL_TO, COLD_MEETING_OUTCOMES, COLD_OUTCOME_BUTTONS, COLD_OUTCOMES, COLD_STATUSES, coldButtonOutcome, type ColdOutcome } from '@/lib/admin/cold/model'
 import { addColdAdjustment, deleteColdAdjustment, restoreColdAdjustment } from '@/lib/admin/cold/adjustments'
 import { COLD_ADJUSTMENT_KINDS, COLD_ADJUSTMENT_MAX, type ColdAdjustment } from '@/lib/admin/cold/adjustments-model'
 import { pragueToday } from '@/lib/ws/time'
@@ -77,7 +77,8 @@ export async function recordColdCallAction(raw: unknown): Promise<ColdResult<Rec
   }
   const res = await recordColdCall({
     leadId: d.leadId,
-    outcome: d.outcome,
+    outcome: coldButtonOutcome(d.outcome),
+    existingMeeting: d.outcome === 'meeting_existing',
     note: d.note ?? null,
     callbackAt: null,
     warmAt,

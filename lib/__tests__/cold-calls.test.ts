@@ -309,6 +309,33 @@ describe('akce', () => {
   })
 })
 
+describe('Již domluvená schůzka', () => {
+  it('zapíše Schůzku bez termínu, přičte domluvenou, vyřadí z fronty; Zpět vrátí', async () => {
+    const id = await lead('Kurach', '+420777000001')
+    const res = await recordColdCallAction({ leadId: id, outcome: 'meeting_existing', note: 'domluveno minule' })
+    if (!res.ok) throw new Error(res.error)
+    expect(res.status).toBe('meeting')
+    const l = await db.query<{ status: string; last_outcome: string; booked: boolean; meeting_at: string | null; meeting_event_id: string | null }>(
+      `SELECT status, last_outcome, meeting_booked_at IS NOT NULL AS booked, meeting_at, meeting_event_id FROM cold_leads WHERE id = $1`,
+      [id],
+    )
+    expect(l.rows).toEqual([{ status: 'meeting', last_outcome: 'meeting', booked: true, meeting_at: null, meeting_event_id: null }])
+    const c = await db.query<{ outcome: string; calendar_event_id: string | null }>(`SELECT outcome, calendar_event_id FROM cold_calls`)
+    expect(c.rows).toEqual([{ outcome: 'meeting', calendar_event_id: null }])
+    const queue = await loadColdQueue(NO_FILTER, new Date(NOW.getTime() + 30 * 86_400_000))
+    expect(queue.available && queue.queue.map((x) => x.id)).toEqual([])
+    expect((await undoColdCall(res.callId)).ok).toBe(true)
+    const back = await db.query<{ status: string; booked: boolean }>(`SELECT status, meeting_booked_at IS NOT NULL AS booked FROM cold_leads WHERE id = $1`, [id])
+    expect(back.rows).toEqual([{ status: 'new', booked: false }])
+  })
+
+  it('bez příznaku zůstává Schůzka jen přes formulář schůzky', async () => {
+    const id = await lead('Firma', '+420777000001')
+    expect((await call(id, 'meeting', { existingMeeting: false })).ok).toBe(false)
+    expect((await recordColdCallAction({ leadId: id, outcome: 'meeting' })).ok).toBe(false)
+  })
+})
+
 describe('R-187: nové výsledky', () => {
   it('Warm call s termínem jde do Hovorů s pražským dnem a časem; Zpět řádek smaže', async () => {
     const id = await lead('Salon Eva', '+420777000001', { email: 'eva@salon.cz' })

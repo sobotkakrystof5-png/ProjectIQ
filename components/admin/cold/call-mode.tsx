@@ -17,8 +17,8 @@ import { ColdPortfolioDialog } from '@/components/admin/cold/portfolio-dialog'
 import { recordColdCallAction, undoColdCallAction } from '@/app/cold-calling-actions'
 import {
   COLD_OUTCOME_BUTTONS,
+  COLD_BUTTON_LABELS,
   COLD_OUTCOME_HINTS,
-  COLD_OUTCOME_LABELS,
   callbackPresets,
   formatColdWhen,
   suggestGiveUp,
@@ -197,8 +197,10 @@ export function CallMode({
             : 'Je v Hovorech a v Kontaktech, termín doplníte v Hovorech.'
           : outcome === 'later'
             ? 'Čeká v Zavolat jindy, do fronty ji vrátíte sami.'
-            : undefined
-      toast.success(`${current.company}: ${COLD_OUTCOME_LABELS[outcome]}`, {
+            : outcome === 'meeting_existing'
+              ? 'Počítá se jako domluvená schůzka, z fronty zmizela.'
+              : undefined
+      toast.success(`${current.company}: ${COLD_BUTTON_LABELS[outcome]}`, {
         description,
         duration: UNDO_MS,
         undo: async () => {
@@ -518,7 +520,7 @@ export function CallMode({
                     <span className="flex flex-col">
                       <span className="inline-flex items-center gap-2">
                         {o === 'meeting' && <Video size={16} strokeWidth={1.5} aria-hidden />}
-                        {COLD_OUTCOME_LABELS[o]}
+                        {COLD_BUTTON_LABELS[o]}
                       </span>
                       {COLD_OUTCOME_HINTS[o] && <span className="text-xs font-normal text-quiet">{COLD_OUTCOME_HINTS[o]}</span>}
                     </span>
