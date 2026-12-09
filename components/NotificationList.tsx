@@ -50,6 +50,7 @@ const TYPE_META: Record<NotificationType, { icon: React.ElementType; color: stri
   offer_research_skipped:{ icon: SearchX,           color: ICON, label: 'Rozbor firmy se nespustil' },
   offer_opened:          { icon: Eye,               color: ICON, label: 'Nabídka otevřená' },
   offer_chosen:          { icon: Tag,               color: ICON, label: 'Klient vybral variantu' },
+  offer_accepted_project:{ icon: Tag,               color: ICON, label: 'Nabídka přijatá, záloha připravená' },
   offer_review:          { icon: BarChart3,         color: ICON, label: 'Vyhodnocení nabídek' },
   offer_demo:            { icon: Eye,               color: ICON, label: 'Ukázka webu' },
 }

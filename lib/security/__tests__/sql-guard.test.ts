@@ -161,7 +161,7 @@ const REVIEWED: Record<string, string[]> = {
   'lib/admin/memory/facts.ts': ['projectIds', 'recent'],
   // `where` je vždy doslovný řetězec ve volání (`selectRows('WHERE id = $1', …)`).
   'lib/admin/offers/research.ts': ['where'],
-  'lib/admin/offers/proposals.ts': ['where'],
+  'lib/admin/offers/proposals.ts': ['where', 'reopen'],
   // `BUCKET(now)` je tagovaná šablona (text s $n, hodnoty v params); shift jen přečísluje $n.
   'lib/ws/calendar.ts': ['shift(bucket.text, 3)', 'shift(bucket.text, 2)'],
   'lib/admin/voice/manage.ts': ['w.sql'],

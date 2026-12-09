@@ -49,7 +49,7 @@ export const draftFieldsSchema = z.object({
 
 export type DraftFields = z.infer<typeof draftFieldsSchema>
 
-export const DRAFT_SOURCES = ['project_done', 'manual', 'assistant', 'recurring'] as const
+export const DRAFT_SOURCES = ['project_done', 'manual', 'assistant', 'recurring', 'offer_accepted'] as const
 export type DraftSource = (typeof DRAFT_SOURCES)[number]
 
 export const DRAFT_SOURCE_LABELS: Record<DraftSource, string> = {
@@ -57,6 +57,7 @@ export const DRAFT_SOURCE_LABELS: Record<DraftSource, string> = {
   manual: 'Uložili jste rozepsanou',
   assistant: 'Připravil asistent',
   recurring: 'Pravidelná faktura',
+  offer_accepted: 'Klient přijal nabídku',
 }
 
 /**

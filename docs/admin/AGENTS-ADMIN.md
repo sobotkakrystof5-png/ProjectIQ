@@ -869,7 +869,7 @@ poznámky přibude „Nahrazuje fakturu N.“ (`replacementNote`, při opravě o
 
 ### Koncepty faktur a pravidelné faktury (R-117)
 
-- **Tabulky (migrace 117):** `invoice_drafts` (koncept: `source` `project_done`/`manual`/`assistant`/`recurring`, odběratel a položky v jsonb, `client_email`, `due_days`, `supplied_on` NULL = den schválení, `status` `draft` → `sending` → `issued` | `dismissed`, `invoice_id`), `invoice_recurring` (šablona, `day_of_month` 1–28, `active`) a sloupec `invoices.client_email` (kam faktura šla; trigger neměnnosti ho nehlídá). Unikátní indexy: jeden koncept `project_done` na zakázku (i zahozený), jeden koncept na šablonu a měsíc.
+- **Tabulky (migrace 117):** `invoice_drafts` (koncept: `source` `project_done`/`manual`/`assistant`/`recurring`/`offer_accepted` (174, R-188), odběratel a položky v jsonb, `client_email`, `due_days`, `supplied_on` NULL = den schválení, `status` `draft` → `sending` → `issued` | `dismissed`, `invoice_id`), `invoice_recurring` (šablona, `day_of_month` 1–28, `active`) a sloupec `invoices.client_email` (kam faktura šla; trigger neměnnosti ho nehlídá). Unikátní indexy: jeden koncept `project_done` na zakázku (i zahozený), jeden koncept na šablonu a měsíc, jeden koncept `offer_accepted` na zakázku (174). Migrace 174 přidala i `projects.offer_proposal_id` (unikátní, ON DELETE SET NULL).
 - **Kód:** `lib/admin/invoice-drafts.ts` (čtení, zápis, `prepareProjectDoneDraft[Later]`, `prepareRecurringDrafts`, `issueDraft`), `lib/admin/invoice-draft-schema.ts` (Zod a `draftGaps` — čisté, čte i prohlížeč), `lib/admin/invoice-send.ts` (PDF + e-mail, sdílí ho i `/api/invoices/[id]/email`), akce `app/dashboard/faktury/koncepty-actions.ts`, UI `components/admin/invoices/{drafts-panel,recurring-manager}.tsx`, stránky `/dashboard/faktury` (panel Ke schválení nahoře), `/dashboard/faktury/nova?koncept=<id>` (úprava konceptu) a `/dashboard/faktury/pravidelne`.
 - **Spouštěče:** `setProjectStatus` a `updateProject` při přechodu na `done`, uzavření zakázky (`app/closed-actions.ts`) — všechny přes `after()` s odkladem 15 s, takže „Zpět" stihne zakázku vrátit; `send-reminders` (pravidelné); asistent `issue_invoice` (třída `auto`, undo `invoice_draft` koncept smaže).
 - **Vystavení:** `POST /api/invoices/drafts/[id]/send` (Chromium v `outputFileTracingIncludes`). `issueDraft` zamkne koncept (`sending`, zaseknutý se uvolní po 5 min), zkontroluje `draftGaps` a `issueInvoiceSchema` a vystaví **jedním příkazem** `UPDATE invoice_drafts SET invoice_id = admin_invoice_issue(…)`. Když selže e-mail, faktura už má číslo — odpověď 502 to řekne a vede na detail faktury („Poslat znovu").
@@ -2310,6 +2310,23 @@ nabídky nesou snímek (`inputs.terms`, `sent_variants`) a nemění se.
 a `offer_review_period`, trigger na `projects`, `purge_offer_proposals()` (bez zakázky 12 měsíců, cron
 `client-retention`). Bez migrace se karta ani přehled neukáží, rozbor běží dál. Testy
 `lib/__tests__/admin-navrhovac-nabidky.test.ts`.
+
+**Přijatá nabídka → zakázka a záloha (R-188, NZ01, migrace 174).** Výběr varianty na `/nabidka/<token>`
+(`chooseVariant`) po uložení volby zavolá `acceptOfferToProject` (`lib/admin/offers/accept.ts`, bez `requireAuth`,
+volá ji jen server za tokenem a limitem `offer_choose`): zakázka `projects` se stavem `new`, cenou vybrané varianty
+ze `sent_variants` (`chosenVariant`), `client_name` = firma z nabídky, `service_type` Web / E-shop, popis
+„Web – varianta Doporučená" (jde i na fakturu), rozsah a správa v `notes`, `deposit_amount` = `deposit_percent`
+z ceny, `contact_id` a **`offer_proposal_id`**; etapy ze šablony služby se stejným jménem (jen při vzniku).
+K ní koncept zálohy `upsertOfferDepositDraft` (`invoice_drafts.source = 'offer_accepted'`, druh `deposit`,
+procento nabídky) a zvonek `offer_accepted_project` s odkazem na zakázku. Klientovi nic neodchází (uvítací
+e-mail jako u `convertLeadToProject` se tu záměrně neposílá). **Jednou** drží databáze, ne zámek (Neon HTTP
+nemá interaktivní transakci): `projects_offer_proposal_key` (jedna zakázka na nabídku) a
+`invoice_drafts_offer_accepted_key` (jeden koncept zálohy na zakázku). **Změna varianty** jde, dokud zakázka
+vznikla z téhle nabídky, nic není zaplacené a koncept zálohy není `sending`/`issued`: přepíše cenu, popis
+a rozepsaný koncept; zahozený koncept se nevrací. Ruční zakázka (trigger 142) volbu zamyká jako dřív. Trigger
+`offer_proposals_follow_project` od 174 navazuje zakázku s `offer_proposal_id` přesně na její nabídku. Selže-li
+zakázka, volba klienta zůstane a zvonek `offer_chosen` řekne „založte ji ručně". Bez migrace 174
+(`isOfferAcceptReady`) platí chování před R-188. Testy `lib/__tests__/admin-nabidka-zakazka.test.ts`.
 
 ## Navrhovač nabídek: samo spuštěný rozbor a vstupy ze schůzky (R-158, krok N4)
 

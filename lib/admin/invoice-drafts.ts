@@ -328,6 +328,63 @@ export async function prepareProjectDoneDraft(projectId: string): Promise<string
   return id
 }
 
+// ─── Automatika: přijatá nabídka (R-188) ────────────────────────────────────
+
+export type OfferDepositDraft = { id: string; state: 'created' | 'updated' } | { id: string | null; state: 'locked' | 'dismissed' }
+
+/**
+ * Koncept zálohové faktury k zakázce z přijaté nabídky. Jeden na zakázku
+ * (unikátní index z migrace 174), takže dvojí výběr varianty nezaloží dva.
+ * Když klient variantu změní, rozepsaný koncept se přepíše; odeslaný nebo
+ * vystavený (`sending`, `issued`) se nemění a zahozený se nevrací —
+ * Kryštof ho zahodil vědomě.
+ */
+export async function upsertOfferDepositDraft(projectId: string, percent: number): Promise<OfferDepositDraft> {
+  const [draft, issuer] = await Promise.all([loadIssueDraft(projectId), loadIssuerProfile()])
+  const price = draft.billing?.price ?? 0
+  const amount = Math.round((price * percent) / 100)
+  const base = draft.billing?.description || projectDescription(draft.projectLabel) || 'Zakázka'
+  const fields: DraftFields = {
+    projectId,
+    counterparty: draft.counterparty,
+    email: draft.email,
+    items: [{ description: kindItemDescription('deposit', base, percent), quantity: 1, unitPrice: amount, vatRate: issuer.profile.vatPayer ? 21 : 0 }],
+    currency: 'CZK',
+    dueDays: 14,
+    suppliedOn: '',
+    note: '',
+    kind: 'deposit',
+    percent,
+  }
+
+  const [inserted] = await adminDb.batch([
+    {
+      text: `
+        INSERT INTO invoice_drafts
+          (source, project_id, counterparty, client_email, items, currency, due_days, supplied_on, note)
+        VALUES ('offer_accepted', $1, $2::jsonb, $3, $4::jsonb, $5, $6, $7::date, $8)
+        ON CONFLICT (project_id) WHERE source = 'offer_accepted' DO NOTHING
+        RETURNING id::text
+      `,
+      params: fieldsParams(fields),
+    },
+  ])
+  const createdId = (inserted[0] as { id: string } | undefined)?.id
+  if (createdId) {
+    await saveDraftKind(createdId, fields)
+    return { id: createdId, state: 'created' }
+  }
+
+  const rows = await adminDb<{ id: string; status: string }>`
+    SELECT id::text, status FROM invoice_drafts WHERE project_id = ${projectId} AND source = 'offer_accepted' LIMIT 1
+  `
+  const existing = rows[0]
+  if (!existing) return { id: null, state: 'locked' }
+  if (existing.status === 'dismissed') return { id: existing.id, state: 'dismissed' }
+  if (existing.status !== 'draft') return { id: existing.id, state: 'locked' }
+  return (await updateDraft(existing.id, fields)) ? { id: existing.id, state: 'updated' } : { id: existing.id, state: 'locked' }
+}
+
 /** „Kavárna U Mostu — Nový web" → „Nový web". Bez popisu prázdné. */
 function projectDescription(label: string | null): string {
   if (!label) return ''

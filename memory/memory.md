@@ -33,7 +33,8 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 (Otevřené problémy), sloučit `admin/voice-mac` do `admin/zakaziq-voice` a VO12 se souhlasem Kryštofa.
 
 **Rozvoj adminu 2026-12 (plán 2026-12-09):** `docs/admin/ROZVOJ-PLAN.md`, prompty `new - area of zakaziq/prompty/rozvoj/`.
-Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA (náklady AI), SW (Správa webů), PV (provize). Nic nezačato;
+Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA (náklady AI), SW (Správa webů), PV (provize). **NZ01 hotové 2026-12-09**
+(R-188, větev `admin/nabidka-zakazka`, worktree `.claude/worktrees/nabidka-zakazka`, migrace 174 jen v repu), další NZ02; ostatní nezačaté;
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Cold calling (R-179, od 2026-12-04):** plán `docs/admin/COLDCALLING-PLAN.md`, prompty
@@ -395,6 +396,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-185** · Cold calling: Historie jako složky po dnech volání, proklik na hovor (2026-12-08)
 - **R-186** · Cold calling: firmu jde smazat natrvalo, čísla v Přehledu zůstanou (2026-12-08)
 - **R-187** · Cold calling: nové výsledky hovoru, Zavolat jindy ručně, portfolio e-mailem (2026-12-08)
+- **R-188** · Přijatá nabídka sama vytvoří zakázku a koncept zálohy (2026-12-09)
 
 ---
 
@@ -1014,6 +1016,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-09 (NZ01 — přijatá nabídka → zakázka a záloha, R-188)
+- **decision** R-188: výběr varianty na stránce nabídky hned založí zakázku a koncept zálohy, Kryštof přijal D-NZ1–D-NZ8.
+- **feat** `acceptOfferToProject` (`lib/admin/offers/accept.ts`): zakázka s cenou ze `sent_variants`, popisem, rozsahem v poznámce, kontaktem,
+  `offer_proposal_id` a etapami ze šablony Web / E-shop; koncept zálohy `upsertOfferDepositDraft` (`source='offer_accepted'`, druh `deposit`);
+  zvonek `offer_accepted_project`. `chooseVariant` ji volá po uložení volby; změna varianty jde, dokud záloha neodešla a nic není zaplacené.
+  Selhání nechá volbu a zvonek řekne „založte ji ručně“. Bez migrace 174 platí chování před R-188. Migrace 174 (aplikována: ne),
+  test `admin-nabidka-zakazka` (11), `sql-guard` (REVIEWED `reopen`), DECISIONS #084. Ověřeno: `tsc`, celá sada 3018 (1 pád opraven: sql-guard),
+  `npm run build`. Bez UI, v prohlížeči nic.
 ### 2026-12-09 (plán rozvoje adminu)
 - **docs** Plán pěti nových oblastí adminu podle výběru Kryštofa z rozboru (kód, paměť, průzkum CRM): přijatá nabídka → zakázka a koncept zálohy (NZ),
   ranní přehled a podklady ke schůzce (RP), náklady z přijatých faktur přes AI (NA), Správa webů v Zakázkách s hlídáním a měsíční zprávou (SW),

@@ -725,3 +725,12 @@ Revize: 2027-06-01.
 - Firmě na Nevolat se nepíše (kontrola na serveru). Text je prostý (`sendPlainEmail`), předmět na jednom řádku (žádné vložení hlaviček).
 - Přijaté riziko: admin může poslat portfolio na libovolnou adresu, kterou k firmě napíše. Je to jediný uživatel (R-001), stejně jako u ručního doplnění e-mailu.
 
+## 084 — Veřejný výběr varianty nabídky zakládá zakázku a koncept zálohy (R-188, NZ01)
+
+**Datum:** 2026-12-09 · **Revize:** při změně stránky `/nabidka/<token>` nebo vystavování faktur
+
+- Dosud veřejná akce `chooseOfferVariantAction` jen zapsala volbu. Od R-188 po ní server (`acceptOfferToProject`) založí zakázku a koncept zálohové faktury, bez přihlášení.
+- Vstup se nemění: tvar tokenu (`publicToken`), varianta přes `z.enum`, limit `offer_choose` 10 / 20 min na IP. Klient nic dalšího neposílá; cena, firma, kontakt a procento zálohy se čtou z nabídky v databázi, ne z formuláře.
+- Nic neodchází ven: koncept faktury vystavuje a posílá jen přihlášený admin (`Schválit a poslat`), uvítací e-mail klientovi se nezakládá. Zvonek dostane jen admin.
+- Opakování (dvojklik, víc karet, skript s platným tokenem) skončí jednou zakázkou a jedním konceptem díky unikátním indexům z migrace 174; změna varianty přepisuje jen dokud nic není zaplacené ani vystavené.
+- Přijaté riziko: kdo má odkaz na nabídku, může založit zakázku ve stavu Nová. Odkaz má jen klient (náhodný token), zakázka nic neposílá a Kryštof ji smaže i s konceptem jedním krokem.

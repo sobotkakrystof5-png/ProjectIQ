@@ -13,7 +13,7 @@ Nic neodchází klientovi samo (R-147 bod 6).
 Dnes se tu řetěz láme: `chooseVariant` jen označí nabídku `accepted` a pošle upozornění. Zakázku zakládá Kryštof ručně
 a cena z nabídky do ní neteče (trigger z migrace 142 jde opačně: kopíruje cenu zakázky *do* nabídky).
 
-## 2. Rozhodnutí (návrh, potvrdí Kryštof na začátku NZ01 → R-xxx)
+## 2. Rozhodnutí (Kryštof 2026-12-09 přijal všechna, zapsáno jako R-188)
 
 | # | Návrh | Proč |
 |---|---|---|
@@ -50,10 +50,11 @@ a cena z nabídky do ní neteče (trigger z migrace 142 jde opačně: kopíruje 
 Jedna migrace, idempotentní a aditivní:
 
 - `invoice_drafts.source` CHECK rozšířit o `offer_accepted` (DROP/ADD constraint `IF EXISTS`).
-- `invoice_drafts.offer_proposal_id uuid NULL REFERENCES offer_proposals(id) ON DELETE SET NULL` + UNIQUE částečný index
-  `WHERE source='offer_accepted'` (jeden koncept zálohy na nabídku; idempotence dvojkliku).
+- UNIQUE částečný index `invoice_drafts (project_id) WHERE source='offer_accepted'` (jeden koncept zálohy na zakázku; zakázka a nabídka jsou 1:1,
+  takže sloupec `offer_proposal_id` u konceptu není potřeba — změna proti původnímu návrhu, NZ01).
 - `projects.offer_proposal_id uuid NULL REFERENCES offer_proposals(id) ON DELETE SET NULL` + UNIQUE částečný index (jedna zakázka na nabídku).
-  Trigger 142 se nemění: zakázka už má nabídku přes `offer_proposals.project_id`, sloupec u zakázky jen zrychlí cestu zpět a pojistí unikát.
+- **Trigger 142 upravený** (NZ01): zakázka s `offer_proposal_id` se naváže přesně na svou nabídku, ne na nejnovější nabídku kontaktu.
+- Neon HTTP nemá interaktivní transakci, proto místo `FOR UPDATE` drží „jednou" tyhle unikátní indexy (oddíl 5 tomu odpovídá v kódu).
 - Práva `admin_app` (`node scripts/admin-create-role.js` po nasazení, nic nového, jen ověřit).
 
 ## 5. Služba `lib/admin/offers/accept.ts`
@@ -116,7 +117,7 @@ zakázka a koncept v adminu → Poslat zálohu na vlastní e-mail → PDF s QR.
 | # | Stav | Datum | Poznámka |
 |---|---|---|---|
 | plán | hotovo | 2026-12-09 | tento dokument |
-| NZ01 | nezačato | | |
+| NZ01 | hotovo | 2026-12-09 | Větev `admin/nabidka-zakazka`. Migrace 174 (jen PGlite, Neon ne), `lib/admin/offers/accept.ts`, `upsertOfferDepositDraft`, `chooseVariant` volá službu, zvonek `offer_accepted_project`, R-188, DECISIONS #084. 11 testů `admin-nabidka-zakazka`, celá sada zelená, `tsc`, `npm run build`. Bez UI; v prohlížeči nic |
 | NZ02 | nezačato | | |
 
 ## 10. Hotovo celé, když

@@ -1,6 +1,7 @@
 import 'server-only'
 import { adminDb } from '@/lib/admin/db'
 import { createNotification } from '@/lib/notifications'
+import { acceptOfferToProject, isOfferAcceptReady } from './accept'
 import { applyRuleChange, readPricingRules, pricingRulesSchema, VARIANT_NAMES, type PricingRules, type VariantKey } from './pricing'
 import {
   applyProposalEdit,
@@ -368,28 +369,70 @@ export async function markOpened(token: string): Promise<void> {
 
 export type ChooseOutcome = { ok: true } | { ok: false; error: 'not_found' | 'expired' | 'locked' }
 
-/** Klient vybral variantu („Beru tuhle variantu"). Dokud nevznikla zakázka, smí volbu změnit. */
+/**
+ * Klient vybral variantu („Beru tuhle variantu"). Od R-188 z toho hned vznikne
+ * zakázka a koncept zálohy (`acceptOfferToProject`). Volbu smí změnit, dokud
+ * zakázka nevznikla jinak než z téhle nabídky a dokud záloha neodešla.
+ */
 export async function chooseVariant(token: string, variant: VariantKey, management: boolean): Promise<ChooseOutcome> {
-  const rows = await adminDb<{ company: string; contact_id: string; variants: ProposalVariant[] }>`
-    UPDATE offer_proposals
-       SET chosen_variant = ${variant}, chosen_management = ${management}, chosen_at = now(),
-           status = 'accepted', outcome_source = 'client', outcome_at = now(), updated_at = now()
-     WHERE public_token = ${token} AND status <> 'draft' AND project_id IS NULL
-       AND (valid_until IS NULL OR valid_until > now())
- RETURNING company, contact_id::text, variants`
-  const row = rows[0]
+  const autoProject = await isOfferAcceptReady()
+  // Zakázka z téhle nabídky (R-188) volbu nezamyká, dokud nikdo nezaplatil a záloha neodešla.
+  const reopen = autoProject
+    ? `OR EXISTS (
+         SELECT 1 FROM projects pr
+          WHERE pr.id = offer_proposals.project_id AND pr.offer_proposal_id = offer_proposals.id
+            AND NOT coalesce(pr.paid, false) AND NOT coalesce(pr.deposit_paid, false)
+            AND NOT EXISTS (
+              SELECT 1 FROM invoice_drafts d
+               WHERE d.project_id = pr.id AND d.source = 'offer_accepted' AND d.status IN ('sending', 'issued')
+            )
+       )`
+    : ''
+  const [rows] = await adminDb.batch([
+    {
+      text: `
+        WITH prev AS (
+          SELECT chosen_variant, chosen_management, project_id FROM offer_proposals WHERE public_token = $1
+        )
+        UPDATE offer_proposals
+           SET chosen_variant = $2, chosen_management = $3, chosen_at = now(),
+               status = 'accepted', outcome_source = 'client', outcome_at = now(), updated_at = now()
+         WHERE public_token = $1 AND status <> 'draft' AND (project_id IS NULL ${reopen})
+           AND (valid_until IS NULL OR valid_until > now())
+     RETURNING id::text, company, contact_id::text, variants,
+               (SELECT project_id IS NOT NULL AND chosen_variant = $2 AND chosen_management = $3 FROM prev) AS same`,
+      params: [token, variant, management],
+    },
+  ])
+  const row = rows[0] as { id: string; company: string; contact_id: string; variants: ProposalVariant[]; same: boolean | null } | undefined
   if (!row) {
     const [current] = await select('WHERE public_token = $1', [token])
     if (!current || current.status === 'draft') return { ok: false, error: 'not_found' }
     if (current.project_id !== null) return { ok: false, error: 'locked' }
     return { ok: false, error: 'expired' }
   }
+
+  // Tatáž volba podruhé (dvojklik, obnovení stránky): zakázka už je, nic se nemění ani nehlásí.
+  if (autoProject && row.same === true) return { ok: true }
+
+  if (autoProject) {
+    // Výběr klienta je uložený; selhání zakázky ho nesmí vrátit ani ukázat klientovi chybu.
+    try {
+      const accepted = await acceptOfferToProject(row.id)
+      if (accepted.ok) return { ok: true }
+    } catch (err) {
+      console.error('[nabídka → zakázka] zakázku se nepodařilo založit:', err instanceof Error ? err.name : 'unknown')
+    }
+  }
+
   const chosen = variantOf(row.variants, variant)
   const price = chosen ? `${chosen.price.toLocaleString('cs-CZ')} Kč` : ''
   await createNotification({
     type: 'offer_chosen',
     title: `Klient vybral variantu ${VARIANT_NAMES[variant]}: ${row.company.slice(0, 100)}`,
-    body: [price, management ? 'se správou webu' : 'bez správy'].filter(Boolean).join(', '),
+    body: [price, management ? 'se správou webu' : 'bez správy', autoProject ? 'zakázku se nepodařilo založit, založte ji ručně' : null]
+      .filter(Boolean)
+      .join(', '),
     link: `/dashboard/kontakty/${row.contact_id}`,
   })
   return { ok: true }

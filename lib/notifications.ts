@@ -61,6 +61,8 @@ export type NotificationType =
   | 'offer_opened'
   /** Klient na stránce nabídky vybral variantu (N2, R-155). */
   | 'offer_chosen'
+  /** Z přijaté nabídky vznikla zakázka a koncept zálohy (R-188). */
+  | 'offer_accepted_project'
   /** Měsíční vyhodnocení nabídek a návrhy úprav cenových pravidel (N3, R-155). */
   | 'offer_review'
   /** Ukázka webu k nabídce je hotová, nebo se nepostavila (R-160). */
