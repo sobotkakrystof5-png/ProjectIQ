@@ -37,6 +37,8 @@ import { pragueWallClockToISO } from '@/lib/prague-time'
 import { scheduleFromContext, type MeetingFormResult } from '@/lib/admin/meetings/entry'
 import { setEventForClient } from '@/app/calendar-client-actions'
 import { LEADS_INBOX_PATH } from '@/lib/lead-origins'
+import { loadMeetingPrep } from '@/lib/admin/meetings/prep'
+import { prepQuestions, type MeetingPrep, type PrepQuestion } from '@/lib/admin/meetings/prep-model'
 
 /**
  * Akce schůzek adminu. Schůzku s Google Meet zakládá, převádí, posouvá a ruší
@@ -366,6 +368,18 @@ export async function getMeetingPanel(eventId: string): Promise<MeetingPanelData
   const [meeting] = await listMeetings({ from: '1970-01-01T00:00:00Z', to: '9999-01-01T00:00:00Z', eventId })
   if (!meeting) return null
   return { ...meeting, past: new Date(meeting.endsAt).getTime() <= Date.now() }
+}
+
+/** Podklady pro sekci v panelu schůzky (R-191, RP02); načtou se až po rozbalení. */
+export async function getMeetingPrep(
+  eventId: string,
+): Promise<{ prep: MeetingPrep; questions: PrepQuestion[]; nowIso: string } | null> {
+  await requireAuth()
+  if (!UUID.test(eventId)) return null
+  const prep = await loadMeetingPrep(eventId)
+  if (!prep) return null
+  const now = new Date()
+  return { prep, questions: prepQuestions(prep, now), nowIso: now.toISOString() }
 }
 
 function revalidateMeetings() {

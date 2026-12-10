@@ -484,7 +484,7 @@ export default async function ProfilPage(props: {
       <GoogleReviewCard url={googleReviewUrl} />
 
       {/* Ranní přehled e-mailem (R-190) */}
-      <BriefingSettingsCard morning={briefing.morning} />
+      <BriefingSettingsCard morning={briefing.morning} prep={briefing.prep} />
 
       {/* Přihlášení a druhý faktor (R-105) */}
       <TotpCard enabled={totp.enabled} />

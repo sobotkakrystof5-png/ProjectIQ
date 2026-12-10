@@ -1454,3 +1454,16 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
   bez telefonů a e-mailů klientů. Žádný nový `NEXT_PUBLIC_` ani skript třetí strany, CSP beze změny.
 - Fixed: nic. Rozhodnutí DECISIONS #085, stav STATE.md → Aplikace.
 - Left open: `MORNING_BRIEF_SECRET` do Vercelu a Vault a registrace pg_cron v RP02.
+
+## 2026-12-10 — web-security-review: podklady ke schůzce (RP02, R-191)
+
+- Scope: `lib/admin/meetings/{prep,prep-model,prep-email,prep-send}.ts`, `app/meeting-actions.ts` (`getMeetingPrep`),
+  `app/dashboard/schuzky/[id]/podklady/page.tsx`, `components/admin/meetings/{prep-view,prep-section}.tsx`,
+  `components/admin/{print-button,admin-shell,briefing-settings-card}.tsx`, `app/api/cron/meeting-reminders/route.ts`, migrace 177.
+- Findings: žádný. Stránka `requireAdminPage` + UUID, akce `requireAuth` + UUID; všechny dotazy parametrizované (jediný parametr id
+  schůzky, výřezy SQL jsou konstanty v kódu); React escapuje, žádné `dangerouslySetInnerHTML`; e-mail jen `ADMIN_EMAIL`, jen
+  `escapeHtml`/`safeHttpUrl`, test hlídá, že nenese telefon ani e-mail klienta a odmítne `javascript:` odkaz. Bez nové routy,
+  závislosti ani `NEXT_PUBLIC_`; CSP beze změny.
+- Fixed: nic. Rozhodnutí DECISIONS #086, stav STATE.md → Aplikace.
+- Left open: migrace 177 na produkci; `MORNING_BRIEF_SECRET` a pg_cron z RP01.
+

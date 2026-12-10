@@ -90,7 +90,7 @@ export function AdminShell({
       </a>
 
       {/* Počítač: pevné postranní menu */}
-      <aside className="hidden font-ws lg:fixed lg:inset-y-0 lg:left-0 lg:z-20 lg:flex lg:w-64 lg:flex-col border-r border-navy-100 bg-surface">
+      <aside className="hidden font-ws print:!hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-20 lg:flex lg:w-64 lg:flex-col border-r border-navy-100 bg-surface">
         <div className="flex items-center justify-between gap-2 px-4 py-4">
           <Logo />
           {withCounts((c) => <BellLink count={c.notifications} />, <BellLink count={0} />)}
@@ -112,9 +112,9 @@ export function AdminShell({
         </div>
       </aside>
 
-      <div className="lg:pl-64">
+      <div className="lg:pl-64 print:!pl-0">
         {/* Telefon: horní lišta */}
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-navy-100 bg-surface px-4 py-2 font-ws lg:hidden">
+        <header className="sticky top-0 z-20 flex print:hidden items-center justify-between gap-2 border-b border-navy-100 bg-surface px-4 py-2 font-ws lg:hidden">
           <Logo />
           <div className="flex items-center gap-1">
             <AdminSearch />
@@ -124,12 +124,12 @@ export function AdminShell({
 
         {/* Šířku a okraje si volí stránka přes <PageShell> (AD05); kostra drží
             jen místo pro spodní lištu telefonu. */}
-        <main id="obsah" className="pb-24 lg:pb-6">
+        <main id="obsah" className="pb-24 lg:pb-6 print:pb-0">
           {children}
         </main>
       </div>
 
-      <div className="font-ws">
+      <div className="font-ws print:hidden">
         {withCounts((c) => <AdminMobileTabs counts={c} />, <AdminMobileTabs counts={EMPTY_COUNTS} />)}
       </div>
 

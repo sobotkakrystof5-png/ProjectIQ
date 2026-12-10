@@ -1899,3 +1899,8 @@ držen v jednom prostoru.
 **Proč:** Kryštof 2026-12-10 přijal doporučení D-RP1, 2, 3 a 7 z `docs/admin/RANNI-PREHLED-PLAN.md`. Ráno musel projít Dnes, Hovory, Cold calling, Nabídky a Faktury zvlášť; Hobby cron v 7:00 UTC je pozdě.
 **Důsledek:** `lib/admin/briefing/`, `/api/cron/ranni-prehled` (Bearer `MORNING_BRIEF_SECRET` nebo `CRON_SECRET`), spouštěč pg_cron `zakaziq-ranni-prehled` (R-137), zábor dne v `cron_runs` (`morning-brief`), migrace 176 (`admin_settings.briefing`). Bezpečnost DECISIONS #085. D-RP4–6 (podklady ke schůzce) potvrdí Kryštof v RP02.
 
+### R-191 · Podklady ke schůzce v panelu, na stránce a e-mailem hodinu předem (2026-12-10)
+**Rozhodnutí:** Ke schůzce s kontaktem jsou podklady jako sbalená sekce v panelu schůzky a samostatná stránka `/dashboard/schuzky/[id]/podklady`, čitelná na telefonu a do tisku (D-RP4). E-mail s odkazem jde Kryštofovi 60 minut před schůzkou, jen schůzky s Meetem a kontaktem, s vypínačem v Profilu (D-RP5). „Na co se zeptat" skládají pravidla bez AI nad tím, co chybí nebo visí: faktura po splatnosti, nabídka neotevřená nebo bez výběru, chybí rozbor, rozpočet nebo web; k tomu otevřené body z minulé schůzky a otázky z hotového rozboru (D-RP6).
+**Proč:** Kryštof 2026-12-10 přijal doporučení D-RP4–6 z `docs/admin/RANNI-PREHLED-PLAN.md`. Před schůzkou dnes prochází kartu kontaktu, Nabídky, Faktury a Voice zvlášť.
+**Důsledek:** `lib/admin/meetings/prep{,-model,-email,-send}.ts`, migrace 177 (`calendar_events.prep_sent_for`, `prep_sent_at`; mimo `meeting_reminders`, ta je od 162 vázaná na hosta), odeslání v minutovém spouštěči připomínek, `admin_settings.briefing.prep`. Bezpečnost DECISIONS #086. Navazuje na R-190.
+

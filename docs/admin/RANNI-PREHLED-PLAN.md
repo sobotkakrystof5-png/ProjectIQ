@@ -15,7 +15,7 @@
 **Bez AI.** Všechno se skládá z dat v databázi (levné, rychlé, nic si nevymýšlí; vzor R-052). Ranní e-mail
 je oddělený od technického souhrnu `ops-summary` (ten zůstává, jak je).
 
-## 2. Rozhodnutí (D-RP1, 2, 3 a 7 potvrdil Kryštof 2026-12-10 → R-190; D-RP4–6 potvrdí v RP02)
+## 2. Rozhodnutí (D-RP1, 2, 3 a 7 potvrdil Kryštof 2026-12-10 → R-190; D-RP4–6 potvrdil 2026-12-10 → R-191)
 
 | # | Návrh | Proč |
 |---|---|---|
@@ -109,7 +109,7 @@ na schůzku, posunutá schůzka pošle podklady k novému času, zrušená žád
 |---|---|---|---|
 | plán | hotovo | 2026-12-09 | tento dokument |
 | RP01 | v kódu | 2026-12-10 | větev `admin/ranni-prehled`: `lib/admin/briefing/` (model, načtení jedním kolem, e-mail, odeslání), `/api/cron/ranni-prehled`, blok na Dnes, vypínač v Profilu, migrace 176 (na produkci 2026-12-10). Odchylky viz oddíl 13. Ověřeno testy (18 + kola), e-mail v prohlížeči 390 a 800 px, blok na dočasné stránce 390 a 1280 px. Migrace 176 na produkci 2026-12-10; `MORNING_BRIEF_SECRET`, pg_cron a push v RP02 |
-| RP02 | nezačato | | |
+| RP02 | v kódu | 2026-12-10 | `lib/admin/meetings/prep{,-model,-email,-send}.ts`, sekce Podklady v panelu, stránka `/dashboard/schuzky/[id]/podklady` s tiskem, e-mail hodinu předem v minutovém spouštěči, druhý vypínač v Profilu, migrace 177 (sloupce `prep_sent_for`, `prep_sent_at` u `calendar_events`, varianta podle kódu: `meeting_reminders` je od 162 vázaná na hosta). Ověřeno testy (18 + hlídací test schůzek), stránka a panel na dočasné stránce 390 a 1280 px, e-mail v Chromu. Odchylky v oddílu 13. Nasazení (migrace 177, klíč, pg_cron, push) se souhlasem |
 
 ## 10. Hotovo celé, když
 
@@ -152,7 +152,15 @@ Hobby cron ve `vercel.json` běží jen jednou denně v UTC, proto přehled spou
 6. Ověřit: `select * from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'zakaziq-ranni-prehled') order by start_time desc limit 5;` a v `net._http_response` stav 200. Ručně jde route vyzkoušet `curl -X POST -H "Authorization: Bearer <klíč>" https://www.zakaziq.cz/api/cron/ranni-prehled`. Odpověď `{"sent":false,"reason":"too_early"}` před 7:00, `already_sent` po druhém volání.
 7. Návrat: `select cron.unschedule('zakaziq-ranni-prehled');` nebo vypínač v Profilu.
 
-## 13. Odchylky RP01 od plánu
+## 13. Odchylky od plánu
+
+**RP02:**
+- E-mail s podklady je mimo `meeting_reminders`: dva sloupce u `calendar_events` (migrace 177), protože připomínky jsou od migrace 162 vázané na hosta a jeho doručení.
+- Historie odeslaných e-mailů: obecný záznam neexistuje, ukazují se jen e-maily faktur se stavem doručení (`email_deliveries`).
+- K otázkám z pravidel se přidávají otevřené body z minulé schůzky (shrnutí Voice) a otázky `ask_client` z hotového rozboru firmy; bez volání AI.
+- Zdroj kontaktu se v podkladech neukazuje (nemá české názvy nikde v adminu).
+
+**RP01:**
 
 - Zábor dne v `cron_runs` má název `morning-brief`: omezení názvu povoluje jen `[a-z0-9-]`.
 - E-mail má vlastní jednoduché HTML ve stylu e-mailů adminu (systémové písmo), ne `sendBrandedEmail`, protože je to seznam odkazů a ne dopis.

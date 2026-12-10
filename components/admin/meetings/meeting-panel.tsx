@@ -14,6 +14,7 @@ import {
   type MeetingPanelData,
 } from '@/app/meeting-actions'
 import { MeetingReschedule } from '@/components/admin/meeting-reschedule'
+import { PrepSection } from '@/components/admin/meetings/prep-section'
 import { ContactPicker } from '@/components/admin/contact-picker'
 import { SECTION_LABEL } from '@/components/admin/card'
 import { Badge } from '@/components/ui/badge'
@@ -420,6 +421,9 @@ export function MeetingPanelBody({
           )}
         </div>
       )}
+
+      {/* Podklady ke schůzce (R-191, RP02): jen s kontaktem, jinak nemají z čeho být. */}
+      {data.contactId && <PrepSection eventId={data.id} />}
 
       {data.note && (
         <div>

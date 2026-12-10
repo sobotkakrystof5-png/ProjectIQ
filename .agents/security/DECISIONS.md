@@ -744,3 +744,12 @@ Revize: 2027-06-01.
 - Opakované volání (víc běhů pg_cron, ruční `curl`) pošle nejvýš jeden e-mail za pražský den díky záboru v `cron_runs` (`morning-brief`); selhání odeslání zábor uvolní, další běh to zkusí znovu.
 - Obsah: jen příjemce `ADMIN_EMAIL`. Jména firem a částky faktur ano, telefony a e-maily klientů ne. Každý řádek je odkaz do adminu za přihlášením; „Připojit se“ jen https odkaz na Meet. Cizí text (název firmy, shrnutí požadavku) se escapuje.
 - Přijaté riziko: přehled ve schránce Gmailu nese jména klientů a částky. Stejná úroveň jako dnešní upozornění adminu; vypnout jde v Profilu.
+
+## 086 — Podklady ke schůzce: obsah za přihlášením, e-mailem jen odkaz (R-191, RP02)
+
+**Datum:** 2026-12-10 · **Revize:** při změně obsahu e-mailu nebo přidání dalšího příjemce
+
+- Podklady skládají na jedno místo citlivější věci o klientovi (peníze, poznámky z hovorů, shrnutí schůzek). Proto jsou jen v adminu: stránka za `requireAdminPage`, akce pro panel za `requireAuth`, id schůzky ověřené tvarem UUID.
+- E-mail hodinu předem jde jen na `ADMIN_EMAIL` a nese jen název schůzky, čas, jméno a firmu kontaktu, počty („3 body na co se zeptat, 1 nezaplacená faktura“) a odkaz za přihlášením. Žádné částky, poznámky, telefony ani e-maily klienta. Název schůzky a jméno se escapují, odkaz na Meet jen https.
+- Odesílá stávající minutový spouštěč (`/api/cron/meeting-reminders`, `MEETING_REMINDERS_SECRET`), nová veřejná routa nepřibyla. Zábor `prep_sent_for` zaručí nejvýš jeden e-mail k danému začátku i při souběžných bězích (`FOR UPDATE SKIP LOCKED`).
+- Přijaté riziko: v Gmailu zůstane, s kým a kdy má Kryštof schůzku. Totéž už dnes nese pozvánka z Google Kalendáře; vypnout jde v Profilu.

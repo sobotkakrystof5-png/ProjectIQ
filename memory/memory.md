@@ -35,7 +35,8 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 **Rozvoj adminu 2026-12 (plán 2026-12-09):** `docs/admin/ROZVOJ-PLAN.md`, prompty `new - area of zakaziq/prompty/rozvoj/`.
 Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA (náklady AI), SW (Správa webů), PV (provize). **NZ01 a NZ02 v kódu 2026-12-09**
 (R-188, větev `admin/nabidka-zakazka` sloučená do `main`), **na produkci od 2026-12-09 (`da5a388`, migrace 174)**; zbývá ostrý průchod (Otevřené problémy). **RP01 v kódu 2026-12-10** (R-190,
-větev `admin/ranni-prehled`, worktree `.claude/worktrees/ranni-prehled`): ranní e-mail a blok na Dnes; migrace 176 na produkci od 2026-12-10, klíč, pg_cron a push čekají na RP02. Ostatní oblasti nezačaté;
+větev `admin/ranni-prehled`, worktree `.claude/worktrees/ranni-prehled`): ranní e-mail a blok na Dnes; migrace 176 na produkci od 2026-12-10. **RP02 v kódu 2026-12-10** (R-191): podklady ke schůzce v panelu,
+na stránce a e-mailem hodinu předem; migrace 177, klíč, pg_cron a push čekají na souhlas. Ostatní oblasti nezačaté;
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Cold calling (R-179, od 2026-12-04):** plán `docs/admin/COLDCALLING-PLAN.md`, prompty
@@ -399,12 +400,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-187** · Cold calling: nové výsledky hovoru, Zavolat jindy ručně, portfolio e-mailem (2026-12-08)
 - **R-188** · Přijatá nabídka sama vytvoří zakázku a koncept zálohy (2026-12-09)
 - **R-190** · Ranní přehled v 7:00 e-mailem a na Dnes (2026-12-10)
+- **R-191** · Podklady ke schůzce v panelu, na stránce a e-mailem hodinu předem (2026-12-10)
 
 ---
 
 ## 3. Otevřené problémy
 
-- [ ] **Ranní přehled (R-190) — nasazení v RP02:** kód na větvi `admin/ranni-prehled`. Zbývá se souhlasem Kryštofa: ~~migrace 176 na produkci~~ (2026-12-10),
+- [ ] **Ranní přehled a podklady (R-190, R-191) — nasazení:** kód na větvi `admin/ranni-prehled`. Zbývá se souhlasem Kryštofa: ~~migrace 176 na produkci~~ (2026-12-10), migrace 177,
   `MORNING_BRIEF_SECRET` do Vercelu Production a Vault Supabase, úloha pg_cron `zakaziq-ranni-prehled` (návod `docs/admin/RANNI-PREHLED-PLAN.md` oddíl 12),
   sloučení do `main`. Pak ověřit první e-mail v 7:00, prázdný den bez e-mailu, vypínač v Profilu, blok na Dnes na 390 a 1280 px · od 2026-12-10
 - [ ] **Přijatá nabídka → zakázka (R-188) — ostrý průchod:** kód i migrace 174 na produkci od 2026-12-09 (`da5a388`). Projít: zkušební nabídka
@@ -1024,6 +1026,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-10 (RP02 — podklady ke schůzce, R-191)
+- **decision** R-191: podklady v panelu a na stránce, e-mail 60 min předem jen ke schůzkám s kontaktem, otázky pravidly bez AI (D-RP4–6).
+- **feat** `lib/admin/meetings/prep.ts` (`loadMeetingPrep` jedním kolem: kontakt a sloučené, Hovory a poznámky, cold calling, rozbor,
+  nabídky, zakázky, faktury se stavem doručení, požadavky, minulé schůzky se shrnutím Voice), `prep-model.ts` (`prepQuestions`),
+  sekce Podklady v panelu schůzky, stránka `/dashboard/schuzky/[id]/podklady` s tiskem (`print:` třídy v kostře adminu), e-mail adminovi
+  hodinu předem v minutovém spouštěči (`prep-send.ts`, `prep-email.ts`), druhý vypínač v Profilu. Migrace 177 `calendar_events.prep_sent_for`,
+  `prep_sent_at` (aplikována: nikde). DECISIONS #086. Ověřeno: `tsc`, nový test `podklady-schuzka` (18), `admin-schuzky-guard`, celá sada
+  3048 prošlo (padá `ws-schema` na mezeře 175 a `sql-guard` časovým limitem pod zátěží, samostatně 12/12), `npm run build`; stránka
+  a panel na dočasné stránce 390 a 1280 px (bez přetečení, plochy ≥ 44 px, konzole čistá), e-mail v Chromu 390 a 800 px. Za přihlášením ne.
 ### 2026-12-10 (RP01 — ranní přehled, R-190)
 - **decision** R-190: ranní přehled v 7:00 Praha e-mailem a na Dnes; Kryštof přijal D-RP1, 2, 3 a 7.
 - **feat** `lib/admin/briefing/` (model s pravidly horké a tiché nabídky, načtení jedním kolem 16 dotazů, e-mail, odeslání se záborem
