@@ -1039,6 +1039,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   a člověk vidí obecnou větu. Soubory: `lib/admin/calendar-errors.ts`, `app/calendar-actions.ts`, `components/AdminEventModal.tsx`,
   `components/admin/meeting-reschedule.tsx`, test `calendar-errors` (4). Bez migrace. Ověřeno: `tsc`, testy kalendáře a schůzek 132;
   v prohlížeči ne. `LeadsTable` (Zpět přesunu v Hovorech) zůstává na staré akci.
+- **chore** **Na produkci** 2026-12-10 (`422ab29`, `dpl_4RQR…` Ready, souhlas Kryštofa): `/`, `/login`, `/w/prihlaseni` 200,
+  `/dashboard/calendar` 307. Za přihlášením neověřeno.
 ### 2026-12-10 (AI asistent — Poslat ukázku znovu)
 - **feat** Detail firmy v AI asistentovi › karta Ukázka má **Poslat ukázku znovu**: okno s adresou z kontaktu (jen ke čtení,
   odkaz Opravit v Kontaktech) a textem z `buildProposalMail`, odejde z krystof@vizeon.cz. Server bere adresu i odkaz z DB
