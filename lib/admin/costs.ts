@@ -3,6 +3,7 @@ import { adminDb, type AdminQuery } from './db'
 import { withLedger, type LedgerSql } from './ledger'
 import type { TableParams } from '@/lib/admin-table'
 import type { Cost } from '@/lib/types'
+import { costCzkAmount, costDocColumns, isCostDocsReady } from './cost-docs/ready'
 
 /**
  * Náklady `/dashboard/naklady` (AD07). Řazení, stránkování i součty dělá
@@ -31,7 +32,7 @@ export function toCostKind(value: unknown): CostKindFilter {
 }
 
 /** Náklad ve výpisu: navíc jméno zakázky, ke které patří. */
-export type CostRow = Cost & { project_client_name: string | null }
+export type CostRow = Cost & { project_client_name: string | null; currency: string; document_file_id: string | null }
 
 export type CostTotals = {
   monthly: number
@@ -62,12 +63,13 @@ function where(L: LedgerSql, kind: CostKindFilter): string {
 }
 
 export async function loadCostsScreen(params: TableParams, kind: CostKindFilter): Promise<CostsScreen> {
-  return withLedger((L) => loadWith(L, params, kind))
+  const docs = await isCostDocsReady()
+  return withLedger((L) => loadWith(L, params, kind, docs))
 }
 
-async function loadWith(L: LedgerSql, params: TableParams, kind: CostKindFilter): Promise<CostsScreen> {
+async function loadWith(L: LedgerSql, params: TableParams, kind: CostKindFilter, docs: boolean): Promise<CostsScreen> {
   const page: AdminQuery = {
-    text: `SELECT ${COLUMNS}
+    text: `SELECT ${COLUMNS}, ${costDocColumns(docs)}
            FROM costs c LEFT JOIN projects p ON p.id = c.project_id
            ${where(L, kind)}
            ${params.orderBy}
@@ -79,11 +81,11 @@ async function loadWith(L: LedgerSql, params: TableParams, kind: CostKindFilter)
   // mají říkat, jak na tom je celé podnikání.
   const totals: AdminQuery = {
     text: `SELECT
-             coalesce(sum(amount) FILTER (WHERE cost_type = 'fixed_monthly'), 0)::float AS mesicne,
-             coalesce(sum(amount) FILTER (WHERE cost_type = 'fixed_annual'), 0)::float AS rocne,
-             coalesce(sum(amount) FILTER (WHERE cost_type = 'one_time'), 0)::float AS jednorazove,
-             coalesce(sum(amount) FILTER (WHERE category = 'client'), 0)::float AS zakazky,
-             coalesce(sum(amount) FILTER (WHERE category = 'personal'), 0)::float AS osobni,
+             coalesce(sum(${costCzkAmount(docs)}) FILTER (WHERE cost_type = 'fixed_monthly'), 0)::float AS mesicne,
+             coalesce(sum(${costCzkAmount(docs)}) FILTER (WHERE cost_type = 'fixed_annual'), 0)::float AS rocne,
+             coalesce(sum(${costCzkAmount(docs)}) FILTER (WHERE cost_type = 'one_time'), 0)::float AS jednorazove,
+             coalesce(sum(${costCzkAmount(docs)}) FILTER (WHERE category = 'client'), 0)::float AS zakazky,
+             coalesce(sum(${costCzkAmount(docs)}) FILTER (WHERE category = 'personal'), 0)::float AS osobni,
              count(*)::int AS pocet,
              count(*) FILTER (WHERE cost_type IN ('fixed_monthly', 'fixed_annual'))::int AS fixni_pocet,
              count(*) FILTER (WHERE cost_type = 'one_time')::int AS jednorazove_pocet

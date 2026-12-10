@@ -3,7 +3,11 @@ import Link from 'next/link'
 import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { PillNav } from '@/components/ws/app/toolbar'
 import { DataTable, type AdminColumn } from '@/components/admin/data-table'
+import { Paperclip } from 'lucide-react'
 import { CostRowActions, NewCostButton } from '@/components/admin/costs/cost-dialog'
+import { CostDocsDropZone, UploadCostDocsButton } from '@/components/admin/costs/cost-docs-upload'
+import { CostDocsReview } from '@/components/admin/costs/cost-docs-review'
+import { loadCostDocsState } from '@/lib/admin/cost-docs/documents'
 import { Badge } from '@/components/ui/badge'
 import { Money } from '@/components/ws/brand'
 import { COST_KIND_FILTERS, COST_SORT, loadCostsScreen, toCostKind, type CostRow } from '@/lib/admin/costs'
@@ -28,7 +32,9 @@ const COLUMNS: AdminColumn<CostRow>[] = [
     header: 'Částka',
     sortable: true,
     align: 'right',
-    cell: (cost) => <Money amount={Number(cost.amount)} className="font-semibold" />,
+    cell: (cost) => (
+      <Money amount={Number(cost.amount)} currency={cost.currency === 'EUR' ? 'EUR' : 'CZK'} className="font-semibold" />
+    ),
   },
   {
     key: 'typ',
@@ -69,6 +75,25 @@ const COLUMNS: AdminColumn<CostRow>[] = [
     cell: (cost) => <span className="block truncate text-quiet">{cost.description ?? ''}</span>,
   },
   {
+    key: 'doklad',
+    header: '',
+    className: 'w-12',
+    mobile: 'hidden',
+    cell: (cost) =>
+      cost.document_file_id ? (
+        <a
+          href={`/api/costs/documents/${cost.document_file_id}`}
+          target="_blank"
+          rel="noopener"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full text-navy-700 hover:bg-navy-50"
+          aria-label={`Doklad k nákladu ${cost.name}`}
+          title="Otevřít doklad"
+        >
+          <Paperclip size={16} strokeWidth={1.5} aria-hidden="true" />
+        </a>
+      ) : null,
+  },
+  {
     key: 'akce',
     header: '',
     align: 'right',
@@ -100,7 +125,8 @@ export default async function NakladyPage(props: {
     pageSize: 50,
     tiebreak: 'c.created_at',
   })
-  const { rows, total, totals } = await loadCostsScreen(params, kind)
+  const [{ rows, total, totals }, docs] = await Promise.all([loadCostsScreen(params, kind), loadCostDocsState()])
+  const canUpload = docs.ready && docs.storage
   const links = tableLinks(PATH, searchParams)
 
   return (
@@ -109,8 +135,20 @@ export default async function NakladyPage(props: {
         title="Náklady"
         subtitle="Fixní a jednorázové výdaje. Promítají se do přehledu ve Financích."
         subtitleFont="sans"
-        action={<NewCostButton />}
+        action={
+          canUpload ? (
+            <div className="flex flex-wrap gap-2">
+              <UploadCostDocsButton />
+              <NewCostButton variant="outline" />
+            </div>
+          ) : (
+            <NewCostButton />
+          )
+        }
       />
+
+      {docs.pending.length > 0 && <CostDocsReview docs={docs.pending} fixedCosts={docs.fixedCosts} />}
+      {canUpload && docs.pending.length === 0 && <CostDocsDropZone compact />}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Tile label="Měsíčně" value={<Money amount={totals.monthly} />} hint="fixní měsíční" />

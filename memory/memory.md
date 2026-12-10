@@ -36,7 +36,8 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA (náklady AI), SW (Správa webů), PV (provize). **NZ01 a NZ02 v kódu 2026-12-09**
 (R-188, větev `admin/nabidka-zakazka` sloučená do `main`), **na produkci od 2026-12-09 (`da5a388`, migrace 174)**; zbývá ostrý průchod (Otevřené problémy). **RP01 v kódu 2026-12-10** (R-190,
 větev `admin/ranni-prehled`, worktree `.claude/worktrees/ranni-prehled`): ranní e-mail a blok na Dnes; migrace 176 na produkci od 2026-12-10. **RP02 v kódu 2026-12-10** (R-191): podklady ke schůzce v panelu,
-na stránce a e-mailem hodinu předem. **Obojí na produkci od 2026-12-10 (`c93e696`, migrace 176 a 177)**; chybí jen pg_cron v Supabase (Otevřené problémy). Ostatní oblasti nezačaté;
+na stránce a e-mailem hodinu předem. **Obojí na produkci od 2026-12-10 (`c93e696`, migrace 176 a 177)**; chybí jen pg_cron v Supabase (Otevřené problémy). **NA01 v kódu 2026-12-10** (R-192, větev `admin/naklady-ai`,
+worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kontrole, řádek na Dnes; migrace 179 neaplikovaná nikde. Ostatní oblasti nezačaté;
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Cold calling (R-179, od 2026-12-04):** plán `docs/admin/COLDCALLING-PLAN.md`, prompty
@@ -401,11 +402,16 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-188** · Přijatá nabídka sama vytvoří zakázku a koncept zálohy (2026-12-09)
 - **R-190** · Ranní přehled v 7:00 e-mailem a na Dnes (2026-12-10)
 - **R-191** · Podklady ke schůzce v panelu, na stránce a e-mailem hodinu předem (2026-12-10)
+- **R-192** · Náklady z přijatých dokladů: AI přečte, člověk uloží (2026-12-10)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Doklady k nákladům (R-192, NA01) — migrace, nasazení a skutečný doklad:** kód na větvi `admin/naklady-ai`, migrace 179 neaplikovaná nikde,
+  `COSTS_AI_DAILY_LIMIT` volitelná (bez ní 40). Model ověřen jen s podvrženou odpovědí; Kryštof dodá skutečnou fakturu, pak změřit tokeny a cenu
+  (odhad ~0,015 Kč za doklad na Haiku 5.5) a zapsat do plánu. Projít: Nahrát doklady (PDF, fotka z telefonu, HEIC) → Ke kontrole → Uložit náklad → Zpět;
+  stejný soubor podruhé; duplicita „Uložit i tak"; Patří k fixnímu nákladu; sponka ve výpisu; řádek na Dnes; 390 a 1280 px · od 2026-12-10
 - [ ] **Poslat ukázku znovu (migrace 178) — projít naostro:** ~~migrace 178~~ a ~~push~~ (produkce 2026-12-10). U firmy s ukázkou a vlastním e-mailem v Kontaktech: Poslat ukázku znovu → e-mail s odkazem dorazí, v kartě „Doručeno"
   (jen s nastaveným webhookem R-146), druhé kliknutí do minuty odmítnuto; 390 a 1280 px · od 2026-12-10
 - [ ] **Ranní přehled a podklady (R-190, R-191) — spouštěč a průchod:** kód na produkci od 2026-12-10 (`c93e696`), migrace 176 a 177 na produkci,
@@ -1031,6 +1037,18 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-10 (NA01 — doklady k nákladům, R-192)
+- **decision** R-192: náklad z nahraného dokladu, AI jen vyplní, člověk uloží; Kryštof přijal D-NA1–D-NA8.
+- **feat** Náklady › Nahrát doklady (i přetažením): PDF, JPG, PNG, WebP, HEIC po jednom do 4 MB (fotky zmenšené v prohlížeči), typ z bajtů,
+  stejný soubor jednou (`sha256`). Čtení `extractReceivedDocument` (vision → smart, nedůvěryhodný text, Zod + `cleanExtract`), ARES přepíše název
+  a sídlo, kategorie podle historie IČO. Ke kontrole: zvýrazněná chybějící pole, „Tohle už máte", Uložit náklad (náklad + výdaj v měně dokladu,
+  Zpět 60 s), Patří k fixnímu nákladu, Zahodit; sponka ve výpisu, součty jen CZK; řádek na Dnes. Soubory: `lib/admin/cost-docs/{model,extract,
+  documents,ready}.ts`, `app/api/costs/documents/{route.ts,[id]/route.ts}`, `app/cost-docs-actions.ts`, `components/admin/costs/{cost-docs-upload,
+  cost-docs-review,today-card}.tsx`, `lib/admin/costs.ts`, `app/dashboard/{naklady/page,page}.tsx`, migrace 179 (aplikována: ne), test
+  `naklady-doklady` (19), `prompt-guard` a `sql-guard` (REVIEWED). DECISIONS #087, AUDIT-LOG 2026-12-10.
+  Ověřeno: `tsc`, celá sada 3075 prošlo (padá `ws-schema` na známé mezeře 175 z `admin/efektivita` a `sql-guard` časovým limitem PGlite,
+  samostatně prochází), `npm run build:check`, dočasná stránka s vymyšlenými doklady 390 a 1280 px (bez přetečení, plochy ≥ 44 px, konzole čistá).
+  Za přihlášením a se skutečným modelem neověřeno.
 ### 2026-12-10 (AI asistent — Poslat ukázku znovu)
 - **feat** Detail firmy v AI asistentovi › karta Ukázka má **Poslat ukázku znovu**: okno s adresou z kontaktu (jen ke čtení,
   odkaz Opravit v Kontaktech) a textem z `buildProposalMail`, odejde z krystof@vizeon.cz. Server bere adresu i odkaz z DB

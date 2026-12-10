@@ -753,3 +753,13 @@ Revize: 2027-06-01.
 - E-mail hodinu předem jde jen na `ADMIN_EMAIL` a nese jen název schůzky, čas, jméno a firmu kontaktu, počty („3 body na co se zeptat, 1 nezaplacená faktura“) a odkaz za přihlášením. Žádné částky, poznámky, telefony ani e-maily klienta. Název schůzky a jméno se escapují, odkaz na Meet jen https.
 - Odesílá stávající minutový spouštěč (`/api/cron/meeting-reminders`, `MEETING_REMINDERS_SECRET`), nová veřejná routa nepřibyla. Zábor `prep_sent_for` zaručí nejvýš jeden e-mail k danému začátku i při souběžných bězích (`FOR UPDATE SKIP LOCKED`).
 - Přijaté riziko: v Gmailu zůstane, s kým a kdy má Kryštof schůzku. Totéž už dnes nese pozvánka z Google Kalendáře; vypnout jde v Profilu.
+
+## 087 — Doklady k nákladům: nahrání souboru, čtení modelem a privátní úložiště (R-192, NA01)
+
+**Datum:** 2026-12-10 · **Revize:** při přidání příjmu dokladů e-mailem (NA02) nebo změně modelu či úložiště
+
+- Nová route `POST /api/costs/documents` přijme jen přihlášeného admina (`getAdminSession`) se shodným `Origin` (`sameOrigin`), tělo čte `readFormDataLimited` se stropem 4 MB + 64 kB a bere právě jeden soubor. Typ se pozná z prvních bajtů (`sniffCostDocMime`: PDF, JPEG, PNG, WebP, HEIC), přípona ani `Content-Type` od prohlížeče se nevěří; uložený `mime` je ten zjištěný.
+- Soubor jde do privátního bucketu `chat-prilohy` pod `naklady/<rok>/<uuid>.<přípona>`; jméno souboru od uživatele se do cesty nedostane, drží se jen v `original_name`. Stažení `GET /api/costs/documents/[id]` jen za přihlášením, id ověřené jako UUID, hlavičky `attachmentHeaders` (`nosniff`, obrázek inline, ostatní příloha, jméno přes `filename*`).
+- Čtení modelem: text dokladu je nedůvěryhodný (systémový pokyn podle `lib/ai/untrusted.ts`, hlídá `prompt-guard`), výstup jen strukturovaný přes Zod a pak `cleanExtract` (skryté znaky pryč, IČO 8 číslic, data v rozsahu, částka nezáporná). Model nic nezapisuje: náklad vznikne až klepnutím na Uložit náklad (`requireAuth`, Zod v `app/cost-docs-actions.ts`).
+- Náklady na API hlídá denní strop `COSTS_AI_DAILY_LIMIT` (výchozí 40); razítko `ai_read_at` se zapíše před voláním, takže ani opakované nahrávání strop nepřekoná. Stejný soubor (`sha256`) se znovu nečte.
+- Přijaté riziko: doklady (jména dodavatelů, částky, u fyzických osob i adresa) jdou ke zpracování Anthropicu v USA (stejně jako dnešní čtení PDF faktur, SCC). Soubory se drží 10 let od vystavení (`retain_until`, § 35 zákona o účetnictví); úklid zahozených a prošlých doplní NA02.

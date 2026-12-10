@@ -142,7 +142,8 @@ const REVIEWED: Record<string, string[]> = {
   // Výpisy adminu: `params.orderBy` je z whitelistu v `parseTableParams` (Object.hasOwn),
   // `where`/`filter.sql` skládají konstanty a `$n`, hodnoty jdou do `params`.
   'lib/admin/contacts.ts': ['where', 'filter.sql', 'params.orderBy', 'countFilter.sql', 'family'],
-  'lib/admin/costs.ts': ['where(L, kind)', 'params.orderBy'],
+  // Doklady k nákladům (R-192): `costDocColumns`/`costCzkAmount` vrací pevný kód podle příznaku migrace 179 (boolean z kódu).
+  'lib/admin/costs.ts': ['where(L, kind)', 'params.orderBy', 'costDocColumns(docs)', 'costCzkAmount(docs)'],
   // `invoiceDeliveryColumns(deliveryReady)` = pevné sloupce doručení podle příznaku migrace 170 (boolean z kódu).
   'lib/admin/invoices.ts': ['invoiceColumns(L)', 'base', 'filter.sql', 'params.orderBy', 'invoiceDeliveryColumns(deliveryReady)'],
   // Přehled podle DPH (migrace 168): `cond` = `where()` z evidence faktur (konstanty a `$n`)

@@ -65,7 +65,7 @@ Platí pro všech 16 sezení a jsou rozepsaná v `new - area of zakaziq/prompty/
 | plán | hotovo 2026-12-09 | tento přehled, pět plánů, 16 promptů |
 | NZ | na produkci 2026-12-09 | NZ01 a NZ02 v `main` (`da5a388`), migrace 174 na produkci; zbývá ostrý průchod |
 | RP | na produkci 2026-12-10 | RP01 a RP02 v `main` (`c93e696`), migrace 176 a 177 na produkci; zbývá pg_cron v Supabase a ostrý průchod |
-| NA | nezačato | |
+| NA | NA01 v kódu 2026-12-10 | větev `admin/naklady-ai`, R-192, migrace 179 neaplikovaná; NA02 nezačaté |
 | SW | nezačato | |
 | PV | nezačato | |
 

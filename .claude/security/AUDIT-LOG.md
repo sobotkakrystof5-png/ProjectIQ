@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-10 — review: Doklady k nákladům (R-192, NA01, migrace 179)
+Spouštěč: před commitem (`web-security-review`), větev `admin/naklady-ai`
+Rozsah: `app/api/costs/documents/{route.ts,[id]/route.ts}`, `app/cost-docs-actions.ts`, `lib/admin/cost-docs/{model,extract,documents,ready}.ts`, `lib/admin/costs.ts`, `components/admin/costs/{cost-docs-upload,cost-docs-review,today-card}.tsx`, migrace 179
+Výsledek: 0 chyb. Nahrání: `getAdminSession`, `sameOrigin`, `readFormDataLimited` (4 MB + 64 kB), právě jeden soubor, typ z bajtů, cesta v úložišti bez jména od uživatele. Stažení: UUID, přihlášení, privátní bucket, `nosniff`. Akce: `requireAuth`, Zod (IČO 8 číslic, částka kladná, měna CZK/EUR, délky), `Result` bez throw. SQL jen parametry; dva vložené fragmenty (`costDocColumns`, `costCzkAmount`) jsou konstanty v kódu, zapsané v `sql-guard` REVIEWED. Model: dokument jako nedůvěryhodný (`prompt-guard` DOCUMENT_READERS), výstup Zod + `cleanExtract`, nic nezapisuje sám. Žádný secret v klientu, žádné `dangerouslySetInnerHTML`, CSP beze změny.
+Nálezy: žádné.
+Zůstává: úklid zahozených dokladů a retence souborů (NA02); skutečné čtení modelem zatím jen s podvrženou odpovědí v testech.
+
 ## 2026-12-10 — review: AI asistent, Poslat ukázku znovu (migrace 178)
 Spouštěč: před commitem (`web-security-review`), větev `main` (admin)
 Rozsah: `app/outreach-demo-actions.ts` (`resendOutreachDemoAction`), `lib/admin/outreach-demo-{resend,delivery}.ts`, `lib/email.ts` (`sendPlainEmailWithId`), `components/admin/ai-asistent/{demo-resend,contact-detail}.tsx`, `lib/admin/{email-deliveries,contact-gdpr,outreach-crm}.ts`, migrace 178.
