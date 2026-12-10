@@ -7,7 +7,7 @@ import { toast } from '@/components/ui/toast'
 import { setBriefingSetting } from '@/app/briefing-actions'
 
 /**
- * Ranní přehled e-mailem (R-189, D-RP7). Výchozí zapnuto; vypnutí platí hned,
+ * Ranní přehled e-mailem (R-190, D-RP7). Výchozí zapnuto; vypnutí platí hned,
  * bez nasazení. Přehled na Dnes zůstává i s vypnutým e-mailem.
  */
 export function BriefingSettingsCard({ morning }: { morning: boolean }) {

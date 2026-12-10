@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 const rowClass = 'flex min-h-[44px] items-center justify-between gap-3 rounded-chip px-3 py-2 text-sm hover:bg-navy-50'
 
 /**
- * Ranní přehled na Dnes (R-189, RP01): totéž co e-mail v 7:00. Nahoře řádek
+ * Ranní přehled na Dnes (R-190, RP01): totéž co e-mail v 7:00. Nahoře řádek
  * s počty (vede tam, kde věci jsou), pod ním jen to, co Dnes jinde nemá:
  * nabídky, koncepty faktur, dnes splatné a včerejší cold calling. Načítá se
  * zvlášť, ať nezdrží zbytek Dnes. Bez čehokoli se neukáže.

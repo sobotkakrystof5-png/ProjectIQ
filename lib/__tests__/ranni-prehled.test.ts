@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * Ranní přehled (R-189, RP01): model bez databáze, text e-mailu, dotazy proti
+ * Ranní přehled (R-190, RP01): model bez databáze, text e-mailu, dotazy proti
  * Postgresu (PGlite) se skutečnými migracemi a odeslání nejvýš jednou denně.
  * Nic se neposílá ven — Resend je podvržený.
  */
@@ -333,7 +333,7 @@ const MIGRATIONS = [
 
 let rounds = 0
 
-describe('ranní přehled nad databází (migrace 175)', () => {
+describe('ranní přehled nad databází (migrace 176)', () => {
   const realNow = Date.now
 
   beforeAll(async () => {
@@ -347,9 +347,9 @@ describe('ranní přehled nad databází (migrace 175)', () => {
       }
       await db.exec(read(name))
     }
-    // Idempotence: 175 dvakrát po sobě.
-    await db.exec(read('175_ranni_prehled.sql'))
-    await db.exec(read('175_ranni_prehled.sql'))
+    // Idempotence: 176 dvakrát po sobě.
+    await db.exec(read('176_ranni_prehled.sql'))
+    await db.exec(read('176_ranni_prehled.sql'))
 
     const inner = pgliteAdminDriver(db)
     const counting: AdminDriver = {
@@ -373,7 +373,7 @@ describe('ranní přehled nad databází (migrace 175)', () => {
     process.env.ADMIN_EMAIL = 'kr@example.cz'
   })
 
-  it('migrace 175 přidá sloupec briefing a nastavení platí výchozí „zapnuto"', async () => {
+  it('migrace 176 přidá sloupec briefing a nastavení platí výchozí „zapnuto"', async () => {
     const cols = await db.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns WHERE table_name = 'admin_settings' AND column_name = 'briefing'`,
     )

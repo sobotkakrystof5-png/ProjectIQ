@@ -114,7 +114,7 @@ export async function sendBrandedEmail(opts: {
 }
 
 /**
- * Ranní přehled Kryštofovi (R-189). HTML skládá `lib/admin/briefing/email.ts`
+ * Ranní přehled Kryštofovi (R-190). HTML skládá `lib/admin/briefing/email.ts`
  * (escapované texty, odkazy jen http(s)), tady jen obálka z adresy upozornění.
  */
 export async function sendBriefingEmail(opts: { to: string; subject: string; html: string; text: string }): Promise<boolean> {

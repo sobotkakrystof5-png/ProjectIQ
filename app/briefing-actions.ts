@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { requireAuth } from '@/lib/auth'
 import { loadBriefingSettings, saveBriefingSettings, type BriefingSettings } from '@/lib/admin/briefing/load'
 
-// Vypínač ranního e-mailu v Profilu (R-189, D-RP7). Druhý klíč `prep`
+// Vypínač ranního e-mailu v Profilu (R-190, D-RP7). Druhý klíč `prep`
 // (e-mail s podklady ke schůzce) dostane přepínač v RP02.
 
 const input = z.object({ key: z.enum(['morning', 'prep']), on: z.boolean() })

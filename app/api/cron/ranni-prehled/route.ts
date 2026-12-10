@@ -3,7 +3,7 @@ import { verifyBearerApiKey, verifyCronSecret } from '@/lib/api-auth'
 import { sendBriefingEmail } from '@/lib/email'
 import { sendMorningBriefing } from '@/lib/admin/briefing/send'
 
-// Ranní přehled Kryštofovi v 7:00 (R-189). Spouští ho úloha `pg_cron`
+// Ranní přehled Kryštofovi v 7:00 (R-190). Spouští ho úloha `pg_cron`
 // `zakaziq-ranni-prehled` v Supabase (registrace v RP02,
 // docs/admin/RANNI-PREHLED-PLAN.md oddíl 12), protože Vercel Hobby pustí vlastní
 // cron jen jednou denně v 7:00 UTC, tedy v 8 nebo 9 h (R-006, R-137).

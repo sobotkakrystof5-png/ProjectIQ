@@ -1,8 +1,8 @@
-// Ranní přehled (R-189, RP01): z řádků databáze sestaví sekce pro e-mail
+// Ranní přehled (R-190, RP01): z řádků databáze sestaví sekce pro e-mail
 // v 7:00 i blok na Dnes. Čisté funkce bez DB a bez AI — dotazy jsou
 // v `load.ts`, text e-mailu v `email.ts`.
 //
-// Pravidla (R-189):
+// Pravidla (R-190):
 // * Horká nabídka = klient ji otevřel za posledních 48 h a ještě nevybral.
 //   Patří do „Komu volat", dokud je čerstvá (D-RP3).
 // * Nabídka bez reakce = odeslaná přesně před 3 nebo 7 dny (pražské dny),

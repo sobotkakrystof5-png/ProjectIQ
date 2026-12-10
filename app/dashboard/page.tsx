@@ -130,7 +130,7 @@ export default async function TodayPage() {
     <PageShell width="wide">
       <PageHeader title="Dnes" subtitle={formatDate(now.toISOString())} />
 
-      {/* Ranní přehled (R-189): totéž co e-mail v 7:00, vlastní dotaz, nezdrží zbytek Dnes. */}
+      {/* Ranní přehled (R-190): totéž co e-mail v 7:00, vlastní dotaz, nezdrží zbytek Dnes. */}
       <Suspense fallback={null}>
         <BriefingTodayCard nowIso={now.toISOString()} />
       </Suspense>

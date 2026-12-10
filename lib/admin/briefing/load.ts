@@ -21,7 +21,7 @@ import {
 } from './model'
 
 /**
- * Data ranního přehledu (R-189, RP01) jedním požadavkem do databáze (R-092):
+ * Data ranního přehledu (R-190, RP01) jedním požadavkem do databáze (R-092):
  * věci k vyřízení, dnešní schůzky, cold calling „Zavolat znovu" a včerejší
  * výkon. Části snesou chybějící migraci — sekce pak zůstane prázdná, ranní
  * e-mail kvůli tomu nespadne.
@@ -245,13 +245,13 @@ export async function loadBriefing(now: Date = new Date()): Promise<Briefing> {
 }
 
 /* ------------------------------------------------------------------ */
-/* Nastavení (D-RP7, migrace 175)                                       */
+/* Nastavení (D-RP7, migrace 176)                                       */
 /* ------------------------------------------------------------------ */
 
 export type BriefingSettings = { morning: boolean; prep: boolean }
 export const DEFAULT_BRIEFING_SETTINGS: BriefingSettings = { morning: true, prep: true }
 
-/** Čtení nikdy nespadne: bez migrace 175 nebo bez záznamu platí výchozí „zapnuto". */
+/** Čtení nikdy nespadne: bez migrace 176 nebo bez záznamu platí výchozí „zapnuto". */
 export async function loadBriefingSettings(): Promise<BriefingSettings> {
   try {
     const rows = await adminDb`SELECT to_jsonb(s) -> 'briefing' AS briefing FROM admin_settings s WHERE s.id = true LIMIT 1`
@@ -276,7 +276,7 @@ export async function saveBriefingSettings(settings: BriefingSettings): Promise<
     return { ok: true }
   } catch (err) {
     if ((err as { code?: string })?.code === '42703') {
-      return { ok: false, error: 'Nastavení zatím nejde uložit: v databázi chybí migrace 175_ranni_prehled.' }
+      return { ok: false, error: 'Nastavení zatím nejde uložit: v databázi chybí migrace 176_ranni_prehled.' }
     }
     console.error('[Ranní přehled] Nastavení se nepodařilo uložit.', err instanceof Error ? err.message : String(err))
     return { ok: false, error: 'Nastavení se nepodařilo uložit. Zkuste to prosím znovu.' }

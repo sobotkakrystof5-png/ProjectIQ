@@ -49,7 +49,7 @@ describe('kola do databáze — admin po AD06', () => {
     expect(probe.queries()).toHaveLength(12)
   })
 
-  it('ranní přehled (e-mail v 7:00 i blok na Dnes, R-189) stojí jeden požadavek', async () => {
+  it('ranní přehled (e-mail v 7:00 i blok na Dnes, R-190) stojí jeden požadavek', async () => {
     await loadBriefing(new Date('2026-12-09T06:05:00Z'))
     expect(probe.rounds()).toBe(1)
     expect(probe.waves()).toBe(1)

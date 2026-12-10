@@ -3,7 +3,7 @@ import { formatDayLong } from '@/lib/ws/time'
 import { briefingSubject, type Briefing, type BriefingLine } from './model'
 
 /**
- * Text ranního e-mailu (R-189). Každý řádek je odkaz rovnou na věc v adminu,
+ * Text ranního e-mailu (R-190). Každý řádek je odkaz rovnou na věc v adminu,
  * proto vlastní HTML místo `sendBrandedEmail` (ten umí jen pole bez odkazů).
  * V e-mailu jsou jména firem a odkazy za přihlášením, žádné telefony ani
  * e-maily klientů (plán, oddíl 8).

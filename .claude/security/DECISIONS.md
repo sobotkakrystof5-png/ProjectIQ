@@ -735,7 +735,7 @@ Revize: 2027-06-01.
 - Opakování (dvojklik, víc karet, skript s platným tokenem) skončí jednou zakázkou a jedním konceptem díky unikátním indexům z migrace 174; změna varianty přepisuje jen dokud nic není zaplacené ani vystavené.
 - Přijaté riziko: kdo má odkaz na nabídku, může založit zakázku ve stavu Nová. Odkaz má jen klient (náhodný token), zakázka nic neposílá a Kryštof ji smaže i s konceptem jedním krokem.
 
-## 085 — Ranní přehled: chráněná cron route, klíč ve Vault a souhrn do schránky (R-189, RP01)
+## 085 — Ranní přehled: chráněná cron route, klíč ve Vault a souhrn do schránky (R-190, RP01)
 
 **Datum:** 2026-12-10 · **Revize:** při změně obsahu e-mailu, příjemce nebo spouštěče
 

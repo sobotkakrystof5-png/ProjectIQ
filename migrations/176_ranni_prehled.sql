@@ -1,4 +1,4 @@
--- 175 · Ranní přehled: vypínač e-mailu (R-189, RP01)
+-- 176 · Ranní přehled: vypínač e-mailu (R-190, RP01)
 --
 -- Kryštof si ranní e-mail (a v RP02 e-mail s podklady ke schůzce) vypne
 -- v Profilu bez nasazení. Jeden sloupec v jediném řádku `admin_settings`,

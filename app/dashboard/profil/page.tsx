@@ -483,7 +483,7 @@ export default async function ProfilPage(props: {
       {/* Odkaz na recenzi na Googlu pro spokojené klienty (R-119) */}
       <GoogleReviewCard url={googleReviewUrl} />
 
-      {/* Ranní přehled e-mailem (R-189) */}
+      {/* Ranní přehled e-mailem (R-190) */}
       <BriefingSettingsCard morning={briefing.morning} />
 
       {/* Přihlášení a druhý faktor (R-105) */}

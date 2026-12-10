@@ -15,7 +15,7 @@
 **Bez AI.** Všechno se skládá z dat v databázi (levné, rychlé, nic si nevymýšlí; vzor R-052). Ranní e-mail
 je oddělený od technického souhrnu `ops-summary` (ten zůstává, jak je).
 
-## 2. Rozhodnutí (D-RP1, 2, 3 a 7 potvrdil Kryštof 2026-12-10 → R-189; D-RP4–6 potvrdí v RP02)
+## 2. Rozhodnutí (D-RP1, 2, 3 a 7 potvrdil Kryštof 2026-12-10 → R-190; D-RP4–6 potvrdí v RP02)
 
 | # | Návrh | Proč |
 |---|---|---|
@@ -108,7 +108,7 @@ na schůzku, posunutá schůzka pošle podklady k novému času, zrušená žád
 | # | Stav | Datum | Poznámka |
 |---|---|---|---|
 | plán | hotovo | 2026-12-09 | tento dokument |
-| RP01 | v kódu | 2026-12-10 | větev `admin/ranni-prehled`: `lib/admin/briefing/` (model, načtení jedním kolem, e-mail, odeslání), `/api/cron/ranni-prehled`, blok na Dnes, vypínač v Profilu, migrace 175 (neaplikovaná). Odchylky viz oddíl 13. Ověřeno testy (18 + kola), e-mail v prohlížeči 390 a 800 px, blok na dočasné stránce 390 a 1280 px. Na produkci nic: migrace 175, `MORNING_BRIEF_SECRET` a pg_cron v RP02 |
+| RP01 | v kódu | 2026-12-10 | větev `admin/ranni-prehled`: `lib/admin/briefing/` (model, načtení jedním kolem, e-mail, odeslání), `/api/cron/ranni-prehled`, blok na Dnes, vypínač v Profilu, migrace 176 (na produkci 2026-12-10). Odchylky viz oddíl 13. Ověřeno testy (18 + kola), e-mail v prohlížeči 390 a 800 px, blok na dočasné stránce 390 a 1280 px. Migrace 176 na produkci 2026-12-10; `MORNING_BRIEF_SECRET`, pg_cron a push v RP02 |
 | RP02 | nezačato | | |
 
 ## 10. Hotovo celé, když
@@ -127,7 +127,7 @@ Hobby cron ve `vercel.json` běží jen jednou denně v UTC, proto přehled spou
 
 1. Vygenerovat klíč: `openssl rand -base64 32`.
 2. Vercel › Production › `MORNING_BRIEF_SECRET` = klíč, pak nové nasazení (do té doby route přijme jen `CRON_SECRET`).
-3. Migrace 175 na produkci (`node scripts/apply-migration.js --env <soubor s DATABASE_URL_OWNER> migrations/175_ranni_prehled.sql`), ověřit čtením sloupce `admin_settings.briefing`.
+3. ~~Migrace 176 na produkci~~ (hotovo 2026-12-10; `node scripts/apply-migration.js --env <soubor s DATABASE_URL_OWNER> migrations/176_ranni_prehled.sql`), ověřit čtením sloupce `admin_settings.briefing`.
 4. Supabase (projekt zakaziq) › Vault › nový secret `zakaziq_morning_brief_secret` = tentýž klíč.
 5. SQL editor v Supabase:
 
@@ -158,5 +158,5 @@ Hobby cron ve `vercel.json` běží jen jednou denně v UTC, proto přehled spou
 - E-mail má vlastní jednoduché HTML ve stylu e-mailů adminu (systémové písmo), ne `sendBrandedEmail`, protože je to seznam odkazů a ne dopis.
 - Hovory berou i zmeškané příští akce, nejvýš 14 dní zpět („zmeškané, mělo být …“).
 - „Bez reakce“ hlásí nabídku jen ve 3. a 7. den od odeslání, ne každý den mezi tím.
-- Vypínač je nový sloupec `admin_settings.briefing` (`{"morning":bool,"prep":bool}`, prázdný = zapnuto), migrace 175. Klíč `prep` připravený pro RP02.
+- Vypínač je nový sloupec `admin_settings.briefing` (`{"morning":bool,"prep":bool}`, prázdný = zapnuto), migrace 176. Klíč `prep` připravený pro RP02.
 - Na Dnes blok neopakuje, co Dnes už má (schůzky, Hovory, cold calling, faktury po splatnosti, požadavky): ukáže jen počty s odkazy a nabídky, koncepty, dnes splatné a včerejší cold calling.

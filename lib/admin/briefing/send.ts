@@ -7,7 +7,7 @@ import { briefingEmail } from './email'
 import { BRIEFING_FROM_HOUR, isBriefingEmpty } from './model'
 
 /**
- * Odeslání ranního přehledu (R-189). Volá ho route `/api/cron/ranni-prehled`,
+ * Odeslání ranního přehledu (R-190). Volá ho route `/api/cron/ranni-prehled`,
  * kterou spouští `pg_cron` v Supabase (RP02). Pravidla:
  * * až od 7:00 pražského času, nejvýš jednou za pražský den (řádek
  *   `morning-brief` v `cron_runs`, migrace 148 — jméno smí mít jen malá
