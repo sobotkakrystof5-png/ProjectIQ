@@ -37,6 +37,11 @@ Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA 
 (R-188, větev `admin/nabidka-zakazka` sloučená do `main`), **na produkci od 2026-12-09 (`da5a388`, migrace 174)**; zbývá ostrý průchod (Otevřené problémy). Ostatní oblasti nezačaté;
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
+**Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), větev
+`admin/efektivita` (worktree `.claude/worktrees/efektivita`). EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
+zítřek), menu Osobní, karta na Dnes, migrace 175 (nikde neaplikovaná). Dál EF02 (fotka a přepis cloudovou úlohou), EF03 (e-mail 7:00
+a připomínka 20:00), EF04 (Přehled a archiv).
+
 **Cold calling (R-179, od 2026-12-04):** plán `docs/admin/COLDCALLING-PLAN.md`, prompty
 `new - area of zakaziq/prompty/cold-calling/` (CC01–CC06), větev `admin/cold-calling` (worktree `.claude/worktrees/cold-calling`).
 CC01 a CC02 v kódu 2026-12-04: migrace 165, import seznamů z CSV nebo Excelu, volací režim (fronta, výsledek jedním klikem,
@@ -397,11 +402,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-186** · Cold calling: firmu jde smazat natrvalo, čísla v Přehledu zůstanou (2026-12-08)
 - **R-187** · Cold calling: nové výsledky hovoru, Zavolat jindy ručně, portfolio e-mailem (2026-12-08)
 - **R-188** · Přijatá nabídka sama vytvoří zakázku a koncept zálohy (2026-12-09)
+- **R-189** · Efektivita: deník a úkolníček v adminu, přepis fotky v předplatném (2026-12-09)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Efektivita EF01 (R-189) — migrace 175 a průchod:** kód na větvi `admin/efektivita`, migrace 175 nikde neaplikovaná
+  (testovací ani produkční Neon), necommitnuté. Ověřeno testem nad PGlite (`diary`, 12), `tsc` a vzhledem na dočasné stránce
+  s vymyšlenými daty (390 a 1280 px). Projít přihlášený: přidat úkoly (i víc řádků), hvězdička (čtvrtá se odmítne), odškrtnout,
+  zahodit a smazat se Zpět, návrh odkazu Propojit, večer Plánovat zítřek → Na zítra, přetažení, Všechno na zítra a Zpět,
+  hodnocení a poznámky, Zítřek je naplánovaný; karta na Dnes · od 2026-12-09
 - [ ] **Přijatá nabídka → zakázka (R-188) — ostrý průchod:** kód i migrace 174 na produkci od 2026-12-09 (`da5a388`). Projít: zkušební nabídka
   na vlastní e-mail → na telefonu vybrat variantu → zvonek, zakázka s cenou, rozsahem a etapami, koncept zálohy 30 % → změnit variantu → cena i koncept
   se přepočítají → Dnes › Poslat zálohu na vlastní e-mail (PDF, QR jen s IBANem) → na `/nabidka` už jen věta „změníme spolu“; 390 a 1280 px · od 2026-12-09
@@ -1019,6 +1030,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-09 (Efektivita EF01 — deník a úkolníček, R-189)
+- **decision** R-189: sekce Efektivita, přepis fotky deníku cloudovou úlohou v předplatném, nesplněné přesouvá Kryštof sám,
+  e-mail v 7:00 samostatně, připomínka ve 20:00, odkazy jen jako návrh. Plán `docs/admin/EFEKTIVITA-PLAN.md`.
+- **feat** `/dashboard/efektivita`: Dnes (úkoly s prioritami, odškrtnutí jedním klepnutím, úprava, zahodit a smazat se Zpět,
+  pořadí přetažením, návrh odkazu na kontakt nebo zakázku podle jména, zápisník) a Plánovat zítřek (od 17:00; nesplněné
+  Na zítra, přetažením i Všechno na zítra se Zpět, hodnocení dne 1–5, Zítřek je naplánovaný). Menu Osobní, karta na Dnes.
+  Soubory: `lib/admin/diary/{model,link-match,store,today}.ts`, `app/diary-actions.ts`, `components/admin/diary/`,
+  `app/dashboard/efektivita/`, `lib/admin-nav.ts`, `components/admin/admin-icons.tsx`, `app/dashboard/page.tsx`,
+  migrace 175 (aplikována: ne), test `lib/__tests__/diary.test.ts` (12).
 ### 2026-12-09 (NZ — nasazení, R-188)
 - **db** Migrace 174 **aplikovaná na produkci** 2026-12-09 (souhlas Kryštofa; `scripts/apply-migration.js` s `DATABASE_URL_OWNER`, v `schema_migrations`).
   Ověřeno čtením: `projects.offer_proposal_id`, indexy `projects_offer_proposal_key` a `invoice_drafts_offer_accepted_key`, omezení zdroje s `offer_accepted`,
