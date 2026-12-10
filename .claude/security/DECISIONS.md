@@ -734,3 +734,13 @@ Revize: 2027-06-01.
 - Nic neodchází ven: koncept faktury vystavuje a posílá jen přihlášený admin (`Schválit a poslat`), uvítací e-mail klientovi se nezakládá. Zvonek dostane jen admin.
 - Opakování (dvojklik, víc karet, skript s platným tokenem) skončí jednou zakázkou a jedním konceptem díky unikátním indexům z migrace 174; změna varianty přepisuje jen dokud nic není zaplacené ani vystavené.
 - Přijaté riziko: kdo má odkaz na nabídku, může založit zakázku ve stavu Nová. Odkaz má jen klient (náhodný token), zakázka nic neposílá a Kryštof ji smaže i s konceptem jedním krokem.
+
+## 085 — Ranní přehled: chráněná cron route, klíč ve Vault a souhrn do schránky (R-189, RP01)
+
+**Datum:** 2026-12-10 · **Revize:** při změně obsahu e-mailu, příjemce nebo spouštěče
+
+- Nová route `/api/cron/ranni-prehled` přijme jen Bearer `MORNING_BRIEF_SECRET` (vlastní klíč pro Supabase, aby `CRON_SECRET` nemusel do další služby) nebo `CRON_SECRET`; bez klíče 401, porovnání v konstantním čase jako u připomínek (#049).
+- Klíč žije jen ve Vercelu (Production) a ve Vault Supabase (`zakaziq_morning_brief_secret`), nikdy v kódu ani v `cron.job.command`. Nastaví se v RP02 se souhlasem.
+- Opakované volání (víc běhů pg_cron, ruční `curl`) pošle nejvýš jeden e-mail za pražský den díky záboru v `cron_runs` (`morning-brief`); selhání odeslání zábor uvolní, další běh to zkusí znovu.
+- Obsah: jen příjemce `ADMIN_EMAIL`. Jména firem a částky faktur ano, telefony a e-maily klientů ne. Každý řádek je odkaz do adminu za přihlášením; „Připojit se“ jen https odkaz na Meet. Cizí text (název firmy, shrnutí požadavku) se escapuje.
+- Přijaté riziko: přehled ve schránce Gmailu nese jména klientů a částky. Stejná úroveň jako dnešní upozornění adminu; vypnout jde v Profilu.

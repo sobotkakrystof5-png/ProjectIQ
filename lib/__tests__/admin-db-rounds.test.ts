@@ -5,6 +5,7 @@ import { loadTodayData, loadMonthMoney, loadTodayScreen } from '@/lib/admin-toda
 import { loadAdminCounts } from '@/lib/admin-counts'
 import { loadVoiceHistory, loadVoiceOverview } from '@/lib/admin/voice/queries'
 import { loadColdOverview } from '@/lib/admin/cold/overview'
+import { loadBriefing } from '@/lib/admin/briefing/load'
 
 // Měření rychlosti adminu (AD00, snížené v AD06): kolik požadavků do databáze
 // stojí načtení obrazovky a kolik z nich jde za sebou. Čítač je záměrně jen
@@ -46,6 +47,14 @@ describe('kola do databáze — admin po AD06', () => {
     expect(probe.waves()).toBe(1)
     // 6 věcí k vyřízení + 2 schůzky (SC05) + 2 peníze + 1 karta Diktování (ZakazIQ Voice, VO10).
     expect(probe.queries()).toHaveLength(12)
+  })
+
+  it('ranní přehled (e-mail v 7:00 i blok na Dnes, R-189) stojí jeden požadavek', async () => {
+    await loadBriefing(new Date('2026-12-09T06:05:00Z'))
+    expect(probe.rounds()).toBe(1)
+    expect(probe.waves()).toBe(1)
+    // 7 věcí k vyřízení + 2 schůzky s hosty + 1 cold „Zavolat znovu" + 5 výkon + 1 ruční úpravy.
+    expect(probe.queries()).toHaveLength(16)
   })
 
   it('ZakazIQ Voice (/dashboard/voice) stojí jeden požadavek na záložku', async () => {

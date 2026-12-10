@@ -113,6 +113,14 @@ export async function sendBrandedEmail(opts: {
   return deliver({ to: opts.to, subject: opts.subject, html: buildLayout(opts), from: NOTIFY_FROM })
 }
 
+/**
+ * Ranní přehled Kryštofovi (R-189). HTML skládá `lib/admin/briefing/email.ts`
+ * (escapované texty, odkazy jen http(s)), tady jen obálka z adresy upozornění.
+ */
+export async function sendBriefingEmail(opts: { to: string; subject: string; html: string; text: string }): Promise<boolean> {
+  return deliver({ to: opts.to, subject: opts.subject, html: opts.html, text: opts.text, from: NOTIFY_FROM })
+}
+
 function buildPlainLayout(text: string, linkify = true): string {
   const paragraphs = text
     .split(/\n{2,}/)

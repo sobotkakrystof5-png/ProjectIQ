@@ -15,7 +15,7 @@
 **Bez AI.** Všechno se skládá z dat v databázi (levné, rychlé, nic si nevymýšlí; vzor R-052). Ranní e-mail
 je oddělený od technického souhrnu `ops-summary` (ten zůstává, jak je).
 
-## 2. Rozhodnutí (návrh, potvrdí Kryštof na začátku RP01 → R-xxx)
+## 2. Rozhodnutí (D-RP1, 2, 3 a 7 potvrdil Kryštof 2026-12-10 → R-189; D-RP4–6 potvrdí v RP02)
 
 | # | Návrh | Proč |
 |---|---|---|
@@ -108,7 +108,7 @@ na schůzku, posunutá schůzka pošle podklady k novému času, zrušená žád
 | # | Stav | Datum | Poznámka |
 |---|---|---|---|
 | plán | hotovo | 2026-12-09 | tento dokument |
-| RP01 | nezačato | | |
+| RP01 | v kódu | 2026-12-10 | větev `admin/ranni-prehled`: `lib/admin/briefing/` (model, načtení jedním kolem, e-mail, odeslání), `/api/cron/ranni-prehled`, blok na Dnes, vypínač v Profilu, migrace 175 (neaplikovaná). Odchylky viz oddíl 13. Ověřeno testy (18 + kola), e-mail v prohlížeči 390 a 800 px, blok na dočasné stránce 390 a 1280 px. Na produkci nic: migrace 175, `MORNING_BRIEF_SECRET` a pg_cron v RP02 |
 | RP02 | nezačato | | |
 
 ## 10. Hotovo celé, když
@@ -120,3 +120,43 @@ na schůzku, posunutá schůzka pošle podklady k novému času, zrušená žád
 ## 11. Mimo rozsah
 
 AI shrnutí přehledu, web push, hlasové čtení přehledu, přehled pro klienty.
+
+## 12. Spouštěč v 7:00 — registrace (provede se v RP02, se souhlasem Kryštofa)
+
+Hobby cron ve `vercel.json` běží jen jednou denně v UTC, proto přehled spouští pg_cron v Supabase stejně jako připomínky schůzek (`zakaziq-meeting-reminders`, R-137). Route si sama hlídá, že je v Praze aspoň 7:00 a že dnes ještě nic neodešlo, takže úloha smí běžet víckrát.
+
+1. Vygenerovat klíč: `openssl rand -base64 32`.
+2. Vercel › Production › `MORNING_BRIEF_SECRET` = klíč, pak nové nasazení (do té doby route přijme jen `CRON_SECRET`).
+3. Migrace 175 na produkci (`node scripts/apply-migration.js --env <soubor s DATABASE_URL_OWNER> migrations/175_ranni_prehled.sql`), ověřit čtením sloupce `admin_settings.briefing`.
+4. Supabase (projekt zakaziq) › Vault › nový secret `zakaziq_morning_brief_secret` = tentýž klíč.
+5. SQL editor v Supabase:
+
+   ```sql
+   select cron.schedule(
+     'zakaziq-ranni-prehled',
+     '0 5,6 * * *',  -- UTC: 6:00 a 7:00 v zimě, 7:00 a 8:00 v létě; route pustí jen první běh od 7:00 Praha
+     $$
+     select net.http_post(
+       url := 'https://www.zakaziq.cz/api/cron/ranni-prehled',
+       headers := jsonb_build_object(
+         'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'zakaziq_morning_brief_secret'),
+         'Content-Type', 'application/json'
+       ),
+       body := '{}'::jsonb,
+       timeout_milliseconds := 30000
+     );
+     $$
+   );
+   ```
+
+6. Ověřit: `select * from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'zakaziq-ranni-prehled') order by start_time desc limit 5;` a v `net._http_response` stav 200. Ručně jde route vyzkoušet `curl -X POST -H "Authorization: Bearer <klíč>" https://www.zakaziq.cz/api/cron/ranni-prehled`. Odpověď `{"sent":false,"reason":"too_early"}` před 7:00, `already_sent` po druhém volání.
+7. Návrat: `select cron.unschedule('zakaziq-ranni-prehled');` nebo vypínač v Profilu.
+
+## 13. Odchylky RP01 od plánu
+
+- Zábor dne v `cron_runs` má název `morning-brief`: omezení názvu povoluje jen `[a-z0-9-]`.
+- E-mail má vlastní jednoduché HTML ve stylu e-mailů adminu (systémové písmo), ne `sendBrandedEmail`, protože je to seznam odkazů a ne dopis.
+- Hovory berou i zmeškané příští akce, nejvýš 14 dní zpět („zmeškané, mělo být …“).
+- „Bez reakce“ hlásí nabídku jen ve 3. a 7. den od odeslání, ne každý den mezi tím.
+- Vypínač je nový sloupec `admin_settings.briefing` (`{"morning":bool,"prep":bool}`, prázdný = zapnuto), migrace 175. Klíč `prep` připravený pro RP02.
+- Na Dnes blok neopakuje, co Dnes už má (schůzky, Hovory, cold calling, faktury po splatnosti, požadavky): ukáže jen počty s odkazy a nabídky, koncepty, dnes splatné a včerejší cold calling.

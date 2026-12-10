@@ -1443,3 +1443,14 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
     na přihlášení; cron `client-retention` bez klíče 401; runtime chyby za 30 min po nasazení žádné.
 - Fixed: nic. Migrace 165–167 na produkci (DECISIONS #080, #081).
 - Left open: průchod cold callingu za přihlášením; ověření telemarketingu právníkem (DECISIONS #081 a).
+
+## 2026-12-10 — web-security-review: ranní přehled (RP01, R-189)
+
+- Scope: `app/api/cron/ranni-prehled/route.ts`, `lib/admin/briefing/{model,load,email,send}.ts`, `app/briefing-actions.ts`,
+  `components/admin/{briefing-settings-card,today/briefing-card}.tsx`, `lib/email.ts` (`sendBriefingEmail`), migrace 175.
+- Findings: žádný. Route bez Bearer `MORNING_BRIEF_SECRET`/`CRON_SECRET` vrací 401 (test), porovnání `timingSafeEqual`.
+  Akce vypínače má `requireAuth` a Zod (`z.enum`, `z.boolean`). SQL jen tagged template s parametry. V e-mailu jde každý
+  cizí text přes `escapeHtml`, odkaz na Meet přes `safeHttpUrl`; žádné `dangerouslySetInnerHTML`. Příjemce jen `ADMIN_EMAIL`,
+  bez telefonů a e-mailů klientů. Žádný nový `NEXT_PUBLIC_` ani skript třetí strany, CSP beze změny.
+- Fixed: nic. Rozhodnutí DECISIONS #085, stav STATE.md → Aplikace.
+- Left open: `MORNING_BRIEF_SECRET` do Vercelu a Vault a registrace pg_cron v RP02.

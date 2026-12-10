@@ -18,6 +18,7 @@ import { UpcomingList } from '@/components/admin/today/upcoming-list'
 import { WorkTodayCard } from '@/components/admin/process/today-card'
 import { SummaryTodayCard } from '@/components/admin/client-summary/today-card'
 import { ColdTodayCard } from '@/components/admin/cold/today-card'
+import { BriefingTodayCard } from '@/components/admin/today/briefing-card'
 
 // Dnes (KP02): co je teď potřeba udělat. Jedna hlavní věc nahoře, zbytek pod ní.
 // Seznam všech zakázek je na /dashboard/zakazky. Vpravo peníze za tenhle měsíc
@@ -128,6 +129,11 @@ export default async function TodayPage() {
   return (
     <PageShell width="wide">
       <PageHeader title="Dnes" subtitle={formatDate(now.toISOString())} />
+
+      {/* Ranní přehled (R-189): totéž co e-mail v 7:00, vlastní dotaz, nezdrží zbytek Dnes. */}
+      <Suspense fallback={null}>
+        <BriefingTodayCard nowIso={now.toISOString()} />
+      </Suspense>
 
       {focus ? (
         <Link

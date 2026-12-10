@@ -34,7 +34,8 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 
 **Rozvoj adminu 2026-12 (plán 2026-12-09):** `docs/admin/ROZVOJ-PLAN.md`, prompty `new - area of zakaziq/prompty/rozvoj/`.
 Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA (náklady AI), SW (Správa webů), PV (provize). **NZ01 a NZ02 v kódu 2026-12-09**
-(R-188, větev `admin/nabidka-zakazka` sloučená do `main`), **na produkci od 2026-12-09 (`da5a388`, migrace 174)**; zbývá ostrý průchod (Otevřené problémy). Ostatní oblasti nezačaté;
+(R-188, větev `admin/nabidka-zakazka` sloučená do `main`), **na produkci od 2026-12-09 (`da5a388`, migrace 174)**; zbývá ostrý průchod (Otevřené problémy). **RP01 v kódu 2026-12-10** (R-189,
+větev `admin/ranni-prehled`, worktree `.claude/worktrees/ranni-prehled`): ranní e-mail a blok na Dnes; migrace 175, klíč a pg_cron čekají na RP02. Ostatní oblasti nezačaté;
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Cold calling (R-179, od 2026-12-04):** plán `docs/admin/COLDCALLING-PLAN.md`, prompty
@@ -397,11 +398,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-186** · Cold calling: firmu jde smazat natrvalo, čísla v Přehledu zůstanou (2026-12-08)
 - **R-187** · Cold calling: nové výsledky hovoru, Zavolat jindy ručně, portfolio e-mailem (2026-12-08)
 - **R-188** · Přijatá nabídka sama vytvoří zakázku a koncept zálohy (2026-12-09)
+- **R-189** · Ranní přehled v 7:00 e-mailem a na Dnes (2026-12-10)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Ranní přehled (R-189) — nasazení v RP02:** kód na větvi `admin/ranni-prehled`. Zbývá se souhlasem Kryštofa: migrace 175 na produkci,
+  `MORNING_BRIEF_SECRET` do Vercelu Production a Vault Supabase, úloha pg_cron `zakaziq-ranni-prehled` (návod `docs/admin/RANNI-PREHLED-PLAN.md` oddíl 12),
+  sloučení do `main`. Pak ověřit první e-mail v 7:00, prázdný den bez e-mailu, vypínač v Profilu, blok na Dnes na 390 a 1280 px · od 2026-12-10
 - [ ] **Přijatá nabídka → zakázka (R-188) — ostrý průchod:** kód i migrace 174 na produkci od 2026-12-09 (`da5a388`). Projít: zkušební nabídka
   na vlastní e-mail → na telefonu vybrat variantu → zvonek, zakázka s cenou, rozsahem a etapami, koncept zálohy 30 % → změnit variantu → cena i koncept
   se přepočítají → Dnes › Poslat zálohu na vlastní e-mail (PDF, QR jen s IBANem) → na `/nabidka` už jen věta „změníme spolu“; 390 a 1280 px · od 2026-12-09
@@ -1019,6 +1024,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-10 (RP01 — ranní přehled, R-189)
+- **decision** R-189: ranní přehled v 7:00 Praha e-mailem a na Dnes; Kryštof přijal D-RP1, 2, 3 a 7.
+- **feat** `lib/admin/briefing/` (model s pravidly horké a tiché nabídky, načtení jedním kolem 16 dotazů, e-mail, odeslání se záborem
+  `cron_runs` `morning-brief`), route `/api/cron/ranni-prehled` (Bearer `MORNING_BRIEF_SECRET` nebo `CRON_SECRET`), blok Ranní přehled
+  nahoře na Dnes (počty s odkazy a jen to, co Dnes jinde nemá), vypínač v Profilu, `sendBriefingEmail` v `lib/email.ts`. Migrace 175
+  `admin_settings.briefing` (aplikována: nikde). Env `MORNING_BRIEF_SECRET` v `.env.example` a referenci, Vercel zatím ne. DECISIONS #085.
+  Ověřeno: `tsc`, celá sada 3032 prošlo, `npm run build`, nový test `ranni-prehled` (18) a kolo v `admin-db-rounds`; e-mail v Chromu
+  390 a 800 px, blok na dočasné stránce 390 a 1280 px (bez přetečení, plochy ≥ 44 px, konzole čistá). Za přihlášením a naostro ne.
 ### 2026-12-09 (NZ — nasazení, R-188)
 - **db** Migrace 174 **aplikovaná na produkci** 2026-12-09 (souhlas Kryštofa; `scripts/apply-migration.js` s `DATABASE_URL_OWNER`, v `schema_migrations`).
   Ověřeno čtením: `projects.offer_proposal_id`, indexy `projects_offer_proposal_key` a `invoice_drafts_offer_accepted_key`, omezení zdroje s `offer_accepted`,
