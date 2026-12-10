@@ -11,6 +11,8 @@ import type { MeetingReadiness } from '@/components/admin/schedule-meeting-dialo
 import { CallCard } from '@/components/admin/ai-asistent/call-card'
 import { OpenContactButton } from '@/components/admin/ai-asistent/open-contact-button'
 import { DemoResendButton } from '@/components/admin/ai-asistent/demo-resend'
+import { DemoRebuildButton } from '@/components/admin/ai-asistent/demo-rebuild'
+import { demoRebuildNeed } from '@/lib/admin/outreach-demo-rebuild-model'
 import { InvoiceDeliveryBadge } from '@/components/admin/invoices/delivery-badge'
 import {
   buildTimeline,
@@ -93,6 +95,8 @@ export function ContactDetailView({
   const demoBounced = emails.some((e) => e.kind === 'demo' && e.bouncedAt)
   // Poslat odsud jde jen ukázku z navrhy.vizeon.cz (stejná kontrola jako na serveru).
   const demoForMail = demoUrlOk(lead.demoUrl)
+  // Souhlas bez ukázky (chybí e-mail, nebo stavba spadla): „Postavit a poslat znovu“ (D-167 v Growth OS).
+  const rebuildNeed = demoRebuildNeed(lead, now)
   const totalCost = calls.reduce<number | null>((sum, c) => (c.costCzk === null ? sum : (sum ?? 0) + c.costCzk), null)
   const talked = calls.reduce((sum, c) => sum + (c.durationS ?? 0), 0)
 
@@ -275,9 +279,17 @@ export function ContactDetailView({
                   />
                 )}
               </div>
+            ) : rebuildNeed ? (
+              <DemoRebuildButton
+                outreachId={lead.id}
+                company={lead.company}
+                email={lead.email}
+                website={lead.website}
+                need={rebuildNeed}
+              />
             ) : (
               <p className="text-sm text-quiet">
-                {['accepted', 'demo_building'].includes(lead.status) ? 'Ukázka se připravuje.' : 'Ukázku zatím nedostal.'}
+                {['accepted', 'meeting_booked', 'demo_building'].includes(lead.status) ? 'Ukázka se připravuje.' : 'Ukázku zatím nedostal.'}
               </p>
             )}
           </Card>

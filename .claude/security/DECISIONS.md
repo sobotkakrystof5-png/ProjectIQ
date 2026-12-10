@@ -753,3 +753,12 @@ Revize: 2027-06-01.
 - E-mail hodinu předem jde jen na `ADMIN_EMAIL` a nese jen název schůzky, čas, jméno a firmu kontaktu, počty („3 body na co se zeptat, 1 nezaplacená faktura“) a odkaz za přihlášením. Žádné částky, poznámky, telefony ani e-maily klienta. Název schůzky a jméno se escapují, odkaz na Meet jen https.
 - Odesílá stávající minutový spouštěč (`/api/cron/meeting-reminders`, `MEETING_REMINDERS_SECRET`), nová veřejná routa nepřibyla. Zábor `prep_sent_for` zaručí nejvýš jeden e-mail k danému začátku i při souběžných bězích (`FOR UPDATE SKIP LOCKED`).
 - Přijaté riziko: v Gmailu zůstane, s kým a kdy má Kryštof schůzku. Totéž už dnes nese pozvánka z Google Kalendáře; vypnout jde v Profilu.
+
+## 088 — Postavit a poslat znovu: ZakazIQ spouští stavbu ukázky v Growth OS (R-193, D-167 v autopilotu)
+
+**Datum:** 2026-12-10 · **Revize:** při změně klíče, rozsahu dat nebo když vstup začne volat něco jiného než admin
+
+- Server ZakazIQ volá `POST https://navrhy.vizeon.cz/api/zakaziq-rebuild` se stejným klíčem jako ukázka k nabídce (`GROWTH_OS_DEMO_KEY`, #061). Adresa se odvodí z `GROWTH_OS_DEMO_URL` (jen https), přesměrování se nesleduje, limit 8 s, z odpovědi se čte jen kód.
+- Do Growth OS jde jen `external_id` firmy a e-mail (Zod, max 254 znaků). Volá jen akce za `requireAuth`; id firmy ověřené tvarem UUID, firma se čte z databáze (stav, ukázka, nevolat), ne z prohlížeče.
+- Growth OS: vstup odmítne žádost s hlavičkou Origin (403), bez klíče (401), velké tělo (413); nejvýš 10 žádostí za hodinu, stejná firma do 15 minut jen jednou; firma bez hovoru se souhlasem 404, nevolat nebo adresa ze seznamu nevolat 409. Shrnutí hovoru jde do stavby stejně jako po hovoru (Claude ho bere jako data, ochrana stavby beze změny).
+- Přijaté riziko: s ukradeným klíčem jde spustit stavbu a e-mail s ukázkou na libovolnou adresu u firmy, která s ukázkou souhlasila. Limit 10 za hodinu a seznam nevolat to drží v mezích; klíč se otáčí stejně jako u #061.

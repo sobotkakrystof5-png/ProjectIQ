@@ -401,11 +401,16 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-188** · Přijatá nabídka sama vytvoří zakázku a koncept zálohy (2026-12-09)
 - **R-190** · Ranní přehled v 7:00 e-mailem a na Dnes (2026-12-10)
 - **R-191** · Podklady ke schůzce v panelu, na stránce a e-mailem hodinu předem (2026-12-10)
+- **R-193** · Ukázka po souhlasu, která nevznikla, jde postavit znovu jedním kliknutím (2026-12-10)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Postavit a poslat znovu (R-193) — nasadit a projít:** autopilot `claude/zakaziq-postavit-znovu` push na `main` (= nasazení Pages,
+  souhlas Kryštofa), pak ZakazIQ na `main`. Projít u firmy se souhlasem bez e-mailu: karta Ukázka → Postavit a poslat znovu → e-mail →
+  toast, karta „Ukázka se připravuje", do ~10 min ukázka a e-mail klientovi; 390 a 1280 px. Top-System.cz: e-mail `info@top-system.cz`
+  doplnit v Kontaktech (Upravit telefon a e-mail) · od 2026-12-10
 - [ ] **Poslat ukázku znovu (migrace 178) — projít naostro:** ~~migrace 178~~ a ~~push~~ (produkce 2026-12-10). U firmy s ukázkou a vlastním e-mailem v Kontaktech: Poslat ukázku znovu → e-mail s odkazem dorazí, v kartě „Doručeno"
   (jen s nastaveným webhookem R-146), druhé kliknutí do minuty odmítnuto; 390 a 1280 px · od 2026-12-10
 - [ ] **Ranní přehled a podklady (R-190, R-191) — spouštěč a průchod:** kód na produkci od 2026-12-10 (`c93e696`), migrace 176 a 177 na produkci,
@@ -1031,6 +1036,16 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-10 (AI asistent — Postavit a poslat znovu, R-193)
+- **feat** Karta Ukázka u firmy od AI asistenta: souhlas bez ukázky (chybí e-mail hned, jinak po 75 min) ukáže hlášku a **Postavit
+  a poslat znovu** s oknem pro e-mail. Akce pošle do Growth OS jen id firmy a e-mail (`POST /api/zakaziq-rebuild`, D-167 v autopilotu),
+  firmu přepne na „Ukázka se staví" a e-mail doplní kontaktu. Soubory: `lib/admin/outreach-demo-rebuild{,-model}.ts`,
+  `app/outreach-demo-rebuild-actions.ts`, `components/admin/ai-asistent/{demo-rebuild,contact-detail}.tsx`, `lib/admin/outreach-crm{,-view}.ts`
+  (`changedAt`), test `ai-asistent-postavit-znovu` (10). Bez migrace, bez nové env. Autopilot: větev `claude/zakaziq-postavit-znovu`
+  (vstup, `force` v `build-demo.yml`, 11 testů, celá sada 304). Ověřeno: `tsc`, testy; v prohlížeči ne. DECISIONS #088.
+- **chore** Top-System.cz (Olomouc): stavba po hovoru 14:59 spadla na „Neplatný e-mail" (klient e-mail nedal). Ručně znovu přes
+  `build-demo.yml` s `info@top-system.cz` z webu firmy (běh `48575412241`): ukázka https://navrhy.vizeon.cz/top-system-cz/, e-mail
+  klientovi 15:09, v ZakazIQ `email_sent`. E-mail u firmy v D1 i u kontaktu zůstal prázdný (zápis do produkce agentovi oprávnění nepustilo).
 ### 2026-12-10 (kalendář — „Minified React error #441" při uložení)
 - **fix** Okno události v kalendáři při kolizi termínu ukazovalo „Minified React error #441": akce chybu vyhodila a produkční
   Next.js text vyhozené chyby schová (v logu Vercelu „Tento termín se překrývá s jinou událostí"). Okno teď ukládá přes

@@ -115,6 +115,7 @@ function toContactDetail(r: Json): ContactDetail {
     callbackText: str(r.callback_text),
     nextCallAfter: iso(r.next_call_after),
     demoStatus: str(r.demo_status),
+    changedAt: iso(r.updated_at),
     demoSlug: str(r.demo_slug),
     demoPreviewUrl: str(r.demo_preview_url),
     demoBuiltAt: iso(r.demo_built_at),
