@@ -13,7 +13,7 @@ import {
 import { toast } from '@/components/ui/toast'
 import { ContactPicker, keepDialogForPicker } from '@/components/admin/contact-picker'
 import { MeetingForm } from '@/components/admin/meetings/meeting-form'
-import { createCalendarEvent, createClientAvailability, updateCalendarEvent } from '@/app/calendar-actions'
+import { createClientAvailability, saveCalendarEvent } from '@/app/calendar-actions'
 import { listClientSpaceProjects, setEventForClient, type ClientSpaceProject } from '@/app/calendar-client-actions'
 import {
   findClientPhone,
@@ -384,7 +384,9 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
           email: eventType === 'manual' ? email.trim() || null : null,
         }
         if (!editing) {
-          const created = await createCalendarEvent(payload)
+          const saved = await saveCalendarEvent(null, payload)
+          if (!saved.ok) { setError(saved.error); return }
+          const created = saved.data
           const clientErr = await applyForClient(created.id)
           if (created.id) await onSaved?.(created.id)
           close(true)
@@ -392,9 +394,11 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
           return
         }
 
-        const update = await updateCalendarEvent(editing.id, payload, {
+        const updated = await saveCalendarEvent(editing.id, payload, {
           notifyClient: Boolean(existingMeeting) && inviteSent && timeChanged && notifyChange,
         })
+        if (!updated.ok) { setError(updated.error); return }
+        const update = updated.data
         if (existingMeeting && readiness?.available) {
           const saved = await saveMeetingSettings({
             eventId: editing.id,

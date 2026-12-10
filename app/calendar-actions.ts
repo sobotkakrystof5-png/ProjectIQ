@@ -28,6 +28,7 @@ import {
 } from '@/lib/admin/meetings'
 import { cancelPendingChangeNotice } from '@/lib/admin/meeting-reminders'
 import type { CalendarEventType } from '@/lib/types'
+import { CalendarUserError, toCalendarResult, type CalendarResult } from '@/lib/admin/calendar-errors'
 
 /**
  * Dotažení dalšího období kalendáře (AD08). Stránka pošle jen okno kolem
@@ -113,10 +114,10 @@ export type CalendarEventSnapshot = {
 const EDITABLE_TYPES = ['manual', 'block'] as const
 
 function checkPayload(payload: Pick<CalendarEventPayload, 'title' | 'starts_at' | 'ends_at'>) {
-  if (!payload.title.trim()) throw new Error('Název je povinný.')
-  if (payload.title.trim().length > 120) throw new Error('Název může mít nejvýš 120 znaků.')
+  if (!payload.title.trim()) throw new CalendarUserError('Název je povinný.')
+  if (payload.title.trim().length > 120) throw new CalendarUserError('Název může mít nejvýš 120 znaků.')
   if (new Date(payload.ends_at) <= new Date(payload.starts_at)) {
-    throw new Error('Čas konce musí být po čase začátku.')
+    throw new CalendarUserError('Čas konce musí být po čase začátku.')
   }
 }
 
@@ -205,7 +206,7 @@ async function insertEvent(
     }
   } catch (err: unknown) {
     if ((err as { code?: string })?.code === '23P01') {
-      throw new Error('Tento termín se překrývá s jinou událostí v kalendáři.')
+      throw new CalendarUserError('Tento termín se překrývá s jinou událostí v kalendáři.')
     }
     throw err
   }
@@ -265,7 +266,7 @@ export async function updateCalendarEvent(
            to_jsonb(calendar_events) ->> 'consultation_slot_id' AS slot
       FROM calendar_events WHERE id = ${id} AND event_type IN ('manual', 'block')
   `) as { starts_at: string | Date; ends_at: string | Date; meet_url: string | null; slot: string | null }[]
-  if (!current) throw new Error('Tuhle událost nejde upravit — už neexistuje.')
+  if (!current) throw new CalendarUserError('Tuhle událost nejde upravit — už neexistuje.')
   const isMeeting = Boolean(current.meet_url || current.slot)
   const timeChanged =
     new Date(current.starts_at).getTime() !== new Date(payload.starts_at).getTime() ||
@@ -277,7 +278,7 @@ export async function updateCalendarEvent(
       endsAt: current.slot ? undefined : payload.ends_at,
       notify: options.notifyClient === true,
     })
-    if (!res.ok) throw new Error(res.error)
+    if (!res.ok) throw new CalendarUserError(res.error)
     moved = { warning: res.warning, noticeQueued: res.noticeQueued }
   }
 
@@ -337,15 +338,30 @@ export async function updateCalendarEvent(
     `) as Record<string, unknown>[]
   } catch (err: unknown) {
     if ((err as { code?: string })?.code === '23P01') {
-      throw new Error('Tento termín se překrývá s jinou událostí v kalendáři.')
+      throw new CalendarUserError('Tento termín se překrývá s jinou událostí v kalendáři.')
     }
     throw err
   }
-  if (rows.length === 0) throw new Error('Tuhle událost nejde upravit — už neexistuje.')
+  if (rows.length === 0) throw new CalendarUserError('Tuhle událost nejde upravit — už neexistuje.')
   revalidateCalendar(rows[0].event_type !== 'block')
   // Beze změny času jen nový plán připomínek (R-137), jako dřív.
   if (current.meet_url && !timeChanged) return syncMeetingAfterEdit(id, { timeChanged: false, notifyClient: false })
   return moved
+}
+
+/**
+ * Uložení z okna události (nová i úprava). Chybu vrací textem, protože
+ * vyhozenou chybu server action v produkci schová (React #441).
+ */
+export async function saveCalendarEvent(
+  id: string | null,
+  payload: CalendarEventPayload,
+  options: { notifyClient?: boolean } = {},
+): Promise<CalendarResult<{ id: string | null } & CalendarUpdateResult>> {
+  return toCalendarResult(async () => {
+    if (!id) return { id: (await createCalendarEvent(payload)).id, warning: null, noticeQueued: false }
+    return { id, ...(await updateCalendarEvent(id, payload, options)) }
+  })
 }
 
 /**
@@ -444,7 +460,7 @@ export async function moveCalendarEvent(
     notify: options.notifyClient === true,
     noticeDelaySeconds: options.noticeDelaySeconds,
   })
-  if (!result.ok) throw new Error(result.error)
+  if (!result.ok) throw new CalendarUserError(result.error)
   revalidateCalendar(result.eventType !== 'block')
   return {
     previousStartsAt: result.previousStartsAt,
@@ -454,6 +470,27 @@ export async function moveCalendarEvent(
     warning: result.warning,
     noticeQueued: result.noticeQueued,
   }
+}
+
+/** Rychlý přesun z detailu události; chybu (třeba kolizi) vrací textem. */
+export async function tryMoveCalendarEvent(
+  id: string,
+  startsAt: string,
+  options: { notifyClient?: boolean } = {},
+): Promise<CalendarResult<CalendarMoveResult>> {
+  return toCalendarResult(() => moveCalendarEvent(id, startsAt, options), 'Přesunout se nepodařilo.')
+}
+
+/** „Zpět" po rychlém přesunu; chybu vrací textem. */
+export async function tryUndoMoveCalendarEvent(
+  id: string,
+  previousStartsAt: string,
+  movedAt: string,
+): Promise<CalendarResult<CalendarMoveResult>> {
+  return toCalendarResult(
+    () => undoMoveCalendarEvent(id, previousStartsAt, movedAt),
+    'Přesun se nepodařilo vrátit.',
+  )
 }
 
 /**

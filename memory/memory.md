@@ -1031,6 +1031,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-10 (kalendář — „Minified React error #441" při uložení)
+- **fix** Okno události v kalendáři při kolizi termínu ukazovalo „Minified React error #441": akce chybu vyhodila a produkční
+  Next.js text vyhozené chyby schová (v logu Vercelu „Tento termín se překrývá s jinou událostí"). Okno teď ukládá přes
+  `saveCalendarEvent` a rychlý přesun přes `tryMoveCalendarEvent` / `tryUndoMoveCalendarEvent`, které chybu vrací textem
+  (`CalendarResult`); vnitřní funkce vyhazují `CalendarUserError`, asistent a testy beze změny, neznámá chyba jde do logu
+  a člověk vidí obecnou větu. Soubory: `lib/admin/calendar-errors.ts`, `app/calendar-actions.ts`, `components/AdminEventModal.tsx`,
+  `components/admin/meeting-reschedule.tsx`, test `calendar-errors` (4). Bez migrace. Ověřeno: `tsc`, testy kalendáře a schůzek 132;
+  v prohlížeči ne. `LeadsTable` (Zpět přesunu v Hovorech) zůstává na staré akci.
 ### 2026-12-10 (AI asistent — Poslat ukázku znovu)
 - **feat** Detail firmy v AI asistentovi › karta Ukázka má **Poslat ukázku znovu**: okno s adresou z kontaktu (jen ke čtení,
   odkaz Opravit v Kontaktech) a textem z `buildProposalMail`, odejde z krystof@vizeon.cz. Server bere adresu i odkaz z DB

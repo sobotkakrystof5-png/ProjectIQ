@@ -4,9 +4,9 @@ import { useState } from 'react'
 import { CalendarX } from 'lucide-react'
 import {
   deleteCalendarEvent,
-  moveCalendarEvent,
+  tryMoveCalendarEvent,
   restoreCalendarEvent,
-  undoMoveCalendarEvent,
+  tryUndoMoveCalendarEvent,
 } from '@/app/calendar-actions'
 import { SECTION_LABEL } from '@/components/admin/card'
 import { toast } from '@/components/ui/toast'
@@ -89,7 +89,9 @@ export function MeetingReschedule({
   async function move(newStartIso: string) {
     setBusy(true)
     try {
-      const res = await moveCalendarEvent(eventId, newStartIso, { notifyClient: tell })
+      const moved = await tryMoveCalendarEvent(eventId, newStartIso, { notifyClient: tell })
+      if (!moved.ok) { toast.error(moved.error); return }
+      const res = moved.data
       onChanged()
       if (res.warning) toast.warning(res.warning)
       toast.success(`Přesunuto na ${whenLabel(res.startsAt)}`, {
@@ -99,7 +101,9 @@ export function MeetingReschedule({
         duration: UNDO_MS,
         undo: async () => {
           try {
-            const back = await undoMoveCalendarEvent(eventId, res.previousStartsAt, res.movedAt)
+            const undone = await tryUndoMoveCalendarEvent(eventId, res.previousStartsAt, res.movedAt)
+            if (!undone.ok) { toast.error(undone.error); return }
+            const back = undone.data
             onChanged()
             toast.message(
               back.noticeQueued ? 'Vráceno. Zpráva už odešla, klient dostane i původní čas.' : 'Přesun je vrácený.',
