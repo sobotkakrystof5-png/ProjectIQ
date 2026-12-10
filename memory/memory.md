@@ -406,6 +406,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
+- [ ] **Poslat ukázku znovu (migrace 178) — projít naostro:** ~~migrace 178~~ a ~~push~~ (produkce 2026-12-10). U firmy s ukázkou a vlastním e-mailem v Kontaktech: Poslat ukázku znovu → e-mail s odkazem dorazí, v kartě „Doručeno"
+  (jen s nastaveným webhookem R-146), druhé kliknutí do minuty odmítnuto; 390 a 1280 px · od 2026-12-10
 - [ ] **Ranní přehled a podklady (R-190, R-191) — spouštěč a průchod:** kód na produkci od 2026-12-10 (`c93e696`), migrace 176 a 177 na produkci,
   `MORNING_BRIEF_SECRET` ve Vercelu Production a v Klíčence (`zakaziq-morning-brief-secret`). Zbývá Kryštof: Supabase › Vault secret
   `zakaziq_morning_brief_secret` (táž hodnota) a úloha pg_cron `zakaziq-ranni-prehled` podle `docs/admin/RANNI-PREHLED-PLAN.md` oddíl 12
@@ -1029,6 +1031,18 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-10 (AI asistent — Poslat ukázku znovu)
+- **feat** Detail firmy v AI asistentovi › karta Ukázka má **Poslat ukázku znovu**: okno s adresou z kontaktu (jen ke čtení,
+  odkaz Opravit v Kontaktech) a textem z `buildProposalMail`, odejde z krystof@vizeon.cz. Server bere adresu i odkaz z DB
+  (jen navrhy.vizeon.cz), text bez odkazu odmítne, druhé odeslání do 60 s taky. Odeslání se zapíše s id od Resendu, karta
+  ukáže posledních pět se štítkem doručení, časová osa „Poslal jste ukázku znovu", vrácená ukázka od Growth OS má „nedorazila",
+  nedoručená přijde do zvonku (`demo_undelivered`). Soubory: `lib/admin/outreach-demo-{resend,delivery}.ts`,
+  `app/outreach-demo-actions.ts`, `components/admin/ai-asistent/{demo-resend,contact-detail}.tsx`, `lib/admin/{outreach-crm,
+  outreach-crm-view,email-deliveries,contact-gdpr}.ts`, `lib/email.ts` (`sendPlainEmailWithId`), migrace 178 (aplikována: produkce 2026-12-10 běhounem s `DATABASE_URL_OWNER`;
+  pouštěla se pod číslem 175, které mezitím obsadila `175_efektivita_denik.sql` z `admin/efektivita`, proto přečíslovaná
+  a řádek v `schema_migrations` přejmenovaný i s otiskem; ověřeno čtením: sloupce, FK s kaskádou, práva `admin_app`; testovací Neon ne),
+  test `ai-asistent-ukazka-znovu` (8). Ověřeno: `tsc`, celá sada 3021 prošlo, dočasná stránka 390 a 1280 px (bez přetečení,
+  tlačítko 44 px, fokus v okně, Escape, konzole čistá). Skutečné odeslání a za přihlášením neověřené.
 ### 2026-12-10 (RP — nasazení, R-190, R-191)
 - **db** Migrace 177 **aplikovaná na produkci** 2026-12-10 (souhlas Kryštofa; běhoun s `DATABASE_URL_OWNER`, v `schema_migrations`). Ověřeno čtením:
   `calendar_events.prep_sent_for` a `prep_sent_at`, `admin_app` smí UPDATE. Testovací Neon ne.
@@ -1036,7 +1050,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   na `main` `386be8a..c93e696` (rychlé posunutí, souhlas Kryštofa), nasazení `dpl_EJZk…` Ready: `/`, `/login` 200, `/dashboard`, `/dashboard/profil`
   a stránka podkladů 307, `/api/cron/ranni-prehled` i `/api/cron/meeting-reminders` bez klíče 401, 30 min bez běhových chyb. pg_cron nezaregistrovaný.
 - **chore** V hlavní kopii repa je cizí rozpracovaná migrace `175_ai_asistent_ukazka_znovu.sql`, třetí s číslem 175 (vedle `175_efektivita_denik.sql`
-  na produkci); před commitem ji je potřeba přečíslovat na 178.
+  na produkci); před commitem ji je potřeba přečíslovat na 178 (hotovo, viz zápis Poslat ukázku znovu).
 ### 2026-12-10 (RP02 — podklady ke schůzce, R-191)
 - **decision** R-191: podklady v panelu a na stránce, e-mail 60 min předem jen ke schůzkám s kontaktem, otázky pravidly bez AI (D-RP4–6).
 - **feat** `lib/admin/meetings/prep.ts` (`loadMeetingPrep` jedním kolem: kontakt a sloučené, Hovory a poznámky, cold calling, rozbor,

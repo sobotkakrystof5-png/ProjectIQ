@@ -250,11 +250,32 @@ function callTitle(result: string): { title: string; tone: TimelineEvent['tone']
  * Všechno, co se s klientem stalo, od nejnovějšího. Čistá funkce: skládá se
  * z hovorů, e-mailů, ukázky, historie stavů a toho, co udělal Kryštof.
  */
+/** Ukázka poslaná znovu z adminu (migrace 178). */
+export type DemoResendView = {
+  id: string
+  to: string
+  sentAt: string
+  /** Stav od Resendu (`email_deliveries`), `null` = zatím nic nepřišlo. */
+  delivery: string | null
+  tracked: boolean
+}
+
+export function toDemoResendView(r: Record<string, unknown>): DemoResendView {
+  return {
+    id: String(r.id),
+    to: String(r.to_email),
+    sentAt: new Date(r.sent_at as string).toISOString(),
+    delivery: typeof r.delivery === 'string' ? r.delivery : null,
+    tracked: typeof r.provider_id === 'string' && r.provider_id !== '',
+  }
+}
+
 export function buildTimeline(
   lead: ContactDetail,
   calls: CallView[],
   emails: EmailView[],
   now: Date = new Date(),
+  resends: DemoResendView[] = [],
 ): TimelineEvent[] {
   const out: TimelineEvent[] = []
   const push = (at: string | null, e: Omit<TimelineEvent, 'at' | 'future'>) => {
@@ -290,6 +311,10 @@ export function buildTimeline(
     push(lead.emailOpenedAt, { title: 'Otevřel e-mail', tone: 'signal' })
     push(lead.emailClickedAt, { title: 'Klikl v e-mailu', tone: 'signal' })
     push(lead.emailRepliedAt, { title: 'Odpověděl na e-mail', tone: 'signal' })
+  }
+
+  for (const r of resends) {
+    push(r.sentAt, { title: 'Poslal jste ukázku znovu', tone: 'neutral', detail: `na ${r.to}`, anchor: 'ukazka' })
   }
 
   push(lead.demoBuiltAt, { title: 'Ukázka hotová', tone: 'neutral', anchor: 'ukazka' })

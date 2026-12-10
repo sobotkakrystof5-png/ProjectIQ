@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-10 — review: AI asistent, Poslat ukázku znovu (migrace 178)
+Spouštěč: před commitem (`web-security-review`), větev `main` (admin)
+Rozsah: `app/outreach-demo-actions.ts` (`resendOutreachDemoAction`), `lib/admin/outreach-demo-{resend,delivery}.ts`, `lib/email.ts` (`sendPlainEmailWithId`), `components/admin/ai-asistent/{demo-resend,contact-detail}.tsx`, `lib/admin/{email-deliveries,contact-gdpr,outreach-crm}.ts`, migrace 178.
+Výsledek: 0 chyb. Akce volá `requireAuth` a Zod (UUID, předmět bez nového řádku do 200 znaků, text do 4000). Adresáta a odkaz čte server z databáze (e-mail kontaktu firmy, R-141; odkaz jen `demoUrlOk`, navrhy.vizeon.cz), z prohlížeče jde jen předmět a text, takže okno nejde použít k poště komukoli ani k cizímu odkazu; text bez odkazu na ukázku se odmítne, druhé odeslání do 60 s taky. HTML e-mailu skládá `buildPlainLayout` (escapování, odkazy jen http/https). SQL jen parametry, nová tabulka má CHECK na odkaz a délky, právo `admin_app` bez UPDATE, `ON DELETE CASCADE` s firmou (výmaz kontaktu 156 ji smaže), export údajů kontaktu ji obsahuje. Bez nové routy, env, závislosti a změny CSP; `sql-guard` a `xss-guard` prošly.
+Nálezy: žádné.
+Zůstává: —
+
 ## 2026-12-08 — review: cold calling, výkon a denní cíl (R-184)
 Spouštěč: před commitem (`web-security-review`), větev `admin/cold-vykon`
 Rozsah: `lib/admin/cold/{progress,progress-load,goal,insights,analysis-prompt,today,overview}.ts`, `app/cold-calling-actions.ts` (`setColdDailyGoalAction`), `components/admin/cold/progress/`, volací režim, karta na Dnes, migrace 171.

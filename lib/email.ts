@@ -148,6 +148,11 @@ export async function sendPlainEmail(opts: { to: string; subject: string; text: 
   return deliver({ to: opts.to, subject: opts.subject, text: opts.text, html: buildPlainLayout(opts.text) })
 }
 
+/** Jako `sendPlainEmail`, ale vrátí i id e-mailu od Resendu pro sledování doručení (R-146). */
+export async function sendPlainEmailWithId(opts: { to: string; subject: string; text: string }): Promise<{ ok: boolean; id: string | null }> {
+  return deliverWithId({ to: opts.to, subject: opts.subject, text: opts.text, html: buildPlainLayout(opts.text) })
+}
+
 /**
  * Denní souhrn provozu Kryštofovi (SP04). Prostý text z adresy upozornění
  * (`ZakazIQ <info@vizeon.cz>`), ne osobní dopis — je to automatické hlášení.

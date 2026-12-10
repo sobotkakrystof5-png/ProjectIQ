@@ -11,6 +11,8 @@ import {
   type ContactFilter,
   type ContactRow,
   type EmailView,
+  type DemoResendView,
+  toDemoResendView,
 } from '@/lib/admin/outreach-crm-view'
 import type { TranscriptTurn } from '@/types/outreach-report'
 import { pgDate } from '@/lib/pg-date'
@@ -299,6 +301,8 @@ export type ContactScreen = {
   calls: CallView[]
   emails: EmailView[]
   meeting: ClientMeeting | null
+  /** Ukázka poslaná znovu z adminu, nejnovější první (migrace 178). */
+  resends: DemoResendView[]
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -322,8 +326,8 @@ export async function loadContact(id: string): Promise<ContactScreen | null> {
     ? { ...raw, contactId: contact.contactId, email: contact.email ?? raw.email, phone: contact.phone ?? raw.phone }
     : raw
 
-  // Hovory (116), e-maily (119) a schůzka (115) nemusí na každé databázi být.
-  const [calls, emails, meetings] = await batchTolerant([
+  // Hovory (116), e-maily (119), schůzka (115) a odeslání ukázky (178) nemusí na každé databázi být.
+  const [calls, emails, meetings, resends] = await batchTolerant([
     {
       text: `SELECT to_jsonb(c) AS row FROM outreach_calls c
               WHERE lead_external_id = $1
@@ -343,6 +347,15 @@ export async function loadContact(id: string): Promise<ContactScreen | null> {
               LIMIT 1`,
       params: [id],
     },
+    {
+      text: `SELECT r.id::text AS id, r.to_email, r.sent_at, r.provider_id, d.status AS delivery
+              FROM outreach_demo_resends r
+              LEFT JOIN email_deliveries d ON d.provider_id = r.provider_id
+             WHERE r.outreach_lead_id = $1::uuid
+             ORDER BY r.sent_at DESC
+             LIMIT 5`,
+      params: [id],
+    },
   ])
   const m = meetings[0]
   return {
@@ -352,6 +365,7 @@ export async function loadContact(id: string): Promise<ContactScreen | null> {
     meeting: m && iso(m.starts_at)
       ? { eventId: String(m.id), title: String(m.title), startsAt: iso(m.starts_at) as string, meetUrl: str(m.meet_url), inviteStatus: str(m.invite_status) }
       : null,
+    resends: resends.map((r) => toDemoResendView(r as Record<string, unknown>)),
   }
 }
 

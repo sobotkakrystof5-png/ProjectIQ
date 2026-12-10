@@ -2,6 +2,7 @@ import 'server-only'
 import { adminDb } from '@/lib/admin/db'
 import { isUndelivered, parseResendEvent, type DeliveryEvent } from '@/lib/admin/email-delivery'
 import { createNotification } from '@/lib/notifications'
+import { notifyUndeliveredDemo } from '@/lib/admin/outreach-demo-delivery'
 
 /**
  * Zápis doručení e-mailů z adminu podle webhooku Resendu (R-146, migrace 135).
@@ -115,8 +116,11 @@ export async function handleAdminResendEvent(
   // vrácení upozornění nezdvojí.
   if (isUndelivered(after) && !isUndelivered(before)) {
     const notify = deps.notify ?? createNotification
-    if (!(await notifyUndeliveredInvite(delivery.providerId, after, notify))) {
-      await notifyUndeliveredInvoice(delivery.providerId, after, notify)
+    if (
+      !(await notifyUndeliveredInvite(delivery.providerId, after, notify)) &&
+      !(await notifyUndeliveredInvoice(delivery.providerId, after, notify))
+    ) {
+      await notifyUndeliveredDemo(delivery.providerId, after, notify)
     }
   }
   return 'recorded'

@@ -10,6 +10,8 @@ import { MeetingPanelButton } from '@/components/admin/meetings/meeting-panel'
 import type { MeetingReadiness } from '@/components/admin/schedule-meeting-dialog'
 import { CallCard } from '@/components/admin/ai-asistent/call-card'
 import { OpenContactButton } from '@/components/admin/ai-asistent/open-contact-button'
+import { DemoResendButton } from '@/components/admin/ai-asistent/demo-resend'
+import { InvoiceDeliveryBadge } from '@/components/admin/invoices/delivery-badge'
 import {
   buildTimeline,
   czk,
@@ -22,6 +24,7 @@ import {
 import { CLOSED_STATUSES, formatWhen, queueReason } from '@/lib/admin/outreach-view'
 import type { ContactScreen } from '@/lib/admin/outreach-crm'
 import { adminDemoHref } from '@/lib/admin/outreach-demo'
+import { demoUrlOk } from '@/lib/admin/offers/demo'
 import { cn } from '@/lib/utils'
 
 /**
@@ -79,13 +82,17 @@ export function ContactDetailView({
   meeting: MeetingReadiness
 }) {
   const now = new Date(nowIso)
-  const { lead, calls, emails } = data
+  const { lead, calls, emails, resends } = data
   const row = toQueueRow(lead)
   const reason = queueReason(row, now)
   const closed = lead.doNotCall || (CLOSED_STATUSES as readonly string[]).includes(lead.status)
   // Budoucí schůzka už v kalendáři je — druhou „Schůzka domluvena" nenabízet, přesouvá se v kalendáři.
   const upcomingMeeting = data.meeting !== null && Date.parse(data.meeting.startsAt) > now.getTime()
-  const timeline = buildTimeline(lead, calls, emails, now)
+  const timeline = buildTimeline(lead, calls, emails, now, resends)
+  // E-mail s ukázkou od Growth OS, který se vrátil: ať je vidět, proč ho poslat znovu.
+  const demoBounced = emails.some((e) => e.kind === 'demo' && e.bouncedAt)
+  // Poslat odsud jde jen ukázku z navrhy.vizeon.cz (stejná kontrola jako na serveru).
+  const demoForMail = demoUrlOk(lead.demoUrl)
   const totalCost = calls.reduce<number | null>((sum, c) => (c.costCzk === null ? sum : (sum ?? 0) + c.costCzk), null)
   const talked = calls.reduce((sum, c) => sum + (c.durationS ?? 0), 0)
 
@@ -216,7 +223,17 @@ export function ContactDetailView({
                 <dl className="flex flex-col gap-2 text-sm">
                   {lead.demoStatus && <Fact label="Stav" value={DEMO_STATUS[lead.demoStatus] ?? lead.demoStatus} />}
                   {lead.demoBuiltAt && <Fact label="Hotová" value={formatWhen(lead.demoBuiltAt, now)} />}
-                  {lead.demoEmailSentAt && <Fact label="Odeslaná" value={formatWhen(lead.demoEmailSentAt, now)} />}
+                  {lead.demoEmailSentAt && (
+                    <Fact
+                      label="Odeslaná"
+                      value={
+                        <>
+                          {formatWhen(lead.demoEmailSentAt, now)}
+                          {demoBounced && <span className="block text-danger">nedorazila</span>}
+                        </>
+                      }
+                    />
+                  )}
                   <Fact
                     label="Otevřel"
                     value={
@@ -231,6 +248,32 @@ export function ContactDetailView({
                   {lead.demoMaxViewS ? <Fact label="Nejdéle" value={durationLabel(lead.demoMaxViewS)} /> : null}
                 </dl>
                 <p className="text-xs text-quiet">Když ukázku otevřete odsud, jako otevření klientem se nepočítá.</p>
+                {resends.length > 0 && (
+                  <div className="flex flex-col gap-2 border-t border-navy-100 pt-3">
+                    <h3 className={SECTION_LABEL}>Poslal jste znovu</h3>
+                    <ul className="flex flex-col gap-2">
+                      {resends.map((r) => (
+                        <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+                          <span className="min-w-0">
+                            <span className="font-num text-ink">{formatWhen(r.sentAt, now)}</span>
+                            <span className="block break-all text-xs text-quiet">{r.to}</span>
+                          </span>
+                          <InvoiceDeliveryBadge issuedHere cancelled={false} sentAt={r.sentAt} tracked={r.tracked} status={r.delivery} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {demoForMail && (
+                  <DemoResendButton
+                    outreachId={lead.id}
+                    company={lead.company}
+                    email={lead.email}
+                    demoUrl={demoForMail}
+                    sentBefore={Boolean(lead.demoEmailSentAt) || resends.length > 0}
+                    contactId={lead.contactId}
+                  />
+                )}
               </div>
             ) : (
               <p className="text-sm text-quiet">

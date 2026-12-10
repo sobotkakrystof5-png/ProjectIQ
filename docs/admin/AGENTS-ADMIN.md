@@ -1577,6 +1577,25 @@ Growth OS si to čte `GET /api/public/outreach/handled?since=`.
 **Úklid:** `purge_outreach_emails()` (e-maily po 12 měsících) volá cron `client-retention` vedle
 `purge_outreach_retention()`. Nahrávky ZakazIQ nečte ani neukládá.
 
+### Poslat ukázku znovu (migrace 178)
+
+E-mail s ukázkou posílá Growth OS a občas neodejde nebo nedorazí. Karta Ukázka v detailu firmy má proto
+tlačítko **Poslat ukázku znovu** (bez dřívějšího odeslání „Poslat ukázku"): okno s adresou z kontaktu
+firmy (jen ke čtení, opravuje se v Kontaktech, R-141), předmět a text z `buildProposalMail` (stejný jako
+u navrhovače nabídek, R-160). Odejde z krystof@vizeon.cz (`sendPlainEmailWithId`).
+- Akce `resendOutreachDemoAction` (`app/outreach-demo-actions.ts`, Zod) → `resendOutreachDemo`
+  (`lib/admin/outreach-demo-resend.ts`). **Adresu i odkaz čte server z databáze** (`loadOutreachSource`),
+  odkaz jen z navrhy.vizeon.cz (`demoUrlOk`); text bez odkazu na ukázku neodejde, druhé odeslání téže firmě
+  do 60 s se odmítne. Tlačítko se ukáže jen u ukázky, která tou kontrolou projde.
+- Každé odeslání je řádek `outreach_demo_resends` (firma, odkaz, adresa, předmět, id od Resendu; smazání firmy
+  ho smaže, `ON DELETE CASCADE`). Karta ukáže posledních pět se štítkem doručení z `email_deliveries`
+  (R-146), časová osa „Poslal jste ukázku znovu". E-mail s ukázkou od Growth OS, který se vrátil, má u „Odeslaná"
+  „nedorazila".
+- Nedoručená ukázka → zvonek `demo_undelivered` s odkazem na `#ukazka` (`lib/admin/outreach-demo-delivery.ts`,
+  volá ho `handleAdminResendEvent` po pozvánce a faktuře). Má-li firma řádek v Hovorech, dostane poznámku
+  o odeslaném e-mailu (`recordMailSent`). Export údajů kontaktu má sekci `ukazka_poslana_znovu`.
+- Bez migrace 178 e-mail odejde, jen se nezapíše ani nehlídá dvojí kliknutí.
+
 
 ## Jeden klient, jedny údaje: kontakt je zdroj e-mailu a telefonu (R-141)
 

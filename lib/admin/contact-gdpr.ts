@@ -85,7 +85,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     'hovory', 'poznamky_k_hovorum', 'zakazky', 'konzultace', 'kalendar', 'dotazniky',
     'pozadavky', 'zpravy_o_praci', 'faktury', 'od_ai_asistenta', 'hovory_ai_asistenta',
     'ai_leady', 'schuzky_voice', 'rozbory_firmy', 'nabidky', 'pamet',
-    'cold_calling_firmy', 'cold_calling_hovory',
+    'cold_calling_firmy', 'cold_calling_hovory', 'ukazka_poslana_znovu',
   ] as const
   const results = await batchTolerant([
     q`SELECT to_jsonb(l) AS row FROM client_leads l
@@ -146,6 +146,12 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
           OR l.client_lead_id IN (SELECT id FROM client_leads
                                    WHERE contact_id = ANY(${ids}::uuid[]) OR lower(email) = ANY(${emails}::text[]) OR phone = ANY(${phones}::text[]))
        ORDER BY c.called_at`,
+    // Ukázka webu poslaná znovu z AI asistenta (migrace 178).
+    q`SELECT jsonb_build_object('sent_at', r.sent_at, 'to_email', r.to_email, 'subject', r.subject, 'demo_url', r.demo_url) AS row
+        FROM outreach_demo_resends r
+       WHERE r.outreach_lead_id IN (SELECT id FROM outreach_leads
+              WHERE contact_id = ANY(${ids}::uuid[]) OR lower(email) = ANY(${emails}::text[]) OR phone = ANY(${phones}::text[]))
+       ORDER BY r.sent_at`,
   ])
 
   const sections: Record<string, AdminRow[]> = {}

@@ -51,6 +51,8 @@ export type NotificationType =
   | 'meeting_invite_undelivered'
   /** Faktura se klientovi vrátila nebo nedorazila (R-146, migrace 170). */
   | 'invoice_undelivered'
+  /** Ukázka webu poslaná znovu z AI asistenta se vrátila nebo nedorazila (migrace 178). */
+  | 'demo_undelivered'
   /** Rozbor firmy pro navrhovač nabídek doběhl v Claude Code (R-149). */
   | 'offer_research_done'
   /** Rozbor firmy se vzdal nebo nedoběhl (R-158). */
