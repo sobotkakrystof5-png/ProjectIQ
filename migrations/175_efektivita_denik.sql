@@ -75,7 +75,7 @@ CREATE INDEX IF NOT EXISTS diary_items_scan_idx ON diary_items (scan_id) WHERE s
 ALTER TABLE admin_settings ADD COLUMN IF NOT EXISTS diary_settings jsonb;
 
 COMMENT ON TABLE diary_days IS 'Efektivita (R-189): den deníku — poznámky, hodnocení 1–5, kdy byl naplánovaný.';
-COMMENT ON TABLE diary_items IS 'Efektivita (R-189): úkoly a priority dne; přesun na zítřek = stav moved + nový řádek s moved_from.';
+COMMENT ON TABLE diary_items IS 'Efektivita (R-189): úkoly a priority dne, přesun na zítřek = stav moved + nový řádek s moved_from.';
 COMMENT ON TABLE diary_scans IS 'Efektivita (R-189): fotky stránek papírového deníku a fronta pro přepis cloudovou úlohou.';
 
 -- Práva pro roli adminu bez DDL (R-165).

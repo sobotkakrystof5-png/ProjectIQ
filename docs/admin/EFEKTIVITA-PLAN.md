@@ -70,7 +70,7 @@ průměrné hodnocení (`components/admin/stats/`). Volitelně akce asistenta `a
 
 | Sezení | Stav |
 |---|---|
-| EF01 | v kódu 2026-12-09 (větev `admin/efektivita`), migrace 175 nikde neaplikovaná, za přihlášením neověřené |
+| EF01 | v kódu 2026-12-09 (větev `admin/efektivita`), migrace 175 na produkci od 2026-12-10, za přihlášením neověřené |
 | EF02 | nezačato |
 | EF03 | nezačato |
 | EF04 | nezačato |

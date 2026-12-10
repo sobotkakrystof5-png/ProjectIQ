@@ -39,7 +39,7 @@ doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryš
 
 **Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), větev
 `admin/efektivita` (worktree `.claude/worktrees/efektivita`). EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
-zítřek), menu Osobní, karta na Dnes, migrace 175 (nikde neaplikovaná). Dál EF02 (fotka a přepis cloudovou úlohou), EF03 (e-mail 7:00
+zítřek), menu Osobní, karta na Dnes, migrace 175 (na produkci od 2026-12-10, testovací Neon ne). Dál EF02 (fotka a přepis cloudovou úlohou), EF03 (e-mail 7:00
 a připomínka 20:00), EF04 (Přehled a archiv).
 
 **Cold calling (R-179, od 2026-12-04):** plán `docs/admin/COLDCALLING-PLAN.md`, prompty
@@ -408,8 +408,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Efektivita EF01 (R-189) — migrace 175 a průchod:** kód na větvi `admin/efektivita`, migrace 175 nikde neaplikovaná
-  (testovací ani produkční Neon), necommitnuté. Ověřeno testem nad PGlite (`diary`, 12), `tsc` a vzhledem na dočasné stránce
+- [ ] **Efektivita EF01 (R-189) — migrace 175 a průchod:** kód na větvi `admin/efektivita` (`main` ne), ~~migrace 175~~ na produkci
+  od 2026-12-10 (testovací Neon ne). Ověřeno testem nad PGlite (`diary`, 12), `tsc` a vzhledem na dočasné stránce
   s vymyšlenými daty (390 a 1280 px). Projít přihlášený: přidat úkoly (i víc řádků), hvězdička (čtvrtá se odmítne), odškrtnout,
   zahodit a smazat se Zpět, návrh odkazu Propojit, večer Plánovat zítřek → Na zítra, přetažení, Všechno na zítra a Zpět,
   hodnocení a poznámky, Zítřek je naplánovaný; karta na Dnes · od 2026-12-09
@@ -1038,7 +1038,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   Na zítra, přetažením i Všechno na zítra se Zpět, hodnocení dne 1–5, Zítřek je naplánovaný). Menu Osobní, karta na Dnes.
   Soubory: `lib/admin/diary/{model,link-match,store,today}.ts`, `app/diary-actions.ts`, `components/admin/diary/`,
   `app/dashboard/efektivita/`, `lib/admin-nav.ts`, `components/admin/admin-icons.tsx`, `app/dashboard/page.tsx`,
-  migrace 175 (aplikována: ne), test `lib/__tests__/diary.test.ts` (12).
+  migrace 175 (aplikována: produkce 2026-12-10 běhounem s `DATABASE_URL_OWNER`, v `schema_migrations`; ověřeno čtením: tři tabulky,
+  `admin_settings.diary_settings`, práva `admin_app`; testovací Neon ne), test `lib/__tests__/diary.test.ts` (12).
+  Komentář tabulky bez středníku (běhoun dělí podle `;` i v textu, Otevřené problémy).
 ### 2026-12-09 (NZ — nasazení, R-188)
 - **db** Migrace 174 **aplikovaná na produkci** 2026-12-09 (souhlas Kryštofa; `scripts/apply-migration.js` s `DATABASE_URL_OWNER`, v `schema_migrations`).
   Ověřeno čtením: `projects.offer_proposal_id`, indexy `projects_offer_proposal_key` a `invoice_drafts_offer_accepted_key`, omezení zdroje s `offer_accepted`,
