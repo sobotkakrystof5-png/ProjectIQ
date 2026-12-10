@@ -1043,6 +1043,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   a řádek v `schema_migrations` přejmenovaný i s otiskem; ověřeno čtením: sloupce, FK s kaskádou, práva `admin_app`; testovací Neon ne),
   test `ai-asistent-ukazka-znovu` (8). Ověřeno: `tsc`, celá sada 3021 prošlo, dočasná stránka 390 a 1280 px (bez přetečení,
   tlačítko 44 px, fokus v okně, Escape, konzole čistá). Skutečné odeslání a za přihlášením neověřené.
+- **chore** **Na produkci** 2026-12-10 (`1939a7f`, `dpl_x6jh…` Ready, souhlas Kryštofa): `/`, `/login`, `/w/prihlaseni` 200,
+  `/dashboard/ai-asistent` 307, bez běhových chyb. Celá sada před pushem 3057 prošlo, padá jen `ws-schema` na mezeře 175 (`admin/efektivita`).
 ### 2026-12-10 (RP — nasazení, R-190, R-191)
 - **db** Migrace 177 **aplikovaná na produkci** 2026-12-10 (souhlas Kryštofa; běhoun s `DATABASE_URL_OWNER`, v `schema_migrations`). Ověřeno čtením:
   `calendar_events.prep_sent_for` a `prep_sent_at`, `admin_app` smí UPDATE. Testovací Neon ne.
