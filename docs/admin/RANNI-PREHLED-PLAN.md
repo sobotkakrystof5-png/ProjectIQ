@@ -109,7 +109,7 @@ na schůzku, posunutá schůzka pošle podklady k novému času, zrušená žád
 |---|---|---|---|
 | plán | hotovo | 2026-12-09 | tento dokument |
 | RP01 | v kódu | 2026-12-10 | větev `admin/ranni-prehled`: `lib/admin/briefing/` (model, načtení jedním kolem, e-mail, odeslání), `/api/cron/ranni-prehled`, blok na Dnes, vypínač v Profilu, migrace 176 (na produkci 2026-12-10). Odchylky viz oddíl 13. Ověřeno testy (18 + kola), e-mail v prohlížeči 390 a 800 px, blok na dočasné stránce 390 a 1280 px. Migrace 176 na produkci 2026-12-10; `MORNING_BRIEF_SECRET`, pg_cron a push v RP02 |
-| RP02 | v kódu | 2026-12-10 | `lib/admin/meetings/prep{,-model,-email,-send}.ts`, sekce Podklady v panelu, stránka `/dashboard/schuzky/[id]/podklady` s tiskem, e-mail hodinu předem v minutovém spouštěči, druhý vypínač v Profilu, migrace 177 (sloupce `prep_sent_for`, `prep_sent_at` u `calendar_events`, varianta podle kódu: `meeting_reminders` je od 162 vázaná na hosta). Ověřeno testy (18 + hlídací test schůzek), stránka a panel na dočasné stránce 390 a 1280 px, e-mail v Chromu. Odchylky v oddílu 13. Nasazení (migrace 177, klíč, pg_cron, push) se souhlasem |
+| RP02 | v kódu | 2026-12-10 | `lib/admin/meetings/prep{,-model,-email,-send}.ts`, sekce Podklady v panelu, stránka `/dashboard/schuzky/[id]/podklady` s tiskem, e-mail hodinu předem v minutovém spouštěči, druhý vypínač v Profilu, migrace 177 (sloupce `prep_sent_for`, `prep_sent_at` u `calendar_events`, varianta podle kódu: `meeting_reminders` je od 162 vázaná na hosta). Ověřeno testy (18 + hlídací test schůzek), stránka a panel na dočasné stránce 390 a 1280 px, e-mail v Chromu. Odchylky v oddílu 13. Na produkci 2026-12-10 (`c93e696`, migrace 176 a 177, `MORNING_BRIEF_SECRET` ve Vercelu); zbývá Vault a pg_cron v Supabase (oddíl 12, kroky 4–6) a ostrý průchod |
 
 ## 10. Hotovo celé, když
 
@@ -125,8 +125,8 @@ AI shrnutí přehledu, web push, hlasové čtení přehledu, přehled pro klient
 
 Hobby cron ve `vercel.json` běží jen jednou denně v UTC, proto přehled spouští pg_cron v Supabase stejně jako připomínky schůzek (`zakaziq-meeting-reminders`, R-137). Route si sama hlídá, že je v Praze aspoň 7:00 a že dnes ještě nic neodešlo, takže úloha smí běžet víckrát.
 
-1. Vygenerovat klíč: `openssl rand -base64 32`.
-2. Vercel › Production › `MORNING_BRIEF_SECRET` = klíč, pak nové nasazení (do té doby route přijme jen `CRON_SECRET`).
+1. ~~Vygenerovat klíč~~ (2026-12-10, v Klíčence `zakaziq-morning-brief-secret`; zkopírovat: `security find-generic-password -s zakaziq-morning-brief-secret -w | pbcopy`).
+2. ~~Vercel › Production › `MORNING_BRIEF_SECRET`~~ (2026-12-10, nasazení `c93e696`).
 3. ~~Migrace 176 na produkci~~ (hotovo 2026-12-10; `node scripts/apply-migration.js --env <soubor s DATABASE_URL_OWNER> migrations/176_ranni_prehled.sql`), ověřit čtením sloupce `admin_settings.briefing`.
 4. Supabase (projekt zakaziq) › Vault › nový secret `zakaziq_morning_brief_secret` = tentýž klíč.
 5. SQL editor v Supabase:

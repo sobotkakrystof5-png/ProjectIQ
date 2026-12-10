@@ -36,7 +36,7 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA (náklady AI), SW (Správa webů), PV (provize). **NZ01 a NZ02 v kódu 2026-12-09**
 (R-188, větev `admin/nabidka-zakazka` sloučená do `main`), **na produkci od 2026-12-09 (`da5a388`, migrace 174)**; zbývá ostrý průchod (Otevřené problémy). **RP01 v kódu 2026-12-10** (R-190,
 větev `admin/ranni-prehled`, worktree `.claude/worktrees/ranni-prehled`): ranní e-mail a blok na Dnes; migrace 176 na produkci od 2026-12-10. **RP02 v kódu 2026-12-10** (R-191): podklady ke schůzce v panelu,
-na stránce a e-mailem hodinu předem; migrace 177, klíč, pg_cron a push čekají na souhlas. Ostatní oblasti nezačaté;
+na stránce a e-mailem hodinu předem. **Obojí na produkci od 2026-12-10 (`c93e696`, migrace 176 a 177)**; chybí jen pg_cron v Supabase (Otevřené problémy). Ostatní oblasti nezačaté;
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Cold calling (R-179, od 2026-12-04):** plán `docs/admin/COLDCALLING-PLAN.md`, prompty
@@ -406,9 +406,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Ranní přehled a podklady (R-190, R-191) — nasazení:** kód na větvi `admin/ranni-prehled`. Zbývá se souhlasem Kryštofa: ~~migrace 176 na produkci~~ (2026-12-10), migrace 177,
-  `MORNING_BRIEF_SECRET` do Vercelu Production a Vault Supabase, úloha pg_cron `zakaziq-ranni-prehled` (návod `docs/admin/RANNI-PREHLED-PLAN.md` oddíl 12),
-  sloučení do `main`. Pak ověřit první e-mail v 7:00, prázdný den bez e-mailu, vypínač v Profilu, blok na Dnes na 390 a 1280 px · od 2026-12-10
+- [ ] **Ranní přehled a podklady (R-190, R-191) — spouštěč a průchod:** kód na produkci od 2026-12-10 (`c93e696`), migrace 176 a 177 na produkci,
+  `MORNING_BRIEF_SECRET` ve Vercelu Production a v Klíčence (`zakaziq-morning-brief-secret`). Zbývá Kryštof: Supabase › Vault secret
+  `zakaziq_morning_brief_secret` (táž hodnota) a úloha pg_cron `zakaziq-ranni-prehled` podle `docs/admin/RANNI-PREHLED-PLAN.md` oddíl 12
+  (agentovi dotaz do Supabase oprávnění nepustilo). Do té doby ranní e-mail nechodí; podklady hodinu předem jedou minutovým spouštěčem už teď.
+  Projít: zkušební schůzka za 70 min s vlastním kontaktem → za ~10 min e-mail s podklady, stránka podkladů na telefonu, panel › Podklady,
+  tisk; ranní e-mail v 7:00; blok na Dnes a vypínače v Profilu na 390 a 1280 px · od 2026-12-10
 - [ ] **Přijatá nabídka → zakázka (R-188) — ostrý průchod:** kód i migrace 174 na produkci od 2026-12-09 (`da5a388`). Projít: zkušební nabídka
   na vlastní e-mail → na telefonu vybrat variantu → zvonek, zakázka s cenou, rozsahem a etapami, koncept zálohy 30 % → změnit variantu → cena i koncept
   se přepočítají → Dnes › Poslat zálohu na vlastní e-mail (PDF, QR jen s IBANem) → na `/nabidka` už jen věta „změníme spolu“; 390 a 1280 px · od 2026-12-09
@@ -1026,6 +1029,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-10 (RP — nasazení, R-190, R-191)
+- **db** Migrace 177 **aplikovaná na produkci** 2026-12-10 (souhlas Kryštofa; běhoun s `DATABASE_URL_OWNER`, v `schema_migrations`). Ověřeno čtením:
+  `calendar_events.prep_sent_for` a `prep_sent_at`, `admin_app` smí UPDATE. Testovací Neon ne.
+- **chore** `MORNING_BRIEF_SECRET` vygenerovaný, ve Vercelu Production (sensitive) a v Klíčence `zakaziq-morning-brief-secret`. Push `admin/ranni-prehled`
+  na `main` `386be8a..c93e696` (rychlé posunutí, souhlas Kryštofa), nasazení `dpl_EJZk…` Ready: `/`, `/login` 200, `/dashboard`, `/dashboard/profil`
+  a stránka podkladů 307, `/api/cron/ranni-prehled` i `/api/cron/meeting-reminders` bez klíče 401, 30 min bez běhových chyb. pg_cron nezaregistrovaný.
+- **chore** V hlavní kopii repa je cizí rozpracovaná migrace `175_ai_asistent_ukazka_znovu.sql`, třetí s číslem 175 (vedle `175_efektivita_denik.sql`
+  na produkci); před commitem ji je potřeba přečíslovat na 178.
 ### 2026-12-10 (RP02 — podklady ke schůzce, R-191)
 - **decision** R-191: podklady v panelu a na stránce, e-mail 60 min předem jen ke schůzkám s kontaktem, otázky pravidly bez AI (D-RP4–6).
 - **feat** `lib/admin/meetings/prep.ts` (`loadMeetingPrep` jedním kolem: kontakt a sloučené, Hovory a poznámky, cold calling, rozbor,
