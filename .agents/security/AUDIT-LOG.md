@@ -1486,4 +1486,4 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
   žádné `dangerouslySetInnerHTML`; do `invoice_reminders.error` jdou jen pevné české věty, ne text výjimky. Bez nové veřejné
   routy, závislosti ani `NEXT_PUBLIC_`; CSP beze změny.
 - Fixed: nic. Rozhodnutí DECISIONS #089 (první e-mail klientovi bez kliknutí, přijaté riziko zbytečné připomínky).
-- Left open: migrace 180 na produkci a nasazení.
+- Left open: nic; migrace 180 i nasazení na produkci 2026-12-12 (`0818fc1`). `web-security-audit` po nasazení neběžel.
