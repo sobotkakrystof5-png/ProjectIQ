@@ -1,7 +1,7 @@
 import 'server-only'
 import { isAiConfigured } from '@/lib/ai/models'
 import { summarizeMeeting } from './meeting-summary'
-import { loadMeeting, saveMeetingSummaryIfMissing, type MeetingDetail } from './meetings'
+import { loadMeeting, loadMeetingSttContext, saveMeetingSummaryIfMissing, type MeetingDetail } from './meetings'
 import { MIN_AUTO_SUMMARY_WORDS } from './meeting-share'
 
 /**
@@ -31,7 +31,8 @@ export function worthSummarizing(meeting: Pick<MeetingDetail, 'words' | 'status'
 
 async function autoSummary(meeting: MeetingDetail, deps: AutoDeps): Promise<AutoOutcome['summary']> {
   if (meeting.summary) return 'exists'
-  const res = await (deps.summarize ?? summarizeMeeting)(meeting.transcript, meeting.startedAt)
+  const { people, topic } = await loadMeetingSttContext(meeting.id)
+  const res = await (deps.summarize ?? summarizeMeeting)(meeting.transcript, meeting.startedAt, { people, topic })
   if (!res.ok) {
     console.error('[voice/meeting-auto] shrnutí se nepovedlo:', res.code)
     return 'failed'

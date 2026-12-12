@@ -15,6 +15,7 @@ import {
 } from '@/app/meeting-actions'
 import { MeetingReschedule } from '@/components/admin/meeting-reschedule'
 import { PrepSection } from '@/components/admin/meetings/prep-section'
+import { RecordingSend, meetingSummaryRecipients } from '@/components/admin/meetings/recording-send'
 import { ContactPicker } from '@/components/admin/contact-picker'
 import { SECTION_LABEL } from '@/components/admin/card'
 import { Badge } from '@/components/ui/badge'
@@ -437,21 +438,28 @@ export function MeetingPanelBody({
           <p className={SECTION_LABEL}>Nahrávka a shrnutí</p>
           {data.recordings.length === 0 ? (
             <p className="mt-1 text-quiet">
-              Nahrávka u schůzky není. Když jste ji nahrál ve Voice, přiřadíte ji ve{' '}
+              Nahrávka u schůzky není. Nahrávka ze ZakazIQ Voice se ke schůzce přiřadí sama podle času, starší přiřadíte ve{' '}
               <Link href={`${MEETINGS_PATH}?pohled=probehle`} className="font-medium text-navy-700 underline-offset-4 hover:underline">
                 Schůzkách › Proběhlé
               </Link>
               .
             </p>
           ) : (
-            <ul className="flex flex-col">
+            <ul className="flex flex-col gap-3">
               {data.recordings.map((r) => (
-                <li key={r.id}>
+                <li key={r.id} className="flex flex-col gap-1">
                   <Link href={recordingHref(r.id)} className={linkCls}>
                     <Mic size={15} strokeWidth={1.5} aria-hidden="true" />
-                    {r.title ?? 'Nahrávka schůzky'}
-                    {r.hasSummary ? ' · shrnutí' : ''}
+                    {`Přepis a shrnutí${r.title ? ` · ${r.title}` : ''}`}
                   </Link>
+                  <RecordingSend
+                    recording={r}
+                    recipients={meetingSummaryRecipients(
+                      data.guests.map((g) => g.email),
+                      r.contactEmail,
+                    )}
+                    onSent={onChanged}
+                  />
                 </li>
               ))}
             </ul>

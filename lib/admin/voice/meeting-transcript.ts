@@ -22,7 +22,12 @@ export interface MeetingTurnRow {
   durationMs: number
   status: string
   text: string | null
+  /** Pojistky, které při přepisu zasáhly (jen kvůli kontrole ozvěny). */
+  guards?: string[]
 }
+
+/** Kód pojistky z `guards.ts` (GUARD.contextEcho); tady jako text, ať přepis nezávisí na pojistkách. */
+const CONTEXT_ECHO = 'context_echo'
 
 export interface TranscriptBlock {
   speaker: MeetingTrack
@@ -99,8 +104,17 @@ export function transcriptCheck(turns: MeetingTurnRow[]): TranscriptCheck {
   const spoken = spokenTurns(turns)
   const others = spoken.filter((t) => t.track === 'other')
   const mine = spoken.filter((t) => t.track === 'me')
-  const echoTurns = mine.filter((t) => isEcho(t, others)).length
-  return { meTurns: mine.length - echoTurns, otherTurns: others.length, echoTurns }
+  const echoes = mine.filter((t) => isEcho(t, others)).length
+  // Od R-196 ozvěnu často zahodí už přepis (věta druhé strany je v nápovědě). Když
+  // se taková promluva z mikrofonu kryje s řečí druhé strany, je to pořád ozvěna z reproduktorů.
+  const dropped = turns.filter(
+    (t) =>
+      t.track === 'me' &&
+      t.status !== 'ok' &&
+      t.guards?.includes(CONTEXT_ECHO) &&
+      others.some((o) => overlapMs(t, o) >= ECHO_MIN_OVERLAP * t.durationMs),
+  ).length
+  return { meTurns: mine.length - echoes, otherTurns: others.length, echoTurns: echoes + dropped }
 }
 
 /** Čas od začátku schůzky: „3:07", nad hodinu „1:03:07". */

@@ -28,11 +28,14 @@ export function VoiceMeetingsList({
   meetings,
   activeId,
   title,
+  action = null,
 }: {
   meetings: MeetingListItem[]
   activeId: string | null
   /** Nadpis karty (Schůzky › Proběhlé: „Nahrávky bez schůzky"). */
   title?: string
+  /** Pod nadpisem (Přiřadit ke schůzkám z kalendáře, R-196). */
+  action?: React.ReactNode
 }) {
   if (!meetings.length) {
     return (
@@ -45,6 +48,7 @@ export function VoiceMeetingsList({
   return (
     <Card className="self-start p-0">
       {title && <h2 className="border-b border-navy-100 px-4 py-3 font-num text-xs font-medium uppercase tracking-[0.12em] text-quiet">{title}</h2>}
+      {action}
       <ul className="divide-y divide-navy-100">
         {meetings.map((m) => (
           <li key={m.id}>

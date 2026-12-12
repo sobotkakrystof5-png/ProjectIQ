@@ -174,6 +174,7 @@ Jedna migrace v SC01 (případně druhá v SC04 pro SQL konzultací), idempotent
 - `calendar_events.source`, `calendar_events.contact_id` (doplnit z leadu, slotu nebo kontaktu podle `invite_to`).
 - `meeting_reminders.guest_id` (dosavadní řádky na prvního hosta).
 - `voice_meetings.calendar_event_id` → ON DELETE SET NULL; doplnit jen při jednoznačné shodě (±15 min, stejný kontakt).
+  Od R-196 (2026-12-12) se nová nahrávka přiřadí sama po konci schůzky ke schůzce s Meetem, která se s ní časem kryje nejvíc (±15 min, přednost má stejný kontakt), a převezme její kontakt; starší přiřadí tlačítko v Proběhlých se Zpět (`lib/admin/meetings/recordings.ts`).
 - Trigger účasti z 157 přenést na hosty (nový token při přesunu, smazání stavu při zrušení Meetu).
 - SC04: `admin_consultation_move`, `admin_consultation_cancel` (bez 24h pravidla klienta, s kontrolou kolize).
 - Práva pro `admin_app` (`node scripts/admin-create-role.js` po nové tabulce, SP02); `portal_app` hosty nevidí.

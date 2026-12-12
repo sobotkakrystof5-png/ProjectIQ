@@ -25,6 +25,8 @@ import {
 } from './meeting-share'
 import { isAiConfigured } from '@/lib/ai/models'
 import { telDigits } from '@/lib/contacts/href'
+import { voiceLinkAvailable } from '@/lib/admin/meetings/schema'
+import { EMPTY_MEETING_CONTEXT, type MeetingSttContext } from './meeting-context'
 
 /**
  * ZakazIQ Voice — schůzky (R-151, migrace 139): databáze schůzek a promluv.
@@ -183,13 +185,21 @@ export async function listMeetings(deviceId: string | null): Promise<MeetingList
   return (rows as MeetingRow[]).map(toListItem)
 }
 
-type TurnDbRow = { track: MeetingTrack; idx: number; start_ms: number; duration_ms: number; status: string; text: string | null }
+type TurnDbRow = {
+  track: MeetingTrack
+  idx: number
+  start_ms: number
+  duration_ms: number
+  status: string
+  text: string | null
+  guards: string[] | null
+}
 
 /** Schůzka s přepisem. `deviceId = null` = admin (jakákoli schůzka). */
 export async function loadMeeting(id: string, deviceId: string | null): Promise<MeetingDetail | null> {
   const [meetingRows, turnRows] = await adminDb.batch([
     deviceId ? meetingQuery('WHERE m.id = $1 AND m.device_id = $2', [id, deviceId]) : meetingQuery('WHERE m.id = $1', [id]),
-    q`SELECT track, idx, start_ms, duration_ms, status, text FROM voice_meeting_turns
+    q`SELECT track, idx, start_ms, duration_ms, status, text, guards FROM voice_meeting_turns
       WHERE meeting_id = ${id} ORDER BY start_ms, track, idx`,
   ])
   const r = (meetingRows as MeetingRow[])[0]
@@ -201,6 +211,7 @@ export async function loadMeeting(id: string, deviceId: string | null): Promise<
     durationMs: Number(t.duration_ms),
     status: t.status,
     text: t.text,
+    guards: Array.isArray(t.guards) ? t.guards : [],
   }))
   const names: SpeakerNames = { ...DEFAULT_SPEAKERS, other: r.contact_name?.trim() || DEFAULT_SPEAKERS.other }
   const blocks = buildTranscript(turns)
@@ -384,4 +395,98 @@ export async function recordMeetingShare(id: string, share: MeetingShare): Promi
     ), updated_at = now()
     WHERE id = ${id} AND summary IS NOT NULL
   `
+}
+
+// --- Kontext přepisu (R-196) -----------------------------------------------------
+
+/** Kolik předchozích promluv se čte (stačí na `MEETING_PROMPT_PREVIOUS_MAX` znaků). */
+const CONTEXT_TURNS = 8
+
+const personLabel = (name: string | null | undefined, company: string | null | undefined): string | null => {
+  const n = name?.trim()
+  if (!n) return null
+  const c = company?.trim()
+  return c && c.toLocaleLowerCase('cs') !== n.toLocaleLowerCase('cs') ? `${n} (${c})` : n
+}
+
+/**
+ * Kdo spolu mluví a o čem, pro nápovědu přepisu a pro shrnutí: kontakt
+ * nahrávky, schůzka v kalendáři (přiřazená, jinak ta s Meetem, která v tu chvíli
+ * běží) s hlavním kontaktem a jmény hostů, a s `previousBeforeMs` i text
+ * rozhovoru před promluvou. Jeden požadavek do databáze.
+ *
+ * Nikdy nevyhazuje: bez kontextu se přepisuje jako dřív, jen se slovníkem.
+ */
+export async function loadMeetingSttContext(
+  meetingId: string,
+  opts: { previousBeforeMs?: number; atMs?: number } = {},
+): Promise<MeetingSttContext> {
+  try {
+    const atMs = Math.max(0, Math.trunc(opts.atMs ?? opts.previousBeforeMs ?? 0))
+    const withEvent = await voiceLinkAvailable()
+    const queries: AdminQuery[] = [
+      q`SELECT m.title, c.display_name AS contact_name, c.company AS contact_company
+          FROM voice_meetings m
+          LEFT JOIN contacts c0 ON c0.id = m.contact_id
+          LEFT JOIN contacts c ON c.id = coalesce(c0.merged_into, c0.id)
+         WHERE m.id = ${meetingId}`,
+    ]
+    if (opts.previousBeforeMs !== undefined) {
+      queries.push(q`
+        SELECT text FROM voice_meeting_turns
+         WHERE meeting_id = ${meetingId} AND status = 'ok' AND text IS NOT NULL
+           AND start_ms < ${Math.trunc(opts.previousBeforeMs)}
+         ORDER BY start_ms DESC, idx DESC
+         LIMIT ${CONTEXT_TURNS}`)
+    }
+    if (withEvent) {
+      // Přiřazená schůzka má přednost; jinak schůzka s Meetem, která v tu chvíli běží.
+      queries.push(q`
+        SELECT e.title, c.display_name AS contact_name, c.company AS contact_company,
+               coalesce((SELECT array_agg(g.name ORDER BY g.created_at) FROM meeting_guests g
+                          WHERE g.event_id = e.id AND g.removed_at IS NULL AND g.name IS NOT NULL), '{}') AS guests
+          FROM voice_meetings m
+          JOIN calendar_events e
+            ON e.id = m.calendar_event_id
+            OR (m.calendar_event_id IS NULL AND e.meet_url IS NOT NULL
+                AND e.starts_at <= m.started_at + ${atMs}::int * interval '1 millisecond' + interval '20 minutes'
+                AND e.ends_at >= m.started_at + ${atMs}::int * interval '1 millisecond' - interval '10 minutes')
+          LEFT JOIN contacts c0 ON c0.id = e.contact_id
+          LEFT JOIN contacts c ON c.id = coalesce(c0.merged_into, c0.id)
+         WHERE m.id = ${meetingId}
+         ORDER BY (e.id = m.calendar_event_id) IS TRUE DESC,
+                  abs(extract(epoch FROM e.starts_at - (m.started_at + ${atMs}::int * interval '1 millisecond'))), e.id
+         LIMIT 1`)
+    }
+    const results = await adminDb.batch(queries)
+    const meeting = results[0]?.[0] as { title: string | null; contact_name: string | null; contact_company: string | null } | undefined
+    if (!meeting) return EMPTY_MEETING_CONTEXT
+    const turns = opts.previousBeforeMs !== undefined ? ((results[1] ?? []) as { text: string }[]) : []
+    const event = (withEvent ? results[results.length - 1]?.[0] : undefined) as
+      | { title: string; contact_name: string | null; contact_company: string | null; guests: string[] | null }
+      | undefined
+
+    const topic = event?.title?.trim() || meeting.title?.trim() || null
+    const people = [
+      personLabel(meeting.contact_name, meeting.contact_company),
+      personLabel(event?.contact_name, event?.contact_company),
+    ].filter((p): p is string => Boolean(p))
+    for (const guest of event?.guests ?? []) {
+      const g = guest?.trim()
+      // Starší schůzky nesou jako jméno hosta název schůzky (migrace 162), to jméno není.
+      if (!g || g === event?.title?.trim() || people.some((p) => p === g || p.startsWith(`${g} (`))) continue
+      people.push(g)
+    }
+    return {
+      people: [...new Set(people)],
+      topic,
+      previous: turns
+        .map((t) => t.text.trim())
+        .reverse()
+        .join(' '),
+    }
+  } catch (err) {
+    console.error('[voice/meetings] kontext přepisu se nenačetl:', err instanceof Error ? err.name : 'unknown')
+    return EMPTY_MEETING_CONTEXT
+  }
 }

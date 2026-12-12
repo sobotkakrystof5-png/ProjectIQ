@@ -46,7 +46,7 @@ natrvalo, dokud ho sám nesmaže). Ostatní platí, jak jsou. Zapsáno jako R-15
 |---|---|---|---|---|
 | D-V1 | Název a vzhled | **ZakazIQ Voice**, Dílky, logo 2×2, lišta dole uprostřed jako Wispr Flow | Zadání Kryštofa | — |
 | D-V2 | Kde běží zpracování | **Server ZakazIQ** (admin). Mac jen nahrává, ukazuje a vkládá | Klíče poskytovatelů jen na serveru, jedno místo pro logy, učení a statistiky | Mac volá Groq přímo: o 100–300 ms rychlejší, ale klíč na Macu a logy zvlášť |
-| D-V3 | Přepis řeči | **Groq `whisper-large-v3-turbo`**, odpověď `verbose_json` se segmenty; záložně OpenAI (`OPENAI_API_KEY` už v projektu) | Rychlé a levné; segmenty nesou míru jistoty, ze které stojí pojistky proti halucinacím | OpenAI jako hlavní (dražší, bez segmentů). Test VO00: oddíl 12a — **Groq zatím neměřený** (chybí klíč), výchozí zůstává podle doporučení, dokud test nedoběhne |
+| D-V3 | Přepis řeči | **Groq `whisper-large-v3-turbo`**, odpověď `verbose_json` se segmenty; záložně OpenAI (`OPENAI_API_KEY` už v projektu) | Rychlé a levné; segmenty nesou míru jistoty, ze které stojí pojistky proti halucinacím | OpenAI jako hlavní (dražší, bez segmentů). Test VO00: oddíl 12a — **Groq zatím neměřený** (chybí klíč), výchozí zůstává podle doporučení, dokud test nedoběhne. **Schůzky (R-196, od 2026-12-12):** `gpt-4o-transcribe` s nápovědou (kdo mluví, téma, poslední věty), záloha Groq `whisper-large-v3` jen se slovníkem; oddíl 12b |
 | D-V4 | Čištění textu | **Claude role `fast`** (`lib/ai/models.ts`) s kontrolou výstupu; neprojde-li, vrátí se přepis | Odstraní „ehm", opraví interpunkci a samoopravy; kontrola brání tomu, aby si model něco přidal | Bez čištění (jen přepis a slovník) |
 | D-V5 | Aplikace na Macu | **Swift (SwiftUI + AppKit), macOS 14+, bez cizích balíčků**, složka `voice-mac/` v repu, sestavení `make`, podpis stálou vlastní identitou | Fn, oprávnění a vkládání jdou jen nativně; jedno repo = Claude Code vidí server i aplikaci | Samostatné repo; Electron/Tauri (těžší a horší přístup k Fn) |
 | D-V6 | Ovládání | Držet **Fn ≥ 0,3 s** = diktát, pustit = vložit. **Dvakrát Fn** = bez držení, Fn znovu = konec. **Esc** = zrušit. Klik na lištu = start/stop. Záložní zkratka **pravý ⌥** | Jako Wispr Flow | Jen klik |
@@ -392,6 +392,8 @@ a pohodlí.
 | `VOICE_STT_PROVIDER` | nová, volitelná | `groq` (výchozí) / `openai` |
 | `VOICE_GROQ_STT_MODEL` | nová, volitelná | výchozí `whisper-large-v3-turbo` |
 | `VOICE_OPENAI_STT_MODEL` | nová, volitelná | záloha, výchozí podle `lib/transcribe.ts` |
+| `VOICE_MEETING_STT_PROVIDER` | nová, volitelná (R-196) | přepis schůzek: `openai` (výchozí) / `groq`; druhý je záloha |
+| `VOICE_MEETING_STT_MODEL` | nová, volitelná (R-196) | přepíše model hlavního poskytovatele schůzek (výchozí `gpt-4o-transcribe`, u Groq `whisper-large-v3`) |
 | `OPENAI_API_KEY` | existuje | záloha přepisu |
 | `ANTHROPIC_API_KEY` | existuje | čištění a rozbor (role `fast`, `smart`) |
 | `AGENT_KEY_PEPPER` | existuje | HMAC klíče zařízení |
@@ -496,6 +498,37 @@ Celá cesta na serveru 0,9–1,7 s (první požadavek 3,5 s kvůli sestavení ro
 čištění. Ticho s `speechMs: 0` → `empty` bez přepisu (G1), ticho bez měření řeči → OpenAI **znovu vrátilo
 nápovědu** a G12 ji zahodilo (`blocked`). Čísla dál slovy („čtyřicet osm tisíc“) — VO07.
 
+### 12b. Přepis schůzek (R-196, 2026-12-12)
+
+Schůzka chodí na server po promluvách (pauza 1,2 s, nejvýš 60 s), takže přepis dostává krátké kusy
+bez souvislosti a hádá jména i odborná slova. Test skriptem ve scratchpadu: syntetický hlas Zuzana,
+rozhovor o webu (16 promluv, jména, doména, ceny), zvuk zhoršený jako z Meetu (pásmo 300–3 400 Hz,
+šum, AAC 32 kbps), dva shodné běhy. „Kontext" = jména obou stran z kontaktu a kalendáře, název
+schůzky a posledních ~400 znaků rozhovoru.
+
+| Přepis | Nápověda | Chybná slova |
+|---|---|---|
+| Groq `whisper-large-v3-turbo` (dosavadní) | slovník | 10,4 % |
+| Groq `whisper-large-v3-turbo` | slovník + kontext | 12,5 % |
+| Groq `whisper-large-v3` | slovník | 8,3 % |
+| Groq `whisper-large-v3` | slovník + kontext | 9,9 % |
+| OpenAI `gpt-4o-transcribe` | slovník | 7,8 % |
+| **OpenAI `gpt-4o-transcribe`** | **slovník + kontext** | **5,2 %** |
+
+Whisper se s delší nápovědou zhoršuje, `gpt-4o-transcribe` ji využije. Na čistém šumu ale oba
+modely OpenAI s kontextem **opsaly věty z nápovědy jako přepis**. Proto:
+
+- schůzky jdou přes `gpt-4o-transcribe` s kontextem (`lib/admin/voice/meeting-context.ts`),
+  záloha Groq `whisper-large-v3` jen se slovníkem;
+- nová pojistka `context_echo`: věta přepisu z aspoň pěti slov, která je slovo od slova v nápovědě,
+  odpadne; opsaný úvod („Schůzka v češtině…") shodí celou promluvu. Zahozená promluva mikrofonu,
+  která se z poloviny kryje s promluvou druhé strany, se počítá jako ozvěna (rada „sluchátka" na Macu);
+- shrnutí dostane jména druhé strany a název schůzky, jen aby je napsalo správně.
+
+Cena: `gpt-4o-transcribe` 0,36 USD za hodinu zvuku (dosud turbo 0,04 USD), tedy asi 8 Kč za hodinu
+schůzky místo 1 Kč. Diktování se nemění (D-V3). Skutečný hlas a skutečná schůzka zatím neměřené;
+staré schůzky přepsat znovu nejde, Mac zvuk po odeslání maže.
+
 ---
 
 ## 13. Rizika
@@ -539,6 +572,7 @@ nápovědu** a G12 ji zahodilo (`blocked`). Čísla dál slovy („čtyřicet os
 | průvodce schůzkou | server na produkci | 2026-11-28 | Na přání Kryštofa aplikace pohlídá postup první schůzky: sluchátka, upozornění na tichý zvuk počítače, po konci kontrola obou stran a přiřazení ke kontaktu přímo na Macu. Server: `PATCH …/meetings/[id]`, `GET …/[id]/contacts`, `check` v detailu, bez migrace, na produkci `89eb51c`. Část pro Mac je v pracovní složce (nainstalovaná, necommitnutá spolu s R-152). **Neověřeno:** skutečná schůzka |
 | schůzky | v kódu | 2026-11-27 | R-151: online schůzka až 2 h, mikrofon + zvuk počítače (Core Audio tap) zvlášť, promluvy po pauzách na server během hovoru, přepis rozhovoru, shrnutí Claude na kliknutí, záložka Schůzky na Macu i v adminu, migrace 139. Ověřeno: testy (server 14, Mac 114), tap naostro zachytil `say` a přepis seděl slovo od slova, admin na dočasné stránce 1280 a 390 px. **Neověřeno:** skutečná schůzka, migrace 139 a nasazení |
 | průvodce schůzkou | v kódu | 2026-11-28 | Na přání Kryštofa aplikace pohlídá postup první schůzky: pozná reproduktory a doporučí sluchátka (nabídka nahrávání, lišta, karta Začít schůzku), během schůzky upozorní, když druhou stranu neslyší, po konci **kontrola obou stran** (počty promluv, ozvěna, chybějící přepis) s tlačítkem do Nastavení, Shrnout a **přiřazení ke kontaktu přímo na Macu** (návrh z kalendáře, hledání). Server: `PATCH …/meetings/[id]`, `GET …/[id]/contacts`, `check` v detailu, bez migrace. Ověřeno: testy (server 122, Mac 141), snímky karet a okna. **Neověřeno:** nasazení serveru, skutečná schůzka |
+| přepis schůzek | v kódu | 2026-12-12 | R-196, větev `admin/voice-prepis-schuzky`: přepis schůzek `gpt-4o-transcribe` s nápovědou (kdo mluví, téma, poslední věty) a pojistkou `context_echo` (oddíl 12b), nahrávka se po konci sama přiřadí ke schůzce z kalendáře podle času (starší tlačítkem v Schůzkách › Proběhlé, se Zpět), v panelu schůzky Poslat shrnutí klientovi jedním kliknutím, shrnutí zná jména a název schůzky. Bez migrace. **Neověřeno:** skutečná schůzka, za přihlášením |
 | hovory | v kódu | 2026-11-27 | R-152: Mac pozná hovor (aplikace na hovory nebo prohlížeč drží mikrofon, služba z názvu okna) a nad lištou nabídne „Nahrát schůzku" / „Teď ne"; po konci hovoru „Hovor skončil?", bez odpovědi konec za 2 min. Přepínač Nastavení › Schůzky. Ověřeno: 16 testů `CallDetector` (celkem 130), snímek karet, nainstalováno (CPU 0 %). **Neověřeno:** skutečný hovor v Meetu, Teams, Zoomu, WhatsAppu |
 
 ---

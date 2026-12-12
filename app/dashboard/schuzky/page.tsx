@@ -7,10 +7,10 @@ import { SmartCalendar } from '@/components/SmartCalendar'
 import { VoiceMeetingDetail, VoiceMeetingsList } from '@/components/admin/voice/meetings'
 import { MeetingButton } from '@/components/admin/meetings/meeting-button'
 import { MeetingGroups } from '@/components/admin/meetings/meeting-list'
-import { RecordingMeetingLink } from '@/components/admin/meetings/recording-meeting'
+import { LinkRecordingsButton, RecordingMeetingLink } from '@/components/admin/meetings/recording-meeting'
 import { isMissingVoiceSchema } from '@/lib/admin/voice/devices'
 import { listMeetings as listRecordings, loadMeeting, type MeetingDetail, type MeetingListItem as RecordingItem } from '@/lib/admin/voice/meetings'
-import { listMeetings, meetingOfRecording, recordingsWithoutMeeting, voiceLinkAvailable } from '@/lib/admin/meetings'
+import { linkableRecordingsCount, listMeetings, meetingOfRecording, recordingsWithoutMeeting, voiceLinkAvailable } from '@/lib/admin/meetings'
 import { groupUpcoming } from '@/lib/admin/meetings/group'
 import { loadSummaryForMeeting, portalProjectsForContact } from '@/lib/admin/client-summary/store'
 import type { PortalState } from '@/components/admin/voice/meeting-summary-editor'
@@ -137,16 +137,19 @@ async function PastView({ today, selected }: { today: string; selected: string |
   let recordings: RecordingItem[] = []
   let loose: RecordingItem[] = []
   let detail: MeetingDetail | null = null
+  let linkable = 0
   let voiceReady = true
   // Bez migrace 162 nahrávky ke schůzkám přiřadit nejde: ukážou se všechny.
   const linkReady = await voiceLinkAvailable().catch(() => false)
   try {
-    const [all, without, chosen] = await Promise.all([
+    const [all, without, chosen, canLink] = await Promise.all([
       listRecordings(null),
       linkReady ? recordingsWithoutMeeting(100) : Promise.resolve(null),
       selected ? loadMeeting(selected, null) : Promise.resolve(null),
+      linkReady ? linkableRecordingsCount() : Promise.resolve(0),
     ])
     recordings = all
+    linkable = canLink
     const looseIds = without ? new Set(without.map((r) => r.id)) : null
     loose = looseIds ? all.filter((r) => looseIds.has(r.id)) : all
     detail = chosen ?? (all[0] ? await loadMeeting(all[0].id, null) : null)
@@ -168,7 +171,12 @@ async function PastView({ today, selected }: { today: string; selected: string |
           />
         </Card>
         {voiceReady && (loose.length > 0 || recordings.length === 0) && (
-          <VoiceMeetingsList meetings={loose} activeId={detail?.id ?? null} title={linkReady ? 'Nahrávky bez schůzky' : 'Nahrávky'} />
+          <VoiceMeetingsList
+            meetings={loose}
+            activeId={detail?.id ?? null}
+            title={linkReady ? 'Nahrávky bez schůzky' : 'Nahrávky'}
+            action={linkable > 0 ? <LinkRecordingsButton count={linkable} /> : null}
+          />
         )}
       </div>
       {!voiceReady ? (

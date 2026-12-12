@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CalendarCheck, Link2, Loader2, Unlink } from 'lucide-react'
-import { assignRecordingToMeeting, recordingSuggestions } from '@/app/meeting-actions'
+import { assignRecordingToMeeting, linkRecordingsByCalendar, recordingSuggestions, undoLinkRecordings } from '@/app/meeting-actions'
 import type { RecordingMeeting } from '@/lib/admin/meetings'
 import { toast } from '@/components/ui/toast'
 import { MeetingPanelButton } from './meeting-panel'
@@ -120,6 +120,55 @@ export function RecordingMeetingLink({ voiceId, meeting }: { voiceId: string; me
       <button type="button" onClick={() => setOptions(null)} className="inline-flex min-h-11 items-center self-start px-1 text-sm font-medium text-quiet hover:text-ink">
         Zavřít
       </button>
+    </div>
+  )
+}
+
+/**
+ * Přiřadit nahrávky bez schůzky ke schůzkám z kalendáře najednou (R-196), podle
+ * času. Nové nahrávky se přiřazují samy po konci schůzky; tohle je pro starší.
+ */
+export function LinkRecordingsButton({ count }: { count: number }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+
+  async function link() {
+    setBusy(true)
+    try {
+      const result = await linkRecordingsByCalendar()
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
+      router.refresh()
+      const n = result.links.length
+      if (n === 0) {
+        toast.success('Žádnou nahrávku se ke schůzce přiřadit nepodařilo.')
+        return
+      }
+      toast.success(n === 1 ? 'Nahrávka je u své schůzky.' : `${n} ${n < 5 ? 'nahrávky jsou' : 'nahrávek je'} u svých schůzek.`, {
+        undo: async () => {
+          const back = await undoLinkRecordings(result.links)
+          if (!back.ok) toast.error(back.error)
+          router.refresh()
+        },
+      })
+    } catch {
+      toast.error('Nepodařilo se to uložit. Zkuste to prosím znovu.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1 border-b border-navy-100 px-4 py-3">
+      <button type="button" onClick={link} disabled={busy} className={`${pillCls} self-start`}>
+        {busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <CalendarCheck size={14} strokeWidth={1.5} aria-hidden="true" />}
+        Přiřadit ke schůzkám z kalendáře
+      </button>
+      <p className="text-xs text-quiet">
+        {count === 1 ? '1 nahrávka se časem kryje' : `${count} ${count < 5 ? 'nahrávky se časem kryjí' : 'nahrávek se časem kryje'}`} se schůzkou v kalendáři.
+      </p>
     </div>
   )
 }

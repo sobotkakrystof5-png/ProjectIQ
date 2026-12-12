@@ -42,7 +42,7 @@ import {
 import { SEARCH_MAX } from '@/lib/admin/voice/queries'
 import { runVoiceLearningNow } from '@/lib/admin/voice/learner'
 import { summarizeMeeting } from '@/lib/admin/voice/meeting-summary'
-import { deleteMeeting, loadMeeting, renameMeeting, saveMeetingSummary, setMeetingContact } from '@/lib/admin/voice/meetings'
+import { deleteMeeting, loadMeeting, loadMeetingSttContext, renameMeeting, saveMeetingSummary, setMeetingContact } from '@/lib/admin/voice/meetings'
 import { isIsoDate } from '@/lib/prague-time'
 
 // ZakazIQ Voice (R-150): zařízení s klíčem v adminu (VO01). Klíč se vrací jen
@@ -388,7 +388,8 @@ export async function summarizeVoiceMeeting(rawId: unknown): Promise<VoiceResult
   try {
     const meeting = await loadMeeting(id.data, null)
     if (!meeting) return { ok: false, error: 'Schůzka nenalezena.' }
-    const res = await summarizeMeeting(meeting.transcript, meeting.startedAt)
+    const { people, topic } = await loadMeetingSttContext(meeting.id)
+    const res = await summarizeMeeting(meeting.transcript, meeting.startedAt, { people, topic })
     if (!res.ok) return { ok: false, error: SUMMARY_ERRORS[res.code] ?? SUMMARY_ERRORS.FAILED }
     await saveMeetingSummary(id.data, res.summary, res.model, res.costUsd)
     revalidatePath(PAGE)

@@ -133,6 +133,9 @@ const REVIEWED: Record<string, string[]> = {
   // `notSent` a `scoped` (podmínka `where` s `$n`) jsou konstantní kód; hodnoty (id, okno, kontakt, zakázka,
   // událost) v `params`. `order` je jen 'ASC' / 'DESC', limit v `scoped` je číslo omezené na 1–500 (SC03).
   'lib/admin/meetings/service.ts': ['notSent', 'scoped', 'order'],
+  // `pickSql()` je konstantní kód; jediná proměnná část je podmínka `AND v.id = ANY($1::uuid[])`
+  // podle toho, jestli se přiřazují vybrané nahrávky (id v `params`) nebo všechny (R-196).
+  'lib/admin/meetings/recordings.ts': ['pickSql(Boolean(ids))', 'pickSql(false)'],
   // Sloupec a měna z `ledgerSql()` (has = existuje sloupec), jinak konstanty.
   'app/costs-actions.ts': ['lifecycle', 'lifecycleValues', 'maHistorii'],
   // `updateProject` (Z4, G3): sloupec `income_origin` jen podle `ledgerSql().has` (konstanty),

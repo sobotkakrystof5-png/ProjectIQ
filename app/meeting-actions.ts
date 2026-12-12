@@ -7,8 +7,10 @@ import {
   addGuest,
   applyMeetingSettings,
   assignRecording,
+  linkRecordingsToCalendar,
   listMeetings,
   recordingMeetingSuggestions,
+  unlinkRecordings,
   removeGuest,
   resendInvite,
   restoreGuest,
@@ -24,6 +26,7 @@ import {
   type MeetingSetupResult,
   type ConvertMeetingResult,
   type MeetingListItem,
+  type RecordingLink,
   type RecordingMeeting,
 } from '@/lib/admin/meetings'
 import { loadMeetingStatus, planReminders, remindersAvailable, TICK_STALE_MS, type MeetingStatus } from '@/lib/admin/meeting-reminders'
@@ -480,6 +483,41 @@ export async function assignRecordingToMeeting(
           ? 'Databáze čeká na aktualizaci. Zkuste to prosím za chvíli.'
           : 'Nahrávka nenalezena.',
   }
+}
+
+const linksSchema = z
+  .array(z.object({ voiceId: z.string().uuid(), eventId: z.string().uuid(), previousContactId: z.string().uuid().nullable() }).strict())
+  .max(500)
+
+/**
+ * Nahrávky bez schůzky přiřadí ke schůzkám z kalendáře podle času (R-196).
+ * Nové nahrávky se přiřazují samy po konci schůzky; tohle je pro starší.
+ */
+export async function linkRecordingsByCalendar(): Promise<{ ok: true; links: RecordingLink[] } | { ok: false; error: string }> {
+  await requireAuth()
+  try {
+    const links = await linkRecordingsToCalendar()
+    if (links.length) revalidatePath('/dashboard/schuzky')
+    return { ok: true, links }
+  } catch (err) {
+    console.error('[Schůzky] Přiřazení nahrávek selhalo.', err instanceof Error ? err.name : 'unknown')
+    return { ok: false, error: 'Nahrávky se nepodařilo přiřadit. Zkuste to prosím znovu.' }
+  }
+}
+
+/** Zpět po `linkRecordingsByCalendar`. */
+export async function undoLinkRecordings(raw: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAuth()
+  const parsed = linksSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: 'Vrátit to nejde.' }
+  try {
+    await unlinkRecordings(parsed.data)
+  } catch (err) {
+    console.error('[Schůzky] Vrácení přiřazení nahrávek selhalo.', err instanceof Error ? err.name : 'unknown')
+    return { ok: false, error: 'Vrátit to nejde. Zkuste to prosím znovu.' }
+  }
+  revalidatePath('/dashboard/schuzky')
+  return { ok: true }
 }
 
 /** Schůzky, ke kterým nahrávka nejspíš patří (do tří hodin od začátku). */

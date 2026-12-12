@@ -1259,7 +1259,18 @@ export async function hasGuests(eventId: string): Promise<boolean> {
 // ─── Výpis ───────────────────────────────────────────────────────────────────
 
 /** Nahrávka ZakazIQ Voice přiřazená ke schůzce (D-S7). */
-export type MeetingRecording = { id: string; title: string | null; startedAt: string; hasSummary: boolean }
+export type MeetingRecording = {
+  id: string
+  title: string | null
+  startedAt: string
+  hasSummary: boolean
+  /** Úvod shrnutí pro klienta (R-196: náhled u tlačítka Poslat shrnutí). */
+  summaryLead: string | null
+  /** Naposledy odeslané shrnutí e-mailem. */
+  lastShare: { at: string; to: string } | null
+  /** E-mail kontaktu nahrávky (kořen sloučených). */
+  contactEmail: string | null
+}
 
 export type MeetingListItem = {
   id: string
@@ -1349,8 +1360,12 @@ export function meetingListQueries(filter: MeetingListFilter, withVoice = false)
   if (withVoice) {
     queries.push({
       text: `SELECT v.id::text AS id, v.calendar_event_id::text AS event_id, v.title, v.started_at,
-                    v.summary IS NOT NULL AS has_summary
+                    v.summary IS NOT NULL AS has_summary, left(v.summary->>'summary', 400) AS summary_lead,
+                    v.summary->'shares'->-1->>'at' AS last_share_at, v.summary->'shares'->-1->>'to' AS last_share_to,
+                    cr.email AS contact_email
                FROM voice_meetings v
+               LEFT JOIN contacts c ON c.id = v.contact_id
+               LEFT JOIN contacts cr ON cr.id = coalesce(c.merged_into, c.id)
               WHERE v.calendar_event_id IN (${scoped})
               ORDER BY v.started_at`,
       params,
@@ -1386,6 +1401,12 @@ export function mapMeetingList([events = [], guests = [], voice = []]: AdminRow[
         title: (v.title as string | null) ?? null,
         startedAt: new Date(v.started_at as string).toISOString(),
         hasSummary: v.has_summary === true || v.has_summary === 't',
+        summaryLead: (v.summary_lead as string | null)?.trim() || null,
+        lastShare:
+          typeof v.last_share_at === 'string' && typeof v.last_share_to === 'string'
+            ? { at: v.last_share_at, to: v.last_share_to }
+            : null,
+        contactEmail: (v.contact_email as string | null)?.trim() || null,
       },
     ])
   }

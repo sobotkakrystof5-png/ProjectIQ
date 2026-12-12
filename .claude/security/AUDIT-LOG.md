@@ -1474,3 +1474,17 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
 - Fixed: nic. Rozhodnutí DECISIONS #086, stav STATE.md → Aplikace.
 - Left open: migrace 177 na produkci; `MORNING_BRIEF_SECRET` a pg_cron z RP01.
 
+
+## 2026-12-12 — web-security-review: přepis schůzek, nahrávka u schůzky, shrnutí klientovi (R-196)
+
+- Scope: `lib/admin/voice/{meeting-context,stt,meeting-turn,meeting-transcript,meetings,meeting-summary,meeting-send,meeting-auto}.ts`,
+  `lib/admin/meetings/{recordings,service}.ts`, `app/meeting-actions.ts` (`linkRecordingsByCalendar`, `undoLinkRecordings`),
+  `app/api/public/voice/meetings/[id]/{turns,finish,summary}/route.ts`, `app/api/voice/meetings/[id]/send/route.ts`,
+  `components/admin/meetings/{recording-send,meeting-panel,recording-meeting}.tsx`, `app/dashboard/schuzky/page.tsx`.
+- Findings: žádný zneužitelný. Akce `requireAuth` + Zod (UUID, nejvýš 500 položek); `finish` přiřazuje až po ověření, že nahrávka patří
+  zařízení; SQL parametrizované, jediný výřez `= ANY($1::uuid[])` je pevný text (REVIEWED v `sql-guard`); nápověda pro přepis
+  `stripHidden` + `stripControlChars`, kontext shrnutí přes `cleanForPrompt` (`prompt-guard` prošel); úvod shrnutí React escapuje,
+  žádné `dangerouslySetInnerHTML`; `send` dál za přihlášením a shodným `Origin`, příjemce přes Zod. Bez nové routy, závislosti
+  ani `NEXT_PUBLIC_`; CSP beze změny.
+- Fixed: `undoLinkRecordings` vyhodil chybu databáze do UI, teď vrací českou hlášku (`Result` bez throw).
+- Accepted: zvuk schůzek hlavně u OpenAI místo Groq se Zero Data Retention (DECISIONS #091).

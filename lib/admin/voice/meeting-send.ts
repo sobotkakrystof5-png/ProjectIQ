@@ -25,9 +25,13 @@ const BRAND = { name: 'VIZEON', logo: null } as const
 export type SendMeetingCode = 'MAIL_NOT_CONFIGURED' | 'NOT_FOUND' | 'NO_SUMMARY' | 'PDF_FAILED' | 'SEND_FAILED'
 export type SendMeetingResult = { ok: true } | { ok: false; error: string; status: number; code: SendMeetingCode }
 
+/**
+ * `subject` a `text` vynechané = zpráva ze shrnutí, jak ji ukazuje editor
+ * (tlačítko „Poslat shrnutí klientovi" u schůzky, R-196).
+ */
 export async function sendMeetingSummary(
   id: string,
-  opts: { to: string; subject: string; text: string; pdf: boolean },
+  opts: { to: string; subject?: string; text?: string; pdf: boolean },
 ): Promise<SendMeetingResult> {
   if (!vizeonMailConfigured()) {
     return { ok: false, error: 'E-maily nejsou nastavené (chybí VIZEON_RESEND_API_KEY).', status: 503, code: 'MAIL_NOT_CONFIGURED' }
@@ -35,7 +39,9 @@ export async function sendMeetingSummary(
   const meeting = await loadMeeting(id, null)
   if (!meeting) return { ok: false, error: 'Schůzka nenalezena.', status: 404, code: 'NOT_FOUND' }
   const s = meeting.summary
-  if (!s) return { ok: false, error: 'Schůzka zatím nemá shrnutí. Nejdřív ho vytvořte.', status: 400, code: 'NO_SUMMARY' }
+  if (!s || !meeting.share) return { ok: false, error: 'Schůzka zatím nemá shrnutí. Nejdřív ho vytvořte.', status: 400, code: 'NO_SUMMARY' }
+  const subject = opts.subject?.trim() || meeting.share.subject
+  const body = opts.text?.trim() || meeting.share.body
 
   const attachments: { filename: string; content: Buffer; contentType: string }[] = []
   if (opts.pdf) {
@@ -64,12 +70,12 @@ export async function sendMeetingSummary(
   }
 
   // Stejný text a adresa podruhé nic neodešle (dvojklik); změněný text ano.
-  const key = createHash('sha256').update(`${id}|${opts.to}|${opts.subject}|${opts.text}|${opts.pdf}`).digest('hex').slice(0, 32)
+  const key = createHash('sha256').update(`${id}|${opts.to}|${subject}|${body}|${opts.pdf}`).digest('hex').slice(0, 32)
   const sent = await sendVizeonMail({
     to: opts.to,
-    subject: opts.subject,
-    text: emailText(opts.text, opts.pdf),
-    html: emailHtml(opts.text, opts.pdf),
+    subject,
+    text: emailText(body, opts.pdf),
+    html: emailHtml(body, opts.pdf),
     idempotencyKey: `voice-meeting-${key}`,
     attachments,
   })
