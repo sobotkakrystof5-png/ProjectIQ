@@ -82,6 +82,8 @@ const nextConfig = {
     '/w/ucet/export': ['./node_modules/@sparticuz/chromium/bin/**/*'],
     '/w/*/faktury': ['./node_modules/@sparticuz/chromium/bin/**/*'],
     '/api/cron/ws-email': ['./node_modules/@sparticuz/chromium/bin/**/*'],
+    // Připomínka splatnosti den předem posílá fakturu v PDF znovu (R-194).
+    '/api/cron/invoice-reminders': ['./node_modules/@sparticuz/chromium/bin/**/*'],
   },
   experimental: {
     // Zpět a Vpřed v adminu po dobu 30 s nesahají do databáze (AD06). Dřív

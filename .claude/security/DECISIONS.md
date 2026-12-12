@@ -753,3 +753,13 @@ Revize: 2027-06-01.
 - E-mail hodinu předem jde jen na `ADMIN_EMAIL` a nese jen název schůzky, čas, jméno a firmu kontaktu, počty („3 body na co se zeptat, 1 nezaplacená faktura“) a odkaz za přihlášením. Žádné částky, poznámky, telefony ani e-maily klienta. Název schůzky a jméno se escapují, odkaz na Meet jen https.
 - Odesílá stávající minutový spouštěč (`/api/cron/meeting-reminders`, `MEETING_REMINDERS_SECRET`), nová veřejná routa nepřibyla. Zábor `prep_sent_for` zaručí nejvýš jeden e-mail k danému začátku i při souběžných bězích (`FOR UPDATE SKIP LOCKED`).
 - Přijaté riziko: v Gmailu zůstane, s kým a kdy má Kryštof schůzku. Totéž už dnes nese pozvánka z Google Kalendáře; vypnout jde v Profilu.
+
+## 089 — Připomínka splatnosti: e-mail klientovi bez kliknutí (R-194)
+
+**Datum:** 2026-12-12 · **Revize:** při změně příjemce, obsahu, času nebo spouštěče
+
+- Poprvé odchází klientovi e-mail s fakturou bez kliknutí (dřív jen „Poslat e-mailem", B10). Kryštof si to výslovně vyžádal; vypnout jde v Finance › Připomínky a u jedné faktury „Nepřipomínat".
+- Příjemce je jen adresa, kam faktura už šla (`invoices.client_email`), jinak e-mail zakázky. Vystavená tady faktura musí mít `sent_at`, nová adresa se tak nevymyslí. Obsah je šablona prostého textu (escapuje `buildPlainLayout`), proměnné jen z faktury, předmět jeden řádek.
+- Spouští denní cron `/api/cron/invoice-reminders` jen s `CRON_SECRET` (Vercel ho posílá sám), bez klíče 401. Nová veřejná routa ani vstup od uživatele nepřibyly; server actions záložky za `requireAuth`, Zod (UUID, boolean, šablona).
+- Nejvýš jednou na fakturu a splatnost: UNIQUE v `invoice_reminders` a podmíněný zábor. Přerušené odeslání se samo neopakuje (raději žádná než dvě). Nejvýš 8 e-mailů na běh.
+- Přijaté riziko: chybně zadaná splatnost nebo nezapsaná platba znamená zbytečnou připomínku klientovi. Text proto říká „Pokud už je zaplacená, děkuju a tenhle e-mail prosím neřešte".

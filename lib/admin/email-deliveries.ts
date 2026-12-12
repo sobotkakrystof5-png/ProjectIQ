@@ -104,6 +104,43 @@ async function notifyUndeliveredInvoice(
   return true
 }
 
+const UNDELIVERED_REMINDER_BODY: Record<string, (to: string) => string> = {
+  bounced: (to) => `Adresa ${to} připomínku vrátila. Opravte e-mail u zakázky a fakturu pošlete z detailu.`,
+  suppressed: (to) =>
+    `Na ${to} Resend nic nepošle, dřív se z ní e-maily vracely. Opravte e-mail u zakázky a fakturu pošlete z detailu.`,
+  failed: (to) => `Připomínku na ${to} se nepodařilo doručit. Fakturu můžete poslat z detailu.`,
+}
+
+/** Připomínka splatnosti nedorazila → upozornění do zvonku (R-194, migrace 180). */
+async function notifyUndeliveredReminder(
+  providerId: string,
+  status: string,
+  notify: typeof createNotification,
+): Promise<boolean> {
+  let reminder: { invoice_id: string; invoice_number: string; to_email: string | null } | undefined
+  try {
+    ;[reminder] = await adminDb<{ invoice_id: string; invoice_number: string; to_email: string | null }>`
+      SELECT r.invoice_id::text, i.invoice_number, r.to_email
+        FROM invoice_reminders r JOIN invoices i ON i.id = r.invoice_id
+       WHERE r.provider_id = ${providerId}
+       LIMIT 1
+    `
+  } catch (err) {
+    // Databáze bez migrace 180 tabulku nemá — ostatní upozornění musí jet dál.
+    if (['42703', '42P01'].includes((err as { code?: string })?.code ?? '')) return false
+    throw err
+  }
+  if (!reminder) return false
+  const body = UNDELIVERED_REMINDER_BODY[status] ?? UNDELIVERED_REMINDER_BODY.failed
+  await notify({
+    type: 'invoice_undelivered',
+    title: `Připomínka faktury ${reminder.invoice_number} nedorazila`.slice(0, 200),
+    body: body(reminder.to_email ?? 'klienta').slice(0, 500),
+    link: `/dashboard/faktury/${reminder.invoice_id}`,
+  })
+  return true
+}
+
 export async function handleAdminResendEvent(
   evt: unknown,
   deps: { notify?: typeof createNotification; now?: Date } = {},
@@ -118,7 +155,8 @@ export async function handleAdminResendEvent(
     const notify = deps.notify ?? createNotification
     if (
       !(await notifyUndeliveredInvite(delivery.providerId, after, notify)) &&
-      !(await notifyUndeliveredInvoice(delivery.providerId, after, notify))
+      !(await notifyUndeliveredInvoice(delivery.providerId, after, notify)) &&
+      !(await notifyUndeliveredReminder(delivery.providerId, after, notify))
     ) {
       await notifyUndeliveredDemo(delivery.providerId, after, notify)
     }

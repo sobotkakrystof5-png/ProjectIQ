@@ -1474,3 +1474,16 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
 - Fixed: nic. Rozhodnutí DECISIONS #086, stav STATE.md → Aplikace.
 - Left open: migrace 177 na produkci; `MORNING_BRIEF_SECRET` a pg_cron z RP01.
 
+
+## 2026-12-12 — web-security-review: připomínka splatnosti faktury (R-194)
+
+- Scope: `app/api/cron/invoice-reminders/route.ts`, `app/dashboard/finance/{reminder-actions.ts,RemindersSection.tsx,page.tsx}`,
+  `lib/admin/invoice-reminders/{model,store,send}.ts`, `components/admin/invoices/reminders/`, `lib/admin/email-deliveries.ts`
+  (`notifyUndeliveredReminder`), migrace 180, `vercel.json`, `next.config.mjs`.
+- Findings: žádný. Cron jen Bearer `CRON_SECRET` (konstantní porovnání, bez klíče 401); akce `requireAuth` + Zod (UUID, boolean,
+  šablona s délkami a jedním řádkem předmětu); všechny dotazy parametrizované; příjemce jen z databáze (e-mail faktury, jinak
+  zakázky) a regex bez bílých znaků, takže žádná hlavička navíc; text prostý, escapuje `buildPlainLayout`; React escapuje,
+  žádné `dangerouslySetInnerHTML`; do `invoice_reminders.error` jdou jen pevné české věty, ne text výjimky. Bez nové veřejné
+  routy, závislosti ani `NEXT_PUBLIC_`; CSP beze změny.
+- Fixed: nic. Rozhodnutí DECISIONS #089 (první e-mail klientovi bez kliknutí, přijaté riziko zbytečné připomínky).
+- Left open: migrace 180 na produkci a nasazení.

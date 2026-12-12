@@ -16,12 +16,16 @@ import { getInvoices, getInvoiceProjectOptions } from '@/lib/admin/invoice-queri
 import { getTaxNews } from '@/lib/admin/tax-news-queries'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { loadBusinessPaymentsPanel } from '@/lib/admin/project-payments'
+import { loadRemindersOverview } from '@/lib/admin/invoice-reminders/store'
+import { RemindersSection } from './RemindersSection'
 
-type Tab = 'osobni' | 'podnikani'
+type Tab = 'osobni' | 'podnikani' | 'pripominky'
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'osobni', label: 'Osobní' },
   { key: 'podnikani', label: 'Podnikání' },
+  // Připomínky splatnosti faktur den předem (R-194).
+  { key: 'pripominky', label: 'Připomínky' },
 ]
 
 export default async function FinancePage(
@@ -33,7 +37,8 @@ export default async function FinancePage(
   const searchParams = await props.searchParams
   // Záložka žije v URL, ne ve state — odkaz na Podnikání se dá poslat
   // i uložit a přežije reload.
-  const tab: Tab = searchParams.tab === 'podnikani' ? 'podnikani' : 'osobni'
+  const tab: Tab =
+    searchParams.tab === 'podnikani' ? 'podnikani' : searchParams.tab === 'pripominky' ? 'pripominky' : 'osobni'
   const currentMonth = searchParams.month ?? new Date().toISOString().slice(0, 7)
   const year = Number(searchParams.year) || new Date().getFullYear()
 
@@ -67,6 +72,8 @@ export default async function FinancePage(
         ])
       : [null, null, null, null, null, null, null]
 
+  const reminders = tab === 'pripominky' ? await loadRemindersOverview() : null
+
   return (
     <PageShell width="wide" className="gap-8">
       <PageHeader
@@ -74,7 +81,9 @@ export default async function FinancePage(
         subtitle={
           tab === 'osobni'
             ? 'Přehled majetku, cash flow a investiční kalkulačky.'
-            : 'Přiznané a nepřiznané příjmy, daně a odvody.'
+            : tab === 'podnikani'
+              ? 'Přiznané a nepřiznané příjmy, daně a odvody.'
+              : 'Klient dostane den před splatností e-mail s fakturou.'
         }
         subtitleFont="sans"
       />
@@ -85,11 +94,18 @@ export default async function FinancePage(
         items={TABS.map(({ key, label }) => ({
           key,
           label,
-          href: key === 'osobni' ? `/dashboard/finance?month=${currentMonth}` : `/dashboard/finance?tab=podnikani&year=${year}`,
+          href:
+            key === 'osobni'
+              ? `/dashboard/finance?month=${currentMonth}`
+              : key === 'podnikani'
+                ? `/dashboard/finance?tab=podnikani&year=${year}`
+                : '/dashboard/finance?tab=pripominky',
           active: tab === key,
         }))}
         className="self-start"
       />
+
+      {reminders && <RemindersSection data={reminders} />}
 
       {businessIncome && (
         <>

@@ -26,7 +26,27 @@ import {
 
 type Field = 'subject' | 'body'
 
-export function InvoiceEmailTemplateForm({ initial }: { initial: InvoiceEmailTemplate }) {
+/**
+ * Tentýž formulář slouží i pro text připomínky splatnosti (R-194): jiný
+ * výchozí text, jiná serverová akce a popisky, stejné proměnné i náhled.
+ */
+type Props = {
+  initial: InvoiceEmailTemplate
+  defaults?: InvoiceEmailTemplate
+  onSave?: (data: InvoiceEmailTemplate) => Promise<{ error?: string }>
+  submitLabel?: string
+  savedMessage?: string
+  attachmentHint?: string
+}
+
+export function InvoiceEmailTemplateForm({
+  initial,
+  defaults = DEFAULT_INVOICE_EMAIL_TEMPLATE,
+  onSave = saveInvoiceEmail,
+  submitLabel = 'Uložit text e-mailu',
+  savedMessage = 'Text e-mailu uložený',
+  attachmentHint = 'Faktura v PDF jde klientovi vždy v příloze.',
+}: Props) {
   const [saved, setSaved] = useState(initial)
   const [subject, setSubject] = useState(initial.subject)
   const [body, setBody] = useState(initial.body)
@@ -70,7 +90,7 @@ export function InvoiceEmailTemplateForm({ initial }: { initial: InvoiceEmailTem
     }
     const data = validation.data
     start(async () => {
-      const result = await saveInvoiceEmail(data)
+      const result = await onSave(data)
       if (result.error) {
         setError(result.error)
         return
@@ -78,7 +98,7 @@ export function InvoiceEmailTemplateForm({ initial }: { initial: InvoiceEmailTem
       setSaved(data)
       setSubject(data.subject)
       setBody(data.body)
-      toast.success('Text e-mailu uložený')
+      toast.success(savedMessage)
     })
   }
 
@@ -133,7 +153,7 @@ export function InvoiceEmailTemplateForm({ initial }: { initial: InvoiceEmailTem
           ))}
         </div>
         <p className="text-xs text-quiet">
-          V e-mailu se nahradí skutečným údajem z faktury. Faktura v PDF jde klientovi vždy v příloze.
+          V e-mailu se nahradí skutečným údajem z faktury. {attachmentHint}
         </p>
       </div>
 
@@ -149,14 +169,14 @@ export function InvoiceEmailTemplateForm({ initial }: { initial: InvoiceEmailTem
 
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={pending || !dirty || !validation.success}>
-          {pending ? 'Ukládám…' : 'Uložit text e-mailu'}
+          {pending ? 'Ukládám…' : submitLabel}
         </Button>
         <Button
           type="button"
           variant="ghost"
           onClick={() => {
-            setSubject(DEFAULT_INVOICE_EMAIL_TEMPLATE.subject)
-            setBody(DEFAULT_INVOICE_EMAIL_TEMPLATE.body)
+            setSubject(defaults.subject)
+            setBody(defaults.body)
           }}
         >
           Vrátit výchozí text

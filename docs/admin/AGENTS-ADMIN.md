@@ -497,6 +497,7 @@ Veřejná API: vždy `lib/api-auth.ts` (constant-time porovnání klíče, fail-
 | `/api/cron/send-reminders` | denně 7:00 | Připomínky konzultací a lead akcí (idempotentní příznaky proti duplicitám). **Od AD08 tu vznikají i opakované transakce** — fixní náklady i cash-flow šablony (`lib/recurring-transactions.ts`). Dřív je zakládal render stránky Finance. Od AD14 tu propadají nevyřízené návrhy asistenta, od AD15 vznikají návrhy paměti a od AD16 odchází **jediná připomínka dotazníku** po sedmi dnech (`remindPendingSurveys`). |
 | `/api/cron/meeting-reminders` | **každou minutu z Supabase** — úloha pg_cron `zakaziq-meeting-reminders` v projektu zakaziq volá endpoint přes pg_net s klíčem z Vault (ne `vercel.json`, Hobby pustí cron jen denně) | Připomínky schůzek e-mailem a SMS (R-137, `lib/admin/meeting-reminders.ts`), pojistka pozvánek a podklady ke schůzce adminovi hodinu předem (R-191, `lib/admin/meetings/prep-send.ts`). Bearer `MEETING_REMINDERS_SECRET` (projde i `CRON_SECRET`), GET i POST. Denní `send-reminders` je pojistka a hlídá, jestli spouštěč běží (`admin_settings.reminders_tick_at`). |
 | `/api/cron/ranni-prehled` | **v 7:00 Praha z Supabase** — úloha pg_cron `zakaziq-ranni-prehled` (registrace v RP02, `docs/admin/RANNI-PREHLED-PLAN.md` oddíl 12) | Ranní přehled Kryštofovi (R-190, `lib/admin/briefing/`): schůzky dne, komu volat, nabídky, peníze, požadavky, včerejší cold calling. Jen od 7:00, nejvýš jednou za pražský den (`cron_runs` řádek `morning-brief`), jen se zapnutým vypínačem (`admin_settings.briefing`, migrace 176), prázdný den nic. Bearer `MORNING_BRIEF_SECRET` (projde i `CRON_SECRET`), GET i POST. |
+| `/api/cron/invoice-reminders` | denně 7:00 (dopoledne v Praze, Hobby spustí kdykoli během hodiny) | Připomínka splatnosti faktury den předem (R-194, `lib/admin/invoice-reminders/send.ts`): nezaplacená, nestornovaná, odeslaná faktura se splatností zítra (po výpadku ještě dnes) dostane e-mail s PDF. Nejvýš jednou na fakturu a splatnost (`invoice_reminders`, migrace 180), nejvýš 3 pokusy, přerušené odeslání se samo neopakuje. Vlastní route kvůli Chromiu (`next.config.mjs`). Jen `CRON_SECRET`. |
 | `/api/cron/tax-news` | pondělí 5:00 | Stažení legislativních novinek (`ON CONFLICT DO NOTHING`) |
 | `/api/cron/client-retention` | denně 3:30 | Retence D-K10 (R-076, migrace 098): `public.purge_client_retention(3)` — dokončená zakázka (`done`/`paid`) bez pohybu 3 roky přijde o aktivitu, požadavky (`client_requests`, `portal.requests`), zprávy a slovní hodnocení; zakázka, cena a číselné hodnocení zůstávají. Pozvánky 90 dní po použití/zrušení/vypršení. `lib/client-retention.ts` |
 
@@ -892,6 +893,29 @@ poznámky přibude „Nahrazuje fakturu N.“ (`replacementNote`, při opravě o
   ani úprava textu pro jednu konkrétní fakturu před odesláním zatím nejsou.
 - Test `lib/__tests__/admin-faktury-sablona-emailu.test.ts` (dosazení, odmítnutí překlepu, PGlite s migrací a bez ní),
   použití šablony při odeslání `app/api/invoices/[id]/email/__tests__/email-route.test.ts`.
+
+### Připomínka splatnosti faktury (R-194)
+
+- **Co:** den před splatností dostane klient e-mail z krystof@vizeon.cz s fakturou v PDF. Záložka
+  `/dashboard/finance?tab=pripominky` (Finance › Připomínky): vypínač (výchozí zapnuto), nejbližší splatnosti na 60 dní
+  s tím, co se u které stane, „Nepřipomínat" u jedné faktury (se Zpět), posledních 30 odeslaných se stavem doručení
+  a text připomínky.
+- **Kdy odejde** (`reminderPlan` v `lib/admin/invoice-reminders/model.ts`, stejná funkce pro záložku i cron): platná
+  nezaplacená faktura s částkou nad nulou a splatností, den před splatností; když tehdy cron neproběhl nebo selhal, ještě
+  v den splatnosti; po splatnosti nikdy. Ne, když je vystavená den před splatností nebo později, když nemá e-mail (faktura,
+  jinak zakázka), když je vystavená tady a neodešla klientovi (`sent_at`) a když je to nahraný archiv bez PDF. Archiv
+  s PDF jde s uloženým souborem.
+- **Nejvýš jednou:** `invoice_reminders` (migrace 180) s UNIQUE (faktura, druh, splatnost). Zábor podmíněným INSERT ověří
+  i nezaplacení. `failed` se zkusí znovu (nejvýš 3 pokusy, cron běží denně), `sending` starší 15 minut se přepne na
+  `unknown` a **znovu se neposílá** (e-mail možná odešel), jen zvonek. Bez PDF se e-mail neposílá.
+- **Nastavení:** `admin_settings.invoice_reminders` (`{ enabled, template }`, `template: null` = výchozí text
+  `DEFAULT_REMINDER_TEMPLATE`), `invoices.reminders_off`. Text je táž šablona s pěti proměnnými jako u faktury (R-139),
+  formulář `InvoiceEmailTemplateForm` s jinými výchozími hodnotami a akcí.
+- **Zvonek:** `invoice_reminder_sent` (souhrn běhu), `invoice_reminder_failed` (selhání nebo přerušení), vrácená připomínka
+  z webhooku Resendu jako `invoice_undelivered` (`notifyUndeliveredReminder` v `lib/admin/email-deliveries.ts`).
+- **Soubory:** `lib/admin/invoice-reminders/{model,store,send}.ts`, `app/api/cron/invoice-reminders/route.ts`,
+  `app/dashboard/finance/{RemindersSection.tsx,reminder-actions.ts}`, `components/admin/invoices/reminders/`. Test
+  `lib/__tests__/pripominky-faktur.test.ts`.
 
 ### Náprava financí (AD13, R-099)
 

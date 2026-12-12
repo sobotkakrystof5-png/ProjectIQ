@@ -16,7 +16,9 @@ import { invoiceEmailValues, renderInvoiceEmail } from '@/lib/admin/invoice-emai
  * „Schválit a poslat" u konceptu (R-117). **Volat jen z route handleru**,
  * kterému `next.config.mjs` stopuje Chromium — jinde PDF nevznikne.
  *
- * Nic neposílá samo: volá se jen na kliknutí.
+ * Nic neposílá samo: volá se jen na kliknutí. Jediné, co jde klientovi
+ * bez kliknutí, je připomínka splatnosti den předem (R-194,
+ * `lib/admin/invoice-reminders/send.ts`) — a tu jde vypnout.
  */
 
 export type SendInvoiceResult =

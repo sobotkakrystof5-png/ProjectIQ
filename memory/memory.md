@@ -401,11 +401,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-188** · Přijatá nabídka sama vytvoří zakázku a koncept zálohy (2026-12-09)
 - **R-190** · Ranní přehled v 7:00 e-mailem a na Dnes (2026-12-10)
 - **R-191** · Podklady ke schůzce v panelu, na stránce a e-mailem hodinu předem (2026-12-10)
+- **R-194** · Připomínka splatnosti faktury den předem, automaticky (2026-12-12)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Připomínka splatnosti (R-194) — nasadit a projít:** kód na větvi `admin/pripominky-faktur` (worktree `.claude/worktrees/pripominky-faktur`),
+  migrace 180 zatím nikde. Zbývá: migrace 180 na produkci (souhlas Kryštofa), sloučit do `main` a nasadit (nový cron ve `vercel.json`
+  se zapne až nasazením). Číslo 179 drží `admin/naklady-ai`; dokud se nesloučí, padá `ws-schema` na mezeře 179. Projít: Finance › Připomínky
+  na 390 a 1280 px za přihlášením, zkušební faktura na vlastní e-mail se splatností pozítří, odeslaná → druhý den dopoledne připomínka s PDF,
+  štítek „Doručeno" (jen s webhookem R-146), „Nepřipomínat" a Zpět. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-12
 - [ ] **Poslat ukázku znovu (migrace 178) — projít naostro:** ~~migrace 178~~ a ~~push~~ (produkce 2026-12-10). U firmy s ukázkou a vlastním e-mailem v Kontaktech: Poslat ukázku znovu → e-mail s odkazem dorazí, v kartě „Doručeno"
   (jen s nastaveným webhookem R-146), druhé kliknutí do minuty odmítnuto; 390 a 1280 px · od 2026-12-10
 - [ ] **Ranní přehled a podklady (R-190, R-191) — spouštěč a průchod:** kód na produkci od 2026-12-10 (`c93e696`), migrace 176 a 177 na produkci,
@@ -1031,6 +1037,16 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-12 (Finance — připomínka splatnosti faktury den předem, R-194)
+- **decision** R-194: den před splatností jde klientovi sám e-mail s fakturou, výchozí zapnuto, nejvýš jednou.
+- **feat** Finance má třetí záložku **Připomínky** (`?tab=pripominky`): vypínač, nejbližší splatnosti na 60 dní s tím, co se u které
+  stane (Odejde 19. 12. dopoledne, Chybí e-mail, Faktura neodešla, Doručeno…), „Nepřipomínat" u faktury se Zpět, odeslané připomínky
+  se stavem doručení a text připomínky (formulář šablony R-139 s jinými výchozími hodnotami). Denní cron `/api/cron/invoice-reminders`
+  (7:00 UTC, `CRON_SECRET`, Chromium v `next.config.mjs`) pošle PDF faktury znovu; v den splatnosti druhý pokus, po splatnosti nic,
+  přerušené odeslání se samo neopakuje. Zvonek o odeslání, selhání a vrácení (webhook R-146). Soubory: `lib/admin/invoice-reminders/{model,store,send}.ts`,
+  `app/api/cron/invoice-reminders/route.ts`, `app/dashboard/finance/{page,RemindersSection}.tsx`, `app/dashboard/finance/reminder-actions.ts`,
+  `components/admin/invoices/reminders/`, `components/admin/invoices/email-template-form.tsx`, `lib/admin/email-deliveries.ts`, `lib/notifications.ts`,
+  `components/NotificationList.tsx`, `vercel.json`, `next.config.mjs`, migrace 180 (aplikována: ne), test `pripominky-faktur` (26), DECISIONS #089.
 ### 2026-12-10 (kalendář — „Minified React error #441" při uložení)
 - **fix** Okno události v kalendáři při kolizi termínu ukazovalo „Minified React error #441": akce chybu vyhodila a produkční
   Next.js text vyhozené chyby schová (v logu Vercelu „Tento termín se překrývá s jinou událostí"). Okno teď ukládá přes
