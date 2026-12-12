@@ -58,9 +58,8 @@ volání → seznamy → hovory, proklik na hovor s poznámkou a Zavolat znovu; 
 Smazání firmy natrvalo z panelu (R-186) v kódu 2026-12-08 na téže větvi; bez migrace, v prohlížeči neověřené.
 Otázky k dalšímu rozvoji v plánu, oddíl 13.
 **Úpravy sekce R-192 v kódu 2026-12-12** (větev `admin/cold-upravy`, worktree `.claude/worktrees/cold-upravy`): Zvedl / Nezvedl jako první krok,
-čísla jen ze zvednutých hovorů, rychlá schůzka v kartě, údaje firma ↔ kontakt ↔ Hovory oběma směry, obor pro celý seznam; migrace 181 (data)
-nikde, nepushnuté. Panel firmy (výsledek jako hovor, Zrušit Nevolat) v kódu 2026-12-12 na `admin/cold-panel-vysledek` (nad `admin/cold-upravy`,
-worktree `.claude/worktrees/cold-panel`), nepushnuté.
+čísla jen ze zvednutých hovorů, rychlá schůzka v kartě, údaje firma ↔ kontakt ↔ Hovory oběma směry, obor pro celý seznam; panel firmy zapisuje výsledek jako hovor
+(počítá se do čísel), Zrušit Nevolat. **Na produkci od 2026-12-12 (`1eee860`)**; migrace 181 (jen data) nikde, za přihlášením neověřené.
 
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
 `new - area of zakaziq/prompty/schuzky/` (SC01–SC06), větev `admin/schuzky-jednotne` (worktree `.claude/worktrees/schuzky-jednotne`).
@@ -412,13 +411,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Cold calling R-192 — migrace 181, push a průchod:** kód na větvi `admin/cold-upravy` (worktree `.claude/worktrees/cold-upravy`), migrace 181 nikde
+- [ ] **Cold calling R-192 — migrace 181 a průchod:** ~~push~~ (produkce 2026-12-12, `1eee860`), migrace 181 nikde
   (jen data: Nevolat z 8. 12. → Nemá cenu volat, schůzky v Hovorech → Velký zájem; pouští se se souhlasem Kryštofa). Projít přihlášený: Volat →
   Zvedl / Nezvedl (klávesy 1 a 2, Esc zpět) → Nezvedl se nepočítá do „Dnes N z 30"; Zavolat jindy s termínem i Bez termínu; Warm u firmy
   s řádkem v Hovorech (termín a poznámka tam); rychlá schůzka s e-mailem na vlastní adresu (Meet, pozvánka, e-mail u firmy, v Kontaktech
   i v Hovorech, Velký zájem) a Víc možností; Poslat jí portfolio po výsledku; oprava výsledku Nezvedl → Nezájem změní stav a Zpět ho vrátí;
   Importy › Seznamy bez oboru; oprava e-mailu v kontaktu se objeví u firmy; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými
-  daty. Panel firmy (`admin/cold-panel-vysledek`): Firmy › firma › Výsledek hovoru (Nezvedl, Zavolat jindy s termínem i bez, Warm, Schůzka
+  daty. Panel firmy: Firmy › firma › Výsledek hovoru (Nezvedl, Zavolat jindy s termínem i bez, Warm, Schůzka
   nad panelem) → číslo v „Dnes N z 30" a v Přehledu, Zpět ho smaže; Změnit stav bez hovoru čísla nemění; Zrušit Nevolat s potvrzením; totéž
   v Historii; vzhled jen na dočasné stránce (1280 a 500 px). V hlavní kopii na `main` leží cizí
   necommitnutá úprava `call-mode.tsx` a `lead-panel.tsx` (Smazat firmu v kartě), při sloučení se srazí s přepsaným volacím režimem · od 2026-12-12
@@ -1053,6 +1052,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 ### 2026-12-12 (cold calling — úpravy sekce, R-192)
+- **chore** **Na produkci** 2026-12-12: `admin/cold-upravy` a panel firmy po rebase na R-194 pushnuté na `main` `d4d4839..1eee860` (rychlé posunutí, souhlas Kryštofa), migrace přečíslovaná ze 179 na 181. Před pushem `tsc`, celá sada 3104 prošlo (padá jen `ws-schema` na mezeře 179), `npm run build`. Nasazení `dpl_7dqr…` Ready: `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard/cold-calling` 307, cron bez klíče 401, bez běhových chyb. Za přihlášením neověřené.
 - **decision** R-192: Zvedl / Nezvedl jako první krok, hovor = zvednutý, Zavolat jindy s termínem (Rozjednané), rychlá schůzka v kartě, údaje oběma směry, Nevolat z 8. 12. → Nemá cenu volat.
 - **feat** Volací režim: krok Zvedl / Nezvedl (1, 2, Esc), Zavolat jindy s termínem i bez, rychlá schůzka v kartě (den, čas, délka, e-mail; „Víc možností" = velký formulář), portfolio i po výsledku („Poslat jí portfolio"), délka hovoru od zobrazení firmy (nad 30 min se nezapíše). Soubory: `components/admin/cold/{call-mode,quick-meeting}.tsx`, `lib/admin/cold/model.ts`.
 - **feat** Počítání: denní cíl, série, rekordy, milníky, graf, měsíce, úspěšnost a odhad schůzky jen ze zvednutých hovorů; vytočení zvlášť (Přehled: Hovory = zvednuté, Vytočeno v tabulkách, týdny; Historie: Hovory + Vytočeno + Čas volání). Soubory: `lib/admin/cold/{progress,metrics,insights,analysis-prompt}.ts`, `components/admin/cold/{overview,history-views}.tsx`, `components/admin/cold/progress/`.
