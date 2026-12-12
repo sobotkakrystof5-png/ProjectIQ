@@ -1057,6 +1057,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   hovorů v potvrzení bere i počítadlo pokusů (fronta nese jen posledních 5). Soubory: `components/admin/cold/{call-mode,lead-panel}.tsx`.
   Bez migrace. Ověřeno: `tsc`, testy `components/admin` a `cold-delete`, dočasná stránka s vymyšlenými daty 1280 a 390 px (bez přetečení,
   plochy 44 px, konzole čistá). Skutečné smazání a za přihlášením neověřeno.
+- **chore** **Na produkci** 2026-12-12 spolu s „ukázka z adminu“: po sloučení s R-192 (konflikt ve `call-mode.tsx` vyřešen, potvrzení smazání
+  funguje i s krokem Zvedl/Nezvedl) push `eec6cc1..fba8bf1`, nasazení `dpl_9GcW…` Ready: `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200,
+  `/dashboard/cold-calling` a `/dashboard/nabidky` 307, bez běhových chyb. Před pushem `tsc` a testy cold callingu a adminu (202). Za přihlášením neověřeno.
 ### 2026-12-12 (ukázka — Kryštofova otevření se nepočítají)
 - **fix** „Otevřít ukázku" v Nabídkách (panel odeslání) vede přes `adminDemoHref` s `?od=admin`, takže Kryštofovo otevření Growth OS
   nepočítá jako zájem klienta; e-mail klientovi dál odkaz bez parametru. Soubor: `components/admin/offers/send-panel.tsx`. Druhá půlka je
