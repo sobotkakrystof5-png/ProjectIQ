@@ -5,7 +5,10 @@ import { useRouter } from 'next/navigation'
 import { ColdLeadPanel } from '@/components/admin/cold/lead-panel'
 import type { ColdLeadDetail } from '@/lib/admin/cold/firms'
 
-/** Panel firmy ve Firmách a v Historii: otevřený, dokud je v adrese `?firma=…` (Historie `?hovor=…`); zavření parametr odebere. */
+/**
+ * Panel firmy ve Firmách a v Historii: otevřený, dokud je v adrese `?firma=…` (Historie `?hovor=…`); zavření parametr odebere.
+ * Má výsledek hovoru (R-192), po zapsaném výsledku se zavře.
+ */
 export function FirmPanelRoute({
   lead,
   nowIso,
@@ -28,6 +31,7 @@ export function FirmPanelRoute({
       nowIso={nowIso}
       highlightCallId={highlightCallId}
       callAgainHref={callAgainHref}
+      withCallResult
       open={open}
       onClose={() => {
         setOpen(false)

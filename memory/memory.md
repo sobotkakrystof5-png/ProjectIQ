@@ -59,7 +59,8 @@ Smazání firmy natrvalo z panelu (R-186) v kódu 2026-12-08 na téže větvi; b
 Otázky k dalšímu rozvoji v plánu, oddíl 13.
 **Úpravy sekce R-192 v kódu 2026-12-12** (větev `admin/cold-upravy`, worktree `.claude/worktrees/cold-upravy`): Zvedl / Nezvedl jako první krok,
 čísla jen ze zvednutých hovorů, rychlá schůzka v kartě, údaje firma ↔ kontakt ↔ Hovory oběma směry, obor pro celý seznam; migrace 179 (data)
-nikde, nepushnuté. Panel firmy (výsledek jako hovor, Zrušit Nevolat) souběžně na `admin/cold-panel-vysledek`.
+nikde, nepushnuté. Panel firmy (výsledek jako hovor, Zrušit Nevolat) v kódu 2026-12-12 na `admin/cold-panel-vysledek` (nad `admin/cold-upravy`,
+worktree `.claude/worktrees/cold-panel`), nepushnuté.
 
 **Jednotné schůzky s Google Meet (R-177, od 2026-12-01):** plán `docs/admin/SCHUZKY-PLAN.md`, prompty
 `new - area of zakaziq/prompty/schuzky/` (SC01–SC06), větev `admin/schuzky-jednotne` (worktree `.claude/worktrees/schuzky-jednotne`).
@@ -417,7 +418,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   s řádkem v Hovorech (termín a poznámka tam); rychlá schůzka s e-mailem na vlastní adresu (Meet, pozvánka, e-mail u firmy, v Kontaktech
   i v Hovorech, Velký zájem) a Víc možností; Poslat jí portfolio po výsledku; oprava výsledku Nezvedl → Nezájem změní stav a Zpět ho vrátí;
   Importy › Seznamy bez oboru; oprava e-mailu v kontaktu se objeví u firmy; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými
-  daty. Panel firmy (výsledek hovoru, Zrušit Nevolat) dodá souběžné sezení na `admin/cold-panel-vysledek`; v hlavní kopii na `main` leží cizí
+  daty. Panel firmy (`admin/cold-panel-vysledek`): Firmy › firma › Výsledek hovoru (Nezvedl, Zavolat jindy s termínem i bez, Warm, Schůzka
+  nad panelem) → číslo v „Dnes N z 30" a v Přehledu, Zpět ho smaže; Změnit stav bez hovoru čísla nemění; Zrušit Nevolat s potvrzením; totéž
+  v Historii; vzhled jen na dočasné stránce (1280 a 500 px). V hlavní kopii na `main` leží cizí
   necommitnutá úprava `call-mode.tsx` a `lead-panel.tsx` (Smazat firmu v kartě), při sloučení se srazí s přepsaným volacím režimem · od 2026-12-12
 - [ ] **Připomínka splatnosti (R-194) — projít naostro:** ~~migrace 180~~ a ~~push~~ (produkce 2026-12-12, `0818fc1`). První skutečná
   připomínka podle dat na produkci: faktura 2026005 (splatnost 16. 12.) ráno 15. 12.; 2026006 splatná 12. 12. už žádnou nedostane.
@@ -1055,6 +1058,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **feat** Počítání: denní cíl, série, rekordy, milníky, graf, měsíce, úspěšnost a odhad schůzky jen ze zvednutých hovorů; vytočení zvlášť (Přehled: Hovory = zvednuté, Vytočeno v tabulkách, týdny; Historie: Hovory + Vytočeno + Čas volání). Soubory: `lib/admin/cold/{progress,metrics,insights,analysis-prompt}.ts`, `components/admin/cold/{overview,history-views}.tsx`, `components/admin/cold/progress/`.
 - **fix** Data, která se neukládala: e-mail ze schůzky se uloží k firmě, kontaktu i do Hovorů (`lib/admin/meetings/entry.ts`, `setColdLeadEmail`); Warm u firmy s řádkem v Hovorech do něj dá termín a poznámku, Zpět je vrátí; schůzka dá řádku v Hovorech Velký zájem; oprava údajů u firmy jde do kontaktu a Hovorů (`pushColdLeadDetails`), oprava v kontaktu do firmy (`propagateContact`); oprava výsledku posledního hovoru srovná stav firmy a Zpět ho vrátí; ruční Nezvedl dá termín za 2 pracovní dny; Nevolat jde vrátit na Nová. Soubory: `lib/admin/cold/{calls,handoff,manual,portfolio}.ts`, `lib/admin/contact-sync.ts`, `components/admin/cold/call-outcome.tsx`.
 - **feat** Importy: Seznamy bez oboru, obor celému seznamu najednou se Zpět (`setColdListIndustry`, `components/admin/cold/list-industry.tsx`); průvodce importem se na obor zeptá, když chybí sloupec Obor.
+- **feat** Panel firmy ve Firmách a v Historii: nahoře Výsledek hovoru (poznámka a tlačítka volacího režimu jedním seznamem), zapisuje přes `recordColdCallAction`, takže se hovor z mobilu počítá do dnešních čísel; Zavolat jindy a Warm se ptají na termín, Schůzka otevře formulář schůzky nad panelem, po výsledku se panel zavře, Zpět hovor smaže. Ruční stav pod „Změnit stav bez hovoru" (bez Nezvedl), u Nevolat „Zrušit Nevolat" s potvrzením. Soubory: `components/admin/cold/{call-result,lead-panel,status-setter,firm-panel-route}.tsx`, test `cold-panel-vysledek` (3). Větev `admin/cold-panel-vysledek`. Ověřeno: `tsc`, cold + `components/admin` 202/202, vzhled na dočasné stránce 1280 a 500 px (Escape, formulář schůzky nad panelem, Zrušit Nevolat). Za přihlášením a zápis z prohlížeče neověřené.
 - **db** Migrace 179 (jen data, aplikována: ne). Testy: nový `cold-propojeni` (8), rozšířené `cold-schuzky`, `cold-calls`, `cold-adjustments`, `cold-manual`, `cold-progress`, `cold-metrics`; testovací schémata `client_leads` dostala `updated_at` (produkce ho má od 010). Ověřeno: `tsc`, cold + `lib/security` + `components/admin` 349/349, vzhled volacího režimu na dočasné stránce 390 a 1280 px (bez přetečení). Za přihlášením neověřeno.
 ### 2026-12-12 (Finance — připomínka splatnosti faktury den předem, R-194)
 - **decision** R-194: den před splatností jde klientovi sám e-mail s fakturou, výchozí zapnuto, nejvýš jednou.

@@ -120,9 +120,12 @@ hovor založil, smaže taky; schůzku vrací `undoMeeting` služby.
 - **Přidat firmu** (Firmy, Importy, prázdný stav): jedna firma bez seznamu (`list_id` NULL), rovnou do fronty jako `new`.
   Duplicity stejně jako import (cold calling, Nevolat, Kontakty, Hovory, AI asistent) skončí hláškou. Zpět smaže firmu,
   dokud se jí nevolalo (15 min).
-- **Nastavit stav** v panelu firmy: Zpátky do fronty, Zavolat v termínu, Nezájem, Špatné číslo, Nevolat, Vzdáno. Hovor
-  se nezapisuje, takže čísla v Přehledu se nemění. Ze stavu Warm, Schůzka, Klient a Nevolat ručně nejde (vazby do Hovorů
-  a telefon na Nevolat); Warm a Schůzka jdou jen přes výsledek hovoru. Zpět vrátí stav i termín, jen když se mezitím nezměnil.
+- **Změnit stav bez hovoru** v panelu firmy (dřív Nastavit stav; ve Firmách a v Historii pod rozbalovacím tlačítkem pod
+  Výsledkem hovoru, ve volacím režimu rovnou): Zpátky do fronty, Zavolat v termínu, Zavolat jindy, Nezájem, Nemá cenu
+  volat, Nevolat, Vzdáno; Nezvedl jen jako výsledek hovoru. Hovor se nezapisuje, takže čísla se nemění. Ze stavu Warm,
+  Schůzka a Klient ručně nejde (vazby do Hovorů); Warm a Schůzka jdou jen přes výsledek hovoru. Nevolat jde od R-192
+  zrušit na Nová, panel se nejdřív zeptá. Zpět vrátí stav i termín, jen když se mezitím nezměnil. Výsledek hovoru
+  z panelu, který se počítá, popisuje oddíl 16 (Panel firmy).
 
 ### Přisouzení schůzky a klienta
 
@@ -374,8 +377,15 @@ neuložený u firmy, schůzky v Hovorech jako Studený kontakt, údaje jen jedn�
   (`hovory_before`) a poznámku smaže (`HOVORY_UNDO_CTES`).
 - **Oprava výsledku** posledního hovoru srovná stav firmy (`correctionTransition`, Warm a Schůzka stav nemění),
   jen když stav od té doby nikdo nezměnil; Zpět posílá `restore`.
-- **Panel firmy** (souběžně, `admin/cold-panel-vysledek`): výsledek jako hovor přes `recordColdCallAction`,
-  Zrušit Nevolat → Nová s potvrzením (`COLD_MANUAL_FROM` obsahuje `do_not_call`).
+- **Panel firmy** (`admin/cold-panel-vysledek` nad `admin/cold-upravy`, `components/admin/cold/call-result.tsx`): ve Firmách
+  a v Historii (`FirmPanelRoute` → `withCallResult`) má panel nahoře **Výsledek hovoru**: poznámka a tlačítka
+  `COLD_OUTCOME_BUTTONS` jedním seznamem (Nezvedl první, bez kroku Zvedl / Nezvedl). Zapisuje přes `recordColdCallAction`
+  jako volací režim, takže se počítá do Přehledu, Výkonu, „Dnes N z 30" i karty na Dnes; volající z localStorage
+  volacího režimu, délka `null` (hovor bývá z mobilu). Zavolat jindy a Warm call se ptají na termín (`ColdWhenPicker`,
+  i Bez termínu), Schůzka otevře velký formulář schůzky nad panelem (kontext `cold`). Po výsledku se panel zavře,
+  Zpět v upozornění hovor smaže. Firma na Nevolat, Warm, Schůzka nebo Klient výsledek v panelu nemá. Ruční stav je
+  pod „Změnit stav bez hovoru" (oddíl 4, Ruční práce bez hovoru), Zrušit Nevolat → Nová s potvrzením
+  (`COLD_MANUAL_FROM` obsahuje `do_not_call`). Volací režim ukazuje v panelu jen stav bez hovoru.
 - **Importy:** Seznamy bez oboru (obor celému seznamu, jen firmám bez oboru, i jejich hovorům; Zpět podle id).
   Průvodce se na obor zeptá v náhledu, když není sloupec Obor.
 - **Délka hovoru** od zobrazení firmy, Zavolat ji začne znovu, nad 30 min `null`; u Nezvedl vždy `null`.
