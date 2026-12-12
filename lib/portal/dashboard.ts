@@ -187,8 +187,19 @@ export interface FeedItem {
   key: string
   title: string
   at: string
-  projectId: string
-  projectName: string
+  /** Novinka ZakazIQ (R-195) zakázku nemá. */
+  projectId: string | null
+  projectName: string | null
+  /** Text novinky ZakazIQ; u položek zakázky není. */
+  body?: string
+}
+
+/** Novinka ZakazIQ pro klientský prostor (portal.product_news, migrace 183). */
+export interface ProductNewsLite {
+  id: string
+  title: string
+  body: string
+  publishedAt: string
 }
 
 export interface ActivityLite {
@@ -198,8 +209,11 @@ export interface ActivityLite {
   publishedAt: string
 }
 
-/** Co je nového: schválené zprávy o práci a hotové etapy, nejnovější první. */
-export function newsFeed(projects: OverviewProject[], activity: ActivityLite[], limit = 5): FeedItem[] {
+/**
+ * Co je nového: schválené zprávy o práci, hotové etapy a novinky ZakazIQ
+ * v prostoru (R-195), nejnovější první.
+ */
+export function newsFeed(projects: OverviewProject[], activity: ActivityLite[], product: ProductNewsLite[] = [], limit = 5): FeedItem[] {
   const name = new Map(projects.map((p) => [p.project.id, p.project.name]))
   const items: FeedItem[] = []
   for (const a of activity) {
@@ -212,6 +226,9 @@ export function newsFeed(projects: OverviewProject[], activity: ActivityLite[], 
         items.push({ key: `p-${phase.id}`, title: `Hotová etapa: ${phase.name}`, at: phase.doneAt, projectId: p.project.id, projectName: p.project.name })
       }
     }
+  }
+  for (const n of product) {
+    items.push({ key: `n-${n.id}`, title: n.title, body: n.body, at: n.publishedAt, projectId: null, projectName: null })
   }
   return items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit)
 }

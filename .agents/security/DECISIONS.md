@@ -753,3 +753,14 @@ Revize: 2027-06-01.
 - E-mail hodinu předem jde jen na `ADMIN_EMAIL` a nese jen název schůzky, čas, jméno a firmu kontaktu, počty („3 body na co se zeptat, 1 nezaplacená faktura“) a odkaz za přihlášením. Žádné částky, poznámky, telefony ani e-maily klienta. Název schůzky a jméno se escapují, odkaz na Meet jen https.
 - Odesílá stávající minutový spouštěč (`/api/cron/meeting-reminders`, `MEETING_REMINDERS_SECRET`), nová veřejná routa nepřibyla. Zábor `prep_sent_for` zaručí nejvýš jeden e-mail k danému začátku i při souběžných bězích (`FOR UPDATE SKIP LOCKED`).
 - Přijaté riziko: v Gmailu zůstane, s kým a kdy má Kryštof schůzku. Totéž už dnes nese pozvánka z Google Kalendáře; vypnout jde v Profilu.
+
+## 090 — Novinky z repozitáře: zápis ze spouštěče a čtení v prostoru jen funkcí (R-195)
+
+**Datum:** 2026-12-12 · **Revize:** při změně publika novinek nebo přidání dalšího čtenáře
+
+- Obsah novinek z Claude Code pochází ze souborů `novinky/*.md` v repozitáři, ne z požadavku: kdo umí zapsat novinku, umí i commitnout kód. Do DB jde jen to, co projde `parseNovinka` (štítek a publikum z výčtu, limity délek shodné s CHECK, odkaz jen `https://`) a jen jako parametry (`unnest($1::text[], …)`).
+- Zápis dělá `adminDb` (role `admin_app`, v `ws` smí jen `product_news` a `audit_log`) i z minutového spouštěče `/api/cron/meeting-reminders` za jeho klíčem `MEETING_REMINDERS_SECRET`. Klíč tím nedostal nic nového: volání jen zveřejní soubory, které už jsou v nasazení, a `ON CONFLICT DO NOTHING` nepřepíše úpravu ani skrytí od admina. Nová routa ani env nepřibyla.
+- Klientský prostor do `ws` dál nevidí. Novinky pro prostor vydá `portal.product_news(limit)` (migrace 183): `SECURITY DEFINER`, `search_path = pg_catalog, pg_temp`, `REVOKE` od `PUBLIC`, `EXECUTE` jen `portal_app`. Vrací jen nadpis, text, štítek a datum zveřejněných novinek s `audience = 'klient'` za 120 dní, nejvýš 20; nic o účtech ani klientech. Text se v Přehledu vykresluje jako text (React escapuje), obrázek ani odkaz se v prostoru neukazují.
+- E-mailem všem jde jen novinka pro Workspace, hlídá to i CHECK `product_news_email_audience_check`, takže klientům prostoru nemůže omylem odejít e-mail podle seznamu majitelů Workspace.
+- Přijaté riziko: novinka se zveřejní sama hned po nasazení, bez lidské kontroly textu. Píše ji agent podle `novinky/NAVOD.md` a `zakaziq-ux-texty-cs`, je vidět v diffu commitu a admin ji jedním klikem skryje. CSP beze změny.
+

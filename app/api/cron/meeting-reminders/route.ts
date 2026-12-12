@@ -9,6 +9,7 @@ import { processDueDeferredJobs } from '@/lib/admin/deferred-jobs'
 import { warnUnconfirmedAttendance } from '@/lib/admin/attendance'
 import { sendDuePrepEmails } from '@/lib/admin/meetings/prep-send'
 import { sendBriefingEmail } from '@/lib/email'
+import { syncRepoNews } from '@/lib/novinky/sync'
 
 // Připomínky schůzek e-mailem a SMS (R-137). Volá ho **každou minutu úloha
 // pg_cron `zakaziq-meeting-reminders` v Supabase** (projekt zakaziq, pg_net),
@@ -84,7 +85,15 @@ async function run(req: NextRequest) {
       console.error('[cron] meeting-reminders: podklady ke schůzce selhaly', (err as Error).message)
       return null
     })
-    return NextResponse.json({ success: true, ...reminders, invites, timers, summaries, deferred, adopted, upcoming, unconfirmed, prep })
+    // Novinky ke změnám z Claude Code (novinky/*.md, R-195): po nasazení se
+    // do minuty zapíšou a zveřejní. Na běžící instanci jen jednou.
+    const news = await syncRepoNews()
+      .then((r) => r.inserted.length)
+      .catch((err) => {
+        console.error('[cron] meeting-reminders: novinky z repozitáře selhaly', (err as Error).message)
+        return null
+      })
+    return NextResponse.json({ success: true, ...reminders, invites, timers, summaries, deferred, adopted, upcoming, unconfirmed, prep, news })
   } catch (e) {
     console.error('cron.meeting-reminders: odeslání selhalo', { error: e instanceof Error ? e.message : 'unknown' })
     return NextResponse.json({ success: false, error: 'Reminders failed' }, { status: 500 })

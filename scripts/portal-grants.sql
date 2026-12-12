@@ -108,3 +108,7 @@ GRANT EXECUTE ON FUNCTION portal.project_extras(uuid, uuid) TO portal_app;
 GRANT EXECUTE ON FUNCTION portal.handover_for_member(uuid, uuid) TO portal_app;
 -- Fotka v kartě Kryštofa (KP24, migrace 155): cestu vydá jen funkce, portal.studio nese jen čas.
 GRANT EXECUTE ON FUNCTION portal.studio_photo() TO portal_app;
+
+-- Novinky ZakazIQ pro klientský prostor (R-195, migrace 183). Do schématu ws
+-- portal_app nevidí; zveřejněné novinky pro prostor vydá jen funkce.
+GRANT EXECUTE ON FUNCTION portal.product_news(integer) TO portal_app;

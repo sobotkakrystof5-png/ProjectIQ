@@ -6,6 +6,7 @@ import { listClientThreads } from '@/lib/portal/chat'
 import { loadClientOverview } from '@/lib/portal/overview'
 import { loadStudio } from '@/lib/portal/studio'
 import { loadClientMedia } from '@/lib/portal/media'
+import { loadProductNews } from '@/lib/portal/product-news'
 import { latestSnapshots } from '@/lib/project-media/model'
 import { buildDeadlines, handoverCountdown, isDoneStatus, newsFeed, statusLine } from '@/lib/portal/dashboard'
 import { getPragueTodayISO } from '@/lib/prague-time'
@@ -24,10 +25,11 @@ export const metadata: Metadata = { title: 'Přehled' }
 export default async function KlientPage({ searchParams }: { searchParams: Promise<{ zakazka?: string }> }) {
   const ctx = await requireClient()
   const threads = await listClientThreads(ctx.clientId).catch(() => [])
-  const [overview, studio, media] = await Promise.all([
+  const [overview, studio, media, productNews] = await Promise.all([
     loadClientOverview(ctx.clientId, ctx.memberId, threads),
     loadStudio(ctx.clientId),
     loadClientMedia(ctx.clientId),
+    loadProductNews(ctx.clientId),
   ])
   const today = getPragueTodayISO()
 
@@ -48,7 +50,7 @@ export default async function KlientPage({ searchParams }: { searchParams: Promi
   const deadlines = buildDeadlines(projects, today)
   const status = statusLine(projects, deadlines, waiting, today)
   const countdown = handoverCountdown(projects, today)
-  const news = newsFeed(projects, overview.activity)
+  const news = newsFeed(projects, overview.activity, productNews)
   const single = active.length === 1 ? active[0].project.id : projects.length === 1 ? projects[0].project.id : null
   const chatHref = single ? `/klient/zpravy/${single}` : '/klient/zpravy'
   const consultHref = overview.consultationsEnabled && projects.length > 0 ? `/klient/konzultace${single ? `?zakazka=${single}` : ''}` : null

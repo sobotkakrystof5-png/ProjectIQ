@@ -6,7 +6,17 @@ import { toast } from '@/components/ui/toast'
 import { ImagePlus, Sparkles, Trash2 } from 'lucide-react'
 import { NewsEntry } from '@/components/ws/app/news-entry'
 import { renderNewsEmail } from '@/lib/ws/email/news-email'
-import { NEWS_LIMITS, NEWS_STYLE_GUIDE, NEWS_TAG_LABELS, NEWS_TAGS, newsTextHints, type NewsTag } from '@/lib/ws/news-format'
+import {
+  NEWS_AUDIENCE_LABELS,
+  NEWS_AUDIENCES,
+  NEWS_LIMITS,
+  NEWS_STYLE_GUIDE,
+  NEWS_TAG_LABELS,
+  NEWS_TAGS,
+  newsTextHints,
+  type NewsAudience,
+  type NewsTag,
+} from '@/lib/ws/news-format'
 import { cn } from '@/lib/utils'
 import { saveNewsAction } from './actions'
 import '@/app/ws-tokens.css'
@@ -23,6 +33,9 @@ export type EditorNews = {
   body: string
   link: string | null
   tag: NewsTag
+  audience: NewsAudience
+  /** Odešla e-mailem všem: pak zůstává pro Workspace (CHECK v migraci 182). */
+  emailed: boolean
   imageDataUrl: string | null
 }
 
@@ -40,6 +53,7 @@ export function NewsEditor({ news, fontClassName }: { news: EditorNews | null; f
   const [body, setBody] = useState(news?.body ?? '')
   const [link, setLink] = useState(news?.link ?? '')
   const [tag, setTag] = useState<NewsTag>(news?.tag ?? 'new')
+  const [audience, setAudience] = useState<NewsAudience>(news?.audience ?? 'workspace')
   const [image, setImage] = useState<ImageState>({ action: 'keep', preview: news?.imageDataUrl ?? null })
   const [tab, setTab] = useState<'app' | 'email'>('app')
   const [guide, setGuide] = useState(false)
@@ -77,6 +91,7 @@ export function NewsEditor({ news, fontClassName }: { news: EditorNews | null; f
         body,
         link,
         tag,
+        audience,
         image: image.action === 'set' ? { action: 'set', base64: image.base64 } : { action: image.action },
       })
       if (!res.ok) {
@@ -92,6 +107,31 @@ export function NewsEditor({ news, fontClassName }: { news: EditorNews | null; f
   return (
     <div className="grid lg:grid-cols-2 gap-6 items-start">
       <div className="bg-surface border border-navy-100 rounded-box p-4 space-y-3">
+        <div className="space-y-1">
+          <span id="novinka-pro" className="text-sm font-medium text-ink">Pro koho</span>
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="novinka-pro">
+            {NEWS_AUDIENCES.map((a) => (
+              <button
+                key={a}
+                type="button"
+                role="radio"
+                aria-checked={audience === a}
+                disabled={news?.emailed && a !== audience}
+                onClick={() => {
+                  setAudience(a)
+                  if (a === 'klient') setTab('app')
+                }}
+                className={cn(
+                  'inline-flex min-h-11 items-center rounded-full border px-4 text-sm transition-colors disabled:opacity-60',
+                  audience === a ? 'bg-navy-800 text-white border-navy-800' : 'bg-surface text-quiet border-navy-100 hover:bg-muted',
+                )}
+              >
+                {NEWS_AUDIENCE_LABELS[a]}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Štítek">
           {NEWS_TAGS.map((t) => (
             <button
@@ -183,7 +223,7 @@ export function NewsEditor({ news, fontClassName }: { news: EditorNews | null; f
 
       <div className="space-y-3 lg:sticky lg:top-20">
         <div className="flex gap-1.5" role="tablist" aria-label="Náhled">
-          {(['app', 'email'] as const).map((t) => (
+          {(audience === 'klient' ? (['app'] as const) : (['app', 'email'] as const)).map((t) => (
             <button
               key={t}
               type="button"
@@ -192,7 +232,7 @@ export function NewsEditor({ news, fontClassName }: { news: EditorNews | null; f
               onClick={() => setTab(t)}
               className={cn('inline-flex min-h-11 items-center rounded-chip px-4 text-sm', tab === t ? 'border border-navy-100 bg-surface font-medium' : 'text-quiet hover:bg-muted')}
             >
-              {t === 'app' ? 'V aplikaci' : 'V e-mailu'}
+              {t === 'email' ? 'V e-mailu' : audience === 'klient' ? 'V prostoru' : 'V aplikaci'}
             </button>
           ))}
         </div>

@@ -401,11 +401,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-188** · Přijatá nabídka sama vytvoří zakázku a koncept zálohy (2026-12-09)
 - **R-190** · Ranní přehled v 7:00 e-mailem a na Dnes (2026-12-10)
 - **R-191** · Podklady ke schůzce v panelu, na stránce a e-mailem hodinu předem (2026-12-10)
+- **R-195** · Novinky pro klienty píše agent ke každé změně, zveřejní se samy po nasazení (2026-12-12)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Novinky z Claude Code (R-195) — spustit:** kód na větvi `admin/novinky-auto` (worktree `.claude/worktrees/novinky-auto`). (1) Migrace 182 a 183 na produkci **před** pushem (zvonek Workspace filtruje podle `audience`, bez 182 by spadl), práva `portal_app` dá migrace 183 nebo `node scripts/portal-create-role.js`; (2) push na `main`; (3) hook je v tomto repu zapnutý (`core.hooksPath=.githooks`), jinde `scripts/codex-setup.sh`; (4) první skutečná novinka: po nasazení do minuty v admin › Novinky se štítkem „z Claude Code“, ve zvonku `/w` a v `/klient` › Přehled na 390 a 1280 px. Admin a Přehled ověřené jen testy a `tsc`, v prohlížeči ne · od 2026-12-12
 - [ ] **Poslat ukázku znovu (migrace 178) — projít naostro:** ~~migrace 178~~ a ~~push~~ (produkce 2026-12-10). U firmy s ukázkou a vlastním e-mailem v Kontaktech: Poslat ukázku znovu → e-mail s odkazem dorazí, v kartě „Doručeno"
   (jen s nastaveným webhookem R-146), druhé kliknutí do minuty odmítnuto; 390 a 1280 px · od 2026-12-10
 - [ ] **Ranní přehled a podklady (R-190, R-191) — spouštěč a průchod:** kód na produkci od 2026-12-10 (`c93e696`), migrace 176 a 177 na produkci,
@@ -1031,6 +1033,10 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-12 (novinky pro klienty z Claude Code, R-195)
+- **decision** R-195: ke každé změně Workspace nebo klientského prostoru napíše agent novinku do `novinky/`, po nasazení se sama zveřejní; admin novinku nedostává.
+- **feat** Soubor `novinky/RRRR-MM-DD-nazev.md` (pro, štítek, nadpis, text) zapíše a zveřejní `syncRepoNews` z minutového spouštěče a při otevření admin › Novinky (jednou, skrytou nevrátí, smazat nejde). Novinky mají publikum Workspace / Klientský prostor: zvonek `/w` čte jen Workspace, `/klient` › Přehled › Co je nového ukazuje novinky pro prostor vedle položek zakázky, e-mail všem jen Workspace. V editoru „Pro koho“, v seznamu publikum a „z Claude Code“. Git hook `commit-msg` zastaví commit bez novinky (`[bez novinky]` pro interní změny, vadný soubor vždy). Soubory: `lib/novinky/{format,sync}.ts`, `lib/portal/product-news.ts`, `lib/ws/admin/news.ts`, `lib/ws/email/{inbox,scheduled}.ts`, `app/dashboard/novinky/*`, `lib/portal/dashboard.ts`, `components/portal/dashboard.tsx`, `app/klient/page.tsx`, `app/api/cron/meeting-reminders/route.ts`, `next.config.mjs`, `scripts/novinky-check.mjs`, `.githooks/commit-msg`, `novinky/NAVOD.md`, migrace 182 a 183 (aplikovány: ne), testy `novinky-format` (hook v dočasném repu), `ws-novinky-repo`, `kp18` (+1). DECISIONS #090. Čísla 179–181 a R-192–R-194 drží rozpracované větve, proto 182, 183 a R-195.
+- **docs** Katalog migrací v referenci: řádek „161 RD15“ opravený na 164 (přečíslováno 2026-12-03, na produkci od téhož dne).
 ### 2026-12-10 (kalendář — „Minified React error #441" při uložení)
 - **fix** Okno události v kalendáři při kolizi termínu ukazovalo „Minified React error #441": akce chybu vyhodila a produkční
   Next.js text vyhozené chyby schová (v logu Vercelu „Tento termín se překrývá s jinou událostí"). Okno teď ukládá přes

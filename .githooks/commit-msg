@@ -1,0 +1,9 @@
+#!/bin/sh
+# Novinka pro klienty u každé změny Workspace a klientského prostoru (R-195).
+# Zapnutí jednou na počítač: git config core.hooksPath .githooks
+# (dělá to i scripts/codex-setup.sh). Návod: novinky/NAVOD.md.
+if ! command -v node >/dev/null 2>&1; then
+  echo "commit-msg: chybí node, kontrola novinek se přeskočila." >&2
+  exit 0
+fi
+exec node --no-warnings "$(git rev-parse --show-toplevel)/scripts/novinky-check.mjs" --commit-msg "$1"
