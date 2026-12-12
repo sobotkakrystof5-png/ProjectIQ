@@ -11,7 +11,7 @@ import { pgliteAdminDriver } from './helpers/admin-pglite'
 /**
  * Cold calling propojený s Kontakty a Hovory oběma směry (R-192): oprava
  * e-mailu nebo telefonu u firmy dorazí do kontaktu a Hovorů, oprava v kontaktu
- * do firmy. Obor pro celý seznam najednou se Zpět. Migrace 179 srovná data.
+ * do firmy. Obor pro celý seznam najednou se Zpět. Migrace 181 srovná data.
  */
 
 const ROOT = path.resolve(__dirname, '../..')
@@ -38,7 +38,7 @@ CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), sou
 CREATE TABLE outreach_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), phone text);
 `
 const MIGRATIONS = ['165_cold_calling.sql', '166_cold_stejne_obory.sql', '172_cold_vysledky_portfolio.sql']
-const M179 = fs.readFileSync(path.join(ROOT, 'migrations/179_cold_upravy.sql'), 'utf8')
+const M181 = fs.readFileSync(path.join(ROOT, 'migrations/181_cold_upravy.sql'), 'utf8')
 
 let db: PGlite
 const one = async <T,>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0]
@@ -159,7 +159,7 @@ describe('obor pro celý seznam', () => {
   })
 })
 
-describe('migrace 179', () => {
+describe('migrace 181', () => {
   it('Nevolat z 8. 12. dá Nemá cenu volat, pozdější nechá; schůzka v Hovorech Velký zájem; jde pustit dvakrát', async () => {
     const first = await firm({ phone: '+420777100401', status: 'do_not_call' })
     await db.query(`INSERT INTO cold_calls (lead_id, called_at, outcome) VALUES ($1, '2026-12-08T13:00Z', 'do_not_call')`, [first])
@@ -174,8 +174,8 @@ describe('migrace 179', () => {
     const lead = (await one<{ id: string }>(`INSERT INTO client_leads (company_name, lead_status) VALUES ('Schůzka', 'cold') RETURNING id::text`)).id
     const meeting = await firm({ phone: '+420777100405', status: 'meeting', clientLeadId: lead })
 
-    await db.exec(M179)
-    await db.exec(M179)
+    await db.exec(M181)
+    await db.exec(M181)
 
     const statusOf = async (id: string) => (await one<{ status: string }>(`SELECT status FROM cold_leads WHERE id = $1`, [id])).status
     expect(await statusOf(first)).toBe('no_point')

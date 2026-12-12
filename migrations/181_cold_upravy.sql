@@ -1,4 +1,4 @@
--- Migrace 179: oprava dat cold callingu po úpravách sekce (R-192)
+-- Migrace 181: oprava dat cold callingu po úpravách sekce (R-192)
 --
 -- Jen data, schéma se nemění. Kód z R-192 běží i bez téhle migrace; ta jen
 -- srovná dřívější zápisy s tím, jak se teď počítá.
@@ -17,7 +17,7 @@
 DO $$
 BEGIN
   IF to_regclass('public.cold_leads') IS NULL OR to_regclass('public.cold_calls') IS NULL THEN
-    RAISE NOTICE 'Migrace 179: tabulky cold callingu nejsou, nic se nemění.';
+    RAISE NOTICE 'Migrace 181: tabulky cold callingu nejsou, nic se nemění.';
     RETURN;
   END IF;
 
