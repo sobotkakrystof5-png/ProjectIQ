@@ -8,6 +8,7 @@ import { sendLeadEmail } from '@/app/lead-mail-actions'
 import { demoStatusAction, requestDemoAction } from '@/app/offer-proposal-actions'
 import { buildProposalMail, formatPrice } from '@/lib/admin/lead-mail-templates'
 import type { DemoView } from '@/lib/admin/offers/demo'
+import { adminDemoHref } from '@/lib/admin/outreach-demo'
 import { cn } from '@/lib/utils'
 
 /**
@@ -175,7 +176,7 @@ export function SendPanel(props: SendPanelProps) {
           </span>
         </label>
         {demoReady && (
-          <a href={demo!.url!} target="_blank" rel="noopener noreferrer" className="ml-8 inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-navy-700 underline underline-offset-2">
+          <a href={adminDemoHref(demo!.url!)} target="_blank" rel="noopener noreferrer" className="ml-8 inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-navy-700 underline underline-offset-2">
             <ExternalLink size={14} strokeWidth={1.75} aria-hidden />
             Otevřít ukázku
           </a>

@@ -177,7 +177,7 @@ export function ColdLeadPanel({
         <DeleteColdLead
           leadId={lead.id}
           company={lead.company}
-          callCount={calls.length}
+          callCount={Math.max(calls.length, lead.attempts)}
           onDeleted={() => {
             onDeleted?.(lead.id)
             onClose()
@@ -205,6 +205,44 @@ function DeleteColdLead({
   onDeleted: () => void
 }) {
   const [confirming, setConfirming] = useState(false)
+
+  return (
+    <div className="mt-10 border-t border-navy-100 pt-6">
+      {!confirming ? (
+        <Button type="button" variant="ghost" onClick={() => setConfirming(true)}>
+          <Trash2 size={16} strokeWidth={1.5} aria-hidden />
+          Smazat firmu
+        </Button>
+      ) : (
+        <ColdDeleteConfirm
+          leadId={leadId}
+          company={company}
+          callCount={callCount}
+          onDeleted={onDeleted}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+/**
+ * Potvrzení smazání firmy natrvalo (R-186): panel firmy i volací režim.
+ * Escape a Nechat zavřou, „Smazat natrvalo" má focus (Enter potvrdí).
+ */
+export function ColdDeleteConfirm({
+  leadId,
+  company,
+  callCount,
+  onDeleted,
+  onCancel,
+}: {
+  leadId: string
+  company: string
+  callCount: number
+  onDeleted: () => void
+  onCancel: () => void
+}) {
   const [pending, setPending] = useState(false)
 
   async function remove() {
@@ -223,37 +261,30 @@ function DeleteColdLead({
     callCount === 0 ? 'Firma ještě nemá žádný hovor.' : callCount === 1 ? 'Smaže se i 1 hovor s poznámkou.' : `Smaže se i ${callCount} hovorů s poznámkami.`
 
   return (
-    <div className="mt-10 border-t border-navy-100 pt-6">
-      {!confirming ? (
-        <Button type="button" variant="ghost" onClick={() => setConfirming(true)}>
-          <Trash2 size={16} strokeWidth={1.5} aria-hidden />
-          Smazat firmu
+    <div
+      role="group"
+      aria-label={`Smazat ${company}`}
+      className="flex flex-col gap-3 rounded-box border border-danger/40 p-4"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          onCancel()
+        }
+      }}
+    >
+      <p className="text-sm font-semibold text-ink">Smazat {company} z cold callingu natrvalo?</p>
+      <p className="text-sm text-quiet">
+        {calls} Vrátit to nepůjde. Počty hovorů a schůzek v Přehledu zůstanou. Kontakt, řádek v Hovorech nebo
+        schůzka, které z firmy vznikly, zůstanou taky.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="danger" disabled={pending} onClick={remove} autoFocus>
+          {pending ? 'Mažu…' : 'Smazat natrvalo'}
         </Button>
-      ) : (
-        <div
-          className="flex flex-col gap-3 rounded-box border border-danger/40 p-4"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.stopPropagation()
-              setConfirming(false)
-            }
-          }}
-        >
-          <p className="text-sm font-semibold text-ink">Smazat {company} z cold callingu natrvalo?</p>
-          <p className="text-sm text-quiet">
-            {calls} Vrátit to nepůjde. Počty hovorů a schůzek v Přehledu zůstanou. Kontakt, řádek v Hovorech nebo
-            schůzka, které z firmy vznikly, zůstanou taky.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="danger" disabled={pending} onClick={remove} autoFocus>
-              {pending ? 'Mažu…' : 'Smazat natrvalo'}
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => setConfirming(false)}>
-              Nechat
-            </Button>
-          </div>
-        </div>
-      )}
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          Nechat
+        </Button>
+      </div>
     </div>
   )
 }

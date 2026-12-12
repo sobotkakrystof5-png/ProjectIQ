@@ -1050,6 +1050,19 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-12 (cold calling — Smazat firmu přímo ve volacím režimu)
+- **feat** Volací režim má v dolní řadě vedle Přeskočit tlačítko **Smazat firmu** (R-186): potvrzení přímo pod kartou firmy
+  („Smazat natrvalo" má focus, Escape a Nechat zavřou, zkratky 1–7 během potvrzení nic nezapíšou), po smazání hned další firma
+  a „O krok zpět" smazanou firmu nevrátí. Potvrzení je společná komponenta `ColdDeleteConfirm` pro panel i volací režim; počet
+  hovorů v potvrzení bere i počítadlo pokusů (fronta nese jen posledních 5). Soubory: `components/admin/cold/{call-mode,lead-panel}.tsx`.
+  Bez migrace. Ověřeno: `tsc`, testy `components/admin` a `cold-delete`, dočasná stránka s vymyšlenými daty 1280 a 390 px (bez přetečení,
+  plochy 44 px, konzole čistá). Skutečné smazání a za přihlášením neověřeno.
+### 2026-12-12 (ukázka — Kryštofova otevření se nepočítají)
+- **fix** „Otevřít ukázku" v Nabídkách (panel odeslání) vede přes `adminDemoHref` s `?od=admin`, takže Kryštofovo otevření Growth OS
+  nepočítá jako zájem klienta; e-mail klientovi dál odkaz bez parametru. Soubor: `components/admin/offers/send-panel.tsx`. Druhá půlka je
+  v Growth OS (větev autopilota `claude/ukazka-bez-krystofa`, `52cb43b`): skript měření si při `?od=admin` zapamatuje zařízení (localStorage
+  `vizeon-ja`, u klienta se nic neukládá) a nepočítá ani proklik na `/web/` nebo otevření z e-mailu či telefonu; notifikace mají odkaz s `?od=admin`.
+  Ověřeno: `tsc`, testy autopilota 298/298. Dřívější otevření Kryštofem v `demo_views` zůstávají (nejdou rozlišit).
 ### 2026-12-12 (cold calling — úpravy sekce, R-192)
 - **chore** **Na produkci** 2026-12-12: `admin/cold-upravy` a panel firmy po rebase na R-194 pushnuté na `main` `d4d4839..1eee860` (rychlé posunutí, souhlas Kryštofa), migrace přečíslovaná ze 179 na 181. Před pushem `tsc`, celá sada 3104 prošlo (padá jen `ws-schema` na mezeře 179), `npm run build`. Nasazení `dpl_7dqr…` Ready: `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard/cold-calling` 307, cron bez klíče 401, bez běhových chyb. Za přihlášením neověřené.
 - **decision** R-192: Zvedl / Nezvedl jako první krok, hovor = zvednutý, Zavolat jindy s termínem (Rozjednané), rychlá schůzka v kartě, údaje oběma směry, Nevolat z 8. 12. → Nemá cenu volat.

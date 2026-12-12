@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Mail, Phone, Undo2, Video } from 'lucide-react'
+import { Mail, Phone, Trash2, Undo2, Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
 import { EmptyState } from '@/components/ws/brand'
 import { CARD_CLASS, SECTION_LABEL } from '@/components/admin/card'
 import { CallHistory } from '@/components/admin/cold/call-history'
-import { ColdLeadPanel, FIELD_CLASS } from '@/components/admin/cold/lead-panel'
+import { ColdDeleteConfirm, ColdLeadPanel, FIELD_CLASS } from '@/components/admin/cold/lead-panel'
 import { COLD_SELECT_CLASS } from '@/components/admin/cold/filters'
 import { MeetingDialog, type MeetingFormInitial } from '@/components/admin/meetings/meeting-form'
 import { ColdPortfolioDialog } from '@/components/admin/cold/portfolio-dialog'
@@ -158,6 +158,7 @@ export function CallMode({
   const [portfolioFor, setPortfolioFor] = useState<PortfolioLead | null>(null)
   // Právě zapsaná firma: jde jí ještě poslat portfolio.
   const [lastDone, setLastDone] = useState<{ lead: PortfolioLead; label: string } | null>(null)
+  const [deleting, setDeleting] = useState(false)
   // Odeslané portfolio v tomhle sezení (server ho pošle až s čerstvou frontou).
   const [sentNow, setSentNow] = useState<Record<string, string>>({})
   const startedAt = useRef<number | null>(null)
@@ -169,6 +170,7 @@ export function CallMode({
     setNote('')
     setAnswered(false)
     setPicking(null)
+    setDeleting(false)
     setCustomDate('')
     startedAt.current = leadId ? Date.now() : null
     headingRef.current?.focus({ preventScroll: false })
@@ -299,6 +301,24 @@ export function CallMode({
     setFront(last.lead)
   }, [steps, stepping, refresh])
 
+  /** Smazaná firma (R-186): pryč z fronty i z kroků, „O krok zpět" ji nevrátí. */
+  const forget = useCallback(
+    (id: string) => {
+      setDone((s) => new Set(s).add(id))
+      setSkipped((s) => {
+        if (!s.has(id)) return s
+        const next = new Set(s)
+        next.delete(id)
+        return next
+      })
+      setSteps((st) => st.filter((x) => x.lead.id !== id))
+      setFront((f) => (f?.id === id ? null : f))
+      setLastDone((l) => (l?.lead.id === id ? null : l))
+      refresh()
+    },
+    [refresh],
+  )
+
   // Délka hovoru se měří od zobrazení karty; Zavolat ji začne počítat znovu.
   const dial = useCallback(() => {
     if (!lead) return
@@ -314,6 +334,10 @@ export function CallMode({
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (panel || meetingInitial || portfolioFor || e.metaKey || e.ctrlKey || e.altKey || typingTarget(e.target)) return
+      if (deleting) {
+        if (e.key === 'Escape') setDeleting(false)
+        return
+      }
       if (picking) {
         if (e.key === 'Escape') setPicking(null)
         return
@@ -366,7 +390,7 @@ export function CallMode({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lead, panel, meetingInitial, portfolioFor, picking, answered, record, dial, skip, stepBack, portfolioOfLead])
+  }, [lead, panel, meetingInitial, portfolioFor, picking, answered, deleting, record, dial, skip, stepBack, portfolioOfLead])
 
   const callerPicker =
     callers.length > 1 ? (
@@ -734,6 +758,10 @@ export function CallMode({
               <Mail size={16} strokeWidth={1.5} aria-hidden />
               Poslat portfolio
             </Button>
+            <Button type="button" variant="ghost" onClick={() => setDeleting(true)} aria-expanded={deleting}>
+              <Trash2 size={16} strokeWidth={1.5} aria-hidden />
+              Smazat firmu
+            </Button>
             {portfolioSentAt && (
               <p className="self-center text-sm text-quiet">Portfolio odešlo {formatColdWhen(portfolioSentAt, new Date())}</p>
             )}
@@ -751,6 +779,17 @@ export function CallMode({
               <kbd className="font-num">⌫</kbd> krok zpět · <kbd className="font-num">U</kbd> údaje
             </p>
           </div>
+
+          {deleting && (
+            <ColdDeleteConfirm
+              key={lead.id}
+              leadId={lead.id}
+              company={lead.company}
+              callCount={Math.max(lead.calls.length, lead.attempts)}
+              onDeleted={() => forget(lead.id)}
+              onCancel={() => setDeleting(false)}
+            />
+          )}
         </section>
 
         <aside className={cn(CARD_CLASS, 'h-fit')} aria-label="Minulé hovory">
@@ -792,7 +831,7 @@ export function CallMode({
         open={panel}
         onClose={() => setPanel(false)}
         onGaveUp={(id) => setDone((s) => new Set(s).add(id))}
-        onDeleted={(id) => setDone((s) => new Set(s).add(id))}
+        onDeleted={forget}
         onRestored={(id) =>
           setDone((s) => {
             const next = new Set(s)
