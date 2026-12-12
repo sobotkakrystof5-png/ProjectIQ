@@ -46,7 +46,8 @@ const GOAL = 30
 const NOW = new Date('2026-12-08T10:00:00Z')
 const TODAY = '2026-12-08'
 
-const callDay = (day: string, n: number, outcome: DayCallRow['outcome'] = 'no_answer', extra: Partial<DayCallRow> = {}): DayCallRow => ({
+// Výchozí výsledek je zvednutý hovor (Nezájem): do denního cíle se počítají jen zvednuté (R-192).
+const callDay = (day: string, n: number, outcome: DayCallRow['outcome'] = 'not_interested', extra: Partial<DayCallRow> = {}): DayCallRow => ({
   day,
   outcome,
   callerId: 'C1',
@@ -63,7 +64,7 @@ const leadDay = (day: string, booked: number, extra: Partial<DayLeadRow> = {}): 
   held: 0,
   ...extra,
 })
-const callHour = (hour: string, n: number, outcome: HourCallRow['outcome'] = 'no_answer'): HourCallRow => ({ hour, outcome, callerId: 'C1', listId: 'L1', n })
+const callHour = (hour: string, n: number, outcome: HourCallRow['outcome'] = 'not_interested'): HourCallRow => ({ hour, outcome, callerId: 'C1', listId: 'L1', n })
 const leadHour = (hour: string, n = 1): HourLeadRow => ({ hour, callerId: 'C1', listId: 'L1', n })
 
 const daysOf = (rows: DayCallRow[], leads: DayLeadRow[] = []) => aggregateDays(rows, leads, NO_FILTER)
@@ -78,12 +79,13 @@ describe('skupiny výsledků', () => {
 
   it('den sečte hovory, dovolané, schůzky a filtr volajícího', () => {
     const days = aggregateDays(
-      [callDay(TODAY, 5), callDay(TODAY, 3, 'not_interested'), callDay(TODAY, 1, 'meeting'), callDay(TODAY, 4, 'warm', { callerId: 'C2' })],
+      [callDay(TODAY, 5, 'no_answer'), callDay(TODAY, 3, 'not_interested'), callDay(TODAY, 1, 'meeting'), callDay(TODAY, 4, 'warm', { callerId: 'C2' })],
       [leadDay(TODAY, 2), leadDay(TODAY, 1, { callerId: 'C2' })],
       { caller: 'C1', list: null },
     )
     const d = days.get(TODAY) as ProgressDay
-    expect([d.calls, d.reached, d.meetings]).toEqual([9, 4, 2])
+    // Hovory = zvednuté (4), vytočení všechna (9).
+    expect([d.calls, d.dials, d.meetings]).toEqual([4, 9, 2])
     expect(d.buckets).toEqual({ yes: 1, open: 0, no: 3, unreached: 5 })
     expect(d.outcomes.not_interested).toBe(3)
   })
@@ -139,7 +141,7 @@ describe('srovnání s minulým úsekem do stejné doby', () => {
     const leads = [leadHour('2026-12-08T09:00:00Z', 2), leadHour('2026-12-07T13:00:00Z')]
     const cards = scoreCards({ calls, leads, days: daysOf([]), goal: GOAL, now: NOW })
     const [day, week, month] = cards
-    expect([day.current.calls, day.current.meetings, day.current.reached]).toEqual([8, 2, 2])
+    expect([day.current.calls, day.current.meetings, day.current.dials]).toEqual([8, 2, 8])
     expect([day.previous.calls, day.previous.meetings, day.previous.buckets.no]).toEqual([4, 0, 4])
     expect(day.goalDays).toBeNull()
     expect(week.current.calls).toBe(21)
@@ -173,8 +175,8 @@ describe('rekordy, milníky a měsíce', () => {
     expect(r.bestDayCalls).toEqual({ date: '2026-11-03', value: 60 })
     expect(r.bestDayMeetings).toEqual({ date: '2026-12-01', value: 5 })
     expect(r.bestWeekMeetings).toEqual({ week: '2026-11-30', value: 5 })
-    // 3. 11. má 15 dovolaných (warm) a 2 schůzky; 1. 12. jen 5 dovolaných — nepočítá se.
-    expect(r.bestSuccessDay).toEqual({ date: '2026-11-03', success: { n: 2, of: 15 } })
+    // Úspěšnost = schůzky ze zvednutých hovorů: 3. 11. 2 z 60, 1. 12. 5 z 35.
+    expect(r.bestSuccessDay).toEqual({ date: '2026-12-01', success: { n: 5, of: 35 } })
     expect(r.longestStreak).toBe(2)
   })
 
@@ -197,7 +199,8 @@ describe('rekordy, milníky a měsíce', () => {
     const nov = months[1]
     expect([nov.activeDays, nov.calls, nov.goalDays, nov.meetings, nov.won]).toEqual([3, 120, 2, 3, 1])
     expect(nov.perDay).toBe(40)
-    expect(nov.success).toEqual({ n: 3, of: 15 })
+    expect(nov.dials).toBe(120)
+    expect(nov.success).toEqual({ n: 3, of: 120 })
     expect(months[0].held).toBe(1)
   })
 
@@ -229,8 +232,9 @@ describe('oslavy ve volacím režimu', () => {
     today: TODAY,
     goal: 30,
     calls: 10,
+    dials: 14,
     meetings: 0,
-    buckets: { yes: 0, open: 0, no: 0, unreached: 10 },
+    buckets: { yes: 0, open: 0, no: 10, unreached: 4 },
     streak: 0,
     dayRecord: 40,
     totalCalls: 80,
@@ -275,7 +279,7 @@ describe('rozbor a zadání pro Claude', () => {
   it('moc nedovolaných a cíl v posledních dnech', () => {
     const rows: DayCallRow[] = []
     for (const d of ['2026-11-25', '2026-11-26', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07']) {
-      rows.push(callDay(d, 25), callDay(d, 6, 'not_interested'))
+      rows.push(callDay(d, 25, 'no_answer'), callDay(d, 6, 'not_interested'))
     }
     const p = coldProgress({ callDays: rows, callHours: [], leadDays: [], leadHours: [], goal: GOAL, now: NOW, filter: NO_FILTER, from: null })
     const keys = coldInsights(p, emptyMetrics()).map((i) => i.key)
@@ -295,7 +299,8 @@ describe('rozbor a zadání pro Claude', () => {
     const p = coldProgress({ callDays: [callDay('2026-12-07', 1, 'meeting')], callHours: [], leadDays: [leadDay('2026-12-07', 1)], leadHours: [], goal: GOAL, now: NOW, filter: NO_FILTER, from: null })
     const text = buildColdAnalysisPrompt({ progress: p, metrics, periodLabel: 'vše', generatedAt: TODAY })
     expect(text).toContain('Denní cíl: 30 hovorů.')
-    expect(text).toContain('- 2026-12-07: 1 / 1 / 0 / 0 / 0')
+    expect(text).toContain('Hovor = někdo to zvedl')
+    expect(text).toContain('- 2026-12-07: 1 / 1 / 1 / 0 / 0 / 0')
     expect(text).not.toContain('</data>')
   })
 })
@@ -305,7 +310,7 @@ describe('rozbor a zadání pro Claude', () => {
 const ROOT = path.resolve(__dirname, '../..')
 const BASE = `
 CREATE TABLE contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_name text NOT NULL, phone text, email text, merged_into uuid);
-CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, phone text);
+CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, phone text, updated_at timestamptz);
 CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), price numeric(12,2));
 CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text);
 CREATE TABLE outreach_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), phone text);
@@ -358,8 +363,9 @@ describe('načtení výkonu', () => {
     const res = await loadColdOverview('vse', NO_FILTER, NOW)
     if (!res.available) throw new Error('nedostupné')
     const p = res.progress
-    // 7. 12. 23:30 UTC = 8. 12. 0:30 v Praze → dnešek má 3 hovory; 22:30 UTC je ještě 7. 12.
-    expect(p.snapshot.calls).toBe(3)
+    // 7. 12. 23:30 UTC = 8. 12. 0:30 v Praze → dnešek má 3 vytočení, z nich 1 zvednutý (schůzka); 22:30 UTC je ještě 7. 12.
+    expect(p.snapshot.dials).toBe(3)
+    expect(p.snapshot.calls).toBe(1)
     expect(p.snapshot.meetings).toBe(1)
     expect(p.months.map((m) => m.month)).toEqual(['2026-12', '2026-10', '2026-03'])
     // 28. 3. 23:30 UTC = 29. 3. 00:30 (letní čas od 29. 3.), 24. 10. 22:30 UTC = 25. 10. 00:30.

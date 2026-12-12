@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { TodayStrip } from '@/components/admin/cold/progress/today-strip'
 
 /**
- * Cold calling na Dnes (R-179, CC05): Zavolat znovu na dnešek a „Proběhla
+ * Cold calling na Dnes (R-179, CC05): Zavolat v termínu na dnešek a „Proběhla
  * schůzka?". Bez obojího se neukáže. Načítá se zvlášť, ať nezdrží zbytek Dnes.
  */
 export async function ColdTodayCard({ nowIso }: { nowIso: string }) {
@@ -33,7 +33,7 @@ export async function ColdTodayCard({ nowIso }: { nowIso: string }) {
       {data.callbacks > 0 && (
         <div className="mt-4">
           <p className="text-sm font-medium text-ink">
-            Zavolat znovu <span className="font-normal text-quiet">· {plural(data.callbacks, ['firma', 'firmy', 'firem'])}</span>
+            Zavolat v termínu <span className="font-normal text-quiet">· {plural(data.callbacks, ['firma', 'firmy', 'firem'])}</span>
           </p>
           <ul className="mt-1 space-y-1">
             {data.nextCallbacks.map((c) => (

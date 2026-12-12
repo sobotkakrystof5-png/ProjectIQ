@@ -91,6 +91,7 @@ function ScoreCard({ card, goal }: { card: ColdScoreCard; goal: number }) {
           <span className="ml-1.5 font-sans text-base font-normal text-quiet">{card.key === 'day' ? `z ${goal} hovorů` : hovoru(c.calls).replace(/^\d+ /, '')}</span>
         </p>
         <Delta cur={c.calls} prev={p.calls} against={labels.previous} />
+        {c.dials > c.calls && <p className="mt-1 text-xs text-quiet">vytočeno {c.dials}, zvedlo {c.calls}</p>}
       </div>
       {card.key === 'day' && <GoalTiles calls={c.calls} goal={goal} meetings={c.meetings} size="sm" />}
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
@@ -109,7 +110,7 @@ function ScoreCard({ card, goal }: { card: ColdScoreCard; goal: number }) {
         ))}
         <div>
           <dt className="text-xs text-quiet">Úspěšnost</dt>
-          <dd className="font-num text-ink" title="Schůzky z dovolaných hovorů">
+          <dd className="font-num text-ink" title="Schůzky ze zvednutých hovorů">
             {ratioPct(c.success)}
             {c.success.of > 0 && <span className="ml-1 text-xs text-quiet">{ratioCount(c.success)}</span>}
           </dd>
@@ -128,9 +129,9 @@ function ScoreCard({ card, goal }: { card: ColdScoreCard; goal: number }) {
 }
 
 function DayChart({ days, goal }: { days: ProgressDay[]; goal: number }) {
-  const max = Math.max(Math.ceil(goal * 1.2), ...days.map((d) => d.calls), 1)
+  const max = Math.max(Math.ceil(goal * 1.2), ...days.map((d) => d.dials), 1)
   const goalAt = Math.min(100, (goal / max) * 100)
-  const active = days.filter((d) => d.calls > 0)
+  const active = days.filter((d) => d.dials > 0)
   return (
     <figure className="flex min-w-0 flex-col gap-3">
       <div className="relative h-44 pl-1">
@@ -145,10 +146,10 @@ function DayChart({ days, goal }: { days: ProgressDay[]; goal: number }) {
           {days.map((d) => (
             <div
               key={d.date}
-              title={`${dayLabel(d.date)}: ${hovoru(d.calls)}, ${schuzek(d.meetings)}, ne ${d.buckets.no}, nedovoláno ${d.buckets.unreached}, rozjednané ${d.buckets.open}`}
+              title={`${dayLabel(d.date)}: ${hovoru(d.calls)} z ${d.dials} vytočení, ${schuzek(d.meetings)}, ne ${d.buckets.no}, nedovoláno ${d.buckets.unreached}, rozjednané ${d.buckets.open}`}
               className="flex h-full min-w-0 flex-1 flex-col-reverse"
             >
-              {d.calls === 0 ? (
+              {d.dials === 0 ? (
                 <span className="h-0.5 rounded-full bg-navy-100 dark:bg-navy-800" />
               ) : (
                 COLD_BUCKETS.map((b) =>
@@ -280,7 +281,7 @@ function OutcomeSplit({ outcomes, total, periodLabel }: { outcomes: ColdProgress
   const max = Math.max(1, ...COLD_OUTCOMES.map((o) => outcomes[o]))
   return (
     <Card className="flex min-w-0 flex-col gap-4">
-      <CardHead title="Jak hovory dopadly" hint={`Za období ${periodLabel}, ${hovoru(total)}. Procento je z hovorů.`} />
+      <CardHead title="Jak hovory dopadly" hint={`Za období ${periodLabel}, ${plural(total, ['vytočení', 'vytočení', 'vytočení'])} včetně nezvednutých. Procento je ze všech vytočení.`} />
       {total === 0 ? (
         <p className="text-sm text-quiet">Za tohle období žádný hovor.</p>
       ) : (
@@ -326,6 +327,7 @@ function monthColumns(): AdminColumn<ColdMonth>[] {
   return [
     { key: 'month', header: 'Měsíc', mobile: 'title', cell: (m) => <span className="font-semibold capitalize text-ink">{monthLabel(m.month)}</span> },
     { key: 'calls', header: 'Hovory', align: 'right', cell: (m) => num(m.calls) },
+    { key: 'dials', header: 'Vytočeno', align: 'right', cell: (m) => num(m.dials) },
     { key: 'days', header: 'Dní volání', align: 'right', cell: (m) => num(m.activeDays) },
     { key: 'perDay', header: 'Na den', align: 'right', cell: (m) => num(m.perDay === null ? 0 : Math.round(m.perDay)) },
     { key: 'goal', header: 'Dny s cílem', align: 'right', cell: (m) => num(m.goalDays) },
@@ -465,7 +467,7 @@ export function ColdProgressSection({
 
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <Card className="min-w-0">
-              <CardHead title="Posledních 30 dní" hint="Hovory po dnech podle výsledku, čárkovaná čára je denní cíl. Tečka nad sloupcem = schůzka domluvená jinde než hovorem." />
+              <CardHead title="Posledních 30 dní" hint="Vytočení po dnech podle výsledku, nahoře nezvednutá. Čárkovaná čára je denní cíl ze zvednutých hovorů. Tečka nad sloupcem = schůzka domluvená jinde než hovorem." />
               <DayChart days={p.chart} goal={p.goal} />
             </Card>
             <Card className="min-w-0">

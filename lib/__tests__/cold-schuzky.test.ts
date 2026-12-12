@@ -245,6 +245,38 @@ describe('Schůzka z volacího režimu', () => {
     expect(call).toEqual({ outcome: 'meeting', calendar_event_id: res.eventId, duration_s: 95 })
   })
 
+  it('řádek v Hovorech má Velký zájem, ne Studený kontakt (R-192)', async () => {
+    const id = await coldLead()
+    const res = await domluvitSchuzku(form(coldCtx(id)))
+    if (!res.ok) throw new Error(res.error)
+    const lead = await one<{ lead_status: string }>(`SELECT lead_status FROM client_leads WHERE calendar_event_id = $1`, [res.eventId])
+    expect(lead.lead_status).toBe('hot')
+  })
+
+  it('schůzka u firmy s Warm v Hovorech dá Velký zájem a Zpět vrátí Warm (R-192)', async () => {
+    const id = await coldLead()
+    const warm = await recordColdCall({ leadId: id, outcome: 'warm', note: null, callbackAt: null, callerId: null, durationS: null, now: new Date(Date.now() - 60_000) })
+    if (!warm.ok) throw new Error(warm.error)
+    const leadId = (await firm(id)).client_lead_id as string
+    const res = await domluvitSchuzku(form(coldCtx(id)))
+    if (!res.ok) throw new Error(res.error)
+    const status = async () => (await one<{ lead_status: string }>(`SELECT lead_status FROM client_leads WHERE id = $1`, [leadId])).lead_status
+    expect(await status()).toBe('hot')
+    expect((await undoCalendarMeeting(res.eventId, res.undo)).ok).toBe(true)
+    expect(await status()).toBe('warm')
+    expect((await firm(id)).status).toBe('warm')
+  })
+
+  it('e-mail napsaný u schůzky se uloží k firmě, kontaktu i do Hovorů (R-192)', async () => {
+    const id = await coldLead('Barber Kuba', '+420777222444')
+    await db.query(`UPDATE cold_leads SET email = NULL WHERE id = $1`, [id])
+    const res = await domluvitSchuzku(form(coldCtx(id), { guests: [{ name: 'Kuba', email: 'kuba@barber.cz', phone: '777 222 444' }] }))
+    if (!res.ok) throw new Error(res.error)
+    expect((await one<{ email: string }>(`SELECT email FROM cold_leads WHERE id = $1`, [id])).email).toBe('kuba@barber.cz')
+    expect((await one<{ email: string }>(`SELECT email FROM contacts`)).email).toBe('kuba@barber.cz')
+    expect((await one<{ email: string }>(`SELECT email FROM client_leads WHERE calendar_event_id = $1`, [res.eventId])).email).toBe('kuba@barber.cz')
+  })
+
   it('Zpět smaže Meet, událost, řádek v Hovorech i hovor a vrátí firmu', async () => {
     const id = await coldLead()
     const before = await firm(id)
@@ -289,6 +321,33 @@ describe('Warm', () => {
     expect(await firm(id)).toMatchObject({ status: 'no_answer', client_lead_id: null, contact_id: null })
     // Kontakt v Kontaktech zůstává: je to člověk, ne hovor.
     expect(await count('contacts')).toBe(1)
+  })
+
+  it('druhý Warm u firmy s řádkem v Hovorech dá termín a poznámku tam, Zpět je vrátí (R-192)', async () => {
+    const id = await coldLead()
+    const first = await recordColdCall({ leadId: id, outcome: 'warm', note: null, callbackAt: null, callerId: null, durationS: null, now: new Date(Date.now() - 60_000) })
+    if (!first.ok) throw new Error(first.error)
+    const leadId = (await firm(id)).client_lead_id as string
+    await db.query(`UPDATE cold_leads SET status = 'callback', next_call_at = now() WHERE id = $1`, [id])
+
+    const at = inDays(2, 9)
+    const res = await recordColdCall({ leadId: id, outcome: 'warm', note: 'Volat majitelce', callbackAt: null, warmAt: at, callerId: null, durationS: 40 })
+    if (!res.ok) throw new Error(res.error)
+    expect(await count('client_leads')).toBe(1)
+    const lead = await one<{ lead_status: string; next_action: string; next_action_date: string | null }>(
+      `SELECT lead_status, next_action, next_action_date::text AS next_action_date FROM client_leads WHERE id = $1`,
+      [leadId],
+    )
+    expect(lead.lead_status).toBe('warm')
+    expect(lead.next_action).toBe('Zavolat')
+    expect(lead.next_action_date).toBe(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(at))
+    expect((await one<{ content: string }>(`SELECT content FROM lead_notes WHERE lead_id = $1`, [leadId])).content).toContain('Volat majitelce')
+
+    expect((await undoColdCall(res.callId)).ok).toBe(true)
+    expect(await count('client_leads')).toBe(1)
+    expect(await count('lead_notes')).toBe(0)
+    const back = await one<{ next_action_date: string | null }>(`SELECT next_action_date::text AS next_action_date FROM client_leads WHERE id = $1`, [leadId])
+    expect(back.next_action_date).toBeNull()
   })
 
   it('schůzka domluvená později v Hovorech se firmě přičte jen jednou', async () => {

@@ -293,6 +293,7 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
 | CC09 | hotovo | 2026-12-08 | dokumentace (oddíl 15), R-184, paměť |
 | navíc | v kódu | 2026-12-05 | ruční Přidat firmu a Nastavit stav v panelu firmy (bez migrace); testy nad PGlite, vzhled na dočasné stránce 390 a 1280 px; na produkci 2026-12-05 (`75719a3`), za přihlášením neověřeno |
 | R-187 | v kódu | 2026-12-08 | nové výsledky (Zavolat jindy, Warm call s termínem do Hovorů, Schůzka, Nezájem, Nemá cenu volat, Nevolat; Nezvedl, Zavolat znovu a Špatné číslo bez tlačítka), pohled Zavolat jindy s vrácením do fronty, Poslat portfolio e-mailem (klávesa E); migrace 172 neaplikovaná nikde; testy nad PGlite, vzhled na dočasné stránce 390 a 1280 px |
+| R-192 | v kódu | 2026-12-12 | úpravy sekce (oddíl 16): Zvedl / Nezvedl, čísla ze zvednutých hovorů, rychlá schůzka v kartě, údaje oběma směry, obor seznamu; migrace 179 (data) neaplikovaná nikde; testy nad PGlite, vzhled na dočasné stránce 390 a 1280 px |
 
 ---
 
@@ -347,4 +348,37 @@ Nejkratší cesta k volání: CC01 → CC02. CC03 a CC04 jdou souběžně (jiné
   → 2× → 1,5× cíle. Odchylka od plánu: ukazují se 8 s v pruhu (`aria-live`), ne toastem, aby nepřekryly toast se Zpět;
   a pruh se obnoví z `router.refresh()`, ne z návratové hodnoty akce zápisu.
 - Kde: horní blok Přehledu, pruh v hlavičce volacího režimu, karta na Dnes (ukáže se i jen s firmami ve frontě).
+
+## 16. Úpravy sekce (R-192, 2026-12-12)
+
+Po rozboru dat z produkce (157 hovorů 8.–10. 12.: 0 poznámek, 1 délka, 47× Nevolat z prvního dne, e-mail ze schůzky
+neuložený u firmy, schůzky v Hovorech jako Studený kontakt, údaje jen jedním směrem).
+
+- **Volací režim, dva kroky.** Nejdřív Zvedl (1) / Nezvedl (2). Nezvedl = hotovo, firma se vrátí za 2 pracovní dny.
+  Po Zvedl výsledky 1–7: Zavolat jindy, Warm call, Schůzka, Nezájem, Nemá cenu volat, Nevolat, Již domluvená schůzka;
+  Esc vrátí krok. Zavolat jindy se ptá na termín (předvolby, vlastní, Bez termínu): s termínem stav `callback`
+  („Zavolat v termínu", firma se vrátí sama), bez termínu `later` („Zavolat jindy", vrací Kryštof). Výsledek hovoru
+  je v obou případech `callback` (Rozjednané).
+- **Schůzka** = rychlý formulář v kartě (`quick-meeting.tsx`): den, čas, délka 15–90 min, e-mail. Stejná služba
+  a kontext `cold` jako velký formulář; „Víc možností" otevře velký s vyplněným. E-mail se uloží k firmě, kontaktu
+  i do Hovorů (`setColdLeadEmail`), řádek v Hovorech dostane Velký zájem (`hot`).
+- **Počítání.** Hovor = zvednutý (`isReached`: ne Nezvedl, Špatné číslo, Odloženo). `ProgressDay.calls` a
+  `ColdScore.calls` jsou zvednuté, `dials` všechna vytočení. Ze zvednutých: denní cíl a série, rekordy, milníky,
+  graf (sloupec = vytočení po skupinách, nedovolané nahoře, čára cíle proti zvednutým), měsíce, úspěšnost, odhad
+  schůzky, „jedna schůzka na N hovorů" v Přehledu. Z vytočení: dovolatelnost, mřížka kdy zvedají, rozpad výsledků,
+  varování „nikdo nezvedl X %".
+- **Údaje oběma směry.** Firma → kontakt a Hovory: `pushColdLeadDetails` po úpravě údajů, portfoliu a schůzce
+  (`absorbIntoContact`, bez kontaktu rovnou Hovory). Kontakt → firma: `propagateContact` přepíše e-mail a telefon
+  firmy, který byl prázdný nebo starý; Nevolat ne, telefon jen když ho nemá jiná firma. Warm u firmy s řádkem
+  v Hovorech do něj zapíše termín, stav Slabý zájem (ne přes Velký a převedený) a poznámku; Zpět vrátí snímek
+  (`hovory_before`) a poznámku smaže (`HOVORY_UNDO_CTES`).
+- **Oprava výsledku** posledního hovoru srovná stav firmy (`correctionTransition`, Warm a Schůzka stav nemění),
+  jen když stav od té doby nikdo nezměnil; Zpět posílá `restore`.
+- **Panel firmy** (souběžně, `admin/cold-panel-vysledek`): výsledek jako hovor přes `recordColdCallAction`,
+  Zrušit Nevolat → Nová s potvrzením (`COLD_MANUAL_FROM` obsahuje `do_not_call`).
+- **Importy:** Seznamy bez oboru (obor celému seznamu, jen firmám bez oboru, i jejich hovorům; Zpět podle id).
+  Průvodce se na obor zeptá v náhledu, když není sloupec Obor.
+- **Délka hovoru** od zobrazení firmy, Zavolat ji začne znovu, nad 30 min `null`; u Nezvedl vždy `null`.
+- **Migrace 179** (jen data): Nevolat z 8. 12. 2026 (pražský den) → Nemá cenu volat u hovorů i firem, jejichž
+  poslední hovor to byl; schůzky z cold callingu → Velký zájem v Hovorech. Idempotentní.
 

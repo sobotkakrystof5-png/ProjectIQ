@@ -29,7 +29,7 @@ CREATE TABLE client_leads (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, contact_name text, phone text, email text,
   lead_status text DEFAULT 'cold', next_action text, next_action_type text, notes text,
   contact_id uuid REFERENCES contacts(id) ON DELETE SET NULL, created_at timestamptz NOT NULL DEFAULT now()
-);
+, updated_at timestamptz);
 CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
 CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text);
 CREATE TABLE outreach_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), phone text);
@@ -159,13 +159,23 @@ describe('ruční stav', () => {
     expect(await state(id)).toMatchObject({ status: 'new', next_call_at: null })
   })
 
-  it('Warm, Schůzka, Klient a Nevolat ručně změnit nejde', async () => {
-    const locked = ['warm', 'meeting', 'won', 'do_not_call']
+  it('Warm, Schůzka a Klient ručně změnit nejde', async () => {
+    const locked = ['warm', 'meeting', 'won']
     for (const [i, status] of locked.entries()) {
       const id = await lead(status, `+42077700010${i}`, { status })
       expect((await setColdLeadStatus(id, 'new', null)).ok).toBe(false)
       expect((await state(id)).status).toBe(status)
     }
+  })
+
+  it('Nevolat jde zrušit zpátky na Nová (R-192); Nezvedl ručně dá termín za 2 pracovní dny', async () => {
+    const id = await lead('Nevolat omylem', '+420777000109', { status: 'do_not_call' })
+    expect((await setColdLeadStatus(id, 'new', null)).ok).toBe(true)
+    expect(await state(id)).toMatchObject({ status: 'new', next_call_at: null })
+    expect((await setColdLeadStatus(id, 'no_answer', null)).ok).toBe(true)
+    const s = await state(id)
+    expect(s.status).toBe('no_answer')
+    expect(s.next_call_at).not.toBeNull()
   })
 
   it('Zpět nepřepíše stav, který se mezitím změnil', async () => {

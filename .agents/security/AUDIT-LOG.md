@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-12 — review: cold calling, úpravy sekce (R-192, migrace 179)
+Spouštěč: před commitem (`web-security-review`), větev `admin/cold-upravy`
+Rozsah: `app/cold-calling-actions.ts` (`callbackAt`, `restore` u opravy výsledku, `setColdListIndustryAction`, `undoColdListIndustryAction`), `lib/admin/cold/{calls,handoff,lists,manual,portfolio}.ts`, `lib/admin/contact-sync.ts`, `lib/admin/meetings/entry.ts`, `components/admin/cold/{call-mode,quick-meeting,call-outcome,list-industry}.tsx`, migrace 179.
+Výsledek: 0 chyb. Nové a změněné akce volají `requireAuth` a Zod (UUID, výčty stavů a výsledků, termíny ISO od 5 minut zpátky po 366 dní dopředu, obor do 80 znaků, nejvýš 5000 id pro Zpět). Rychlá schůzka jde přes `domluvitSchuzku` (stejné schéma a služba jako velký formulář), e-mail hosta se validuje tam a k firmě se zapíše jen platný a ne u Nevolat. SQL jen parametry; vložený fragment `HOVORY_UNDO_CTES` je konstanta v kódu jako `RESTORE_FROM_BEFORE`. Propis kontakt ↔ firma ↔ Hovory kopíruje jen e-mail, telefon a jméno mezi tabulkami, které už osobní údaje firmy nesou (výmaz a export kontaktu je zahrnují od CC06), Nevolat se nemění. Bez nové routy, env, závislosti a změny CSP; `sql-guard` a `xss-guard` prošly.
+Nálezy: žádné.
+Zůstává: —
+
 ## 2026-12-10 — review: AI asistent, Poslat ukázku znovu (migrace 178)
 Spouštěč: před commitem (`web-security-review`), větev `main` (admin)
 Rozsah: `app/outreach-demo-actions.ts` (`resendOutreachDemoAction`), `lib/admin/outreach-demo-{resend,delivery}.ts`, `lib/email.ts` (`sendPlainEmailWithId`), `components/admin/ai-asistent/{demo-resend,contact-detail}.tsx`, `lib/admin/{email-deliveries,contact-gdpr,outreach-crm}.ts`, migrace 178.

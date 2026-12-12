@@ -60,9 +60,9 @@ export const COLD_BUCKET_LABELS: Record<ColdBucket, string> = {
 
 export const COLD_BUCKET_HINTS: Record<ColdBucket, string> = {
   yes: 'domluvená schůzka',
-  open: 'Warm, Zavolat znovu',
+  open: 'Warm, Zavolat jindy',
   no: 'Nezájem, Nemá cenu volat, Nevolat',
-  unreached: 'Zavolat jindy, Nezvedl',
+  unreached: 'Nezvedl, Špatné číslo',
 }
 
 export function bucketOf(o: ColdOutcome): ColdBucket {
@@ -120,8 +120,10 @@ const passes = (r: { callerId: string | null; listId: string | null }, f: Metric
 
 export type ProgressDay = {
   date: string
+  /** Všechna vytočení, i nezvednutá (jen pro dovolatelnost). */
+  dials: number
+  /** Hovory, které někdo zvedl. Z nich je denní cíl, rekordy a milníky (R-192). */
   calls: number
-  reached: number
   /** Domluvené schůzky toho dne (Ano). */
   meetings: number
   held: number
@@ -133,8 +135,8 @@ export type ProgressDay = {
 
 const emptyDay = (date: string): ProgressDay => ({
   date,
+  dials: 0,
   calls: 0,
-  reached: 0,
   meetings: 0,
   held: 0,
   won: 0,
@@ -157,8 +159,8 @@ export function aggregateDays(
   for (const r of callDays) {
     if (!passes(r, filter) || r.n <= 0) continue
     const d = get(r.day)
-    d.calls += r.n
-    if (isReached(r.outcome)) d.reached += r.n
+    d.dials += r.n
+    if (isReached(r.outcome)) d.calls += r.n
     d.buckets[bucketOf(r.outcome)] += r.n
     d.outcomes[r.outcome] += r.n
   }
@@ -237,11 +239,13 @@ export function longestStreak(days: Map<string, ProgressDay>, today: string, goa
 // ── Skóre období a srovnání ──────────────────────────────────────────────────
 
 export type ColdScore = {
+  /** Všechna vytočení. */
+  dials: number
+  /** Zvednuté hovory. */
   calls: number
-  reached: number
   meetings: number
   buckets: Record<ColdBucket, number>
-  /** Úspěšnost = domluvené schůzky / dovolané hovory. */
+  /** Úspěšnost = domluvené schůzky / zvednuté hovory. */
   success: Ratio
 }
 
@@ -293,7 +297,7 @@ export function scoreBetween(
   }
   meetings = Math.max(0, meetings)
   buckets.open = Math.max(0, buckets.open)
-  return { calls: total, reached, meetings, buckets, success: ratio(meetings, reached) }
+  return { dials: total, calls: reached, meetings, buckets, success: ratio(meetings, reached) }
 }
 
 function monthStart(iso: string): string {
@@ -378,8 +382,8 @@ export function records(days: ProgressDay[], longest: number): ColdRecords {
       const w = weekStartOf(d.date)
       weeks.set(w, (weeks.get(w) ?? 0) + d.meetings)
     }
-    if (d.reached >= PROGRESS.bestDayMinReached) {
-      const s = ratio(d.meetings, d.reached)
+    if (d.calls >= PROGRESS.bestDayMinReached) {
+      const s = ratio(d.meetings, d.calls)
       // a/b > c/d  ⇔  a·d > c·b (celá čísla, bez zaokrouhlení)
       if (!bestSuccessDay || s.n * bestSuccessDay.success.of > bestSuccessDay.success.n * s.of) bestSuccessDay = { date: d.date, success: s }
     }
@@ -468,15 +472,16 @@ export function nextMilestone(list: ColdMilestone[]): ColdMilestone | null {
 export type ColdMonth = {
   month: string
   activeDays: number
+  /** Zvednuté hovory. */
   calls: number
-  /** Průměr hovorů na den volání. */
+  dials: number
+  /** Průměr zvednutých hovorů na den volání. */
   perDay: number | null
   goalDays: number
   meetings: number
   held: number
   won: number
   buckets: Record<ColdBucket, number>
-  reached: number
   success: Ratio
 }
 
@@ -486,20 +491,20 @@ export function monthTable(days: ProgressDay[], goal: number, limit: number = PR
     const key = d.date.slice(0, 7)
     let m = byMonth.get(key)
     if (!m) {
-      m = { month: key, activeDays: 0, calls: 0, perDay: null, goalDays: 0, meetings: 0, held: 0, won: 0, buckets: zeroBuckets(), reached: 0, success: ratio(0, 0) }
+      m = { month: key, activeDays: 0, calls: 0, dials: 0, perDay: null, goalDays: 0, meetings: 0, held: 0, won: 0, buckets: zeroBuckets(), success: ratio(0, 0) }
       byMonth.set(key, m)
     }
-    if (d.calls > 0) m.activeDays++
+    if (d.dials > 0) m.activeDays++
     if (goalMet(d, goal)) m.goalDays++
     m.calls += d.calls
-    m.reached += d.reached
+    m.dials += d.dials
     m.meetings += d.meetings
     m.held += d.held
     m.won += d.won
     for (const b of COLD_BUCKETS) m.buckets[b] += d.buckets[b]
   }
   return [...byMonth.values()]
-    .map((m) => ({ ...m, perDay: m.activeDays ? m.calls / m.activeDays : null, success: ratio(m.meetings, m.reached) }))
+    .map((m) => ({ ...m, perDay: m.activeDays ? m.calls / m.activeDays : null, success: ratio(m.meetings, m.calls) }))
     .sort((a, b) => b.month.localeCompare(a.month))
     .slice(0, limit)
 }
@@ -544,12 +549,13 @@ export function nextMeetingEstimate(calls: HourCallRow[], leads: HourLeadRow[], 
     if (t >= from && t <= now.getTime()) meetings += r.n
   }
   for (const r of calls) {
+    if (!isReached(r.outcome)) continue
     const t = new Date(r.hour).getTime()
     if (t >= from && t <= now.getTime()) windowCalls += r.n
   }
   if (meetings < PROGRESS.estimateMinMeetings) return null
   let since = 0
-  for (const r of calls) if (new Date(r.hour).getTime() > lastBooked) since += r.n
+  for (const r of calls) if (isReached(r.outcome) && new Date(r.hour).getTime() > lastBooked) since += r.n
   const perMeeting = windowCalls / meetings
   return { perMeeting, remaining: Math.max(1, Math.round(perMeeting - since)), meetings }
 }
@@ -559,12 +565,15 @@ export function nextMeetingEstimate(calls: HourCallRow[], leads: HourLeadRow[], 
 export type ColdProgressSnapshot = {
   today: string
   goal: number
+  /** Dnešní zvednuté hovory (z nich je cíl). */
   calls: number
+  /** Dnešní vytočení včetně nezvednutých. */
+  dials: number
   meetings: number
   buckets: Record<ColdBucket, number>
   /** Série včetně dneška, pokud je cíl dnes splněný. */
   streak: number
-  /** Nejvíc hovorů za den před dneškem (0 = žádný předchozí den). */
+  /** Nejvíc zvednutých hovorů za den před dneškem (0 = žádný předchozí den). */
   dayRecord: number
   totalCalls: number
   totalMeetings: number
@@ -586,6 +595,7 @@ export function snapshotOf(days: Map<string, ProgressDay>, estimate: MeetingEsti
     today,
     goal,
     calls: d.calls,
+    dials: d.dials,
     meetings: d.meetings,
     buckets: { ...d.buckets },
     streak: currentStreak(days, today, goal),
@@ -657,8 +667,8 @@ export type ColdProgress = {
   outcomeCalls: number
   /** Pracovní dny se splněným cílem za posledních 10 pracovních dní (bez dneška). */
   recentGoalDays: Ratio
-  /** Hovory a nedovolané za posledních 7 dní. */
-  lastWeek: { calls: number; unreached: number }
+  /** Vytočení a nedovolané za posledních 7 dní. */
+  lastWeek: { dials: number; unreached: number }
 }
 
 export function coldProgress(input: ProgressInput): ColdProgress {
@@ -679,7 +689,7 @@ export function coldProgress(input: ProgressInput): ColdProgress {
   for (const d of sorted) {
     if (fromDate && d.date < fromDate) continue
     for (const o of COLD_OUTCOMES) outcomes[o] += d.outcomes[o]
-    outcomeCalls += d.calls
+    outcomeCalls += d.dials
   }
 
   let n = 0
@@ -690,11 +700,11 @@ export function coldProgress(input: ProgressInput): ColdProgress {
     if (goalMet(days.get(d), goal)) n++
   }
 
-  const lastWeek = { calls: 0, unreached: 0 }
+  const lastWeek = { dials: 0, unreached: 0 }
   const weekFrom = addDays(today, -6)
   for (const d of sorted) {
     if (d.date < weekFrom || d.date > today) continue
-    lastWeek.calls += d.calls
+    lastWeek.dials += d.dials
     lastWeek.unreached += d.buckets.unreached
   }
 

@@ -1,7 +1,8 @@
 import 'server-only'
 import { adminDb, q } from '@/lib/admin/db'
 import { ensureContact } from '@/lib/admin/contacts'
-import { isMissingSchema } from '@/lib/admin/contact-sync'
+import { absorbIntoContact, isMissingSchema } from '@/lib/admin/contact-sync'
+import { normalizeEmail } from '@/lib/contacts/normalize'
 import {
   coldCallsNote,
   isColdOutcome,
@@ -85,6 +86,60 @@ export function ensureColdContact(lead: ColdHandoffLead): Promise<string | null>
   })
 }
 
+/** Údaje firmy, které se propisují do kontaktu a Hovorů (R-192). */
+export type ColdDetails = { company: string; contactName: string | null; phone: string | null; email: string | null }
+
+/**
+ * Oprava údajů firmy v cold callingu se propíše do kontaktu a Hovorů (R-192).
+ * E-mail a telefon jdou přes kontakt podle pravidla R-141 (nová hodnota nahradí
+ * prázdné místo nebo starou hodnotu, ručně jinou nechá být); jméno a název firmy
+ * do řádku v Hovorech stejně. Chyba propisu nezastaví uložení firmy, jen se zapíše do logu.
+ */
+export async function pushColdLeadDetails(
+  link: { contactId: string | null; clientLeadId: string | null },
+  now: ColdDetails,
+  before: ColdDetails,
+): Promise<void> {
+  try {
+    if (link.contactId) {
+      await absorbIntoContact(link.contactId, { email: now.email, phone: now.phone }, { email: before.email, phone: before.phone })
+    }
+    if (!link.clientLeadId) return
+    const id = link.clientLeadId
+    const replace = (col: string) =>
+      `$2::text IS NOT NULL AND (nullif(btrim(${col}), '') IS NULL OR btrim(${col}) = $3::text) AND ${col} IS DISTINCT FROM $2::text`
+    await adminDb.batch([
+      { text: `UPDATE client_leads SET contact_name = $2 WHERE id = $1::uuid AND ${replace('contact_name')}`, params: [id, now.contactName, before.contactName] },
+      { text: `UPDATE client_leads SET company_name = $2 WHERE id = $1::uuid AND ${replace('company_name')}`, params: [id, now.company, before.company] },
+      // Bez kontaktu (starší data) jde e-mail a telefon do Hovorů přímo.
+      ...(link.contactId
+        ? []
+        : [
+            { text: `UPDATE client_leads SET email = $2 WHERE id = $1::uuid AND ${replace('email')}`, params: [id, now.email, before.email] },
+            { text: `UPDATE client_leads SET phone = $2 WHERE id = $1::uuid AND ${replace('phone')}`, params: [id, now.phone, before.phone] },
+          ]),
+    ])
+  } catch (err) {
+    if (isMissingSchema(err)) return
+    console.error('[cold calling] propis údajů firmy selhal:', (err as Error).message?.slice(0, 160))
+  }
+}
+
+/**
+ * E-mail napsaný ve formuláři schůzky (R-192): uloží se k firmě a propíše do
+ * kontaktu i Hovorů, ať pozvánka a firma mají stejnou adresu. Vrací uložený e-mail.
+ */
+export async function setColdLeadEmail(lead: ColdHandoffLead, email: string): Promise<string | null> {
+  const clean = normalizeEmail(email)
+  if (!clean || clean === normalizeEmail(lead.email)) return normalizeEmail(lead.email)
+  const [rows] = await adminDb.batch([
+    q`UPDATE cold_leads SET email = ${clean}, updated_at = now() WHERE id = ${lead.id} AND status <> 'do_not_call' RETURNING id`,
+  ])
+  if (rows.length === 0) return normalizeEmail(lead.email)
+  await pushColdLeadDetails(lead, { ...lead, email: clean }, lead)
+  return clean
+}
+
 /** Poznámka pro Hovory: všechny hovory firmy včetně toho právě zapsaného. */
 export function handoffNote(lead: ColdHandoffLead, current: { outcome: ColdOutcome; note: string | null; at: Date }): string {
   return coldCallsNote([...lead.calls, { calledAt: current.at.toISOString(), outcome: current.outcome, note: current.note }], lead.note)
@@ -135,7 +190,7 @@ export function forgetColdMeeting(eventId: string): Promise<void> {
                   WHERE c.calendar_event_id = $1::uuid AND c.lead_before IS NOT NULL
                     AND NOT EXISTS (SELECT 1 FROM cold_calls n WHERE n.lead_id = c.lead_id AND n.called_at > c.called_at)
                  RETURNING c.lead_id, c.lead_before AS b
-               )
+               )${HOVORY_UNDO_CTES}
                UPDATE cold_leads l SET ${RESTORE_FROM_BEFORE}
                  FROM c
                 WHERE l.id = c.lead_id`,
@@ -217,6 +272,29 @@ export const RESTORE_FROM_BEFORE = `
   meeting_outcome = CASE WHEN c.b ? 'meeting_outcome' THEN c.b->>'meeting_outcome' ELSE l.meeting_outcome END,
   meeting_outcome_at = CASE WHEN c.b ? 'meeting_outcome_at' THEN (c.b->>'meeting_outcome_at')::timestamptz ELSE l.meeting_outcome_at END,
   updated_at = now()`
+
+/**
+ * Zpět u hovoru Warm nebo Schůzka (R-192): řádek v Hovorech, do kterého hovor
+ * zapsal termín, poznámku nebo stav, se vrátí podle snímku `hovory_before`
+ * a poznámka z hovoru zmizí. Navazuje na CTE `c(lead_id, b)` se smazaným hovorem.
+ */
+export const HOVORY_UNDO_CTES = `
+  , hv AS (
+      UPDATE client_leads cl SET
+        lead_status = coalesce(c.b->'hovory_before'->>'lead_status', cl.lead_status),
+        next_action = CASE WHEN c.b->'hovory_before' ? 'next_action' THEN c.b->'hovory_before'->>'next_action' ELSE cl.next_action END,
+        next_action_type = CASE WHEN c.b->'hovory_before' ? 'next_action_type' THEN c.b->'hovory_before'->>'next_action_type' ELSE cl.next_action_type END,
+        next_action_date = CASE WHEN c.b->'hovory_before' ? 'next_action_date' THEN (c.b->'hovory_before'->>'next_action_date')::date ELSE cl.next_action_date END,
+        next_action_time = CASE WHEN c.b->'hovory_before' ? 'next_action_time' THEN (c.b->'hovory_before'->>'next_action_time')::time ELSE cl.next_action_time END,
+        updated_at = now()
+        FROM c
+       WHERE jsonb_typeof(c.b->'hovory_before') = 'object' AND cl.id = (c.b->'hovory_before'->>'id')::uuid
+      RETURNING cl.id
+  ), hn AS (
+      DELETE FROM lead_notes
+       WHERE id IN (SELECT (c.b->>'hovory_note_id')::uuid FROM c WHERE c.b->>'hovory_note_id' IS NOT NULL)
+      RETURNING id
+  )`
 
 // ─── Proběhla? ───────────────────────────────────────────────────────────────
 

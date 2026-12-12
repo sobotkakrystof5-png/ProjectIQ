@@ -33,7 +33,7 @@ CREATE TABLE contacts (
   display_name text NOT NULL, phone text, email text,
   merged_into uuid REFERENCES contacts(id)
 );
-CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, phone text);
+CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, phone text, updated_at timestamptz);
 CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
 CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text,
   CONSTRAINT calendar_events_source_check CHECK (source IS NULL OR source IN ('kalendar', 'web')) NOT VALID);

@@ -77,7 +77,9 @@ describe('ruční úpravy ve Výkonu', () => {
       [adj('2026-12-08', 'meeting', 2), adj('2026-12-08', 'warm', 1), adj('2026-12-08', 'warm', -5)],
     )
     const d = days.get('2026-12-08')
-    expect(d?.calls).toBe(4)
+    // Nezvedl: 4 vytočení, ale žádný zvednutý hovor (R-192).
+    expect(d?.dials).toBe(4)
+    expect(d?.calls).toBe(0)
     expect(d?.meetings).toBe(2)
     expect(d?.buckets.open).toBe(0)
   })
@@ -91,7 +93,7 @@ describe('ruční úpravy ve Výkonu', () => {
 const ROOT = path.resolve(__dirname, '../..')
 const BASE = `
 CREATE TABLE contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_name text NOT NULL, phone text, email text, merged_into uuid);
-CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, phone text);
+CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, phone text, updated_at timestamptz);
 CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), price numeric(12,2));
 CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text);
 CREATE TABLE outreach_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), phone text);
@@ -162,14 +164,38 @@ describe('ruční úpravy a oprava výsledku nad PGlite', () => {
     expect(unknown.ok && unknown.adjustment.callerId).toBeNull()
   })
 
-  it('oprava výsledku mění jen hovor, ne firmu; hovor se schůzkou opravit nejde', async () => {
+  it('oprava na Warm mění jen hovor, ne firmu; hovor se schůzkou opravit nejde', async () => {
     const call = (await db.query<{ id: string }>(`INSERT INTO cold_calls (lead_id, caller_id, called_at, outcome) VALUES ($1, $2, '2026-12-08T08:00Z', 'not_interested') RETURNING id`, [lead, caller])).rows[0].id
-    expect(await changeColdCallOutcome(call, 'warm')).toEqual({ ok: true, previous: 'not_interested' })
+    expect(await changeColdCallOutcome(call, 'warm')).toEqual({ ok: true, previous: 'not_interested', leadBefore: null, status: null })
     expect((await db.query<{ outcome: string }>(`SELECT outcome FROM cold_calls WHERE id = $1`, [call])).rows[0].outcome).toBe('warm')
     expect((await db.query<{ status: string }>(`SELECT status FROM cold_leads WHERE id = $1`, [lead])).rows[0].status).toBe('not_interested')
 
     const meeting = (await db.query<{ id: string }>(`INSERT INTO cold_calls (lead_id, caller_id, outcome) VALUES ($1, $2, 'meeting') RETURNING id`, [lead, caller])).rows[0].id
     const res = await changeColdCallOutcome(meeting, 'warm')
     expect(res.ok).toBe(false)
+  })
+
+  it('oprava posledního hovoru změní i stav firmy a Zpět ho vrátí (R-192)', async () => {
+    const firm = (
+      await db.query<{ id: string }>(
+        `INSERT INTO cold_leads (company, phone, owner_caller_id, status, next_call_at) VALUES ('Oprava', '+420777000002', $1, 'no_answer', '2026-12-10T08:00Z') RETURNING id`,
+        [caller],
+      )
+    ).rows[0].id
+    await db.query(`INSERT INTO cold_calls (lead_id, caller_id, called_at, outcome) VALUES ($1, $2, '2026-12-07T08:00Z', 'no_answer')`, [firm, caller])
+    const last = (await db.query<{ id: string }>(`INSERT INTO cold_calls (lead_id, caller_id, called_at, outcome) VALUES ($1, $2, '2026-12-08T08:00Z', 'no_answer') RETURNING id`, [firm, caller])).rows[0].id
+    const statusOf = async () => (await db.query<{ status: string; next_call_at: Date | null }>(`SELECT status, next_call_at FROM cold_leads WHERE id = $1`, [firm])).rows[0]
+
+    const res = await changeColdCallOutcome(last, 'not_interested')
+    if (!res.ok) throw new Error(res.error)
+    expect(res.status).toBe('not_interested')
+    expect(res.leadBefore).toEqual({ status: 'no_answer', nextCallAt: '2026-12-10T08:00:00.000Z' })
+    expect(await statusOf()).toMatchObject({ status: 'not_interested', next_call_at: null })
+
+    const back = await changeColdCallOutcome(last, 'no_answer', res.leadBefore)
+    if (!back.ok) throw new Error(back.error)
+    const s = await statusOf()
+    expect(s.status).toBe('no_answer')
+    expect(s.next_call_at?.toISOString()).toBe('2026-12-10T08:00:00.000Z')
   })
 })

@@ -22,7 +22,7 @@ import { pgliteAdminDriver } from './helpers/admin-pglite'
 
 const BASE = `
 CREATE TABLE contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_name text NOT NULL, phone text, email text);
-CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL);
+CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, updated_at timestamptz);
 CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), price numeric);
 CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text);
 `

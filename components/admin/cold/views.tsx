@@ -24,6 +24,7 @@ import { FirmPanelRoute } from '@/components/admin/cold/firm-panel-route'
 import { HistoryDay, HistoryDays, callAgainHref } from '@/components/admin/cold/history-views'
 import { loadColdDay, loadColdHistory } from '@/lib/admin/cold/history'
 import { loadColdImports, type ColdListRow } from '@/lib/admin/cold/lists'
+import { ListIndustryFill } from '@/components/admin/cold/list-industry'
 import { loadColdQueue } from '@/lib/admin/cold/queue'
 import { loadColdSnapshots } from '@/lib/admin/cold/progress-load'
 import { COLD_FIRM_SORT, loadColdFirms, loadColdLead, loadColdLeadByCall, type ColdFirmRow } from '@/lib/admin/cold/firms'
@@ -67,7 +68,19 @@ const STATUS_BADGE: Record<ColdStatus, 'neutral' | 'confirmed' | 'strong' | 'dan
 
 const listColumns: AdminColumn<ColdListRow>[] = [
   { key: 'name', header: 'Seznam', mobile: 'title', cell: (r) => <span className="font-semibold text-ink">{r.name}</span> },
-  { key: 'industry', header: 'Obor', cell: (r) => r.defaultIndustry ?? <span className="text-quiet">podle sloupce</span> },
+  {
+    key: 'industry',
+    header: 'Obor',
+    cell: (r) =>
+      r.withoutIndustry > 0 ? (
+        <span>
+          {r.defaultIndustry ?? <span className="text-quiet">podle sloupce</span>}
+          <span className="ml-2 text-xs text-quiet">{r.withoutIndustry} bez oboru</span>
+        </span>
+      ) : (
+        r.defaultIndustry ?? <span className="text-quiet">podle sloupce</span>
+      ),
+  },
   { key: 'imported', header: 'Přidáno', align: 'right', cell: (r) => <span className="font-num">{r.importedCount}</span> },
   { key: 'untouched', header: 'Ještě nevoláno', align: 'right', cell: (r) => <span className="font-num">{r.untouched}</span> },
   { key: 'skipped', header: 'Přeskočeno', align: 'right', cell: (r) => <span className="font-num text-quiet">{r.skippedCount}</span> },
@@ -573,6 +586,8 @@ export async function ImportsView({ creating }: { creating: boolean }) {
               }
             />
           )}
+
+          {!creating && <ListIndustryFill lists={data.lists} industries={data.industries} />}
 
           {data.totalLeads > 0 && <SameIndustries aliases={same.aliases} names={same.names} />}
         </>

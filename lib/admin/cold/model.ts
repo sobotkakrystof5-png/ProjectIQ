@@ -24,7 +24,7 @@ export type ColdStatus = (typeof COLD_STATUSES)[number]
 export const COLD_STATUS_LABELS: Record<ColdStatus, string> = {
   new: 'Nová',
   no_answer: 'Nedovoláno',
-  callback: 'Zavolat znovu',
+  callback: 'Zavolat v termínu',
   later: 'Zavolat jindy',
   warm: 'Warm',
   meeting: 'Schůzka',
@@ -36,29 +36,40 @@ export const COLD_STATUS_LABELS: Record<ColdStatus, string> = {
   gave_up: 'Vzdáno',
 }
 
-/** Stavy, které do fronty nepatří (plán oddíl 7). Zavolat jindy vrací do fronty Kryštof sám (R-187). */
+/** Stavy, které do fronty nepatří (plán oddíl 7). Zavolat jindy bez termínu vrací do fronty Kryštof sám (R-187, R-192). */
 export const COLD_OUT_OF_QUEUE: readonly ColdStatus[] = ['later', 'warm', 'meeting', 'won', 'not_interested', 'no_point', 'bad_number', 'do_not_call', 'gave_up']
 
 /**
- * Všechny výsledky hovoru, které můžou být v historii. Nezvedl, Zavolat znovu
- * a Špatné číslo už tlačítko nemají (R-187), starší hovory je ale nesou.
+ * Všechny výsledky hovoru, které můžou být v historii. Špatné číslo tlačítko
+ * nemá (R-187) a `later` (Odloženo) se od R-192 nezapisuje: Zavolat jindy je
+ * `callback` s termínem nebo bez. Starší hovory je ale nesou.
  */
 export const COLD_OUTCOMES = ['no_answer', 'callback', 'later', 'warm', 'not_interested', 'no_point', 'bad_number', 'do_not_call', 'meeting'] as const
 export type ColdOutcome = (typeof COLD_OUTCOMES)[number]
 
 /**
- * Tlačítka volacího režimu v pořadí; číslo = klávesová zkratka (R-187).
- * Warm call se ptá na termín hovoru v Hovorech, Schůzka otevře formulář schůzky,
- * ostatní se zapíšou hned. Již domluvená schůzka se zapíše jako Schůzka (počítá
- * se do domluvených), jen bez nového termínu a události v kalendáři.
+ * Tlačítka volacího režimu v pořadí; číslo = klávesová zkratka (R-187, R-192).
+ * Nezvedl vrátí firmu do fronty za dva pracovní dny. Zavolat jindy a Warm call
+ * se ptají na termín, Schůzka otevře rychlou schůzku v kartě, ostatní se
+ * zapíšou hned. Již domluvená schůzka se zapíše jako Schůzka (počítá se do
+ * domluvených), jen bez nového termínu a události v kalendáři.
  */
-export const COLD_OUTCOME_BUTTONS = ['later', 'warm', 'meeting', 'not_interested', 'no_point', 'do_not_call', 'meeting_existing'] as const
+export const COLD_OUTCOME_BUTTONS = [
+  'no_answer',
+  'callback',
+  'warm',
+  'meeting',
+  'not_interested',
+  'no_point',
+  'do_not_call',
+  'meeting_existing',
+] as const
 export type ColdButtonOutcome = (typeof COLD_OUTCOME_BUTTONS)[number]
 
 export const COLD_OUTCOME_LABELS: Record<ColdOutcome, string> = {
   no_answer: 'Nezvedl',
-  callback: 'Zavolat znovu',
-  later: 'Zavolat jindy',
+  callback: 'Zavolat jindy',
+  later: 'Odloženo',
   warm: 'Warm call',
   not_interested: 'Nezájem',
   no_point: 'Nemá cenu volat',
@@ -69,7 +80,8 @@ export const COLD_OUTCOME_LABELS: Record<ColdOutcome, string> = {
 
 /** Popisek tlačítka ve volacím režimu. */
 export const COLD_BUTTON_LABELS: Record<ColdButtonOutcome, string> = {
-  later: COLD_OUTCOME_LABELS.later,
+  no_answer: COLD_OUTCOME_LABELS.no_answer,
+  callback: COLD_OUTCOME_LABELS.callback,
   warm: COLD_OUTCOME_LABELS.warm,
   meeting: COLD_OUTCOME_LABELS.meeting,
   not_interested: COLD_OUTCOME_LABELS.not_interested,
@@ -80,8 +92,10 @@ export const COLD_BUTTON_LABELS: Record<ColdButtonOutcome, string> = {
 
 /** Druhý řádek na tlačítku výsledku. */
 export const COLD_OUTCOME_HINTS: Partial<Record<ColdButtonOutcome, string>> = {
-  later: 'Vrátíte sami',
+  no_answer: 'Znovu za 2 pracovní dny',
+  callback: 'Vyberete kdy',
   warm: 'Do Hovorů s termínem',
+  meeting: 'Meet a pozvánka',
   no_point: 'Web je bez chyb',
   meeting_existing: 'Bez termínu v kalendáři',
 }
@@ -89,8 +103,11 @@ export const COLD_OUTCOME_HINTS: Partial<Record<ColdButtonOutcome, string>> = {
 /** Výsledek hovoru, který tlačítko zapíše (Již domluvená schůzka = Schůzka). */
 export const coldButtonOutcome = (b: ColdButtonOutcome): ColdOutcome => (b === 'meeting_existing' ? 'meeting' : b)
 
-/** Výsledky, které se zapíšou jedním klikem. Schůzka jde přes formulář schůzky (CC03). */
+/** Výsledky, které se zapíšou bez formuláře schůzky (CC03). */
 export const COLD_OUTCOMES_DIRECT: readonly ColdOutcome[] = COLD_OUTCOMES.filter((o) => o !== 'meeting')
+
+/** Výsledky k výběru při opravě minulého hovoru: bez Schůzky a bez starého Odloženo. */
+export const COLD_OUTCOMES_FIXABLE: readonly ColdOutcome[] = COLD_OUTCOMES.filter((o) => o !== 'meeting' && o !== 'later')
 
 /** Jak dopadla domluvená schůzka (karta Proběhla?, plán oddíl 4). */
 export const COLD_MEETING_OUTCOMES = ['held', 'no_show', 'cancelled'] as const
@@ -104,15 +121,26 @@ export const isColdMeetingOutcome = (v: unknown): v is ColdMeetingOutcome =>
   typeof v === 'string' && (COLD_MEETING_OUTCOMES as readonly string[]).includes(v)
 
 /**
- * Ruční stav firmy bez hovoru (panel firmy). Jen stavy bez vazby do Hovorů,
- * Kontaktů a kalendáře: Warm a Schůzka jdou přes výsledek hovoru, ať vznikne
- * kontakt a řádek v Hovorech. Nevolat se ručně nastavit dá, zpátky jen přes Zpět.
+ * Ruční stav firmy (panel firmy). Jen stavy bez vazby do Hovorů, Kontaktů
+ * a kalendáře: Warm a Schůzka jdou přes výsledek hovoru, ať vznikne kontakt
+ * a řádek v Hovorech. Nevolat jde od R-192 zrušit (panel se nejdřív zeptá).
  */
-export const COLD_MANUAL_FROM: readonly ColdStatus[] = ['new', 'no_answer', 'callback', 'later', 'not_interested', 'no_point', 'bad_number', 'gave_up']
-export const COLD_MANUAL_TO = ['new', 'callback', 'later', 'not_interested', 'no_point', 'do_not_call', 'gave_up'] as const
+export const COLD_MANUAL_FROM: readonly ColdStatus[] = [
+  'new',
+  'no_answer',
+  'callback',
+  'later',
+  'not_interested',
+  'no_point',
+  'bad_number',
+  'do_not_call',
+  'gave_up',
+]
+export const COLD_MANUAL_TO = ['new', 'no_answer', 'callback', 'later', 'not_interested', 'no_point', 'do_not_call', 'gave_up'] as const
 export type ColdManualStatus = (typeof COLD_MANUAL_TO)[number]
 export const COLD_MANUAL_LABELS: Record<ColdManualStatus, string> = {
   new: 'Zpátky do fronty',
+  no_answer: 'Nezvedl',
   callback: 'Zavolat v termínu',
   later: 'Zavolat jindy',
   not_interested: 'Nezájem',
@@ -121,6 +149,20 @@ export const COLD_MANUAL_LABELS: Record<ColdManualStatus, string> = {
   gave_up: 'Vzdáno',
 }
 export const canSetColdStatus = (status: ColdStatus): boolean => COLD_MANUAL_FROM.includes(status)
+
+/**
+ * Ruční stav zapsaný jako hovor (R-192): když jste volali mimo volací režim,
+ * třeba z mobilu, panel zapíše hovor s tímhle výsledkem a počítá se do čísel.
+ * Zpátky do fronty a Vzdáno hovor nejsou.
+ */
+export const COLD_MANUAL_AS_CALL: Partial<Record<ColdManualStatus, ColdOutcome>> = {
+  no_answer: 'no_answer',
+  callback: 'callback',
+  later: 'callback',
+  not_interested: 'not_interested',
+  no_point: 'no_point',
+  do_not_call: 'do_not_call',
+}
 
 /** Po kolika Nezvedl za sebou nabídnout Vzdát. */
 export const COLD_GIVE_UP_AFTER = 5
@@ -155,14 +197,15 @@ export type ColdTransition = { status: ColdStatus; nextCallAt: Date | null }
 
 /**
  * Nový stav firmy po výsledku hovoru (plán oddíl 4, tabulka přechodů).
- * U Zavolat znovu je termín povinný; chybí-li, vrací `null`.
+ * Zavolat jindy bez termínu čeká mimo frontu, s termínem se vrátí samo (R-192).
  */
-export function coldTransition(outcome: ColdOutcome, now: Date, callbackAt: Date | null): ColdTransition | null {
+export function coldTransition(outcome: ColdOutcome, now: Date, callbackAt: Date | null): ColdTransition {
   switch (outcome) {
     case 'no_answer':
       return { status: 'no_answer', nextCallAt: noAnswerRetryAt(now) }
+    // Zavolat jindy (R-192): s termínem se firma vrátí do fronty sama, bez něj čeká v Zavolat jindy.
     case 'callback':
-      return callbackAt ? { status: 'callback', nextCallAt: callbackAt } : null
+      return callbackAt ? { status: 'callback', nextCallAt: callbackAt } : { status: 'later', nextCallAt: null }
     case 'later':
       return { status: 'later', nextCallAt: null }
     case 'no_point':
@@ -178,6 +221,26 @@ export function coldTransition(outcome: ColdOutcome, now: Date, callbackAt: Date
     case 'do_not_call':
       return { status: 'do_not_call', nextCallAt: null }
   }
+}
+
+/** Stavy, které firma dostane hned po hovoru s tímhle výsledkem (oprava výsledku pozná, že stav je pořád z něj). */
+export function statusesAfter(outcome: ColdOutcome): readonly ColdStatus[] {
+  switch (outcome) {
+    case 'callback':
+      return ['callback', 'later']
+    default:
+      return [outcome]
+  }
+}
+
+/**
+ * Stav firmy po opravě výsledku jejího posledního hovoru (R-192). Warm a Schůzka
+ * stav nemění (patří k nim Hovory a kalendář); Zavolat jindy bez termínu čeká
+ * v Zavolat jindy, Nezvedl se vrátí za dva pracovní dny od toho hovoru.
+ */
+export function correctionTransition(outcome: ColdOutcome, calledAt: Date): ColdTransition | null {
+  if (outcome === 'warm' || outcome === 'meeting') return null
+  return coldTransition(outcome, calledAt, null)
 }
 
 /** Nabídnout Vzdát: firma po posledním hovoru nezvedla a pokusů je aspoň pět. */

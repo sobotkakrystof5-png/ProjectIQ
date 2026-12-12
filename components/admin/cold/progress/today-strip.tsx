@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 
 /**
  * Dnešní skóre (R-184): „18 z 30 hovorů" s dílky, Ano · Ne · Nedovoláno,
+ * hovor = někdo to zvedl, nezvednutá vytočení jsou jen v řádku pod tím (R-192),
  * série a odhad do další schůzky. Sdílí ho volací režim a karta na Dnes.
  * Oslava (splněný cíl, schůzka, rekord) je věta pod tím, ne další toast:
  * toast po hovoru patří tlačítku Zpět.
@@ -54,6 +55,7 @@ export function TodayStrip({
         {COLD_BUCKET_LABELS.unreached} {s.buckets.unreached}
         {' · '}
         {COLD_BUCKET_LABELS.open} {s.buckets.open}
+        {s.dials > s.calls && <> · vytočeno {s.dials}</>}
         {!compact && s.estimate && <> · schůzka zhruba za {plural(s.estimate.remaining, ['hovor', 'hovory', 'hovorů'])} (odhad)</>}
       </p>
       <p aria-live="polite" className="min-h-0 text-sm">

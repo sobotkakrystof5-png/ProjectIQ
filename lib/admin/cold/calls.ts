@@ -5,12 +5,15 @@ import { isMissingSchema } from '@/lib/admin/contact-sync'
 import { normalizeEmail, normalizeIco, normalizePhone, trimOrNull } from '@/lib/contacts/normalize'
 import { COLD_LIMITS, industryKey, normalizeWebsite } from '@/lib/admin/cold/columns'
 import { loadIndustryAliasMap } from '@/lib/admin/cold/industry-aliases'
-import { ensureColdContact, handoffNote, loadColdHandoff, RESTORE_FROM_BEFORE } from '@/lib/admin/cold/handoff'
+import { ensureColdContact, handoffNote, HOVORY_UNDO_CTES, loadColdHandoff, pushColdLeadDetails, RESTORE_FROM_BEFORE } from '@/lib/admin/cold/handoff'
 import { isoToPragueDateAndTime } from '@/lib/prague-time'
 import {
+  coldCallsNote,
   coldTransition,
+  correctionTransition,
   isColdOutcome,
   isColdStatus,
+  statusesAfter,
   suggestGiveUp,
   type ColdOutcome,
   type ColdStatus,
@@ -39,7 +42,7 @@ export type RecordColdCallInput = {
   leadId: string
   outcome: ColdOutcome
   note: string | null
-  /** Povinný u Zavolat znovu. */
+  /** Zavolat jindy: termín, kdy se firma vrátí do fronty; bez něj čeká v Zavolat jindy (R-192). */
   callbackAt: Date | null
   /** Warm call: termín hovoru v Hovorech (R-187). Bez něj řádek v Hovorech termín nemá. */
   warmAt?: Date | null
@@ -60,7 +63,6 @@ export type RecordColdCallOk = { callId: string; status: ColdStatus; attempts: n
 export async function recordColdCall(input: RecordColdCallInput): Promise<ColdResult<RecordColdCallOk>> {
   const now = input.now ?? new Date()
   const next = coldTransition(input.outcome, now, input.callbackAt)
-  if (!next) return { ok: false, error: 'Vyberte prosím, kdy zavolat znovu.' }
   const existingMeeting = input.outcome === 'meeting' && input.existingMeeting === true && !input.meeting
   if (input.outcome === 'meeting' && !input.meeting && !existingMeeting) return { ok: false, error: 'Schůzku domluvte prosím přes formulář schůzky.' }
   const callId = randomUUID()
@@ -69,27 +71,55 @@ export async function recordColdCall(input: RecordColdCallInput): Promise<ColdRe
 
   try {
     // Warm: kontakt v Kontaktech a řádek v Hovorech (plán oddíl 4). Firma, která
-    // už kontakt v Hovorech má, ho jen dál drží; nový „Zpět" smaže.
+    // už kontakt v Hovorech má, dostane do něj termín a poznámku z hovoru (R-192);
+    // „Zpět" nový řádek smaže, starý vrátí podle snímku.
     let clientLeadId: string | null = input.meeting?.clientLeadId ?? null
     let contactId: string | null = input.meeting?.contactId ?? null
-    let createdLead: AdminQuery | null = null
     let createdLeadId: string | null = null
+    let hovoryBefore: HovoryBefore | null = null
+    let hovoryNoteId: string | null = null
+    const hovory: AdminQuery[] = []
     if (input.outcome === 'warm') {
       const lead = await loadColdHandoff(input.leadId)
       if (!lead || lead.status === 'do_not_call') return { ok: false, error: GONE }
       contactId = lead.contactId ?? (await ensureColdContact(lead))
       clientLeadId = lead.clientLeadId
-      if (!clientLeadId) {
+      // Termín jde do příští akce; kalendář řádek Hovorů s termínem kreslí sám (R-010).
+      const when = input.warmAt ? isoToPragueDateAndTime(input.warmAt.toISOString()) : null
+      if (clientLeadId) hovoryBefore = await loadHovoryBefore(clientLeadId)
+      if (!hovoryBefore) {
         createdLeadId = randomUUID()
         clientLeadId = createdLeadId
-        // Termín jde do příští akce; kalendář řádek Hovorů s termínem kreslí sám (R-010).
-        const when = input.warmAt ? isoToPragueDateAndTime(input.warmAt.toISOString()) : null
-        createdLead = q`INSERT INTO client_leads (id, company_name, contact_name, phone, email, lead_status, next_action,
-                                                  next_action_date, next_action_time, next_action_type, notes, contact_id)
-                        SELECT ${createdLeadId}, ${lead.company}, ${lead.contactName}, ${lead.phone}, ${lead.email}, 'warm',
-                               'Zavolat', ${when?.date ?? null}::date, ${when?.time ?? null}::time, 'call',
-                               ${handoffNote(lead, { outcome: 'warm', note, at: now })}, ${contactId}::uuid
-                         WHERE EXISTS (SELECT 1 FROM cold_calls WHERE id = ${callId})`
+        hovory.push(q`INSERT INTO client_leads (id, company_name, contact_name, phone, email, lead_status, next_action,
+                                                next_action_date, next_action_time, next_action_type, notes, contact_id)
+                      SELECT ${createdLeadId}, ${lead.company}, ${lead.contactName}, ${lead.phone}, ${lead.email}, 'warm',
+                             'Zavolat', ${when?.date ?? null}::date, ${when?.time ?? null}::time, 'call',
+                             ${handoffNote(lead, { outcome: 'warm', note, at: now })}, ${contactId}::uuid
+                       WHERE EXISTS (SELECT 1 FROM cold_calls WHERE id = ${callId})`)
+      } else {
+        hovoryNoteId = randomUUID()
+        hovory.push(
+          q`UPDATE client_leads
+               SET lead_status = CASE WHEN lead_status IN ('converted', 'hot') THEN lead_status ELSE 'warm' END,
+                   next_action = CASE WHEN ${when !== null}::boolean THEN 'Zavolat' ELSE next_action END,
+                   next_action_type = CASE WHEN ${when !== null}::boolean THEN 'call' ELSE next_action_type END,
+                   next_action_date = CASE WHEN ${when !== null}::boolean THEN ${when?.date ?? null}::date ELSE next_action_date END,
+                   next_action_time = CASE WHEN ${when !== null}::boolean THEN ${when?.time ?? null}::time ELSE next_action_time END,
+                   contact_id = COALESCE(contact_id, ${contactId}::uuid),
+                   updated_at = now()
+             WHERE id = ${hovoryBefore.id} AND EXISTS (SELECT 1 FROM cold_calls WHERE id = ${callId})`,
+          q`INSERT INTO lead_notes (id, lead_id, content)
+            SELECT ${hovoryNoteId}, ${hovoryBefore.id}, ${coldCallsNote([{ calledAt: now.toISOString(), outcome: 'warm', note }], null)}
+             WHERE EXISTS (SELECT 1 FROM cold_calls WHERE id = ${callId})`,
+        )
+      }
+    }
+    // Schůzka: řádek v Hovorech je „Velký zájem" (R-192); „Zpět" vrátí, co tam bylo.
+    if (input.meeting) {
+      hovoryBefore = await loadHovoryBefore(input.meeting.clientLeadId, true)
+      if (hovoryBefore) {
+        hovory.push(q`UPDATE client_leads SET lead_status = 'hot', updated_at = now()
+                       WHERE id = ${hovoryBefore.id} AND lead_status NOT IN ('converted', 'hot') AND EXISTS (SELECT 1 FROM cold_calls WHERE id = ${callId})`)
       }
     }
     const meeting = input.meeting ?? null
@@ -110,11 +140,13 @@ export async function recordColdCall(input: RecordColdCallInput): Promise<ColdRe
                  'client_lead_id', l.client_lead_id, 'contact_id', l.contact_id,
                  'meeting_booked_at', l.meeting_booked_at, 'meeting_at', l.meeting_at, 'meeting_event_id', l.meeting_event_id,
                  'meeting_outcome', l.meeting_outcome, 'meeting_outcome_at', l.meeting_outcome_at,
-                 'created_client_lead', ${createdLeadId}::uuid)
+                 'created_client_lead', ${createdLeadId}::uuid,
+                 'hovory_before', ${hovoryBefore ? JSON.stringify(hovoryBefore) : null}::jsonb,
+                 'hovory_note_id', ${hovoryNoteId}::uuid)
         FROM cold_leads l
         WHERE l.id = ${input.leadId} AND l.status <> 'do_not_call'
         RETURNING id`,
-      ...(createdLead ? [createdLead] : []),
+      ...hovory,
       // Schůzka z volacího režimu: do čísel jde první domluvená (`meeting_booked_at`),
       // čas, událost a výsledek drží ta poslední. Již domluvená schůzka jen přičte
       // `meeting_booked_at`, termín a událost nechá, jak jsou.
@@ -141,8 +173,38 @@ export async function recordColdCall(input: RecordColdCallInput): Promise<ColdRe
     return { ok: true, callId, status: next.status, attempts, nextCallAt: nextIso, suggestGiveUp: suggestGiveUp(next.status, attempts) }
   } catch (err) {
     if (isMissingSchema(err)) return { ok: false, error: MISSING }
-    if (isCheckViolation(err) && (input.outcome === 'later' || input.outcome === 'no_point')) return { ok: false, error: MISSING_172 }
+    if (isCheckViolation(err) && input.outcome === 'no_point') return { ok: false, error: MISSING_172 }
     throw err
+  }
+}
+
+/** Snímek řádku v Hovorech před hovorem (Warm do existujícího řádku, Schůzka), ať Zpět vrátí, co tam bylo. */
+type HovoryBefore = {
+  id: string
+  lead_status: string | null
+  next_action?: string | null
+  next_action_type?: string | null
+  next_action_date?: string | null
+  next_action_time?: string | null
+}
+
+async function loadHovoryBefore(clientLeadId: string, statusOnly = false): Promise<HovoryBefore | null> {
+  const [rows] = await adminDb.batch([
+    q`SELECT id::text AS id, lead_status, next_action, next_action_type,
+             next_action_date::text AS next_action_date, to_char(next_action_time, 'HH24:MI') AS next_action_time
+        FROM client_leads WHERE id = ${clientLeadId}`,
+  ])
+  const r = rows[0]
+  if (!r) return null
+  const s = (v: unknown) => (v === null || v === undefined ? null : String(v))
+  if (statusOnly) return { id: String(r.id), lead_status: s(r.lead_status) }
+  return {
+    id: String(r.id),
+    lead_status: s(r.lead_status),
+    next_action: s(r.next_action),
+    next_action_type: s(r.next_action_type),
+    next_action_date: s(r.next_action_date),
+    next_action_time: s(r.next_action_time),
   }
 }
 
@@ -171,7 +233,7 @@ export async function undoColdCall(callId: string, now: Date = new Date()): Prom
                  DELETE FROM client_leads
                   WHERE id = (SELECT (b->>'created_client_lead')::uuid FROM c) AND lead_status = 'warm'
                  RETURNING id
-               )
+               )${HOVORY_UNDO_CTES}
                SELECT id::text AS id FROM u`,
         params: [callId, since],
       },
@@ -184,27 +246,75 @@ export async function undoColdCall(callId: string, now: Date = new Date()): Prom
   }
 }
 
+/** Stav firmy před opravou výsledku (pro Zpět). */
+export type ColdLeadStatusSnapshot = { status: ColdStatus; nextCallAt: string | null }
+
+export type ChangeOutcomeOk = {
+  previous: ColdOutcome
+  /** Stav firmy se změnil s opravou (byl to její poslední hovor); pro Zpět. */
+  leadBefore: ColdLeadStatusSnapshot | null
+  /** Nový stav firmy, když se změnil. */
+  status: ColdStatus | null
+}
+
 /**
- * Oprava výsledku minulého hovoru (Historie, panel firmy): mění jen to, jak se
- * hovor počítá v Přehledu a Výkonu. Stav firmy, fronta, Hovory ani kontakt se
- * nemění. Hovor se schůzkou se tady neopravuje (patří ke schůzce), a na schůzku
- * se hovor změnit nedá; schůzku navíc jde přičíst ruční úpravou.
+ * Oprava výsledku minulého hovoru (Historie, panel firmy). Mění, jak se hovor
+ * počítá v Přehledu a Výkonu. Když je to poslední hovor firmy a stav firmy je
+ * pořád ten, který ten hovor nastavil, srovná se i stav (R-192): opravený
+ * Nevolat na Nezájem firmu odemkne, opravené Odloženo na Nezvedl ji vrátí do
+ * fronty. Warm a Schůzka stav nemění (patří k nim Hovory a kalendář); hovor
+ * se schůzkou se tady neopravuje. `restore` = Zpět: vrátí přesně předchozí stav.
  */
 export async function changeColdCallOutcome(
   callId: string,
   outcome: Exclude<ColdOutcome, 'meeting'>,
-): Promise<ColdResult<{ previous: ColdOutcome }>> {
+  restore: ColdLeadStatusSnapshot | null = null,
+): Promise<ColdResult<ChangeOutcomeOk>> {
+  const cannot = 'Tenhle hovor opravit nejde (hovor se schůzkou se mění u schůzky).'
   try {
     const [rows] = await adminDb.batch([
-      q`WITH prev AS (SELECT id, outcome FROM cold_calls WHERE id = ${callId} FOR UPDATE)
-        UPDATE cold_calls c SET outcome = ${outcome}
-        FROM prev
-        WHERE c.id = prev.id AND prev.outcome <> 'meeting' AND c.calendar_event_id IS NULL
-        RETURNING prev.outcome AS previous`,
+      q`SELECT c.outcome, c.called_at, c.calendar_event_id, c.lead_id::text AS lead_id, l.status, l.next_call_at,
+               NOT EXISTS (SELECT 1 FROM cold_calls n WHERE n.lead_id = c.lead_id AND n.called_at > c.called_at) AS latest
+          FROM cold_calls c JOIN cold_leads l ON l.id = c.lead_id
+         WHERE c.id = ${callId}`,
     ])
     const r = rows[0]
-    if (!r || !isColdOutcome(r.previous)) return { ok: false, error: 'Tenhle hovor opravit nejde (hovor se schůzkou se mění u schůzky).' }
-    return { ok: true, previous: r.previous }
+    if (!r || !isColdOutcome(r.outcome) || r.outcome === 'meeting' || r.calendar_event_id) return { ok: false, error: cannot }
+    const previous = r.outcome
+    if (previous === outcome) return { ok: true, previous, leadBefore: null, status: null }
+    const calledAt = r.called_at instanceof Date ? r.called_at : new Date(String(r.called_at))
+    const status = isColdStatus(r.status) ? r.status : null
+    const nextCallAt = r.next_call_at ? (r.next_call_at instanceof Date ? r.next_call_at.toISOString() : new Date(String(r.next_call_at)).toISOString()) : null
+
+    // Stav firmy jde s opravou jen u jejího posledního hovoru, a jen když ho od té doby nikdo nezměnil.
+    let target: { status: ColdStatus; nextCallAt: string | null } | null = null
+    if (r.latest === true && status && statusesAfter(previous).includes(status)) {
+      if (restore) target = restore
+      else {
+        const t = correctionTransition(outcome, calledAt)
+        if (t) target = { status: t.status, nextCallAt: t.nextCallAt ? t.nextCallAt.toISOString() : null }
+      }
+    }
+
+    const results = await adminDb.batch([
+      q`UPDATE cold_calls SET outcome = ${outcome} WHERE id = ${callId} AND outcome = ${previous} RETURNING id`,
+      ...(target && status
+        ? [
+            q`UPDATE cold_leads SET status = ${target.status}, next_call_at = ${target.nextCallAt}::timestamptz,
+                                    last_outcome = ${outcome}, updated_at = now()
+               WHERE id = ${String(r.lead_id)} AND status = ${status}
+               RETURNING id`,
+          ]
+        : []),
+    ])
+    if (results[0].length === 0) return { ok: false, error: 'Hovor se mezitím změnil. Obnovte prosím stránku.' }
+    const changed = target !== null && (results[1]?.length ?? 0) > 0
+    return {
+      ok: true,
+      previous,
+      leadBefore: changed && status ? { status, nextCallAt } : null,
+      status: changed && target ? target.status : null,
+    }
   } catch (err) {
     if (isMissingSchema(err)) return { ok: false, error: MISSING }
     if (isCheckViolation(err)) return { ok: false, error: MISSING_172 }
@@ -335,15 +445,27 @@ export async function saveColdLead(id: string, f: ColdLeadFields): Promise<ColdR
 
   try {
     const [rows] = await adminDb.batch([
-      q`UPDATE cold_leads
+      q`WITH prev AS (SELECT id, company, contact_name, phone, email FROM cold_leads WHERE id = ${id} FOR UPDATE)
+        UPDATE cold_leads l
         SET company = ${v.company}, contact_name = ${v.contactName},
             phone = ${v.phone}, email = ${v.email}, website = ${v.website}, ico = ${v.ico},
             city = ${v.city}, industry = ${v.industry}, industry_key = ${v.industryKey},
             note = ${v.note}, updated_at = now()
-        WHERE id = ${id}
-        RETURNING id`,
+        FROM prev
+        WHERE l.id = prev.id
+        RETURNING prev.company, prev.contact_name, prev.phone, prev.email,
+                  l.contact_id::text AS contact_id, l.client_lead_id::text AS client_lead_id`,
     ])
-    return rows.length > 0 ? { ok: true } : { ok: false, error: 'Firma nenalezena.' }
+    const r = rows[0]
+    if (!r) return { ok: false, error: 'Firma nenalezena.' }
+    // Kontakt a Hovory dostanou opravené údaje taky (R-192).
+    const str = (x: unknown) => (x === null || x === undefined || x === '' ? null : String(x))
+    await pushColdLeadDetails(
+      { contactId: str(r.contact_id), clientLeadId: str(r.client_lead_id) },
+      { company: v.company, contactName: v.contactName, phone: v.phone, email: v.email },
+      { company: String(r.company), contactName: str(r.contact_name), phone: str(r.phone), email: str(r.email) },
+    )
+    return { ok: true }
   } catch (err) {
     if ((err as { code?: string })?.code === '23505') return { ok: false, error: 'Tohle číslo už má jiná firma v cold callingu.' }
     if (isMissingSchema(err)) return { ok: false, error: MISSING }

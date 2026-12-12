@@ -6,7 +6,7 @@ import { loadMailTarget, type MailTargetRef } from '@/lib/admin/lead-mail-target
 import { finishWebLeadMeeting, webLeadForMeeting } from '@/lib/admin/web-lead-handoff'
 import { normalizeEmail, normalizePhone } from '@/lib/contacts/normalize'
 import { recordColdCall } from '@/lib/admin/cold/calls'
-import { ensureColdContact, handoffNote, loadColdHandoff } from '@/lib/admin/cold/handoff'
+import { ensureColdContact, handoffNote, loadColdHandoff, setColdLeadEmail } from '@/lib/admin/cold/handoff'
 import type { GuestRef } from './guests'
 import {
   convertToMeeting,
@@ -210,8 +210,15 @@ async function coldMeeting(
   if (!lead) return { ok: false, error: 'Firma nenalezena. Obnovte prosím stránku.' }
   if (lead.status === 'do_not_call') return { ok: false, error: 'Tahle firma si nepřeje, abyste jí volali.' }
 
-  const contactId = lead.contactId ?? (await ensureColdContact(lead))
   const phone = normalizePhone(lead.phone)
+  // E-mail firmy napsaný ve formuláři (host se stejným telefonem jako firma) se
+  // uloží k firmě, do kontaktu i do Hovorů (R-192). Dřív odešel jen v pozvánce.
+  const firmGuest = base.guests.find(
+    (g): g is Exclude<GuestRef, { contactId: string }> => !('contactId' in g) && phone !== null && normalizePhone(g.phone ?? null) === phone,
+  )
+  const typed = firmGuest ? normalizeEmail(firmGuest.email ?? null) : null
+  if (typed && typed !== normalizeEmail(lead.email)) lead.email = await setColdLeadEmail(lead, typed)
+  const contactId = lead.contactId ?? (await ensureColdContact(lead))
   const email = normalizeEmail(lead.email)
   // Host se stejným telefonem nebo e-mailem jako firma je kontakt firmy.
   const guests: GuestRef[] = base.guests.map((g) => {

@@ -6,13 +6,16 @@ import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { COLD_SELECT_CLASS } from '@/components/admin/cold/filters'
 import { changeColdCallOutcomeAction } from '@/app/cold-calling-actions'
-import { COLD_OUTCOME_LABELS, COLD_OUTCOMES_DIRECT, type ColdOutcome } from '@/lib/admin/cold/model'
+import { COLD_OUTCOME_LABELS, COLD_OUTCOMES_FIXABLE, COLD_STATUS_LABELS, type ColdOutcome } from '@/lib/admin/cold/model'
+import type { ColdLeadStatusSnapshot } from '@/lib/admin/cold/calls'
 
 type Fixable = Exclude<ColdOutcome, 'meeting'>
 
 /**
- * Oprava výsledku minulého hovoru (panel firmy, Historie). Mění jen, jak se
- * hovor počítá v Přehledu a Výkonu; stav firmy a Hovory zůstávají. Uložení se Zpět.
+ * Oprava výsledku minulého hovoru (panel firmy, Historie). Hovor se pak jinak
+ * počítá v Přehledu a Výkonu; u posledního hovoru firmy se srovná i její stav
+ * (třeba Nezvedl → Nezájem vyřadí firmu z fronty, R-192). Warm a Schůzka
+ * stav nemění (ty mají Hovory a kalendář). Uložení se Zpět, který vrátí i stav.
  */
 export function CallOutcomeFix({ callId, outcome }: { callId: string; outcome: ColdOutcome }) {
   const router = useRouter()
@@ -22,9 +25,9 @@ export function CallOutcomeFix({ callId, outcome }: { callId: string; outcome: C
 
   if (outcome === 'meeting') return null
 
-  const change = (next: Fixable, quiet = false) =>
+  const change = (next: Fixable, restore: ColdLeadStatusSnapshot | null = null, quiet = false) =>
     startTransition(async () => {
-      const res = await changeColdCallOutcomeAction({ callId, outcome: next })
+      const res = await changeColdCallOutcomeAction({ callId, outcome: next, restore })
       if (!res.ok) {
         toast.error(res.error)
         return
@@ -33,9 +36,12 @@ export function CallOutcomeFix({ callId, outcome }: { callId: string; outcome: C
       router.refresh()
       if (quiet || res.previous === 'meeting') return
       const previous = res.previous
+      const leadBefore = res.leadBefore
       toast.success(`Výsledek opravený na ${COLD_OUTCOME_LABELS[next]}`, {
-        description: 'Stav firmy zůstal, mění se jen čísla v Přehledu.',
-        undo: () => change(previous, true),
+        description: res.status
+          ? `Firma je teď ${COLD_STATUS_LABELS[res.status]}.`
+          : 'Stav firmy zůstal, mění se jen čísla v Přehledu.',
+        undo: () => change(previous, leadBefore, true),
       })
     })
 
@@ -63,7 +69,7 @@ export function CallOutcomeFix({ callId, outcome }: { callId: string; outcome: C
       <label className="flex flex-col gap-1 text-sm font-semibold text-ink">
         Správný výsledek
         <select className={COLD_SELECT_CLASS} value={value} autoFocus onChange={(e) => setValue(e.target.value as Fixable)}>
-          {COLD_OUTCOMES_DIRECT.map((o) => (
+          {COLD_OUTCOMES_FIXABLE.map((o) => (
             <option key={o} value={o}>
               {COLD_OUTCOME_LABELS[o]}
             </option>

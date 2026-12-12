@@ -4,7 +4,7 @@ import { adminDb, q } from '@/lib/admin/db'
 import { isMissingSchema } from '@/lib/admin/contact-sync'
 import { cleanColdLeadFields, isCheckViolation, MISSING, MISSING_172, type ColdLeadFields, type ColdResult } from '@/lib/admin/cold/calls'
 import { knownPhones } from '@/lib/admin/cold/import'
-import { COLD_MANUAL_FROM, isColdStatus, type ColdManualStatus, type ColdStatus } from '@/lib/admin/cold/model'
+import { COLD_MANUAL_FROM, isColdStatus, noAnswerRetryAt, type ColdManualStatus, type ColdStatus } from '@/lib/admin/cold/model'
 import type { SkipReason } from '@/lib/admin/cold/columns'
 
 /**
@@ -79,7 +79,8 @@ export async function setColdLeadStatus(
   nextCallAt: Date | null,
 ): Promise<ColdResult<{ previous: ColdStatusSnapshot }>> {
   if (to === 'callback' && !nextCallAt) return { ok: false, error: 'Vyberte prosím, kdy zavolat znovu.' }
-  const next = to === 'callback' && nextCallAt ? nextCallAt.toISOString() : null
+  // Nezvedl bez hovoru: znovu na řadě za dva pracovní dny, stejně jako po hovoru (R-192).
+  const next = to === 'callback' && nextCallAt ? nextCallAt.toISOString() : to === 'no_answer' ? noAnswerRetryAt(new Date()).toISOString() : null
   try {
     const [rows] = await adminDb.batch([
       q`WITH prev AS (SELECT id, status, next_call_at FROM cold_leads WHERE id = ${id} FOR UPDATE)

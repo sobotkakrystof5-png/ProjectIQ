@@ -37,7 +37,7 @@ export function coldInsights(p: ColdProgress, m: ColdMetrics): ColdInsight[] {
 
   // 1. Úspěšnost tento týden proti minulému do stejné doby.
   const week = p.scores.find((s) => s.key === 'week')
-  if (week && week.current.reached >= PROGRESS.insightMinReached && week.previous.reached >= PROGRESS.insightMinReached) {
+  if (week && week.current.calls >= PROGRESS.insightMinReached && week.previous.calls >= PROGRESS.insightMinReached) {
     const cur = share(week.current.success)
     const prev = share(week.previous.success)
     const better = cur > prev
@@ -46,8 +46,8 @@ export function coldInsights(p: ColdProgress, m: ColdMetrics): ColdInsight[] {
       tone: cur === prev ? 'neutral' : better ? 'good' : 'warn',
       text:
         cur === prev
-          ? `Úspěšnost drží: tento týden i minulý týden schůzka z ${ratioPct(week.current.success)} dovolaných.`
-          : `Tento týden domlouváte schůzku z ${ratioPct(week.current.success)} dovolaných, minulý týden do stejné doby z ${ratioPct(week.previous.success)}.`,
+          ? `Úspěšnost drží: tento týden i minulý týden schůzka z ${ratioPct(week.current.success)} zvednutých hovorů.`
+          : `Tento týden domlouváte schůzku z ${ratioPct(week.current.success)} zvednutých hovorů, minulý týden do stejné doby z ${ratioPct(week.previous.success)}.`,
     })
   }
 
@@ -56,7 +56,7 @@ export function coldInsights(p: ColdProgress, m: ColdMetrics): ColdInsight[] {
     out.push({
       key: 'per-meeting',
       tone: 'neutral',
-      text: `Na jednu schůzku teď potřebujete zhruba ${hovoru(Math.round(p.snapshot.estimate.perMeeting))} (posledních ${PROGRESS.estimateWindowDays} dní).`,
+      text: `Na jednu schůzku teď potřebujete zhruba ${hovoru(Math.round(p.snapshot.estimate.perMeeting))}, které někdo zvedne (posledních ${PROGRESS.estimateWindowDays} dní).`,
     })
   }
 
@@ -112,11 +112,11 @@ export function coldInsights(p: ColdProgress, m: ColdMetrics): ColdInsight[] {
 
   // 5. Moc nedovolaných za týden.
   const lw = p.lastWeek
-  if (lw.calls >= PROGRESS.unreachedMinCalls && lw.unreached / lw.calls > PROGRESS.unreachedWarn) {
+  if (lw.dials >= PROGRESS.unreachedMinCalls && lw.unreached / lw.dials > PROGRESS.unreachedWarn) {
     out.push({
       key: 'unreached',
       tone: 'warn',
-      text: `Za posledních 7 dní nikdo nezvedl ${ratioPct({ n: lw.unreached, of: lw.calls })} hovorů. Zkuste volat v jinou hodinu nebo jiný seznam.`,
+      text: `Za posledních 7 dní nikdo nezvedl ${ratioPct({ n: lw.unreached, of: lw.dials })} vytočení. Zkuste volat v jinou hodinu nebo jiný seznam.`,
     })
   }
 

@@ -70,7 +70,7 @@ export function dayTitle(day: string, now: Date): string {
 
 function totalsLine(t: ColdHistoryTotals): string {
   if (t.calls === 0) return 'bez hovorů'
-  return [calls(t.calls), t.meetings > 0 ? meetings(t.meetings) : null, t.warm > 0 ? `${t.warm}× zájem` : null].filter(Boolean).join(' · ')
+  return [calls(t.reached), t.calls > t.reached ? `vytočeno ${t.calls}` : null, t.meetings > 0 ? meetings(t.meetings) : null, t.warm > 0 ? `${t.warm}× zájem` : null].filter(Boolean).join(' · ')
 }
 
 function folderLine(f: ColdHistoryTotals & { uploaded: boolean }): string {
@@ -110,7 +110,7 @@ export function HistoryDays({ days, olderBefore, newerHref, nowIso }: { days: Co
             </span>
             <span className="font-num text-sm text-quiet">
               {totalsLine(d)}
-              {d.talkS > 0 ? ` · na telefonu ${formatTalk(d.talkS)}` : ''}
+              {d.talkS > 0 ? ` · čas volání ${formatTalk(d.talkS)}` : ''}
             </span>
           </Link>
           <ul className="border-t border-navy-100 dark:border-navy-800">
@@ -283,11 +283,11 @@ export function HistoryDay({
 
       {totals.calls > 0 && (
         <section aria-label="Souhrn dne" className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          <Stat label="Hovory" value={totals.calls} />
-          <Stat label="Dovoláno" value={totals.reached} />
+          <Stat label="Hovory" value={totals.reached} />
+          <Stat label="Vytočeno" value={totals.calls} />
           <Stat label="Schůzky" value={totals.meetings} />
           <Stat label="Zájem" value={totals.warm} />
-          <Stat label="Na telefonu" value={totals.talkS > 0 ? formatTalk(totals.talkS) : '—'} />
+          <Stat label="Čas volání" value={totals.talkS > 0 ? formatTalk(totals.talkS) : '—'} />
         </section>
       )}
 

@@ -122,7 +122,8 @@ describe('čísla z tabulky v plánu (oddíl 6)', () => {
     expect(t.meetings).toBe(2)
     expect(t.bookRate).toEqual({ n: 2, of: 4 })
     expect(t.bookRateDialed).toEqual({ n: 2, of: 5 })
-    expect(t.callsPerMeeting).toBe(4)
+    // Na schůzku se počítají zvednuté hovory (R-192): 4 / 2.
+    expect(t.callsPerMeeting).toBe(2)
   })
 
   it('proběhlé, show rate a klienti s hodnotou', () => {
@@ -256,7 +257,7 @@ describe('prázdné období', () => {
 const ROOT = path.resolve(__dirname, '../..')
 const BASE = `
 CREATE TABLE contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_name text NOT NULL, phone text, email text, merged_into uuid);
-CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, phone text);
+CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_name text NOT NULL, phone text, updated_at timestamptz);
 CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), price numeric(12,2));
 CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text);
 CREATE TABLE outreach_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), phone text);

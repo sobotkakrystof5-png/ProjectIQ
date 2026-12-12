@@ -79,6 +79,9 @@ const FAMILY = `(SELECT f.id FROM contacts f WHERE f.id = ${ROOT} OR f.merged_in
 /** Posledních devět číslic — stejný telefon zapsaný jinak („777 123 456" × „+420777123456"). */
 const DIGITS = (expr: string) => `right(regexp_replace(coalesce(${expr}, ''), '\\D', '', 'g'), 9)`
 
+/** Telefon firmy v cold callingu (CHECK z migrace 165). */
+const COLD_PHONE = /^\+[1-9][0-9]{6,14}$/
+
 /** Dá se tenhle telefon dát do schůzky? (CHECK z migrace 128 je o číslici přísnější než u kontaktu.) */
 const MEETING_PHONE = /^\+[1-9][0-9]{7,14}$/
 
@@ -194,6 +197,12 @@ export async function propagateContact(contactId: string, previous: ContactValue
     queries.push(
       { text: `UPDATE client_leads SET email = $2 WHERE contact_id IN ${FAMILY} AND ${replaceable('email')}`, params },
       { text: `UPDATE projects SET client_email = $2 WHERE contact_id IN ${FAMILY} AND ${replaceable('client_email')}`, params },
+      // Firma z cold callingu (R-192): stejné pravidlo, Nevolat se nemění.
+      {
+        text: `UPDATE cold_leads SET email = $2, updated_at = now()
+                WHERE contact_id IN ${FAMILY} AND status <> 'do_not_call' AND ${replaceable('email')}`,
+        params,
+      },
     )
     // Pozvánku na budoucí schůzku nikdo nezakládá — jen se přesměruje ze staré adresy na novou.
     if (oldEmail) {
@@ -225,6 +234,16 @@ export async function propagateContact(contactId: string, previous: ContactValue
       { text: `UPDATE client_leads SET phone = $2 WHERE contact_id IN ${FAMILY} AND ${replaceable('phone')}`, params },
       { text: `UPDATE projects SET client_phone = $2 WHERE contact_id IN ${FAMILY} AND ${replaceable('client_phone')}`, params },
     )
+    // Firma z cold callingu (R-192): telefon jen v mezinárodním tvaru a jen když ho
+    // nemá jiná firma (je unikátní); jinak zůstane, duplicitu vyřeší Kryštof.
+    if (COLD_PHONE.test(contact.phone)) {
+      queries.push({
+        text: `UPDATE cold_leads l SET phone = $2, updated_at = now()
+                WHERE l.contact_id IN ${FAMILY} AND l.status <> 'do_not_call' AND ${replaceable('l.phone')}
+                  AND NOT EXISTS (SELECT 1 FROM cold_leads x WHERE x.phone = $2 AND x.id <> l.id)`,
+        params,
+      })
+    }
     // Budoucí schůzka s Meetem: chybějící telefon se doplní (pak dorazí i SMS), starý se vymění.
     if (MEETING_PHONE.test(contact.phone)) {
       const meetingPhone = `e.starts_at > now() AND e.meet_url IS NOT NULL

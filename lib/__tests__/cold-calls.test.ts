@@ -39,7 +39,7 @@ CREATE TABLE client_leads (
   lead_status text DEFAULT 'cold', next_action text, next_action_type text, notes text,
   next_action_date date, next_action_time time, portfolio_sent_at timestamptz,
   contact_id uuid REFERENCES contacts(id) ON DELETE SET NULL, created_at timestamptz NOT NULL DEFAULT now()
-);
+, updated_at timestamptz);
 CREATE TABLE lead_notes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), lead_id uuid, content text);
 CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
 CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text);
@@ -99,8 +99,8 @@ describe('model', () => {
     expect(coldTransition('no_answer', NOW, null)?.nextCallAt?.toISOString()).toBe('2026-12-08T08:00:00.000Z')
   })
 
-  it('Zavolat znovu bez termínu neprojde', () => {
-    expect(coldTransition('callback', NOW, null)).toBeNull()
+  it('Zavolat jindy bez termínu odloží firmu mimo frontu (R-192)', () => {
+    expect(coldTransition('callback', NOW, null)).toEqual({ status: 'later', nextCallAt: null })
   })
 
   it('adresa z ARES dá město', () => {
@@ -146,10 +146,14 @@ describe('výsledek hovoru', () => {
     expect(calls.rows).toEqual([{ note: 'pozn', industry_key: 'kadernictvi', duration_s: 42, caller: 'Kryštof' }])
   })
 
-  it('Zavolat znovu bez termínu nic nezapíše', async () => {
+  it('Zavolat jindy bez termínu zapíše hovor a firmu odloží (R-192)', async () => {
     const id = await lead('Firma', '+420777000001')
-    expect(await call(id, 'callback')).toEqual({ ok: false, error: 'Vyberte prosím, kdy zavolat znovu.' })
-    expect((await state(id)).attempts).toBe(0)
+    const res = await call(id, 'callback')
+    expect(res).toMatchObject({ ok: true, status: 'later', nextCallAt: null })
+    expect(await state(id)).toMatchObject({ status: 'later', next_call_at: null, attempts: 1 })
+    const out = await db.query<{ outcome: string }>(`SELECT outcome FROM cold_calls WHERE lead_id = $1`, [id])
+    // Hovor je Zavolat jindy (Rozjednané), ne Odloženo (nedovoláno).
+    expect(out.rows).toEqual([{ outcome: 'callback' }])
   })
 
   it('Nevolat se už volat nedá a ve frontě není', async () => {
@@ -301,9 +305,12 @@ describe('akce', () => {
     setAdminSessionForTests(async () => ({ email: 'admin@example.cz' }) as never)
     const past = await recordColdCallAction({ leadId: id, outcome: 'warm', warmAt: '2020-01-01T09:00:00Z' })
     expect(past).toEqual({ ok: false, error: 'Termín hovoru je v minulosti.' })
-    // Nezvedl, Zavolat znovu a Špatné číslo už tlačítko nemají (R-187).
-    expect((await recordColdCallAction({ leadId: id, outcome: 'no_answer' })).ok).toBe(false)
+    // Nezvedl je zase první krok (R-192), Špatné číslo tlačítko nemá (R-187).
     expect((await recordColdCallAction({ leadId: id, outcome: 'bad_number' })).ok).toBe(false)
+    expect((await recordColdCallAction({ leadId: id, outcome: 'no_answer' })).ok).toBe(true)
+    expect((await state(id)).status).toBe('no_answer')
+    const tooFar = await recordColdCallAction({ leadId: id, outcome: 'callback', callbackAt: '2099-01-01T09:00:00Z' })
+    expect(tooFar.ok).toBe(false)
     expect((await recordColdCallAction({ leadId: id, outcome: 'warm', note: 'Má zájem' })).ok).toBe(true)
     expect((await state(id)).status).toBe('warm')
   })

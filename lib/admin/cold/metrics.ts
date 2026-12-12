@@ -239,7 +239,7 @@ export function totalsFromCounts(c: ColdCounts): ColdTotals {
     firmReachRate: ratio(c.reachedFirms, c.firms),
     bookRate: ratio(c.meetings, c.reachedFirms),
     bookRateDialed: ratio(c.meetings, c.firms),
-    callsPerMeeting: c.meetings > 0 ? c.calls / c.meetings : null,
+    callsPerMeeting: c.meetings > 0 ? c.reachedCalls / c.meetings : null,
     showRate: ratio(c.held, c.held + c.noShow + c.cancelled),
   }
 }

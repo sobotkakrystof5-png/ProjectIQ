@@ -13,11 +13,12 @@ import {
   undoColdCall,
   undoGiveUpColdLead,
   updateColdCallNote,
+  type ChangeOutcomeOk,
   type ColdResult,
   type GiveUpOk,
   type RecordColdCallOk,
 } from '@/lib/admin/cold/calls'
-import { COLD_MANUAL_TO, COLD_MEETING_OUTCOMES, COLD_OUTCOME_BUTTONS, COLD_OUTCOMES, COLD_STATUSES, coldButtonOutcome, type ColdOutcome } from '@/lib/admin/cold/model'
+import { COLD_MANUAL_TO, COLD_MEETING_OUTCOMES, COLD_OUTCOME_BUTTONS, COLD_OUTCOMES, COLD_STATUSES, coldButtonOutcome } from '@/lib/admin/cold/model'
 import { addColdAdjustment, deleteColdAdjustment, restoreColdAdjustment } from '@/lib/admin/cold/adjustments'
 import { COLD_ADJUSTMENT_KINDS, COLD_ADJUSTMENT_MAX, type ColdAdjustment } from '@/lib/admin/cold/adjustments-model'
 import { pragueToday } from '@/lib/ws/time'
@@ -32,6 +33,7 @@ import {
   type ColdStatusSnapshot,
 } from '@/lib/admin/cold/manual'
 import { setColdDailyGoal } from '@/lib/admin/cold/goal'
+import { setColdListIndustry, undoColdListIndustry, type ColdListIndustryOk } from '@/lib/admin/cold/lists'
 import { COLD_GOAL_MAX, COLD_GOAL_MIN } from '@/lib/admin/cold/progress'
 import { coldLeadIdFor, restoreColdMeetingOutcome, setColdMeetingOutcome, type ColdMeetingOutcomeResult } from '@/lib/admin/cold/handoff'
 
@@ -57,6 +59,8 @@ const recordSchema = z.object({
   leadId: UUID,
   outcome: z.enum(COLD_OUTCOME_BUTTONS).exclude(['meeting']),
   warmAt: z.string().datetime({ offset: true }).nullable().optional(),
+  /** Zavolat jindy: kdy (R-192). Bez něj firma čeká v Zavolat jindy. */
+  callbackAt: z.string().datetime({ offset: true }).nullable().optional(),
   note: z.string().max(2000, 'Poznámka je moc dlouhá (nejvýš 2 000 znaků).').nullable().optional(),
   callerId: z.string().uuid().nullable().optional(),
   durationS: z.number().int().min(0).max(86_400).nullable().optional(),
@@ -68,19 +72,24 @@ export async function recordColdCallAction(raw: unknown): Promise<ColdResult<Rec
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
   const d = parsed.data
   const now = new Date()
-  let warmAt: Date | null = null
-  if (d.outcome === 'warm' && d.warmAt) {
-    warmAt = new Date(d.warmAt)
+  const when = (raw: string | null | undefined): Date | null | string => {
+    if (!raw) return null
+    const at = new Date(raw)
     // Pár minut do minulosti je v pořádku (vybráno „teď"), dál ne.
-    if (warmAt.getTime() < now.getTime() - 5 * 60_000) return { ok: false, error: 'Termín hovoru je v minulosti.' }
-    if (warmAt.getTime() > now.getTime() + MAX_CALLBACK_DAYS * 86_400_000) return { ok: false, error: 'Termín je moc daleko, nejvýš za rok.' }
+    if (at.getTime() < now.getTime() - 5 * 60_000) return 'Termín hovoru je v minulosti.'
+    if (at.getTime() > now.getTime() + MAX_CALLBACK_DAYS * 86_400_000) return 'Termín je moc daleko, nejvýš za rok.'
+    return at
   }
+  const warmAt = d.outcome === 'warm' ? when(d.warmAt) : null
+  if (typeof warmAt === 'string') return { ok: false, error: warmAt }
+  const callbackAt = d.outcome === 'callback' ? when(d.callbackAt) : null
+  if (typeof callbackAt === 'string') return { ok: false, error: callbackAt }
   const res = await recordColdCall({
     leadId: d.leadId,
     outcome: coldButtonOutcome(d.outcome),
     existingMeeting: d.outcome === 'meeting_existing',
     note: d.note ?? null,
-    callbackAt: null,
+    callbackAt,
     warmAt,
     callerId: d.callerId ?? null,
     durationS: d.durationS ?? null,
@@ -396,14 +405,19 @@ export async function sendColdPortfolioAction(raw: unknown): Promise<ColdResult<
 const changeOutcomeSchema = z.object({
   callId: z.string().uuid('Hovor nenalezen.'),
   outcome: z.enum(COLD_OUTCOMES).exclude(['meeting']),
+  /** Zpět: stav firmy před opravou. */
+  restore: z
+    .object({ status: z.enum(COLD_STATUSES), nextCallAt: z.string().datetime({ offset: true }).nullable() })
+    .nullable()
+    .optional(),
 })
 
-/** Opravit výsledek minulého hovoru (jen statistika; stav firmy zůstává). */
-export async function changeColdCallOutcomeAction(raw: unknown): Promise<ColdResult<{ previous: ColdOutcome }>> {
+/** Opravit výsledek minulého hovoru; u posledního hovoru firmy se srovná i její stav (R-192). */
+export async function changeColdCallOutcomeAction(raw: unknown): Promise<ColdResult<ChangeOutcomeOk>> {
   await requireAuth()
   const parsed = changeOutcomeSchema.safeParse(raw)
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
-  const res = await changeColdCallOutcome(parsed.data.callId, parsed.data.outcome)
+  const res = await changeColdCallOutcome(parsed.data.callId, parsed.data.outcome, parsed.data.restore ?? null)
   if (res.ok) revalidatePath(PATH)
   return res
 }
@@ -456,6 +470,34 @@ export async function restoreColdAdjustmentAction(raw: unknown): Promise<ColdRes
   const parsed = restoreAdjustmentSchema.safeParse(raw)
   if (!parsed.success) return { ok: false, error: 'Neplatné údaje.' }
   const res = await restoreColdAdjustment({ ...parsed.data, note: parsed.data.note || null })
+  if (res.ok) revalidatePath(PATH)
+  return res
+}
+
+// ── Obor celého seznamu (R-192) ──────────────────────────────────────────────
+
+const listIndustrySchema = z.object({
+  listId: z.string().uuid('Seznam nenalezen.'),
+  industry: z.string().trim().min(1, 'Napište prosím obor.').max(80, 'Obor je moc dlouhý.'),
+})
+
+/** Doplní obor firmám seznamu, které ho nemají (i jejich hovorům). */
+export async function setColdListIndustryAction(raw: unknown): Promise<ColdResult<ColdListIndustryOk>> {
+  await requireAuth()
+  const parsed = listIndustrySchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
+  const res = await setColdListIndustry(parsed.data.listId, parsed.data.industry)
+  if (res.ok) revalidatePath(PATH)
+  return res
+}
+
+const undoListIndustrySchema = listIndustrySchema.extend({ leadIds: z.array(z.string().uuid()).max(5000) })
+
+export async function undoColdListIndustryAction(raw: unknown): Promise<ColdResult> {
+  await requireAuth()
+  const parsed = undoListIndustrySchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: 'Neplatné údaje.' }
+  const res = await undoColdListIndustry(parsed.data.listId, parsed.data.industry, parsed.data.leadIds)
   if (res.ok) revalidatePath(PATH)
   return res
 }

@@ -315,6 +315,32 @@ export function ImportWizard({ industries }: { industries: string[] }) {
         <Input id="cold-import-name-2" value={listName} maxLength={120} onChange={(e) => setListName(e.target.value)} />
       </div>
 
+      {mapping && mapping.industry === null && (
+        <div className="flex flex-col gap-2 sm:max-w-md">
+          <label htmlFor="cold-import-industry-2" className={SECTION_LABEL}>
+            Obor celého seznamu
+          </label>
+          <Input
+            id="cold-import-industry-2"
+            value={industry}
+            maxLength={80}
+            list="cold-import-industries-2"
+            onChange={(e) => setIndustry(e.target.value)}
+            placeholder="Třeba Kadeřnictví"
+          />
+          <datalist id="cold-import-industries-2">
+            {industries.map((i) => (
+              <option key={i} value={i} />
+            ))}
+          </datalist>
+          <p className="text-sm text-quiet">
+            {industry.trim()
+              ? 'Všechny firmy ze seznamu dostanou tenhle obor.'
+              : 'Seznam nemá sloupec Obor. Bez oboru firmy v Přehledu podle oborů neuvidíte; doplnit ho jde i později v Importech.'}
+          </p>
+        </div>
+      )}
+
       {error && (
         <p role="alert" className="text-sm font-semibold text-danger">
           {error}

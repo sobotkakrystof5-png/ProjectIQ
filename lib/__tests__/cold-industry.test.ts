@@ -121,7 +121,7 @@ describe('compareWithAi nad podstrčenými řádky robota', () => {
 const ROOT = path.resolve(__dirname, '../..')
 const BASE = `
 CREATE TABLE contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_name text, phone text, email text);
-CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), contact_id uuid);
+CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), contact_id uuid, updated_at timestamptz);
 CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), price numeric);
 CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), source text);
 CREATE TABLE voice_meetings (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), calendar_event_id uuid);

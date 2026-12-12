@@ -4,6 +4,7 @@ import { isMissingSchema } from '@/lib/admin/contact-sync'
 import { normalizeEmail } from '@/lib/contacts/normalize'
 import { sendPlainEmail } from '@/lib/email'
 import { MISSING, type ColdResult } from '@/lib/admin/cold/calls'
+import { pushColdLeadDetails } from '@/lib/admin/cold/handoff'
 
 /**
  * Portfolio e-mailem z cold callingu (R-187). Adresát je vždy e-mail uložený
@@ -27,7 +28,9 @@ export async function sendColdPortfolio(input: SendColdPortfolioInput): Promise<
           RETURNING id
         )
         SELECT l.status, CASE WHEN EXISTS (SELECT 1 FROM upd) THEN ${email} ELSE l.email END AS email,
-               l.client_lead_id::text AS client_lead_id
+               EXISTS (SELECT 1 FROM upd) AS changed, l.email AS old_email,
+               l.company, l.contact_name, l.phone,
+               l.client_lead_id::text AS client_lead_id, l.contact_id::text AS contact_id
           FROM cold_leads l WHERE l.id = ${input.leadId}`,
     ])
   } catch (err) {
@@ -41,6 +44,17 @@ export async function sendColdPortfolio(input: SendColdPortfolioInput): Promise<
 
   const sent = await sendPlainEmail({ to, subject: input.subject, text: input.body })
   if (!sent) return { ok: false, error: 'Nepodařilo se odeslat e-mail. Zkontrolujte prosím nastavení odesílání.' }
+
+  // Nový e-mail firmy patří i do kontaktu a Hovorů (R-192).
+  if (row.changed === true) {
+    const str = (x: unknown) => (x === null || x === undefined || x === '' ? null : String(x))
+    const details = { company: String(row.company), contactName: str(row.contact_name), phone: str(row.phone) }
+    await pushColdLeadDetails(
+      { contactId: str(row.contact_id), clientLeadId: str(row.client_lead_id) },
+      { ...details, email: to },
+      { ...details, email: str(row.old_email) },
+    )
+  }
 
   const sentAt = new Date().toISOString()
   // E-mail už odešel: zápis značky ani poznámky v Hovorech nesmí vrátit chybu.

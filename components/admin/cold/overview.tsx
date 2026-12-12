@@ -65,7 +65,7 @@ function segmentColumns(first: string): AdminColumn<ColdSegment>[] {
     { key: 'name', header: first, mobile: 'title', cell: (s) => <span className="font-semibold text-ink">{s.label}</span> },
     { key: 'mark', header: 'Výsledek', mobile: 'badge', cell: (s) => <Badge variant={MARK_BADGE[s.mark]}>{SEGMENT_MARK_LABELS[s.mark]}</Badge> },
     { key: 'firms', header: 'Firmy', align: 'right', cell: (s) => num(s.totals.firms) },
-    { key: 'calls', header: 'Hovory', align: 'right', cell: (s) => num(s.totals.calls) },
+    { key: 'calls', header: 'Vytočeno', align: 'right', cell: (s) => num(s.totals.calls) },
     { key: 'reach', header: 'Dovoláno', align: 'right', cell: (s) => <RatioCell r={s.totals.reachRate} /> },
     { key: 'meetings', header: 'Schůzky', align: 'right', cell: (s) => num(s.totals.meetings) },
     { key: 'book', header: 'Schůzka z dovolaných', align: 'right', cell: (s) => <RatioCell r={s.totals.bookRate} /> },
@@ -111,7 +111,7 @@ export function ColdOverview({ metrics, truncated }: { metrics: ColdMetrics; tru
 
   const stepMax = Math.max(metrics.funnel[0]?.count ?? 0, 1)
   const heat = heatRows(metrics.heatmap)
-  const weekMax = Math.max(1, ...metrics.weeks.map((w) => w.calls))
+  const weekMax = Math.max(1, ...metrics.weeks.map((w) => w.reached))
   const meetingsDone = t.held + t.noShow + t.cancelled
 
   return (
@@ -121,12 +121,12 @@ export function ColdOverview({ metrics, truncated }: { metrics: ColdMetrics; tru
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Stat label="Hovory" value={t.calls} hint={`${firem(t.firms)} obvoláno`} />
+        <Stat label="Hovory" value={t.reachedCalls} hint={`zvedli · vytočeno ${t.calls} · ${firem(t.firms)}`} />
         <Stat label="Dovoláno" value={ratioPct(t.reachRate)} hint={ratioHint(t.reachRate, 'hovorů')} />
         <Stat
           label="Domluvené schůzky"
           value={t.meetings}
-          hint={t.callsPerMeeting !== null ? `jedna na ${hovoru(Math.round(t.callsPerMeeting))}` : 'zatím žádná'}
+          hint={t.callsPerMeeting !== null ? `jedna na ${hovoru(Math.round(t.callsPerMeeting))}, které zvedli` : 'zatím žádná'}
         />
         <Stat
           label="Schůzka z dovolaných"
@@ -159,14 +159,14 @@ export function ColdOverview({ metrics, truncated }: { metrics: ColdMetrics; tru
         </Card>
 
         <Card>
-          <CardHead title="Vývoj po týdnech" hint="Týden od pondělí: hovory, z toho dovoláno, a domluvené schůzky." />
+          <CardHead title="Vývoj po týdnech" hint="Týden od pondělí: zvednuté hovory, všechna vytočení a domluvené schůzky." />
           <ol className="flex flex-col gap-2.5">
             {metrics.weeks.map((w) => (
               <li key={w.week} className="grid grid-cols-[3.5rem_1fr] items-center gap-x-3 gap-y-1 sm:grid-cols-[3.5rem_1fr_auto]">
                 <span className="whitespace-nowrap font-num text-xs text-quiet">{weekLabel(w.week)}</span>
-                <Bar value={w.calls} max={weekMax} />
+                <Bar value={w.reached} max={weekMax} />
                 <span className="col-span-2 font-num text-xs text-quiet sm:col-span-1 sm:text-right">
-                  hovory <span className="text-ink">{w.calls}</span> · dovoláno {w.reached} · schůzky <span className="text-ink">{w.meetings}</span>
+                  hovory <span className="text-ink">{w.reached}</span> · vytočeno {w.calls} · schůzky <span className="text-ink">{w.meetings}</span>
                 </span>
               </li>
             ))}
