@@ -1066,6 +1066,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   doplněná do `admin-kalendar-kontakt` a `admin-schuzky-jednotne`. Ověřeno: `tsc`, celá sada 3124 prošlo (padá jen
   `ws-schema` na známé mezeře 179, dva časové limity pod zátěží samostatně prošly), vzhled na dočasné stránce 1280 px
   a okno v šířce 358 px. Za přihlášením neověřeno.
+- **chore** **Na produkci** 2026-12-13: push `27c88dc..2647669` na `main` (souhlas Kryštofa), nasazení `dpl_3Phy…` Ready: `/`, `/login`,
+  `/w/prihlaseni` 200, `/dashboard` a `/dashboard/calendar` 307, bez běhových chyb. `web-security-review` bez nálezu (AUDIT-LOG).
 ### 2026-12-12 (cold calling — Smazat firmu přímo ve volacím režimu)
 - **feat** Volací režim má v dolní řadě vedle Přeskočit tlačítko **Smazat firmu** (R-186): potvrzení přímo pod kartou firmy
   („Smazat natrvalo" má focus, Escape a Nechat zavřou, zkratky 1–7 během potvrzení nic nezapíšou), po smazání hned další firma
