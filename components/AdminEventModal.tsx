@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
-import { Loader2, CalendarPlus, Lock, CalendarClock, Video } from 'lucide-react'
+import { Loader2, CalendarPlus, Lock, CalendarClock, Video, Phone, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -29,7 +29,7 @@ import { normalizeEmail } from '@/lib/contacts/normalize'
 import { CONSULTATION_DEFAULT_MINUTES, CONSULTATION_SLOT_MINUTES } from '@/lib/consultations/rules'
 import { cn } from '@/lib/utils'
 import { getPragueTodayISO, isoToPragueDateAndTime, parsePragueDatetimeLocalToISO } from '@/lib/prague-time'
-import type { CalendarEventType } from '@/lib/types'
+import type { AppointmentType, CalendarEventType } from '@/lib/types'
 
 interface AdminEventModalProps {
   /** `saved` říká, jestli se má kalendář přečíst znovu. */
@@ -60,11 +60,15 @@ export type EventPrefill = {
   endsAt?: string   // ISO
   /** Otevřít se „Schůzka přes Google Meet? Ano". */
   meeting?: boolean
+  /** Předvybraný druh (R-197); bez něj osobní schůzka, s `meeting` online. */
+  appointmentType?: AppointmentType
 }
 
 export type EditableEvent = {
   id: string
   type: CalendarEventType
+  /** Druh ruční události (R-197). Starší události ho nemají. */
+  appointmentType?: AppointmentType | null
   title: string
   description: string | null
   startsAt: string // ISO
@@ -122,26 +126,47 @@ type FormType = CalendarEventType | 'availability'
 
 const pad2 = (n: number) => String(n).padStart(2, '0')
 
-const EVENT_TYPES: { id: FormType; label: string; description: string; icon: typeof Lock }[] = [
+/**
+ * Druh termínu (R-197) — hlavní volba okna. Kolize hlídá databáze jen mezi
+ * schůzkami; telefonát smí být ve stejném čase jako schůzka i jiný telefonát.
+ */
+const APPOINTMENT_CHOICES: { id: AppointmentType; label: string; hint: string; icon: typeof Lock }[] = [
   {
-    id: 'manual',
-    label: 'Událost / schůzka',
-    description: 'Vlastní schůzka, úkol nebo připomínka',
-    icon: CalendarPlus,
+    id: 'meeting',
+    label: 'Osobní schůzka',
+    hint: 'Sejdete se osobně. Ve stejném čase nesmí být jiná schůzka.',
+    icon: Users,
   },
   {
-    id: 'block',
-    label: 'Blokování času',
-    description: 'Blokuj termín — klienti neuvidí volný slot',
-    icon: Lock,
+    id: 'online',
+    label: 'Online schůzka',
+    hint: 'Přes Google Meet nebo jiný odkaz. Ve stejném čase nesmí být jiná schůzka.',
+    icon: Video,
   },
   {
-    id: 'availability',
-    label: 'Volno pro klienty',
-    description: 'Čas, kdy si klienti můžou zarezervovat konzultaci',
-    icon: CalendarClock,
+    id: 'call',
+    label: 'Telefonát',
+    hint: 'Jen zavolat. Může být ve stejném čase jako schůzka i jako další telefonát.',
+    icon: Phone,
   },
 ]
+
+/** Vedlejší volby nového záznamu: nejsou to termíny s klientem. */
+const OTHER_CHOICES: { id: 'block' | 'availability'; label: string; hint: string; icon: typeof Lock }[] = [
+  { id: 'block', label: 'Blokovat čas', hint: 'Klienti v tomhle čase neuvidí volný termín.', icon: Lock },
+  { id: 'availability', label: 'Volno pro klienty', hint: 'Čas, kdy si klienti můžou zarezervovat konzultaci.', icon: CalendarClock },
+]
+
+/** Výchozí délka podle druhu: telefonát čtvrt hodiny, schůzka hodinu. */
+const DEFAULT_MINUTES: Record<AppointmentType, number> = { meeting: 60, online: 60, call: 15 }
+
+/** Hodnota `datetime-local` posunutá o minuty (počítá se v zóně prohlížeče, jako dosud). */
+function shiftLocal(local: string, minutes: number): string | null {
+  const d = new Date(local)
+  if (Number.isNaN(d.getTime())) return null
+  const t = new Date(d.getTime() + minutes * 60_000)
+  return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}T${pad2(t.getHours())}:${pad2(t.getMinutes())}`
+}
 
 function safeIso(local: string): string | null {
   try {
@@ -190,6 +215,16 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
   const [title, setTitle] = useState(editing?.title ?? prefill?.title ?? '')
   const [description, setDescription] = useState(editing?.description ?? prefill?.description ?? '')
   const [eventType, setEventType] = useState<FormType>(editing?.type ?? 'manual')
+  // Druh termínu (R-197). Schůzka s Meetem je vždy online; starší událost bez
+  // druhu se otevře jako osobní schůzka (tak ji hlídá i databáze).
+  const [appointmentType, setAppointmentType] = useState<AppointmentType>(
+    editing?.appointmentType ??
+      (editing?.meeting || editing?.startAsMeeting || (!editing && prefill?.meeting)
+        ? 'online'
+        : prefill?.appointmentType ?? 'meeting'),
+  )
+  // Konec, který kdo přepsal ručně, se při změně druhu nepřepíše.
+  const [endTouched, setEndTouched] = useState(Boolean(editing) || Boolean(prefill?.endsAt))
   // Volno pro klienty (KP14): den, od–do, délka konzultace, opakování.
   const [avDay, setAvDay] = useState(initDate)
   const [avStart, setAvStart] = useState(`${pad2(Math.min(initHour, 22))}:00`)
@@ -205,9 +240,14 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
   const [startsAt, setStartsAt] = useState(
     startIso ? isoToLocalValue(startIso) : toLocalDatetimeValue(initDate, initHour),
   )
-  const [endsAt, setEndsAt] = useState(
-    endIso ? isoToLocalValue(endIso) : toLocalDatetimeValue(initDate, initHour + 1),
-  )
+  const [endsAt, setEndsAt] = useState(() => {
+    if (endIso) return isoToLocalValue(endIso)
+    // Telefonát předvybraný odjinud začíná na čtvrthodině, ne na hodině.
+    const start = startIso ? isoToLocalValue(startIso) : toLocalDatetimeValue(initDate, initHour)
+    return prefill?.appointmentType === 'call'
+      ? shiftLocal(start, DEFAULT_MINUTES.call) ?? toLocalDatetimeValue(initDate, initHour + 1)
+      : toLocalDatetimeValue(initDate, initHour + 1)
+  })
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
@@ -296,7 +336,7 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
       Date.parse(endsIso) !== Date.parse(editing!.endsAt))
   const inviteSent = existingMeeting?.inviteStatus === 'sent'
   const canMeet = Boolean(readiness?.available && readiness.google && readiness.mail)
-  const settingUp = eventType === 'manual' && !existingMeeting && meetingOn
+  const settingUp = eventType === 'manual' && appointmentType === 'online' && !existingMeeting && meetingOn
   /** Nová schůzka jde jedním formulářem pro celý admin (R-177, SC02). */
   const newMeeting = settingUp && !editing
   const Shell = newMeeting ? 'div' : 'form'
@@ -305,8 +345,38 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
   // druhá událost v sezení začíná tam, kam uživatel klikl (AD08).
   const close = (saved: boolean) => onClose(saved)
 
+  /** Hlavní volba okna: osobní schůzka, online schůzka, nebo telefonát. */
+  function chooseAppointment(type: AppointmentType) {
+    setEventType('manual')
+    setAppointmentType(type)
+    // Online schůzka u nového termínu rovnou nabídne Google Meet; u úpravy ne,
+    // ať se omylem nepošle pozvánka k už domluvenému termínu.
+    setMeetingOn(type === 'online' && !existingMeeting && !editing && (readiness === null || readiness.available))
+    if (!endTouched) {
+      const end = shiftLocal(startsAt, DEFAULT_MINUTES[type])
+      if (end) setEndsAt(end)
+    }
+    setError(null)
+  }
+
+  function chooseOther(type: 'block' | 'availability') {
+    setEventType(type)
+    setMeetingOn(false)
+    if (!endTouched) {
+      const end = shiftLocal(startsAt, 60)
+      if (end) setEndsAt(end)
+    }
+    setError(null)
+  }
+
   function handleStartsAtChange(val: string) {
     setStartsAt(val)
+    // Délka zůstává, dokud konec nikdo nepřepsal ručně.
+    if (!endTouched) {
+      const minutes = eventType === 'manual' ? DEFAULT_MINUTES[appointmentType] : 60
+      const end = shiftLocal(val, minutes)
+      if (end) { setEndsAt(end); return }
+    }
     // Auto-advance ends_at by 1 hour if it's now before starts_at
     const start = new Date(val)
     const end = new Date(endsAt)
@@ -377,6 +447,7 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
           starts_at: localDatetimeToISO(startsAt),
           ends_at: localDatetimeToISO(endsAt),
           event_type: eventType as CalendarEventType,
+          appointment_type: eventType === 'manual' ? appointmentType : null,
           // Blokace je soukromá — do Hovorů se nezrcadlí, takže ani kontakt
           // nemá komu patřit.
           contact_name: eventType === 'manual' ? contactName.trim() || null : null,
@@ -470,47 +541,80 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
             <CalendarPlus size={16} strokeWidth={1.5} className="text-navy-600" aria-hidden="true" />
             {editing ? 'Upravit v kalendáři' : 'Přidat do kalendáře'}
           </DialogTitle>
-          <DialogDescription>{editing ? 'Změňte, co potřebujete, a uložte. Termín se hlídá proti kolizi.' : eventType === 'availability' ? 'Klienti si v tomhle čase zarezervují konzultaci. Co už máte v kalendáři, zůstane obsazené.' : 'Událost nebo blokace v diáři. Termín se hlídá proti kolizi.'}</DialogDescription>
+          <DialogDescription>{eventType === 'availability' ? 'Klienti si v tomhle čase zarezervují konzultaci. Co už máte v kalendáři, zůstane obsazené.' : editing ? 'Změňte, co potřebujete, a uložte. Dvě schůzky se překrývat nesmí, telefonát ano.' : 'Dvě schůzky se překrývat nesmí. Telefonát může být ve stejném čase jako schůzka i jako další telefonát.'}</DialogDescription>
         </DialogHeader>
 
       {/* Nová schůzka má vlastní formulář; formulář ve formuláři HTML nedovolí. */}
       <Shell onSubmit={newMeeting ? undefined : handleSubmit} className="space-y-4">
-        {/* Event type selector */}
-        {!editing && !prefill && <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {EVENT_TYPES.map(({ id, label, description: desc, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setEventType(id)}
-              className={cn(
-                'flex flex-col items-start gap-1 p-3 rounded-chip border text-left transition-all duration-150',
-                eventType === id
-                  ? 'border-navy-400 bg-navy-50'
-                  : 'border-navy-100 bg-surface hover:border-navy-200 hover:bg-navy-50/50',
-              )}
-            >
-              <div className="flex items-center gap-1.5">
-                <Icon
-                  size={13}
-                  strokeWidth={1.5}
-                  className={eventType === id ? 'text-navy-700' : 'text-quiet'}
-                />
-                <span className={cn(
-                  'text-xs font-semibold',
-                  eventType === id ? 'text-navy-800' : 'text-ink',
-                )}>
-                  {label}
-                </span>
+        {/* Druh termínu (R-197): hlavní volba okna. Blokace se při úpravě nemění
+            a schůzka s Meetem zůstává online. */}
+        {!(editing && eventType === 'block') && !existingMeeting && (
+          <div role="group" aria-labelledby="appointment-choice-label" className="flex flex-col gap-2">
+            <span id="appointment-choice-label" className="text-sm font-medium text-ink">Co přidáváte?</span>
+            <div className="grid grid-cols-3 gap-2">
+              {APPOINTMENT_CHOICES.map(({ id, label, icon: Icon }) => {
+                const selected = eventType === 'manual' && appointmentType === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => chooseAppointment(id)}
+                    className={cn(
+                      'flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-chip border px-2 py-2.5 text-center transition-colors duration-150',
+                      selected
+                        ? 'border-navy-700 bg-navy-50 text-navy-800'
+                        : 'border-navy-100 bg-surface text-ink hover:border-navy-200 hover:bg-navy-50/50',
+                    )}
+                  >
+                    <Icon size={18} strokeWidth={1.5} aria-hidden="true" className={selected ? 'text-navy-700' : 'text-quiet'} />
+                    <span className="text-xs font-semibold leading-tight">{label}</span>
+                  </button>
+                )
+              })}
+            </div>
+            {eventType === 'manual' && (
+              <p className="text-[11px] leading-snug text-quiet" aria-live="polite">
+                {APPOINTMENT_CHOICES.find((c) => c.id === appointmentType)?.hint}
+              </p>
+            )}
+            {!editing && !prefill && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-quiet">Nebo</span>
+                {OTHER_CHOICES.map(({ id, label, icon: Icon }) => {
+                  const selected = eventType === id
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => chooseOther(id)}
+                      className={cn(
+                        'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors duration-150',
+                        selected
+                          ? 'border-navy-700 bg-navy-50 text-navy-800'
+                          : 'border-navy-100 bg-surface text-ink hover:border-navy-200 hover:bg-navy-50/50',
+                      )}
+                    >
+                      <Icon size={13} strokeWidth={1.5} aria-hidden="true" />
+                      {label}
+                    </button>
+                  )
+                })}
               </div>
-              <span className="text-[11px] text-quiet leading-snug">{desc}</span>
-            </button>
-          ))}
-        </div>}
+            )}
+            {eventType !== 'manual' && (
+              <p className="text-[11px] leading-snug text-quiet">
+                {OTHER_CHOICES.find((c) => c.id === eventType)?.hint}
+              </p>
+            )}
+          </div>
+        )}
 
-        {/* Google Meet ano/ne (R-140) — hned pod typem, ať je jasné, o jakou schůzku jde */}
-        {eventType === 'manual' && !existingMeeting && (
+        {/* Google Meet ano/ne (R-140) — jen u online schůzky, hned pod druhem */}
+        {eventType === 'manual' && appointmentType === 'online' && !existingMeeting && (
           <div role="group" aria-labelledby="meet-choice-label" className="flex flex-col gap-1.5">
-            <span id="meet-choice-label" className="text-sm font-medium text-ink">Schůzka přes Google Meet?</span>
+            <span id="meet-choice-label" className="text-sm font-medium text-ink">Založit odkaz přes Google Meet?</span>
             <div className="grid grid-cols-2 gap-2">
               {([
                 { on: false, label: 'Ne' },
@@ -544,7 +648,7 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
                 ? 'Schůzku přes Google Meet teď nejde založit.'
                 : meetingOn
                   ? 'Klient dostane pozvánku s odkazem a připomínky. V kalendáři bude fialová.'
-                  : 'Obyčejná událost bez odkazu a bez pozvánky.'}
+                  : 'Bez pozvánky. Odkaz na jinou schůzku můžete napsat do popisu.'}
             </p>
           </div>
         )}
@@ -621,7 +725,7 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
             type="text"
             value={title}
             onChange={e => setTitle(e.target.value)}
-            placeholder={eventType === 'block' ? 'Např. Nedostupný' : 'Např. Schůzka s partnerem'}
+            placeholder={eventType === 'block' ? 'Např. Nedostupný' : appointmentType === 'call' ? 'Např. Zavolat Novákovi' : 'Např. Schůzka s partnerem'}
             maxLength={120}
             className={inputCls}
             autoFocus
@@ -649,7 +753,7 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
               type="datetime-local"
               value={endsAt}
               min={startsAt}
-              onChange={e => setEndsAt(e.target.value)}
+              onChange={e => { setEndsAt(e.target.value); setEndTouched(true) }}
               className={inputCls}
             />
           </div>
@@ -738,11 +842,11 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
           </div>
         )}
 
-        {eventType === 'manual' && !existingMeeting && meetingOn && !readiness && (
+        {settingUp && !readiness && (
           <p className="text-xs text-quiet">Načítám nastavení Google Meet…</p>
         )}
 
-        {eventType === 'manual' && !existingMeeting && meetingOn && readiness?.available && (
+        {settingUp && readiness?.available && (
           <div className="flex flex-col gap-3 rounded-chip border border-navy-100 p-3">
             <p className="flex items-center gap-1.5 text-sm font-medium text-ink">
               <Video size={14} strokeWidth={1.5} aria-hidden="true" className="text-navy-700" />
@@ -936,7 +1040,17 @@ export function AdminEventModal({ onClose, onReload, defaultDate, defaultHour, e
           >
             {isPending
               ? <><Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> Ukládám…</>
-              : settingUp ? 'Poslat pozvánku' : editing ? 'Uložit změny' : eventType === 'availability' ? 'Uložit volno' : 'Uložit událost'
+              : settingUp
+                ? 'Poslat pozvánku'
+                : editing
+                  ? 'Uložit změny'
+                  : eventType === 'availability'
+                    ? 'Uložit volno'
+                    : eventType === 'block'
+                      ? 'Blokovat čas'
+                      : appointmentType === 'call'
+                        ? 'Uložit telefonát'
+                        : 'Uložit schůzku'
             }
           </button>
           <button

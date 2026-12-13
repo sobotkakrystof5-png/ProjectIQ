@@ -406,11 +406,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-191** · Podklady ke schůzce v panelu, na stránce a e-mailem hodinu předem (2026-12-10)
 - **R-192** · Cold calling: nejdřív Zvedl / Nezvedl, hovor = zvednutý, údaje oběma směry (2026-12-12)
 - **R-194** · Připomínka splatnosti faktury den předem, automaticky (2026-12-12)
+- **R-197** · Kalendář rozlišuje osobní schůzku, online schůzku a telefonát; kolize jen mezi schůzkami (2026-12-13)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Druh termínu v kalendáři (R-197) — průchod:** ~~migrace 184~~ a ~~push~~ (produkce 2026-12-13). Projít přihlášený: Přidat → Telefonát do času schůzky (uloží se, v týdnu vedle schůzky), druhý telefonát tamtéž, Osobní
+  schůzka do času jiné schůzky (hláška), Online schůzka s Meetem; úprava telefonátu na schůzku v kolizi; smazat telefonát a Zpět;
+  v Hovorech druh „Telefonní hovor"; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-13
 - [ ] **Cold calling R-192 — průchod:** ~~push~~ (produkce 2026-12-12, `1eee860`), ~~migrace 181~~ (produkce 2026-12-12). Projít přihlášený: Volat →
   Zvedl / Nezvedl (klávesy 1 a 2, Esc zpět) → Nezvedl se nepočítá do „Dnes N z 30"; Zavolat jindy s termínem i Bez termínu; Warm u firmy
   s řádkem v Hovorech (termín a poznámka tam); rychlá schůzka s e-mailem na vlastní adresu (Meet, pozvánka, e-mail u firmy, v Kontaktech
@@ -1050,6 +1054,18 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-13 (kalendář — osobní schůzka, online schůzka, telefonát, R-197)
+- **decision** R-197: druh ručního termínu a kolize jen mezi schůzkami; telefonát se smí překrývat se vším.
+- **feat** Okno „Přidat do kalendáře": hlavní volba Osobní schůzka / Online schůzka / Telefonát s větou o kolizích, blokace
+  a volno pro klienty pod „Nebo"; Google Meet jen u online schůzky (u nové rovnou Ano), telefonát 15 min, tlačítko „Uložit
+  telefonát" / „Uložit schůzku". Kalendář: ikona a popisek druhu, telefonát v barvě hovorů, online fialová, souběžné termíny
+  v týdnu a dni vedle sebe, u telefonátu bez „Bez pozvánky", legenda. Hovory dostanou stejný druh. Soubory:
+  `components/{AdminEventModal,SmartCalendar}.tsx`, `app/calendar-actions.ts`, `lib/admin/{calendar,calendar-lanes}.ts`,
+  `lib/types.ts`, migrace 184 (aplikována: produkce 2026-12-13 běhounem s `DATABASE_URL_OWNER` na souhlas Kryštofa, v `schema_migrations`;
+  ověřeno čtením: sloupec, CHECK, nová těla obou hlídačů, triggery zapnuté, práva `admin_app`, 34 schůzek s Meetem = `online`; testovací Neon ne), testy `kalendar-druh-terminu` (16), `calendar-lanes` (6), migrace 184
+  doplněná do `admin-kalendar-kontakt` a `admin-schuzky-jednotne`. Ověřeno: `tsc`, celá sada 3124 prošlo (padá jen
+  `ws-schema` na známé mezeře 179, dva časové limity pod zátěží samostatně prošly), vzhled na dočasné stránce 1280 px
+  a okno v šířce 358 px. Za přihlášením neověřeno.
 ### 2026-12-12 (cold calling — Smazat firmu přímo ve volacím režimu)
 - **feat** Volací režim má v dolní řadě vedle Přeskočit tlačítko **Smazat firmu** (R-186): potvrzení přímo pod kartou firmy
   („Smazat natrvalo" má focus, Escape a Nechat zavřou, zkratky 1–7 během potvrzení nic nezapíšou), po smazání hned další firma

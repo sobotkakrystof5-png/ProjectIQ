@@ -232,6 +232,23 @@ Ruční admin události/blokace v globálním kalendáři (`/dashboard/calendar`
 | project_id | uuid | FK → projects.id, ON DELETE SET NULL (migrace 007) |
 | consultation_slot_id | uuid | FK → consultation_slots.id, ON DELETE SET NULL (migrace 105) — druhá strana dvojice s rezervací |
 | prep_sent_for, prep_sent_at | timestamptz | Podklady ke schůzce adminovi (migrace 177, R-191): k jakému začátku a kdy odešel e-mail hodinu předem. Jiný začátek = posunutá schůzka, podklady jdou znovu |
+| appointment_type | text | Druh ruční události (migrace 184, R-197): `meeting` = osobní schůzka, `online` = online schůzka, `call` = telefonát; `NULL` = starší událost, rezervace z webu nebo konzultace, počítá se jako schůzka. Blokace druh mít nesmí (CHECK). Schůzky s Meetem migrace označila `online` |
+
+**Kolize podle druhu (migrace 184, R-197).** Hlídač `check_calendar_overlap` (od 008, 044, 105) odmítne
+překryv `23P01` jen mezi „schůzkami": osobní, online, starší bez druhu, blokace a konzultace z prostoru.
+Telefonát (`appointment_type = 'call'`) se smí překrývat se vším, i s dalším telefonátem; stejně
+`check_consultation_overlap` telefonát nepočítá. Okno „Přidat do kalendáře" (`components/AdminEventModal.tsx`)
+nabízí jako hlavní volbu Osobní schůzka / Online schůzka / Telefonát, blokace a volno pro klienty jsou vedlejší
+(„Nebo"); online schůzka nabídne Google Meet (u nového termínu rovnou Ano), telefonát má výchozí délku 15 minut.
+`insertEvent` a `updateCalendarEvent` (`app/calendar-actions.ts`) druh zapisují i do zrcadleného kontaktu
+v Hovorech (`client_leads.next_action_type` = stejná hodnota, dřív vždy `other`); úprava bez druhu (asistent)
+druh nechá, schůzce s Meetem a konzultaci se druh nemění. Smazání si druh pamatuje, „Zpět" vrátí telefonát jako
+telefonát. Hláška při kolizi: „V tomhle čase už máte schůzku nebo blokovaný čas. Dvě schůzky se překrývat nesmí,
+telefonát ano." Bez migrace 184 uložení ruční události vrátí „Kalendář ještě nemá v databázi druh termínu
+(migrace 184)", čtení a mazání jdou přes `to_jsonb`. Mřížka týdne a dne staví souběžné termíny vedle sebe
+(`lib/admin/calendar-lanes.ts`); telefonát má barvu hovorů z Hovorů a ikonu telefonu, online schůzka fialovou
+(i bez Meetu), u telefonátu se nehlásí „Bez pozvánky". Nabídka volných termínů pro klienty (`consultation_free_slots`,
+migrace 123) se nemění: plánovaný telefonát klientům čas dál zakryje.
 
 **Propojení s Hovory (migrace 051):** vytvoření kalendářní události automaticky založí odpovídající řádek v `client_leads` (company_name = název události, next_action = popis, next_action_date/time odvozeno z `starts_at` v Europe/Prague) a propojí obě strany přes `calendar_events.lead_id` / `client_leads.calendar_event_id`. Obě id generuje `insertEvent` předem (`randomUUID`) a vloží je jedním příkazem — řádek vložený v CTE další část téhož příkazu nevidí, takže dřívější dodatečný `UPDATE … SET lead_id` nikdy nic nezapsal a události založené do 2026-11-18 mají `lead_id` prázdné (srovná migrace 120). Čtení kalendáře proto hledá dvojici z obou stran a `updateCalendarEvent` chybějící `lead_id` doplní, případně chybějící kontakt v Hovorech založí. Smazání jedné strany smaže i druhou (`deleteCalendarEvent` / `deleteLead` v `app/calendar-actions.ts` a `app/calls-actions.ts`). Kalendářová stránka proto z `client_leads` do zobrazení bere jen řádky s `calendar_event_id IS NULL` — jinak by se termín zdvojil (jednou jako reálná `calendar_events` událost, podruhé jako virtuální položka z `next_action`).
 

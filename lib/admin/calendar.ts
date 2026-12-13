@@ -68,6 +68,8 @@ export type RawCalendarEvent = {
   contact_person: string | null
   contact_phone: string | null
   contact_email: string | null
+  /** Druh ruční události (R-197, migrace 184): meeting, online, call. Bez migrace null. */
+  appointment_type?: string | null
   /** Schůzka s Google Meet (R-112, migrace 115). Bez migrace null. */
   meet_url?: string | null
   invite_status?: string | null
@@ -192,6 +194,7 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
         l.phone AS contact_phone,
         l.email AS contact_email,
         to_jsonb(e) ->> 'consultation_slot_id' AS consultation_slot_id,
+        to_jsonb(e) ->> 'appointment_type' AS appointment_type,
         to_jsonb(e) ->> 'meet_url' AS meet_url,
         to_jsonb(e) ->> 'invite_status' AS invite_status,
         to_jsonb(e) ->> 'invite_sent_at' AS invite_sent_at,

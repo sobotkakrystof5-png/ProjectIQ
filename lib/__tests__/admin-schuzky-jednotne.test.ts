@@ -241,6 +241,8 @@ describe('migrace 162', () => {
 
     await db.exec(M162)
     await db.exec(M162) // idempotence
+    // Druh termínu (R-197): úprava v okně kalendáře ho zapisuje.
+    await db.exec(fs.readFileSync(path.join(ROOT, 'migrations', '184_kalendar_druh_terminu.sql'), 'utf8'))
     resetGuestsProbeForTests()
 
     const [g] = await guests(old.id)

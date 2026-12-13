@@ -1914,3 +1914,16 @@ držen v jednom prostoru.
 **Proč:** Kryštof 2026-12-12 chtěl ve Financích další složku, kde faktury klientům den před splatností připomínají samy. Detaily (výchozí zapnuto, PDF v příloze, jen odeslané faktury, druhý pokus v den splatnosti, denní cron místo minutového spouštěče) zvolil agent jako výchozí a Kryštof je může změnit.
 **Důsledek:** migrace 180 (`invoice_reminders`, `invoices.reminders_off`, `admin_settings.invoice_reminders`), `lib/admin/invoice-reminders/`, `/api/cron/invoice-reminders` v `vercel.json` s Chromiem v `next.config.mjs`, zvonek `invoice_reminder_sent`/`invoice_reminder_failed`, vrácení z webhooku R-146. Poprvé jde klientovi e-mail bez kliknutí (výjimka z B10), DECISIONS #089. Upomínka po splatnosti se zatím nedělá.
 
+### R-197 · Kalendář rozlišuje osobní schůzku, online schůzku a telefonát; kolize jen mezi schůzkami (2026-12-13)
+**Rozhodnutí:** Ruční termín v kalendáři adminu má druh: osobní schůzka, online schůzka, nebo telefonát („jen zavolat").
+Okno „Přidat do kalendáře" je nabízí jako hlavní volbu, blokace a volno pro klienty jsou vedlejší. Kolize: schůzka × schůzka
+ne (ani s blokací a konzultací z prostoru), schůzka × telefonát ano, telefonát × telefonát ano, bez omezení počtu. Starší
+události bez druhu se počítají jako schůzka. Online schůzka je v kalendáři fialová i bez Meetu, telefonát má barvu hovorů
+z Hovorů.
+**Proč:** Kryštof si plánuje telefonáty i do času, kdy má schůzku, a víc telefonátů na stejnou hodinu (třeba z cold callingu);
+hlídač z migrací 008/044/105 odmítal každý překryv. U schůzek je kolize skutečná, u telefonátu ne.
+**Důsledek:** sloupec `calendar_events.appointment_type` (migrace 184) a hlídač `check_calendar_overlap` /
+`check_consultation_overlap` telefonát nepočítá. Zrcadlený kontakt v Hovorech dostane stejný `next_action_type`. Mřížka týdne
+a dne kreslí souběžné termíny vedle sebe. Volné termíny pro klienty (`consultation_free_slots`) se nemění, plánovaný telefonát
+je dál zakryje. Popis: `docs/admin/AGENTS-ADMIN.md` → `calendar_events`. Rozšiřuje R-005 a R-140.
+

@@ -7,7 +7,7 @@ import {
   ChevronLeft, ChevronRight, Plus, ExternalLink,
   CalendarDays, Phone, Monitor, Video, MessageSquare,
   CalendarPlus, Lock, Trash2, Clock, Flag, Pencil,
-  Building2, User, Mail, MessageCircle, Coins, CalendarClock, Repeat, Check, CheckCheck, MailX, UserCheck, CircleHelp,
+  Building2, User, Users, Mail, MessageCircle, Coins, CalendarClock, Repeat, Check, CheckCheck, MailX, UserCheck, CircleHelp,
 } from 'lucide-react'
 import {
   ATTENDANCE_MARK_LABELS, attendanceMarkOf, attendanceNote, type AttendanceMark,
@@ -22,8 +22,8 @@ import {
 } from '@/lib/admin/invite-mark'
 import { toast } from '@/components/ui/toast'
 import {
-  CHANNEL_LABELS, LEAD_ACTION_TYPE_LABELS, LEAD_STATUS_LABELS,
-  type ConsultationChannel, type CalendarEventType, type LeadActionType, type LeadStatus,
+  APPOINTMENT_TYPES, APPOINTMENT_TYPE_LABELS, CHANNEL_LABELS, LEAD_ACTION_TYPE_LABELS, LEAD_STATUS_LABELS,
+  type AppointmentType, type ConsultationChannel, type CalendarEventType, type LeadActionType, type LeadStatus,
 } from '@/lib/types'
 import {
   Dialog,
@@ -49,6 +49,7 @@ import {
   pragueDayOf, pragueMinutesOf, pragueWallClockToISO, toMondayFirst,
 } from '@/lib/prague-time'
 import { loadCalendarMonth } from '@/app/calendar-actions'
+import { layoutLanes, type Lane } from '@/lib/admin/calendar-lanes'
 import type {
   CalendarData, RawAvailability, RawCalendarEvent, RawConsultation, RawDeadline, RawLead,
 } from '@/lib/admin/calendar'
@@ -99,6 +100,11 @@ interface UnifiedEvent {
     clientEmail?: string | null
     description?: string | null
     clientName?: string
+    /**
+     * Druh ruční události (R-197): osobní schůzka, online schůzka, telefonát.
+     * Starší událost bez druhu je osobní, se schůzkou přes Meet online.
+     */
+    appointmentType?: AppointmentType | null
     // kontakt z Hovorů — jen u kind === 'call'
     lead?: {
       id: string
@@ -162,7 +168,8 @@ interface UnifiedEvent {
  */
 /**
  * Schůzka přes Google Meet je vždy fialová (`--staff-3`, R-140): ruční událost
- * s odkazem na Meet i konzultace přes Meet. Fialovou proto nemá nic jiného.
+ * s odkazem na Meet i konzultace přes Meet. Od R-197 i online schůzka bez Meetu
+ * (je to totéž, jen s cizím odkazem). Fialovou proto nemá nic jiného.
  */
 const MEETING_TONE = 2
 
@@ -191,7 +198,9 @@ export type EventStyle = {
 
 function eventTone(ev: UnifiedEvent): number {
   if (ev.kind === 'consultation' && ev.channel) return CHANNEL_TONE[ev.channel]
-  if (ev.kind === 'manual' && (ev.meta.meeting || ev.meta.meetingLink)) return MEETING_TONE
+  // Telefonát má barvu hovorů z Hovorů — je to totéž „jen zavolat" (R-197).
+  if (ev.kind === 'manual' && ev.meta.appointmentType === 'call') return KIND_TONE.call ?? 0
+  if (ev.kind === 'manual' && (ev.meta.meeting || ev.meta.meetingLink || ev.meta.appointmentType === 'online')) return MEETING_TONE
   return KIND_TONE[ev.kind] ?? 0
 }
 
@@ -212,6 +221,42 @@ function getEventStyle(ev: UnifiedEvent): EventStyle {
       borderColor: `color-mix(in srgb, ${accent} 35%, transparent)`,
       color: accent,
     },
+  }
+}
+
+/** Ikona druhu ruční události (R-197); blokace a starší událost bez druhu nic. */
+function AppointmentIcon({ type, size = 10 }: { type?: AppointmentType | null; size?: number }) {
+  if (type === 'call') return <Phone size={size} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+  if (type === 'online') return <Video size={size} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+  if (type === 'meeting') return <Users size={size} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+  return null
+}
+
+/** Druh z databáze; neznámá hodnota se nepočítá. Schůzka s Meetem je online. */
+function appointmentTypeOf(e: RawCalendarEvent): AppointmentType | null {
+  if (e.event_type === 'block') return null
+  const raw = e.appointment_type ?? null
+  if (raw && (APPOINTMENT_TYPES as readonly string[]).includes(raw)) return raw as AppointmentType
+  return e.meet_url ? 'online' : null
+}
+
+/** U telefonátu se chybějící pozvánka nehlásí; odeslaná zůstane vidět. */
+function callInvite(mark: InviteMark | null): { invite: InviteMark | null; inviteResend: boolean } {
+  const invite = mark === 'missing' ? null : mark
+  return { invite, inviteResend: inviteNeedsResend(invite) }
+}
+
+/**
+ * Sloupec bloku v mřížce dne (R-197): souběžné termíny stojí vedle sebe.
+ * `inset` je místo, které mřížka nechává vlevo a vpravo (popisky hodin).
+ */
+function laneStyle(lane: Lane | undefined, inset: { left: string; right: string }): React.CSSProperties {
+  const lanes = lane?.lanes ?? 1
+  const index = lane?.lane ?? 0
+  const area = `(100% - ${inset.left} - ${inset.right})`
+  return {
+    left: `calc(${inset.left} + ${area} * ${index} / ${lanes})`,
+    width: `calc(${area} / ${lanes} - ${lanes > 1 ? 2 : 0}px)`,
   }
 }
 
@@ -330,6 +375,8 @@ function buildUnified({ consultations, deadlines, events, leads }: CalendarData,
   for (const e of events) {
     const start = new Date(e.starts_at)
     const end = new Date(e.ends_at)
+    const appointmentType = appointmentTypeOf(e)
+    const meetingMeta = meetingMetaOf(e, now)
     result.push({
       id: e.id,
       kind: e.event_type as EventKind,
@@ -338,9 +385,15 @@ function buildUnified({ consultations, deadlines, events, leads }: CalendarData,
       ...moment(start, end),
       allDay: false,
       label: e.title,
-      sublabel: e.event_type === 'block' ? 'Blokovaný čas' : 'Událost',
+      sublabel:
+        e.event_type === 'block'
+          ? 'Blokovaný čas'
+          : appointmentType
+            ? APPOINTMENT_TYPE_LABELS[appointmentType]
+            : 'Událost',
       meta: {
         description: e.description,
+        appointmentType,
         // Volat se dá jen tam, kde je na co. Blokace je soukromá
         // nedostupnost bez kontaktu, takže u ní kontakt nehledáme.
         contact:
@@ -355,7 +408,9 @@ function buildUnified({ consultations, deadlines, events, leads }: CalendarData,
             ? undefined
             : { projectId: e.project_id, visible: e.client_visible === 'true', title: e.client_title ?? null, note: e.client_note ?? null },
         // Schůzka s Google Meet (R-112): tlačítko „Připojit se" a stav e-mailu klientovi.
-        ...meetingMetaOf(e, now),
+        ...meetingMeta,
+        // Telefonát se jen zavolá — „Bez pozvánky" by u něj strašilo (R-197).
+        ...(appointmentType === 'call' ? callInvite(meetingMeta.invite) : {}),
       },
     })
   }
@@ -866,6 +921,7 @@ function EventDetailModal({
               )}
               {event.kind === 'deadline' && <Flag size={10} strokeWidth={1.5} />}
               {event.kind === 'block' && <Lock size={10} strokeWidth={1.5} />}
+              {event.kind === 'manual' && <AppointmentIcon type={event.meta.appointmentType} />}
               <span>{event.sublabel}</span>
             </div>
             <DialogTitle className="text-base leading-tight">{event.label}</DialogTitle>
@@ -1457,6 +1513,7 @@ function WeekView({
             {days.map((d, di) => {
               const isToday = d === todayIso
               const timedEvents = events.filter(ev => ev.day === d && isInGrid(ev))
+              const lanes = layoutLanes(timedEvents)
               const dateStr = d
 
               return (
@@ -1493,14 +1550,21 @@ function WeekView({
                         type="button"
                         onClick={e => { e.stopPropagation(); onSelectEvent(ev) }}
                         className={cn(
-                          'absolute left-0.5 right-0.5 z-10 overflow-hidden rounded-tiny border text-left',
+                          'absolute z-10 overflow-hidden rounded-tiny border text-left',
                           'transition-all hover:brightness-95',
                           clippedTop && 'rounded-t-none border-t-2 border-t-current',
                         )}
-                        style={{ ...style.pill, top: `${topPx + 1}px`, height: `${heightPx}px` }}
+                        style={{
+                          ...style.pill,
+                          ...laneStyle(lanes.get(ev.id), { left: '2px', right: '2px' }),
+                          top: `${topPx + 1}px`,
+                          height: `${heightPx}px`,
+                        }}
+                        title={`${ev.label} · ${ev.sublabel}`}
                       >
                         <div className="px-1.5 py-1 flex flex-col h-full">
                           <span className="flex items-center gap-1 text-[10px] font-bold leading-tight">
+                            {ev.kind === 'manual' && <AppointmentIcon type={ev.meta.appointmentType} size={9} />}
                             <span className="min-w-0 flex-1 truncate">{ev.label}</span>
                             {ev.meta.invite && <InviteIcon mark={ev.meta.invite} />}
 {ev.meta.attendance && <AttendanceIcon mark={ev.meta.attendance} />}
@@ -1546,6 +1610,7 @@ function DayView({
   const hours = Array.from({ length: DAY_END - DAY_START + 1 }, (_, i) => i + DAY_START)
   const dayEvents = events.filter(ev => ev.day === date)
   const timedEvents = dayEvents.filter(isInGrid)
+  const dayLanes = layoutLanes(timedEvents)
   const allDayEvents = dayEvents.filter(ev => ev.allDay)
 
   const dateStr = date
@@ -1611,21 +1676,29 @@ function DayView({
                   type="button"
                   onClick={e => { e.stopPropagation(); onSelectEvent(ev) }}
                   className={cn(
-                    'absolute left-14 right-2 z-10 rounded-tiny border text-left',
+                    'absolute z-10 overflow-hidden rounded-tiny border text-left',
                     'transition-all hover:brightness-95',
                     clippedTop && 'rounded-t-none border-t-2 border-t-current',
                   )}
-                  style={{ ...style.pill, top: `${topPx + 1}px`, height: `${heightPx}px` }}
+                  style={{
+                    ...style.pill,
+                    ...laneStyle(dayLanes.get(ev.id), { left: '3.5rem', right: '0.5rem' }),
+                    top: `${topPx + 1}px`,
+                    height: `${heightPx}px`,
+                  }}
+                  title={`${ev.label} · ${ev.sublabel}`}
                 >
-                  <div className="px-3 py-1.5 flex flex-col h-full justify-center">
-                    <span className="flex items-center gap-2">
+                  <div className={cn('flex h-full px-3', heightPx < 40 ? 'items-center gap-2 py-0' : 'flex-col justify-center py-1.5')}>
+                    <span className="flex min-w-0 items-center gap-2">
+                      {ev.kind === 'manual' && <AppointmentIcon type={ev.meta.appointmentType} size={12} />}
                       <span className="min-w-0 truncate text-xs font-bold leading-tight">{ev.label}</span>
                       {ev.meta.invite && <InviteIcon mark={ev.meta.invite} withLabel />}
 {ev.meta.attendance && <AttendanceIcon mark={ev.meta.attendance} withLabel />}
                     </span>
-                    <span className="text-[11px] opacity-70 mt-0.5">
+                    <span className={cn('shrink-0 text-[11px] opacity-70', heightPx >= 40 && 'mt-0.5 truncate')}>
                       {formatTime(ev.startsAt)} – {formatTime(ev.endsAt)}
-                      {ev.channel && ` · ${CHANNEL_LABELS[ev.channel]}`}
+                      {heightPx >= 40 && ev.channel && ` · ${CHANNEL_LABELS[ev.channel]}`}
+                      {heightPx >= 40 && ev.kind === 'manual' && ev.meta.appointmentType && ` · ${APPOINTMENT_TYPE_LABELS[ev.meta.appointmentType]}`}
                     </span>
                   </div>
                 </button>
@@ -1684,7 +1757,7 @@ function Legend() {
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-quiet">
       <div className="flex items-center gap-1.5">
         <span className="h-2 w-2 rounded-full" style={{ backgroundColor: staffAccent(null, MEETING_TONE) }} />
-        <span>Schůzka přes Google Meet</span>
+        <span>Online schůzka</span>
       </div>
       {(Object.keys(CHANNEL_TONE) as ConsultationChannel[]).filter((ch) => ch !== 'meet').map((ch) => (
         <div key={ch} className="flex items-center gap-1.5">
@@ -1698,7 +1771,7 @@ function Legend() {
       </div>
       <div className="flex items-center gap-1.5">
         <span className="h-2 w-2 rounded-full" style={{ backgroundColor: staffAccent(null, KIND_TONE.manual ?? 0) }} />
-        <span>Vlastní událost</span>
+        <span>Osobní schůzka</span>
       </div>
       <div className="flex items-center gap-1.5">
         <span className="h-2 w-2 rounded-full bg-navy-300" />
@@ -1710,7 +1783,7 @@ function Legend() {
       </div>
       <div className="flex items-center gap-1.5">
         <span className="h-2 w-2 rounded-full" style={{ backgroundColor: staffAccent(null, KIND_TONE.call ?? 0) }} />
-        <span>Plánovaná akce (Hovory)</span>
+        <span>Telefonát a akce z Hovorů</span>
       </div>
       {/* Značky pozvánek: co klient od vás dostal (u nadcházejících schůzek). */}
       <div className="flex items-center gap-1.5">
@@ -2043,6 +2116,7 @@ export function SmartCalendar({
               editing: {
                 id: ev.id,
                 type: ev.kind === 'block' ? 'block' : 'manual',
+                appointmentType: ev.meta.appointmentType ?? null,
                 title: ev.label,
                 description: ev.meta.description ?? null,
                 startsAt: ev.startsAt.toISOString(),

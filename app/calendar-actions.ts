@@ -27,7 +27,7 @@ import {
   type GuestSnapshot,
 } from '@/lib/admin/meetings'
 import { cancelPendingChangeNotice } from '@/lib/admin/meeting-reminders'
-import type { CalendarEventType } from '@/lib/types'
+import { APPOINTMENT_TYPES, type AppointmentType, type CalendarEventType } from '@/lib/types'
 import { CalendarUserError, toCalendarResult, type CalendarResult } from '@/lib/admin/calendar-errors'
 
 /**
@@ -59,6 +59,38 @@ type CalendarEventPayload = {
   contact_name?: string | null
   phone?: string | null
   email?: string | null
+  /**
+   * Druh ruční události (R-197): osobní schůzka, online schůzka, telefonát.
+   * Nevyplněný při úpravě nechá druh, jaký byl (asistent ho neposílá).
+   */
+  appointment_type?: AppointmentType | null
+}
+
+/**
+ * Kolize je od R-197 jen mezi schůzkami a blokacemi; telefonát se smí
+ * překrývat se vším. Hláška proto rovnou říká, co jde udělat místo toho.
+ */
+const OVERLAP_MESSAGE =
+  'V tomhle čase už máte schůzku nebo blokovaný čas. Dvě schůzky se překrývat nesmí, telefonát ano.'
+
+const MISSING_TYPE_COLUMN = 'Kalendář ještě nemá v databázi druh termínu (migrace 184).'
+
+/** Druh z formuláře: blokace druh nemá, jinak jen známé hodnoty. */
+function appointmentTypeOf(payload: Pick<CalendarEventPayload, 'event_type' | 'appointment_type'>): AppointmentType | null {
+  if (payload.event_type === 'block') return null
+  const type = payload.appointment_type ?? null
+  if (type !== null && !(APPOINTMENT_TYPES as readonly string[]).includes(type)) {
+    throw new CalendarUserError('Neznámý druh termínu.')
+  }
+  return type
+}
+
+/** Překryv a chybějící migrace jako česká hláška, cokoli jiného dál. */
+function rethrowWriteError(err: unknown): never {
+  const code = (err as { code?: string })?.code
+  if (code === '23P01') throw new CalendarUserError(OVERLAP_MESSAGE)
+  if (code === '42703') throw new CalendarUserError(MISSING_TYPE_COLUMN)
+  throw err
 }
 
 /**
@@ -91,6 +123,8 @@ export type CalendarEventSnapshot = {
   starts_at: string
   ends_at: string
   event_type: 'manual' | 'block'
+  /** Druh události (R-197), aby „Zpět" vrátil telefonát jako telefonát. */
+  appointment_type?: AppointmentType | null
   lead: {
     /** Jen u zrušené schůzky: kontakt v Hovorech zůstal (D-S6), „Zpět" ho znovu napojí. */
     id?: string
@@ -148,6 +182,7 @@ async function insertEvent(
   const contactName = payload.contact_name?.trim() || null
   const phone = payload.phone?.trim() || null
   const email = payload.email?.trim() || null
+  const appointmentType = appointmentTypeOf(payload)
 
   // Blokace jsou soukromé (dovolená, nedostupnost) — nemá smysl je zrcadlit
   // do Hovorů jako kontakt k obvolání. Po sloučení byznysů (AD02) se zrcadlí
@@ -179,8 +214,8 @@ async function insertEvent(
       // kontroluje až na konci příkazu, kdy existují oba.
       rows = (await sql`
         WITH new_event AS (
-          INSERT INTO calendar_events (id, title, description, starts_at, ends_at, event_type, lead_origin, lead_id)
-          VALUES (${eventId}, ${title}, ${description}, ${payload.starts_at}, ${payload.ends_at}, ${payload.event_type}, ${DEFAULT_LEAD_ORIGIN}, ${leadId})
+          INSERT INTO calendar_events (id, title, description, starts_at, ends_at, event_type, lead_origin, lead_id, appointment_type)
+          VALUES (${eventId}, ${title}, ${description}, ${payload.starts_at}, ${payload.ends_at}, ${payload.event_type}, ${DEFAULT_LEAD_ORIGIN}, ${leadId}, ${appointmentType})
           RETURNING id
         ),
         new_lead AS (
@@ -190,7 +225,9 @@ async function insertEvent(
             calendar_event_id, contact_id, notes, lead_status, estimated_value
           )
           SELECT ${leadId}, ${title}, ${contactName}, ${phone}, ${email},
-                 ${extras.next_action ?? description ?? 'Termín z kalendáře'}, ${date}::date, ${time}::time, 'other', id, ${contactId},
+                 ${extras.next_action ?? description ?? 'Termín z kalendáře'}, ${date}::date, ${time}::time,
+                 -- Hovory ukážou stejný druh (telefonát, osobní, online), dřív vždy „Jiné".
+                 COALESCE(${appointmentType}::text, 'other'), id, ${contactId},
                  ${extras.notes ?? null}, COALESCE(${extras.lead_status ?? null}::text, 'cold'), ${extras.estimated_value ?? null}
           FROM new_event
           RETURNING id
@@ -205,10 +242,7 @@ async function insertEvent(
       `) as Record<string, unknown>[]
     }
   } catch (err: unknown) {
-    if ((err as { code?: string })?.code === '23P01') {
-      throw new CalendarUserError('Tento termín se překrývá s jinou událostí v kalendáři.')
-    }
-    throw err
+    rethrowWriteError(err)
   }
   revalidateCalendar(mirrorToLeads)
   return rows[0]?.id ? String(rows[0].id) : null
@@ -246,6 +280,7 @@ export async function updateCalendarEvent(
   const contactName = payload.contact_name?.trim() || null
   const phone = payload.phone?.trim() || null
   const email = payload.email?.trim() || null
+  const appointmentType = appointmentTypeOf(payload)
   const { date, time } = isoToPragueDateAndTime(payload.starts_at)
   const contactId =
     payload.event_type === 'block'
@@ -268,6 +303,9 @@ export async function updateCalendarEvent(
   `) as { starts_at: string | Date; ends_at: string | Date; meet_url: string | null; slot: string | null }[]
   if (!current) throw new CalendarUserError('Tuhle událost nejde upravit — už neexistuje.')
   const isMeeting = Boolean(current.meet_url || current.slot)
+  // Schůzce s Meetem ani konzultaci se druh nemění (zůstává schůzkou, R-197);
+  // nevyplněný druh nechá ten dosavadní.
+  const newType = isMeeting ? null : appointmentType
   const timeChanged =
     new Date(current.starts_at).getTime() !== new Date(payload.starts_at).getTime() ||
     new Date(current.ends_at).getTime() !== new Date(payload.ends_at).getTime()
@@ -291,6 +329,8 @@ export async function updateCalendarEvent(
         SET title = ${title}, description = ${description},
             starts_at = CASE WHEN ${isMeeting} THEN starts_at ELSE ${payload.starts_at}::timestamptz END,
             ends_at = CASE WHEN ${isMeeting} THEN ends_at ELSE ${payload.ends_at}::timestamptz END,
+            appointment_type = CASE WHEN event_type = 'manual'
+              THEN COALESCE(${newType}::text, appointment_type) ELSE NULL END,
             lead_id = CASE WHEN event_type = 'manual' THEN COALESCE(
               lead_id,
               (SELECT l.id FROM client_leads l WHERE l.calendar_event_id = calendar_events.id LIMIT 1),
@@ -306,7 +346,8 @@ export async function updateCalendarEvent(
           calendar_event_id, lead_status
         )
         SELECT ev.lead_id, ${title}, ${contactName}, ${phone}, ${email}, ${contactId}::uuid,
-               ${description ?? 'Termín z kalendáře'}, ${date}::date, ${time}::time, 'other',
+               ${description ?? 'Termín z kalendáře'}, ${date}::date, ${time}::time,
+               COALESCE(${newType}::text, 'other'),
                ev.id, 'cold'
         FROM ev
         WHERE ev.lead_id = ${newLeadId}::uuid
@@ -321,6 +362,7 @@ export async function updateCalendarEvent(
           contact_id = COALESCE(${contactId}::uuid, contact_id),
           calendar_event_id = ev.id,
           next_action = ${description ?? 'Termín z kalendáře'},
+          next_action_type = COALESCE(${newType}::text, next_action_type),
           reminder_day_before_sent = CASE
             WHEN next_action_date IS DISTINCT FROM ${date}::date OR next_action_time IS DISTINCT FROM ${time}::time
             THEN false ELSE reminder_day_before_sent END,
@@ -337,10 +379,7 @@ export async function updateCalendarEvent(
       SELECT ev.id, ev.event_type FROM ev
     `) as Record<string, unknown>[]
   } catch (err: unknown) {
-    if ((err as { code?: string })?.code === '23P01') {
-      throw new CalendarUserError('Tento termín se překrývá s jinou událostí v kalendáři.')
-    }
-    throw err
+    rethrowWriteError(err)
   }
   if (rows.length === 0) throw new CalendarUserError('Tuhle událost nejde upravit — už neexistuje.')
   revalidateCalendar(rows[0].event_type !== 'block')
@@ -399,7 +438,9 @@ export async function deleteCalendarEvent(
         -- Schůzku ruší služba výš; sem se nesmí dostat ani souběhem.
         AND (to_jsonb(calendar_events) ->> 'meet_url') IS NULL
         AND (to_jsonb(calendar_events) ->> 'consultation_slot_id') IS NULL
-      RETURNING id, title, description, starts_at, ends_at, event_type
+      RETURNING id, title, description, starts_at, ends_at, event_type,
+                -- Přes to_jsonb, ať smazání funguje i bez migrace 184.
+                to_jsonb(calendar_events) ->> 'appointment_type' AS appointment_type
     ),
     ld AS (
       DELETE FROM client_leads
@@ -407,6 +448,7 @@ export async function deleteCalendarEvent(
       RETURNING contact_name, phone, email, next_action, notes, lead_status, estimated_value
     )
     SELECT ev.id::text AS id, ev.title, ev.description, ev.starts_at, ev.ends_at, ev.event_type,
+           ev.appointment_type,
            (SELECT to_jsonb(ld) FROM ld LIMIT 1) AS lead
     FROM ev
   `) as Record<string, unknown>[]
@@ -422,6 +464,9 @@ export async function deleteCalendarEvent(
     starts_at: new Date(r.starts_at as string).toISOString(),
     ends_at: new Date(r.ends_at as string).toISOString(),
     event_type: r.event_type as 'manual' | 'block',
+    appointment_type: (APPOINTMENT_TYPES as readonly string[]).includes(String(r.appointment_type))
+      ? (r.appointment_type as AppointmentType)
+      : null,
     lead: (r.lead as CalendarEventSnapshot['lead']) ?? null,
   }
 }
@@ -553,6 +598,7 @@ const snapshotSchema = z.object({
   starts_at: z.string().refine((v) => !Number.isNaN(Date.parse(v))),
   ends_at: z.string().refine((v) => !Number.isNaN(Date.parse(v))),
   event_type: z.enum(EDITABLE_TYPES),
+  appointment_type: z.enum(APPOINTMENT_TYPES).nullable().optional(),
   consultation: z.boolean().optional(),
   lead: z
     .object({
@@ -602,6 +648,7 @@ export async function restoreCalendarEvent(snapshot: CalendarEventSnapshot) {
       starts_at: s.starts_at,
       ends_at: s.ends_at,
       event_type: s.event_type,
+      appointment_type: s.appointment_type ?? null,
       contact_name: s.lead?.contact_name ?? null,
       phone: s.lead?.phone ?? null,
       email: s.lead?.email ?? null,

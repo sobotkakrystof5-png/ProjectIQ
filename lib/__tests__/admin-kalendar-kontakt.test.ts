@@ -115,6 +115,8 @@ beforeAll(async () => {
   await db.exec(read('008_calendar_overlap_guard.sql'))
   await db.exec(read('044_cross_table_overlap_guard.sql'))
   await db.exec(read('105_propojeni_kalendar_hovory.sql'))
+  // Druh termínu (R-197): okno kalendáře ho od migrace 184 zapisuje.
+  await db.exec(read('184_kalendar_druh_terminu.sql'))
   setAdminDbForTests(pgliteAdminDriver(db))
 }, 60_000)
 

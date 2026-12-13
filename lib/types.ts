@@ -268,6 +268,21 @@ export interface Cost {
 
 export type CalendarEventType = 'manual' | 'block'
 
+/**
+ * Druh ruční události v kalendáři (R-197, migrace 184). Hodnoty jsou shodné
+ * s `LeadActionType`, takže zrcadlený kontakt v Hovorech dostane stejný druh.
+ * Telefonát se smí překrývat se vším, schůzky spolu ne.
+ */
+export type AppointmentType = 'meeting' | 'online' | 'call'
+
+export const APPOINTMENT_TYPES = ['meeting', 'online', 'call'] as const satisfies readonly AppointmentType[]
+
+export const APPOINTMENT_TYPE_LABELS: Record<AppointmentType, string> = {
+  meeting: 'Osobní schůzka',
+  online: 'Online schůzka',
+  call: 'Telefonát',
+}
+
 export interface CalendarEvent {
   id: string
   title: string
@@ -275,6 +290,8 @@ export interface CalendarEvent {
   starts_at: string | Date
   ends_at: string | Date
   event_type: CalendarEventType
+  /** Druh ruční události (R-197). Bez migrace 184 a u starších událostí null. */
+  appointment_type?: AppointmentType | null
   project_id: string | null
   lead_id: string | null
   created_at: string | Date

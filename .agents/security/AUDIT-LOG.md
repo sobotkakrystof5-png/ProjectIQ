@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-13 — review: kalendář, druh termínu a kolize jen mezi schůzkami (R-197, migrace 184)
+Spouštěč: před commitem a deployem (`web-security-review`), větev `admin/kalendar-druh-terminu`
+Rozsah: `app/calendar-actions.ts` (`insertEvent`, `updateCalendarEvent`, `deleteCalendarEvent`, `restoreCalendarEvent`), `components/{AdminEventModal,SmartCalendar}.tsx`, `lib/admin/{calendar,calendar-lanes}.ts`, `lib/types.ts`, migrace 184 (nový sloupec `calendar_events.appointment_type`, nové těla `check_calendar_overlap` a `check_consultation_overlap`).
+Výsledek: 0 chyb. Akce dál volají `requireAuth`; druh termínu ověřuje server výčtem (`appointmentTypeOf`, neznámá hodnota → „Neznámý druh termínu."), snímek pro Zpět Zodem (`z.enum(APPOINTMENT_TYPES)`), databáze navíc CHECK (blokace druh mít nesmí). SQL jen parametry. Druh se v rozhraní vykresluje jen jako text z pevné tabulky popisků, sloupce mřížky jsou čísla. Hlídač kolizí zůstává v databázi (R-005), výjimka platí jen pro telefonát a nedotýká se volných termínů pro klienty (`consultation_free_slots`). Bez nové routy, env, závislosti a změny CSP.
+Nálezy: žádné.
+Zůstává: —
+
 ## 2026-12-12 — review: cold calling, úpravy sekce (R-192, migrace 181)
 Spouštěč: před commitem (`web-security-review`), větev `admin/cold-upravy`
 Rozsah: `app/cold-calling-actions.ts` (`callbackAt`, `restore` u opravy výsledku, `setColdListIndustryAction`, `undoColdListIndustryAction`), `lib/admin/cold/{calls,handoff,lists,manual,portfolio}.ts`, `lib/admin/contact-sync.ts`, `lib/admin/meetings/entry.ts`, `components/admin/cold/{call-mode,quick-meeting,call-outcome,list-industry}.tsx`, migrace 181.
