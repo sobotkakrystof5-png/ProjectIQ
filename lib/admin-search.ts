@@ -6,7 +6,7 @@ export const SEARCH_MIN_CHARS = 2
 export const SEARCH_MAX_CHARS = 80
 export const SEARCH_LIMIT_PER_KIND = 5
 
-export type SearchKind = 'page' | 'project' | 'lead' | 'invoice'
+export type SearchKind = 'page' | 'contact' | 'project' | 'lead' | 'invoice' | 'firm'
 
 export interface SearchHit {
   kind: SearchKind
@@ -18,9 +18,11 @@ export interface SearchHit {
 
 export const SEARCH_KIND_LABELS: Record<SearchKind, string> = {
   page: 'Stránky',
+  contact: 'Kontakty',
   project: 'Zakázky',
   lead: 'Hovory a leady',
   invoice: 'Faktury',
+  firm: 'Firmy bez kontaktu',
 }
 
 /** Bez diakritiky a malými písmeny, aby „zakazky“ našlo „Zakázky“. */

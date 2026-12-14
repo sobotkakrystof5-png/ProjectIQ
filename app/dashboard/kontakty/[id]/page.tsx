@@ -20,6 +20,8 @@ import { GdprCard } from '@/components/admin/contacts/gdpr-card'
 import { ResearchSection } from '@/components/admin/offers/research-section'
 import { ProposalSection } from '@/components/admin/offers/proposal-section'
 import { loadContactDetail, type ContactOccurrence } from '@/lib/admin/contacts'
+import { loadContactAddresses } from '@/lib/admin/contact-network'
+import { ContactAddresses } from '@/components/admin/contacts/contact-addresses'
 import { formatDate } from '@/lib/utils'
 import { nameKey } from '@/lib/contacts/normalize'
 
@@ -65,7 +67,7 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
   if (!UUID.test(id)) notFound()
 
   const now = Date.now()
-  const [detail, readiness, meetings, vat] = await Promise.all([
+  const [detail, readiness, meetings, vat, addresses] = await Promise.all([
     loadContactDetail(id),
     loadMailReadiness(),
     // Schůzky kontaktu (R-177, SC03): hlavní kontakt i host, dva roky zpět a rok dopředu.
@@ -76,6 +78,8 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
     }),
     // Plátce DPH (migrace 169, R-182); bez migrace `null` a sekce se neukáže.
     loadContactVat(id),
+    // Síť kontaktů (R-198): všechny e-maily a telefony; bez migrace 185 prázdné.
+    loadContactAddresses(id),
   ])
   if (detail === null) notFound()
   const upcomingMeetings = meetings.filter((m) => new Date(m.endsAt).getTime() > now)
@@ -293,6 +297,15 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
               }}
             />
           </Section>
+
+          {addresses.some((a) => !a.primary || a.heldBy !== null) && (
+            <Section
+              title="Všechny e-maily a telefony"
+              hint="Každá adresa, kterou jste u kontaktu použili. Našeptávač i hledání (⌘K) ho podle nich najdou."
+            >
+              <ContactAddresses contactId={contact.id} contactName={contact.display_name} addresses={addresses} />
+            </Section>
+          )}
 
           {vat && (
             <Section title="DPH" hint="Propíše se do faktur klienta a do přehledů plátců a neplátců.">

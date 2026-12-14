@@ -1,16 +1,20 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { UserRound } from 'lucide-react'
+import { Headset, PhoneOutgoing, UserRound } from 'lucide-react'
 import { findContacts } from '@/app/contacts-actions'
 import type { ContactSuggestion } from '@/lib/admin/contacts'
 import { cn } from '@/lib/utils'
 
 /**
- * Jméno s našeptávačem z Kontaktů (R-141). Píšete jméno, firmu, e-mail nebo
- * telefon; po výběru se vyplní jméno, telefon i e-mail najednou, takže se nic
- * neopisuje. Výsledky jsou pod polem v toku stránky (ne plovoucí vrstva),
- * aby je okno se scrollováním neořízlo.
+ * Jméno s našeptávačem z celé sítě kontaktů (R-141, R-198). Píšete jméno,
+ * firmu, e-mail nebo telefon, s háčky i bez; po výběru se vyplní jméno,
+ * telefon i e-mail najednou, takže se nic neopisuje. Kromě kontaktů najde
+ * i firmy z cold callingu a od AI asistenta (`contactsOnly` je vynechá);
+ * kontakt z nich vznikne až uložením formuláře.
+ *
+ * Výsledky jsou pod polem v toku stránky (ne plovoucí vrstva), aby je okno
+ * se scrollováním neořízlo.
  */
 export function ContactPicker({
   value,
@@ -18,29 +22,49 @@ export function ContactPicker({
   onPick,
   className,
   placeholder = 'Jméno',
+  contactsOnly = false,
+  id,
+  required,
+  maxLength = 120,
+  type = 'text',
+  inputMode,
 }: {
   value: string
   onChange: (value: string) => void
   onPick: (contact: ContactSuggestion) => void
   className?: string
   placeholder?: string
+  /** Jen kontakty — tam, kde výběr potřebuje kontakt hned (přiřazení nahrávky). */
+  contactsOnly?: boolean
+  id?: string
+  required?: boolean
+  maxLength?: number
+  /** `email` pro pole adresy: hledá se i podle jména a nabízí se e-mail. */
+  type?: 'text' | 'email' | 'tel'
+  inputMode?: 'text' | 'email' | 'tel'
 }) {
   const listId = useId()
   const [results, setResults] = useState<ContactSuggestion[]>([])
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
-  // Po výběru se jméno změní programově — znovu hledat nemá smysl.
-  const picked = useRef<string | null>(null)
+  // Po výběru se pole změní programově (jméno, nebo e-mail u pole adresy) —
+  // znovu hledat nemá smysl. Platí jen pro tu jednu změnu.
+  const picked = useRef(false)
 
   useEffect(() => {
     const q = value.trim()
-    if (q.length < 2 || picked.current === value) {
+    if (picked.current) {
+      picked.current = false
+      setResults([])
+      return
+    }
+    if (q.length < 2) {
       setResults([])
       return
     }
     let alive = true
     const timer = setTimeout(() => {
-      findContacts(q)
+      findContacts(q, { contactsOnly })
         .then((rows) => {
           if (!alive) return
           setResults(rows)
@@ -57,10 +81,10 @@ export function ContactPicker({
       alive = false
       clearTimeout(timer)
     }
-  }, [value])
+  }, [value, contactsOnly])
 
   const pick = (c: ContactSuggestion) => {
-    picked.current = c.name
+    picked.current = true
     onPick(c)
     setOpen(false)
     setResults([])
@@ -71,7 +95,10 @@ export function ContactPicker({
   return (
     <div className="flex flex-col gap-1">
       <input
-        type="text"
+        id={id}
+        type={type}
+        inputMode={inputMode}
+        required={required}
         role="combobox"
         aria-expanded={showList}
         aria-controls={listId}
@@ -79,7 +106,7 @@ export function ContactPicker({
         aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
         value={value}
         onChange={(e) => {
-          picked.current = null
+          picked.current = false
           onChange(e.target.value)
         }}
         onKeyDown={(e) => {
@@ -102,14 +129,14 @@ export function ContactPicker({
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onFocus={() => results.length > 0 && setOpen(true)}
         placeholder={placeholder}
-        maxLength={120}
+        maxLength={maxLength}
         autoComplete="off"
         className={className}
       />
       {showList && (
         <ul id={listId} role="listbox" aria-label="Kontakty" className="flex flex-col overflow-hidden rounded-chip border border-navy-100 bg-surface">
           {results.map((c, i) => (
-            <li key={c.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
+            <li key={c.key} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
               <button
                 type="button"
                 tabIndex={-1}
@@ -123,14 +150,14 @@ export function ContactPicker({
                   i === active && 'bg-navy-50',
                 )}
               >
-                <UserRound size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0 text-quiet" />
+                <OriginIcon origin={c.origin} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-ink">
                     {c.name}
                     {c.company && c.company !== c.name ? <span className="font-normal text-quiet"> · {c.company}</span> : null}
                   </span>
                   <span className="block truncate text-xs text-quiet">
-                    {[c.phone, c.email].filter(Boolean).join(' · ') || 'Bez telefonu a e-mailu'}
+                    {suggestionLine(c)}
                   </span>
                 </span>
               </button>
@@ -140,6 +167,19 @@ export function ContactPicker({
       )}
     </div>
   )
+}
+
+function OriginIcon({ origin }: { origin: ContactSuggestion['origin'] }) {
+  const Icon = origin === 'cold' ? PhoneOutgoing : origin === 'asistent' ? Headset : UserRound
+  return <Icon size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0 text-quiet" />
+}
+
+/** Druhý řádek výsledku: údaje, podle čeho se našel a odkud je. */
+export function suggestionLine(c: ContactSuggestion): string {
+  const parts = [c.phone, c.email].filter(Boolean)
+  if (c.matched) parts.push(`dříve ${c.matched}`)
+  if (c.hint) parts.push(c.hint)
+  return parts.join(' · ') || 'Bez telefonu a e-mailu'
 }
 
 /**

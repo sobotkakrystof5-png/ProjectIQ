@@ -81,6 +81,23 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
   const emails = family.map((r) => r.email).filter((v): v is string => typeof v === 'string' && v !== '')
   const phones = family.map((r) => r.phone).filter((v): v is string => typeof v === 'string' && v !== '')
 
+  // Síť kontaktů (R-198): všechny adresy kontaktu jdou do exportu; hledá se
+  // i podle nich, kromě těch, které má i jiný kontakt (stejně jako výmaz).
+  const [addressRows] = await batchTolerant([
+    q`SELECT jsonb_build_object('kind', a.kind, 'value', a.value, 'source', a.source,
+            'first_seen_at', a.first_seen_at, 'last_seen_at', a.last_seen_at) AS row,
+            a.kind, a.value,
+            NOT EXISTS (SELECT 1 FROM contact_addresses b WHERE b.kind = a.kind AND b.value = a.value AND NOT b.contact_id = ANY(${ids}::uuid[]))
+              AND NOT EXISTS (SELECT 1 FROM contacts o WHERE NOT o.id = ANY(${ids}::uuid[])
+                                AND ((a.kind = 'email' AND lower(o.email) = a.value) OR (a.kind = 'phone' AND o.phone = a.value))) AS own
+        FROM contact_addresses a WHERE a.contact_id = ANY(${ids}::uuid[]) ORDER BY a.kind, a.value`,
+  ])
+  for (const r of addressRows ?? []) {
+    if (r.own !== true) continue
+    const list = r.kind === 'phone' ? phones : emails
+    if (!list.includes(String(r.value))) list.push(String(r.value))
+  }
+
   const names = [
     'hovory', 'poznamky_k_hovorum', 'zakazky', 'konzultace', 'kalendar', 'dotazniky',
     'pozadavky', 'zpravy_o_praci', 'faktury', 'od_ai_asistenta', 'hovory_ai_asistenta',
@@ -154,7 +171,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
        ORDER BY r.sent_at`,
   ])
 
-  const sections: Record<string, AdminRow[]> = {}
+  const sections: Record<string, AdminRow[]> = { vsechny_adresy: (addressRows ?? []).map((r) => r.row as AdminRow) }
   names.forEach((name, i) => {
     sections[name] = (results[i] ?? []).map((r) => r.row as AdminRow)
   })

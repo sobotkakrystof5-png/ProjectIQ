@@ -80,7 +80,10 @@ export function MeetingContact({ id, contactId, contactName }: { id: string; con
         <ContactPicker
           value={value}
           onChange={setValue}
-          onPick={(c) => save(c.id)}
+          onPick={(c) => {
+            if (c.id !== null) save(c.id)
+          }}
+          contactsOnly
           placeholder="Jméno, firma nebo telefon"
         />
         <div>

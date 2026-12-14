@@ -87,7 +87,7 @@ export async function sendMeetingSummary(
   // Klient bez e-mailu v kontaktu: adresa zadaná při odeslání se tam uloží (R-141).
   if (meeting.contactId && !meeting.contactEmail) {
     try {
-      await absorbIntoContact(meeting.contactId, { email: opts.to, phone: null })
+      await absorbIntoContact(meeting.contactId, { email: opts.to, phone: null }, undefined, 'voice')
     } catch (err) {
       console.error('[Schůzky] E-mail se nepodařilo uložit do kontaktu.', err instanceof Error ? err.message : String(err))
     }

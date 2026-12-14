@@ -9,6 +9,7 @@ import { getPragueTodayISO } from '@/lib/prague-time'
 import { ChevronDown, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SECTION_LABEL } from '@/components/admin/card'
+import { ContactPicker } from '@/components/admin/contact-picker'
 import {
   InvoiceFields, emptyInvoiceForm, validateInvoiceForm, invoiceFormToFormData,
   type InvoiceFormState,
@@ -141,6 +142,16 @@ export function ProjectForm({ project, prefill, services, hasPhases = false }: P
   const [form, setForm] = useState<FormData>(
     project ? projectToForm(project) : prefill ? prefillToForm(prefill) : defaultData,
   )
+  // Kontakt klienta (R-198): vybraný v našeptávači nebo už připojený. Bez něj
+  // ho server najde podle telefonu a e-mailu, nebo založí.
+  const [contact, setContact] = useState<{ id: string; name: string } | null>(() =>
+    project?.contact_id
+      ? { id: project.contact_id, name: project.client_name }
+      : prefill
+        ? { id: prefill.contactId, name: prefill.clientName }
+        : null,
+  )
+  const [unlinked, setUnlinked] = useState(false)
   // Služba a etapy nové zakázky (KP12). U úpravy se etapy mění v detailu.
   const serviceOptions = !project && services && services.length > 0 ? services : null
   const [phaseState, setPhaseState] = useState<PhaseDraftState>(() => ({
@@ -207,6 +218,7 @@ export function ProjectForm({ project, prefill, services, hasPhases = false }: P
     }
 
     const payload = {
+      contact_id: contact ? contact.id : unlinked ? null : undefined,
       client_name: form.client_name.trim(),
       client_email: form.client_email.trim() || null,
       client_phone: form.client_phone.trim() || null,
@@ -303,14 +315,45 @@ export function ProjectForm({ project, prefill, services, hasPhases = false }: P
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field label="Klient *" className="sm:col-span-2">
-          <input
-            type="text"
+          <ContactPicker
             value={form.client_name}
-            onChange={e => set('client_name', e.target.value)}
+            onChange={v => set('client_name', v)}
+            onPick={c => {
+              setForm(f => ({
+                ...f,
+                client_name: c.company && c.company !== c.name ? `${c.name} (${c.company})` : c.name,
+                client_email: c.email ?? f.client_email,
+                client_phone: c.phone ?? f.client_phone,
+              }))
+              setContact(c.id !== null ? { id: c.id, name: c.name } : null)
+              setUnlinked(false)
+            }}
             placeholder="Jméno klienta nebo firma"
             className={inputCls}
+            maxLength={200}
             required
           />
+          {contact ? (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-quiet">
+              <span>
+                Kontakt: <a href={`/dashboard/kontakty/${contact.id}`} className="font-medium text-ink underline-offset-4 hover:underline">{contact.name}</a>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setContact(null)
+                  setUnlinked(true)
+                }}
+                className="min-h-11 underline-offset-4 hover:text-ink hover:underline"
+              >
+                Odpojit
+              </button>
+            </p>
+          ) : (
+            <p className="mt-1.5 text-xs text-quiet">
+              Začněte psát jméno, firmu, e-mail nebo telefon. Nový klient se po uložení přidá do Kontaktů sám.
+            </p>
+          )}
         </Field>
 
         <Field label="E-mail klienta (pro automatické potvrzení)" className="sm:col-span-2">

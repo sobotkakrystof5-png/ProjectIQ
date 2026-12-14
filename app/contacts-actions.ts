@@ -13,6 +13,7 @@ import {
   type MergeResult,
 } from '@/lib/admin/contacts'
 import { propagateContact } from '@/lib/admin/contact-sync'
+import { forgetContactAddress, restoreContactAddress, type ForgottenAddress } from '@/lib/admin/contact-network'
 import { eraseContact, type EraseResult } from '@/lib/admin/contact-gdpr'
 import { adminDb } from '@/lib/admin/db'
 
@@ -102,12 +103,48 @@ export async function undoMerge(sourceId: string): Promise<ContactWriteResult> {
   return result
 }
 
-/** Našeptávač kontaktů v okně události (R-141). */
-export async function findContacts(raw: unknown): Promise<ContactSuggestion[]> {
+/**
+ * Našeptávač kontaktů (R-141, R-198): kontakty i s dřívějšími adresami,
+ * a pokud `contactsOnly` není, i firmy z cold callingu a od AI asistenta.
+ */
+export async function findContacts(raw: unknown, options: unknown = {}): Promise<ContactSuggestion[]> {
   await requireAuth()
   const query = z.string().trim().min(2).max(80).safeParse(raw)
   if (!query.success) return []
-  return suggestContacts(query.data)
+  const opts = z.object({ contactsOnly: z.boolean().optional(), limit: z.number().int().min(1).max(12).optional() }).safeParse(options)
+  const { contactsOnly, limit } = opts.success ? opts.data : {}
+  return suggestContacts(query.data, limit ?? 6, { contactsOnly })
+}
+
+/** Zapomenout dřívější nebo další adresu kontaktu (R-198). Vrací data pro „Zpět". */
+export async function forgetAddress(contactId: unknown, addressId: unknown): Promise<{ ok: true; undo: ForgottenAddress } | { ok: false; error: string }> {
+  await requireAuth()
+  const c = uuid.safeParse(contactId)
+  const a = uuid.safeParse(addressId)
+  if (!c.success || !a.success) return { ok: false, error: 'Adresa neexistuje.' }
+  const removed = await forgetContactAddress(c.data, a.data)
+  if (removed === null) return { ok: false, error: 'Tuhle adresu smazat nejde. Hlavní e-mail a telefon se mění v údajích kontaktu.' }
+  refresh(c.data)
+  return { ok: true, undo: removed }
+}
+
+const forgottenSchema = z.object({
+  contactId: z.string().uuid(),
+  kind: z.enum(['email', 'phone']),
+  value: z.string().min(3).max(254),
+  source: z.string().min(1).max(40),
+  firstSeenAt: z.string().datetime(),
+  lastSeenAt: z.string().datetime(),
+})
+
+/** „Zpět" po zapomenutí adresy. */
+export async function restoreAddress(raw: unknown): Promise<ContactWriteResult> {
+  await requireAuth()
+  const parsed = forgottenSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: 'Adresu nejde vrátit.' }
+  await restoreContactAddress(parsed.data)
+  refresh(parsed.data.contactId)
+  return { ok: true, id: parsed.data.contactId }
 }
 
 /**

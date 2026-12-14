@@ -1,4 +1,5 @@
 import 'server-only'
+import { rememberAddresses } from './contact-network'
 import { adminDb, type AdminQuery, type AdminRow } from '@/lib/admin/db'
 import { ensureContact } from '@/lib/admin/contacts'
 import { planReminders } from '@/lib/admin/meeting-reminders'
@@ -287,9 +288,14 @@ export async function absorbIntoContact(
   contactId: string,
   incoming: ContactValues,
   replaceable: ContactValues = { email: null, phone: null },
+  /** Odkud údaj přišel — pro síť adres (R-198): `hovory`, `voice`, `cold`, `asistent`, `faktura`. */
+  source = 'admin',
 ): Promise<void> {
   const contact = await loadRoot(contactId)
   if (!contact) return
+  // Síť kontaktů (R-198): adresa, kterou kontakt jako hlavní nepřevezme
+  // (má už jinou, nebo ji drží jiný kontakt), se pořád zapamatuje u něj.
+  await rememberAddresses(contact.id, { email: incoming.email, phone: incoming.phone }, source)
   const email = normalizeEmail(incoming.email)
   const phone = normalizePhone(incoming.phone)
   const oldEmail = normalizeEmail(replaceable.email)
@@ -385,8 +391,12 @@ export async function absorbBillingIntoContact(
       contact.id,
       { email: takeEmail ? email : null, phone: takePhone ? phone : null },
       { email: null, phone: takePhone ? contact.phone : null },
+      'faktura',
     )
   }
+  // Fakturační e-mail (účtárna) bývá jiný než ten, na který se píše — hlavní
+  // nepřevezme, ale v síti adres zůstane (R-198).
+  await rememberAddresses(contact.id, { email, phone }, 'faktura')
   await propagateContact(contact.id, {
     email: contact.email,
     phone: contact.phone,
@@ -446,7 +456,7 @@ export async function syncOutreachContact(outreachId: string, previous: ContactV
   }
   if (!contactId) return null
   await linkOutreachContact(firm.id, contactId)
-  await absorbIntoContact(contactId, { email: firm.email, phone: firm.phone }, previous)
+  await absorbIntoContact(contactId, { email: firm.email, phone: firm.phone }, previous, 'asistent')
   return contactId
 }
 

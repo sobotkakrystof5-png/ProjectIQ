@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { after } from 'next/server'
+import { linkProjectContact } from '@/lib/admin/project-contact'
 import { requireAuth } from '@/lib/auth'
 import { sql } from '@/lib/db'
 import { getPublicUrl } from '@/lib/utils'
@@ -70,6 +71,11 @@ export type ProjectPayload = {
    * ověřuje se tady, ne v prohlížeči. Úprava zakázky je ignoruje.
    */
   phases?: PhaseDraft[]
+  /**
+   * Kontakt vybraný v našeptávači u Klienta (R-198). `undefined` = formulář
+   * ho neposlal (najde se podle telefonu a e-mailu), `null` = odpojit.
+   */
+  contact_id?: string | null
 }
 
 /**
@@ -236,6 +242,13 @@ export async function createProjectRecord(
   const publicToken = (rows[0] as { id: string; public_token: string }).public_token
 
   await saveProjectPaymentDates(newProjectId, payload.paid_on, payload.deposit_paid_on)
+  // Kontakt klienta (R-198): vybraný, nebo podle telefonu a e-mailu. Neshodí zakázku.
+  await linkProjectContact(newProjectId, {
+    contactId: payload.contact_id,
+    name: payload.client_name,
+    email: payload.client_email,
+    phone: payload.client_phone,
+  })
 
   // Etapy ze služby (KP12). Postup v % od teď počítá databáze z hotových etap.
   // Selhání nesmí shodit založenou zakázku — etapy jdou přidat v detailu.
@@ -412,6 +425,12 @@ export async function updateProject(
   // Odškrtnuté „Peníze dorazily" → doplatek z ledgeru pryč (R-171, R1).
   if (wasPaid && !payload.paid) writes.push(removeRemainderIncomeQuery(id))
   const [rows] = await adminDb.batch(writes)
+  await linkProjectContact(id, {
+    contactId: payload.contact_id,
+    name: payload.client_name,
+    email: payload.client_email,
+    phone: payload.client_phone,
+  })
 
   const saved = rows[0] as { public_token: string; progress: number }
   const publicToken = saved.public_token

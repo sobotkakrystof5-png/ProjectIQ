@@ -102,7 +102,7 @@ export async function pushColdLeadDetails(
 ): Promise<void> {
   try {
     if (link.contactId) {
-      await absorbIntoContact(link.contactId, { email: now.email, phone: now.phone }, { email: before.email, phone: before.phone })
+      await absorbIntoContact(link.contactId, { email: now.email, phone: now.phone }, { email: before.email, phone: before.phone }, 'cold')
     }
     if (!link.clientLeadId) return
     const id = link.clientLeadId

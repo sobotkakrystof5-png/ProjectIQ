@@ -251,7 +251,7 @@ async function syncLeadContact(id: string, payload: LeadPayload, saved: AdminRow
     if (!contactId) return
     const changed = (oldEmail ?? '') !== (payload.email ?? '') || (oldPhone ?? '') !== (payload.phone ?? '')
     if (!changed) return
-    await absorbIntoContact(contactId, { email: payload.email, phone: payload.phone }, { email: oldEmail, phone: oldPhone })
+    await absorbIntoContact(contactId, { email: payload.email, phone: payload.phone }, { email: oldEmail, phone: oldPhone }, 'hovory')
     revalidatePath('/dashboard/kontakty')
   } catch (err) {
     console.error('[Hovory] propsání e-mailu a telefonu do kontaktu selhalo', (err as Error).message)

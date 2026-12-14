@@ -182,7 +182,7 @@ function AddGuest({ eventId, onAdded }: { eventId: string; onAdded: () => void }
       <ContactPicker
         value={query}
         onChange={setQuery}
-        onPick={(c) => void add({ contactId: c.id }, c.name)}
+        onPick={(c) => void add(c.id !== null ? { contactId: c.id } : { name: c.name, email: c.email, phone: c.phone }, c.name)}
         placeholder="Jméno, firma, e-mail nebo telefon"
         className={fieldCls}
       />

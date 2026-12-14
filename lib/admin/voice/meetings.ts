@@ -339,8 +339,8 @@ export async function meetingContactSuggestions(id: string, deviceId: string): P
 
 /** Hledání kontaktu z Macu (jméno, firma, e-mail, telefon); vrací jen jméno a firmu. */
 export async function searchMeetingContacts(query: string): Promise<MeetingContactOption[]> {
-  const found = await suggestContacts(query, 8)
-  return found.map((c) => ({ id: c.id, name: c.name, company: c.company }))
+  const found = await suggestContacts(query, 8, { contactsOnly: true })
+  return found.flatMap((c) => (c.id === null ? [] : [{ id: c.id, name: c.name, company: c.company }]))
 }
 
 /**

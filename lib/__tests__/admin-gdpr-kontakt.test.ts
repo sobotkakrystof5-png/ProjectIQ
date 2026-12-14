@@ -64,6 +64,8 @@ CREATE TABLE offer_proposals (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), con
 const MIGRATION = fs.readFileSync(path.join(ROOT, 'migrations/156_gdpr_kontakt.sql'), 'utf8')
 // Cold calling (R-179): tabulky z 165, výmaz a souhrn z 167.
 const COLD = ['165_cold_calling.sql', '167_cold_retence.sql'].map((f) => fs.readFileSync(path.join(ROOT, 'migrations', f), 'utf8'))
+// Síť kontaktů (R-198): 185 přepíše výmaz tak, aby bral i dřívější adresy.
+const NETWORK = fs.readFileSync(path.join(ROOT, 'migrations', '185_kontakty_sit.sql'), 'utf8')
 
 async function one<T>(sql: string, params: unknown[] = []): Promise<T> {
   return (await db.query<T>(sql, params)).rows[0]
@@ -73,6 +75,7 @@ let A: string, A2: string, B: string, P: string, PB: string, E: string, CJ: stri
 const EMAIL = 'jana.smazana@example.cz'
 
 async function seed() {
+  await db.exec(`DELETE FROM contact_addresses`)
   for (const t of ['cold_stats_monthly', 'cold_calls', 'cold_leads', 'notifications', 'meeting_reminders', 'calendar_events', 'project_memory', 'invoices', 'finance_transactions',
     'client_requests', 'project_surveys', 'project_documents', 'storage_deletions', 'consultation_slots', 'lead_notes', 'client_leads',
     'outreach_calls', 'outreach_leads', 'voice_meeting_turns', 'voice_meetings', 'offer_proposals', 'projects', 'contacts']) {
@@ -126,6 +129,8 @@ beforeAll(async () => {
   await db.exec(MIGRATION)
   await db.exec(MIGRATION) // idempotentní
   for (const sql of [...COLD, ...COLD]) await db.exec(sql)
+  await db.exec(NETWORK)
+  await db.exec(NETWORK)
   setAdminDbForTests(pgliteAdminDriver(db))
 })
 afterAll(async () => {
@@ -187,6 +192,22 @@ describe('Výmaz kontaktu na žádost (Z3)', () => {
     const stats = await one<{ calls: number; reached: number; firms: number }>(
       `SELECT sum(calls)::int calls, sum(reached)::int reached, sum(firms)::int firms FROM cold_stats_monthly`)
     expect(stats).toEqual({ calls: 2, reached: 1, firms: 1 })
+  })
+
+  it('bere i dřívější adresu kontaktu, ale ne tu, kterou má i jiný kontakt (R-198)', async () => {
+    await db.query(`SELECT contacts_remember_address($1, 'email', 'jana.drive@example.cz', 'hovory')`, [A])
+    await db.query(`SELECT contacts_remember_address($1, 'email', 'spolecna@example.cz', 'hovory')`, [A])
+    await db.query(`SELECT contacts_remember_address($1, 'email', 'spolecna@example.cz', 'hovory')`, [B])
+    await db.exec(`INSERT INTO client_leads (company_name, email) VALUES ('Jana dřív', 'jana.drive@example.cz'), ('Společná', 'spolecna@example.cz')`)
+    await eraseContact(A, { deleteGoogle: async () => {} })
+    expect((await db.query(`SELECT company_name FROM client_leads ORDER BY company_name`)).rows).toEqual([
+      { company_name: 'Petr' },
+      { company_name: 'Společná' },
+    ])
+    expect((await db.query(`SELECT value FROM contact_addresses WHERE contact_id = $1 ORDER BY value`, [B])).rows).toEqual([
+      { value: 'petr@example.cz' },
+      { value: 'spolecna@example.cz' },
+    ])
   })
 
   it('neexistující kontakt a chyba Googlu výmaz neshodí', async () => {

@@ -5,6 +5,8 @@ export type ProjectStatus = 'new' | 'in_progress' | 'review' | 'done' | 'paid'
 export interface Project {
   id: string
   client_name: string
+  /** Kontakt klienta (migrace 104, R-198); čte se `SELECT *`. */
+  contact_id?: string | null
   description: string | null
   focus: string | null
   status: ProjectStatus

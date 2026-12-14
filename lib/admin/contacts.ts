@@ -3,6 +3,7 @@ import { adminDb, type AdminQuery, type AdminRow } from './db'
 import { normalizeDic, normalizeEmail, normalizeIco, normalizePhone, trimOrNull } from '@/lib/contacts/normalize'
 import type { TableParams } from '@/lib/admin-table'
 import { likeContains } from '@/lib/security/sql'
+import { findContactByAddress, rememberAddresses, searchContactNetwork, type NetworkHit } from './contact-network'
 
 /**
  * Kontakty `/dashboard/kontakty` (AD09).
@@ -428,6 +429,8 @@ export async function ensureContact(input: EnsureContactInput): Promise<string |
 
   const found = await findContact(phone, email)
   if (found !== null && input.fillMissing === false) {
+    // Neověřený vstup (R-158) si adresu u cizího kontaktu nepamatuje — jinak by
+    // ji příště `findContactByAddress` k tomu kontaktu přilepil (R-198).
     await adminDb`
       UPDATE contacts SET last_seen_at = greatest(coalesce(last_seen_at, 'epoch'::timestamptz), coalesce(${input.seenAt ?? null}::timestamptz, now()))
        WHERE id = ${found}`
@@ -453,6 +456,8 @@ export async function ensureContact(input: EnsureContactInput): Promise<string |
         params: [found, input.seenAt ?? null, trimOrNull(input.company), email, phone],
       },
     ])
+    // Síť kontaktů (R-198): jiný e-mail nebo telefon, než má kontakt, se neztratí.
+    await rememberAddresses(found, { email, phone }, input.source ?? 'manual', input.seenAt ?? null)
     return found
   }
 
@@ -472,8 +477,15 @@ export async function ensureContact(input: EnsureContactInput): Promise<string |
   }
 }
 
-/** Kontakt podle telefonu, pak podle e-mailu; sloučené vede na jejich cíl. */
+/**
+ * Kontakt podle telefonu, pak podle e-mailu; sloučené vede na jejich cíl.
+ * Když hlavní údaje nesedí, zkusí dřívější a další adresy (R-198).
+ */
 export async function findContact(phone: string | null, email: string | null): Promise<string | null> {
+  return (await findContactByMain(phone, email)) ?? (await findContactByAddress(phone, email))
+}
+
+async function findContactByMain(phone: string | null, email: string | null): Promise<string | null> {
   if (phone === null && email === null) return null
   const [rows] = await adminDb.batch([
     {
@@ -542,41 +554,18 @@ export async function unmergeContact(sourceId: string): Promise<ContactWriteResu
   }
 }
 
-export type ContactSuggestion = {
-  id: string
-  name: string
-  company: string | null
-  email: string | null
-  phone: string | null
-}
+/** Výsledek našeptávače: kontakt, nebo firma z cold callingu či od AI asistenta (R-198). */
+export type ContactSuggestion = NetworkHit
 
 /**
- * Našeptávač kontaktů (R-141): okno události v kalendáři si po výběru vezme
- * jméno, telefon a e-mail, ať se nemusí opisovat. Jen nesloučené kontakty,
- * nejdřív ty, se kterými jste byli v kontaktu naposledy.
+ * Našeptávač kontaktů (R-141, R-198): jméno, firma, e-mail nebo telefon,
+ * s diakritikou i bez, i podle dřívější adresy. `contactsOnly` vynechá firmy
+ * bez kontaktu (třeba přiřazení nahrávky, které kontakt potřebuje hned).
  */
-export async function suggestContacts(raw: string, limit = 6): Promise<ContactSuggestion[]> {
-  const q = raw.trim().slice(0, 80)
-  if (q.length < 2) return []
-  const like = likeContains(q)
-  const digits = q.replace(/\D/g, '')
-  const [rows] = await adminDb.batch([
-    {
-      text: `SELECT id::text AS id, display_name AS name, company, email, phone
-               FROM contacts
-              WHERE merged_into IS NULL
-                AND (display_name ILIKE $1 OR company ILIKE $1 OR email ILIKE $1
-                     OR ($2::text IS NOT NULL AND regexp_replace(coalesce(phone, ''), '\\D', '', 'g') LIKE $2))
-              ORDER BY last_seen_at DESC NULLS LAST, display_name
-              LIMIT $3`,
-      params: [like, digits.length >= 3 ? likeContains(digits) : null, Math.min(Math.max(limit, 1), 10)],
-    },
-  ])
-  return rows.map((r) => ({
-    id: String(r.id),
-    name: String(r.name),
-    company: (r.company as string | null) ?? null,
-    email: (r.email as string | null) ?? null,
-    phone: (r.phone as string | null) ?? null,
-  }))
+export async function suggestContacts(
+  raw: string,
+  limit = 6,
+  options: { contactsOnly?: boolean } = {},
+): Promise<ContactSuggestion[]> {
+  return searchContactNetwork(raw, { limit, contactsOnly: options.contactsOnly })
 }

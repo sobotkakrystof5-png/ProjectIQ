@@ -22,7 +22,7 @@ import {
 import { openAssistant } from '@/lib/admin/assistant-open'
 import { cn } from '@/lib/utils'
 
-const ORDER: SearchKind[] = ['page', 'project', 'lead', 'invoice']
+const ORDER: SearchKind[] = ['page', 'contact', 'project', 'lead', 'invoice', 'firm']
 
 /** Hledání ⌘K / Ctrl+K: stránky, zakázky, hovory a faktury. Enter nebo klik = přechod. */
 export function AdminSearch({ className }: { className?: string }) {
