@@ -1063,7 +1063,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   slovník a převod na číslice/značky se nepočítá). Mac: po puštění Fn nahrává ještě 0,3 s (`Recorder.stop(tail:)`), diktát i schůzky
   48 kb/s. Soubory: `lib/admin/voice/{stt,cleanup,guards,labels}.ts`, `voice-mac/Sources/ZakazIQVoice/{Audio/Recorder,Meeting/TrackRecorder,Dictation/DictationController}.swift`,
   testy `voice-cleanup` (+1), `voice-pipeline`, `dictate`, zlatá sada `bezne.json` (+3). Bez migrace. Ověřeno: testy Voice 272 prošlo,
-  `tsc`, `make test` (147) a `make build` v `voice-mac/`. Na skutečném hlase a na produkci neověřeno.
+  `tsc`, `make test` (147) a `make build` v `voice-mac/`. Na skutečném hlase neověřeno.
+- **chore** **Na produkci** 2026-12-14 (`9dbb14e`, souhlas Kryštofa), nasazení Ready: `/api/public/voice/dictate` 405 na GET, 401 bez klíče.
+  Mac aplikace s dozvukem a 48 kb/s se projeví až po `make -C voice-mac install`.
 ### 2026-12-13 (kalendář — osobní schůzka, online schůzka, telefonát, R-197)
 - **decision** R-197: druh ručního termínu a kolize jen mezi schůzkami; telefonát se smí překrývat se vším.
 - **feat** Okno „Přidat do kalendáře": hlavní volba Osobní schůzka / Online schůzka / Telefonát s větou o kolizích, blokace
