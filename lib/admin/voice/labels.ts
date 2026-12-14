@@ -40,6 +40,7 @@ export const GUARD_LABEL: Readonly<Record<string, string>> = {
   stt_not_configured: 'Chybí klíč k přepisu',
   cleanup_assistant: 'Čištění odpovídalo jako asistent',
   cleanup_length: 'Čištění změnilo délku',
+  cleanup_dropped: 'Čištění vynechalo slova',
   cleanup_novel: 'Čištění přidalo slova',
   cleanup_negation: 'Čištění otočilo zápor',
   cleanup_numbers: 'Čištění změnilo číslo',

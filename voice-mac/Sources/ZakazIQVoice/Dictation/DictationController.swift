@@ -309,7 +309,8 @@ final class DictationController: ObservableObject {
   // MARK: Odeslání a vložení
 
   private func finish() {
-    guard let ctx = context, let take = recorder.stop() else {
+    guard let ctx = context, recorder.isRecording else {
+      recorder.discard()
       context = nil
       phase = .idle
       bar.idle()
@@ -320,7 +321,21 @@ final class DictationController: ObservableObject {
     phase = .processing
     let released = ProcessInfo.processInfo.systemUptime
     playSound("Pop")
+    bar.processing()
+    // Dozvuk: konec posledního slova se ještě nahraje (R-198).
+    recorder.stop(tail: Recorder.tailSeconds) { [weak self] take in
+      guard let self else { return }
+      guard let take else {
+        self.phase = .idle
+        self.bar.idle()
+        self.send(.processingDone)
+        return
+      }
+      self.deliver(take, ctx: ctx, released: released)
+    }
+  }
 
+  private func deliver(_ take: Recorder.Take, ctx: DictationContext, released: TimeInterval) {
     // G1 na Macu: skoro žádná řeč = nic neposílat.
     if take.speechMs < PastePlan.minSpeechMs {
       try? FileManager.default.removeItem(at: take.url)
@@ -331,7 +346,6 @@ final class DictationController: ObservableObject {
 
     let meta = makeMeta(ctx, durationMs: take.durationMs, speechMs: take.speechMs, cancelled: false)
     record(HistoryEntry(id: ctx.id, startedAt: ctx.startedAt, appName: ctx.app?.name, appBundleId: ctx.app?.bundleId, mode: ctx.mode, status: .pending))
-    bar.processing()
 
     guard let client = makeClient() else {
       enqueue(meta: meta, take: take, attempts: 0, retryAfter: nil)

@@ -118,5 +118,30 @@
     "odpoved": null,
     "stav": "empty",
     "text": ""
+  },
+  {
+    "nazev": "zkrácený výstup (strohý) se nevloží",
+    "prepis": "ahoj Petře posílám ti tu nabídku na web pro kavárnu na Smíchově, cena je v příloze a kdyby ti něco nesedělo tak mi dej vědět ještě tento týden",
+    "kategorie": "work_msg",
+    "odpoved": "<text>Ahoj Petře, posílám ti tu nabídku na web pro kavárnu, cena je v příloze a kdyby ti něco nesedělo, dej mi vědět.</text>",
+    "stav": "raw",
+    "pojistka": "cleanup_dropped",
+    "text": "Ahoj Petře posílám ti tu nabídku na web pro kavárnu na Smíchově, cena je v příloze a kdyby ti něco nesedělo tak mi dej vědět ještě tento týden"
+  },
+  {
+    "nazev": "měkké výplně smí zmizet",
+    "prepis": "no tak jako prostě mi pošli tu fakturu zítra ráno do mailu",
+    "kategorie": "work_msg",
+    "odpoved": "<text>Pošli mi tu fakturu zítra ráno do mailu.</text>",
+    "stav": "ok",
+    "text": "Pošli mi tu fakturu zítra ráno do mailu."
+  },
+  {
+    "nazev": "oprava špatně slyšeného slova",
+    "prepis": "zítra ti pošlu tu smlouvu ke podpisu a pak to probereme",
+    "kategorie": "work_msg",
+    "odpoved": "<text>Zítra ti pošlu tu smlouvu k podpisu a pak to probereme.</text>",
+    "stav": "ok",
+    "text": "Zítra ti pošlu tu smlouvu k podpisu a pak to probereme."
   }
 ]

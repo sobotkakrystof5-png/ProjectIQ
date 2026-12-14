@@ -173,14 +173,14 @@ describe('přepis', () => {
     const r = await transcribeVoice(AUDIO, 'Diktát v češtině. Výrazy: Prvotka.', impl)
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    expect(r).toMatchObject({ provider: 'groq', model: 'whisper-large-v3-turbo', durationSec: 6.42, fallback: false })
+    expect(r).toMatchObject({ provider: 'groq', model: 'whisper-large-v3', durationSec: 6.42, fallback: false })
     expect(r.segments).toHaveLength(2)
     expect(r.segments?.[1]).toMatchObject({ noSpeechProb: 0.83, avgLogprob: -1.35 })
     expect(calls).toHaveLength(1)
     expect(calls[0].url).toBe('https://api.groq.com/openai/v1/audio/transcriptions')
     expect(calls[0].auth).toBe('Bearer gsk_test')
     expect(calls[0].form).toMatchObject({
-      model: 'whisper-large-v3-turbo',
+      model: 'whisper-large-v3',
       language: 'cs',
       temperature: '0',
       response_format: 'verbose_json',

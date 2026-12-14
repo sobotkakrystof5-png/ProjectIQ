@@ -27,7 +27,7 @@ final class TrackRecorder: @unchecked Sendable {
     AVFormatIDKey: kAudioFormatMPEG4AAC,
     AVSampleRateKey: 16_000,
     AVNumberOfChannelsKey: 1,
-    AVEncoderBitRateKey: 32_000,
+    AVEncoderBitRateKey: 48_000,  // R-198: čistší sykavky; úsek 60 s = 360 kB, limit 768 kB
     AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
   ]
 

@@ -1927,3 +1927,15 @@ hlídač z migrací 008/044/105 odmítal každý překryv. U schůzek je kolize 
 a dne kreslí souběžné termíny vedle sebe. Volné termíny pro klienty (`consultation_free_slots`) se nemění, plánovaný telefonát
 je dál zakryje. Popis: `docs/admin/AGENTS-ADMIN.md` → `calendar_events`. Rozšiřuje R-005 a R-140.
 
+### R-198 · ZakazIQ Voice přesněji a bez ořezávání: plný Whisper, hlídání vynechaných slov, dozvuk (2026-12-14)
+**Rozhodnutí:** Přepis diktátů i schůzek jede na Groq `whisper-large-v3` místo `-turbo` (mění D-V3 z R-150). Čištění smí
+opravit zjevně špatně slyšené slovo podle smyslu věty a nesmí text zkracovat. Nová pojistka G7b vrátí přepis, když z výstupu
+zmizí víc slov s významem než max(2, 10 % slov), a G7 bez samoopravy pustí nejvýš ubrání na 0,75× (do 12 slov 0,6×),
+měkké výplně („prostě", „no") se do délky nepočítají. Mac nahrává po puštění Fn ještě 0,3 s a ve 48 kb/s místo 32.
+**Proč:** Kryštof 2026-12-14: Voice je „hodně nepřesný a strohý". Turbo má osekaný dekodér a v češtině plete koncovky
+a diakritiku; G7 dovolila modelu vyhodit polovinu slov (u krátkých tři čtvrtiny), takže prošel zkrácený text; Mac usekl
+konec posledního slova a 32 kb/s ořezalo sykavky. Plný model stojí 0,111 USD za hodinu zvuku místo 0,04 (u diktátů haléře denně).
+**Důsledek:** `DEFAULT_STT_MODEL.groq` v `lib/admin/voice/stt.ts` (přebije `VOICE_GROQ_STT_MODEL`), `checkCleanup`
+v `lib/admin/voice/guards.ts` (kód `cleanup_dropped`), prompt v `lib/admin/voice/cleanup.ts`, `Recorder.tailSeconds`
+a `stop(tail:)` v `voice-mac/`. Víc diktátů může skončit jako `raw` (přepis bez čištění), když model zkracuje — to je
+záměr, ne chyba. Ověřit na skutečném hlase (plán, oddíl 12a).

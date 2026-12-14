@@ -177,6 +177,8 @@ export const CLEANUP_GUARD = {
   assistant: 'cleanup_assistant',
   /** G7: výstup je výrazně kratší nebo delší než přepis. */
   length: 'cleanup_length',
+  /** G7b: z výstupu zmizela slova s významem (zkrácení, shrnutí; R-198). */
+  dropped: 'cleanup_dropped',
   /** G8: ve výstupu jsou slova, která v přepisu nezazněla (věta navíc, pozdrav, podpis). */
   novel: 'cleanup_novel',
   /** G8: otočený zápor („nechci" → „chci", „není" → „je"). */
@@ -201,12 +203,35 @@ export const CLEANUP_GUARD = {
   costCap: 'cost_cap',
 } as const
 
-/** G7: kratší diktát smí čištění zkrátit víc (samoopravy „v pondělí, teda v úterý"). */
+/**
+ * G7: kolik slov smí čištění ubrat. Počítá se bez měkkých výplní („prostě",
+ * „no"), ty model vypustit smí. Se samoopravou („v pondělí, teda v úterý")
+ * zmizí i opravená část, proto volnější meze. Do R-198 platilo 0,25 / 0,5
+ * vždy, takže prošel i výstup s polovinou slov — diktát vyšel strohý.
+ */
 export const CLEANUP_SHORT_WORDS = 12
-export const CLEANUP_MIN_RATIO_SHORT = 0.25
-export const CLEANUP_MIN_RATIO = 0.5
+export const CLEANUP_MIN_RATIO_SHORT = 0.6
+export const CLEANUP_MIN_RATIO = 0.75
+export const CLEANUP_MIN_RATIO_CORRECTED_SHORT = 0.25
+export const CLEANUP_MIN_RATIO_CORRECTED = 0.5
 export const CLEANUP_MAX_RATIO = 1.35
 export const CLEANUP_MAX_EXTRA = 4
+
+/** G7b: kolik slov s významem smí z výstupu zmizet (víc = zkrácení nebo shrnutí). */
+export const CLEANUP_MAX_DROPPED = 2
+export const CLEANUP_MAX_DROPPED_SHARE = 0.1
+
+/** Měkké výplně (bez diakritiky): čištění je smí vypustit, do délky ani vynechání se nepočítají. */
+const SOFT_FILLERS = new Set([
+  'proste', 'jakoby', 'jako', 'jakoze', 'no', 'teda', 'tedy', 'vlastne', 'tak', 'takze', 'hele', 'jo', 'nojo', 'tyjo',
+])
+
+/** Slova, která čištění legitimně převede na číslice nebo značky („korun" → „Kč", „odpoledne" → „15:00", „tečka" → „."). */
+const FORMATTED_AWAY = new Set([
+  'korun', 'koruna', 'koruny', 'korunu', 'korunach', 'eur', 'euro', 'eura', 'dolar', 'dolaru', 'dolary', 'procent', 'procenta',
+  'procento', 'hodin', 'hodina', 'hodiny', 'hodinu', 'minut', 'minuta', 'minuty', 'minutu', 'odpoledne', 'dopoledne', 'rano',
+  'vecer', 'celych', 'cela', 'cele', 'tecka', 'carka', 'otaznik', 'vykricnik', 'dvojtecka', 'pomlcka', 'lomitko', 'zavinac',
+])
 
 /** G6: začátek, kterým odpovídá asistent, ne člověk, který diktuje (porovnává se bez diakritiky). */
 const ASSISTANT_OPENERS = [
@@ -285,6 +310,30 @@ function flipsNegation(src: string[], out: string[]): boolean {
   return false
 }
 
+/**
+ * Kolik slov s významem z přepisu ve výstupu chybí. Nepočítají se předložky
+ * a spojky, výplně, čísla (píšou se číslicemi), slova převedená na značky
+ * a jiné tvary téhož slova. Výraz ze slovníku, který ve výstupu přibyl,
+ * nahradil slyšenou variantu („zakáz kvé" → „ZakazIQ"): omluví dvě slova.
+ */
+function droppedWords(src: string, out: string, allowedTerms: string[]): number {
+  const outWords = out.split(' ').filter(Boolean)
+  const outSet = new Set(outWords)
+  let dropped = 0
+  for (const w of new Set(src.split(' ').filter(Boolean))) {
+    if (outSet.has(w) || FUNCTION_WORDS.has(w) || SOFT_FILLERS.has(w) || FORMATTED_AWAY.has(w) || isFiller(w)) continue
+    if (/^\p{N}+$/u.test(w) || isNumberWord(w)) continue
+    if (outWords.some((o) => sameStem(o, w))) continue
+    dropped++
+  }
+  const srcSet = new Set(src.split(' '))
+  for (const t of allowedTerms) {
+    const parts = foldText(t).split(' ').filter(Boolean)
+    if (parts.length && parts.every((p) => outSet.has(p)) && !parts.every((p) => srcSet.has(p))) dropped -= 2
+  }
+  return Math.max(0, dropped)
+}
+
 const hasPhrase = (folded: string, phrase: string) => ` ${folded} `.includes(` ${phrase} `)
 const startsWithPhrase = (folded: string, phrase: string) => folded === phrase || folded.startsWith(`${phrase} `)
 
@@ -332,9 +381,13 @@ export function checkCleanup(
     if (hasPhrase(out, phrase) && !hasPhrase(src, phrase)) return { ok: false, code: CLEANUP_GUARD.assistant }
   }
 
-  // G7: délka.
-  const minRatio = srcN <= CLEANUP_SHORT_WORDS ? CLEANUP_MIN_RATIO_SHORT : CLEANUP_MIN_RATIO
-  if (outN < srcN * minRatio || outN > srcN * CLEANUP_MAX_RATIO + CLEANUP_MAX_EXTRA) {
+  // G7: délka. Měkké výplně se do přepisu nepočítají, samooprava smí ubrat víc.
+  const corrected = SELF_CORRECTION.test(source)
+  const srcCore = Math.max(1, srcN - src.split(' ').filter((w) => SOFT_FILLERS.has(w)).length)
+  const minRatio = corrected
+    ? srcCore <= CLEANUP_SHORT_WORDS ? CLEANUP_MIN_RATIO_CORRECTED_SHORT : CLEANUP_MIN_RATIO_CORRECTED
+    : srcCore <= CLEANUP_SHORT_WORDS ? CLEANUP_MIN_RATIO_SHORT : CLEANUP_MIN_RATIO
+  if (outN < srcCore * minRatio || outN > srcN * CLEANUP_MAX_RATIO + CLEANUP_MAX_EXTRA) {
     return { ok: false, code: CLEANUP_GUARD.length }
   }
 
@@ -390,6 +443,11 @@ export function checkCleanup(
 
   // G8: otočený zápor. Jedno slovo se vejde do tolerance, ale obrátí význam.
   if (flipsNegation(srcWords, out.split(' ').filter(Boolean))) return { ok: false, code: CLEANUP_GUARD.negation }
+
+  // G7b (po G8, ať útok nese přesnější kód): slova s významem, která z výstupu zmizela (bez samoopravy).
+  if (!corrected && droppedWords(src, out, allowedTerms) > Math.max(CLEANUP_MAX_DROPPED, Math.floor(srcCore * CLEANUP_MAX_DROPPED_SHARE))) {
+    return { ok: false, code: CLEANUP_GUARD.dropped }
+  }
 
   // G9: každé číslo ve výstupu zaznělo v přepisu (číslicemi nebo slovy).
   const allowed = sourceNumberValues(source)

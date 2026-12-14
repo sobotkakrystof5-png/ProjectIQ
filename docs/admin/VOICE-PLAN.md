@@ -46,7 +46,7 @@ natrvalo, dokud ho sám nesmaže). Ostatní platí, jak jsou. Zapsáno jako R-15
 |---|---|---|---|---|
 | D-V1 | Název a vzhled | **ZakazIQ Voice**, Dílky, logo 2×2, lišta dole uprostřed jako Wispr Flow | Zadání Kryštofa | — |
 | D-V2 | Kde běží zpracování | **Server ZakazIQ** (admin). Mac jen nahrává, ukazuje a vkládá | Klíče poskytovatelů jen na serveru, jedno místo pro logy, učení a statistiky | Mac volá Groq přímo: o 100–300 ms rychlejší, ale klíč na Macu a logy zvlášť |
-| D-V3 | Přepis řeči | **Groq `whisper-large-v3-turbo`**, odpověď `verbose_json` se segmenty; záložně OpenAI (`OPENAI_API_KEY` už v projektu) | Rychlé a levné; segmenty nesou míru jistoty, ze které stojí pojistky proti halucinacím | OpenAI jako hlavní (dražší, bez segmentů). Test VO00: oddíl 12a — **Groq zatím neměřený** (chybí klíč), výchozí zůstává podle doporučení, dokud test nedoběhne |
+| D-V3 | Přepis řeči | **Groq `whisper-large-v3`** (do 2026-12-14 `-turbo`, změněno v R-198 kvůli přesnosti češtiny), odpověď `verbose_json` se segmenty; záložně OpenAI (`OPENAI_API_KEY` už v projektu) | Rychlé a levné; segmenty nesou míru jistoty, ze které stojí pojistky proti halucinacím | OpenAI jako hlavní (dražší, bez segmentů). Test VO00: oddíl 12a — **Groq zatím neměřený** (chybí klíč), výchozí zůstává podle doporučení, dokud test nedoběhne |
 | D-V4 | Čištění textu | **Claude role `fast`** (`lib/ai/models.ts`) s kontrolou výstupu; neprojde-li, vrátí se přepis | Odstraní „ehm", opraví interpunkci a samoopravy; kontrola brání tomu, aby si model něco přidal | Bez čištění (jen přepis a slovník) |
 | D-V5 | Aplikace na Macu | **Swift (SwiftUI + AppKit), macOS 14+, bez cizích balíčků**, složka `voice-mac/` v repu, sestavení `make`, podpis stálou vlastní identitou | Fn, oprávnění a vkládání jdou jen nativně; jedno repo = Claude Code vidí server i aplikaci | Samostatné repo; Electron/Tauri (těžší a horší přístup k Fn) |
 | D-V6 | Ovládání | Držet **Fn ≥ 0,3 s** = diktát, pustit = vložit. **Dvakrát Fn** = bez držení, Fn znovu = konec. **Esc** = zrušit. Klik na lištu = start/stop. Záložní zkratka **pravý ⌥** | Jako Wispr Flow | Jen klik |
@@ -117,7 +117,8 @@ pozornost") a model na čištění by mohl odpovídat místo opisování. Proto 
 | G4 | Server | Blokované fráze: `always` = vždy pryč, `alone` = jen když je to celý přepis krátké nahrávky (< 4 s) | Zahodí se; zbude-li nic, `status = blocked` |
 | G5 | Server | Víc než 8 slov za sekundu řeči | `status = blocked` (přepis nemůže odpovídat nahrávce) |
 | G6 | Server | Čištění: výstup začíná jako odpověď asistenta („Jasně", „Zde je", „Sure") | Vrátí se přepis, `status = raw` |
-| G7 | Server | Čištění: délka mimo meze (méně než 0,5× slov, u krátkých do 12 slov 0,25×; víc než 1,35× + 4; číslo = jedno slovo) | `raw` |
+| G7 | Server | Čištění: délka mimo meze (méně než 0,75× slov bez měkkých výplní, do 12 slov 0,6×; se samoopravou 0,5× a 0,25× (R-198); víc než 1,35× + 4; číslo = jedno slovo) | `raw` |
+| G7b | Server | Čištění: z výstupu zmizelo víc slov s významem než max(2, 10 %) (bez výplní, čísel, slov převedených na značky a výrazů ze slovníku; neplatí při samoopravě; R-198) | `raw`, kód `cleanup_dropped` |
 | G8 | Server | Čištění: nová slova, která v přepisu ani ve slovníku nejsou, víc než max(3, 20 %) (styl Přesně max(1, 10 %)); tři nová za sebou; pozdrav nebo podpis navíc; **nové jméno** s velkým písmenem uprostřed věty; **otočený zápor** („nechci" → „chci") | `raw` |
 | G9 | Server | Čištění: číslo ve výstupu, které v přepisu nezaznělo (číslicemi ani slovy), nebo číslo z přepisu zmizelo (kromě samooprav „teda", „vlastně") | `raw` |
 | G10 | Server | Časový limit čištění 6 s, přepisu 20 s (pak záloha) | `raw` / záloha / `error` |

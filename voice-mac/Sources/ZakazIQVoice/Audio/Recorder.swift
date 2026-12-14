@@ -2,7 +2,8 @@ import AVFoundation
 import Foundation
 import ZakazIQVoiceCore
 
-/// Nahrávání diktátu (VO04): AAC v m4a, 16 kHz, mono, ~32 kbps, měření každých 50 ms.
+/// Nahrávání diktátu (VO04): AAC v m4a, 16 kHz, mono, 48 kbps, měření každých 50 ms.
+/// Do R-198 jen 32 kbps: kodér ořezal sykavky a přepis pletl „s“, „z“, „c“ a koncovky.
 ///
 /// Nahrávka leží v `~/Library/Application Support/ZakazIQ Voice/rec/` (složka 0700,
 /// soubor 0600) jen do odeslání; po něm, po zrušení, nebo nejpozději po 24 h ve frontě
@@ -37,7 +38,8 @@ final class Recorder: NSObject {
     AVFormatIDKey: kAudioFormatMPEG4AAC,
     AVSampleRateKey: 16_000,
     AVNumberOfChannelsKey: 1,
-    AVEncoderBitRateKey: 32_000,
+    // Nejvíc, co AAC při 16 kHz mono umí; 10 min = 3,6 MB, pod limitem 4 MB na serveru.
+    AVEncoderBitRateKey: 48_000,
     AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
   ]
 
@@ -65,7 +67,30 @@ final class Recorder: NSObject {
     }
   }
 
-  /// Ukončí nahrávku a vrátí ji k odeslání.
+  /// Jak dlouho se po puštění klávesy ještě nahrává (R-198). Lidé pouštějí Fn
+  /// s posledním slovem na jazyku; bez dozvuku přepis usekl konec věty.
+  static let tailSeconds: TimeInterval = 0.3
+
+  /// Ukončí nahrávku po dozvuku `tail` a předá ji k odeslání. Rekordér se uvolní
+  /// hned, takže nový diktát může začít, i když tenhle ještě dozvukuje.
+  func stop(tail: TimeInterval, completion: @escaping @MainActor (Take?) -> Void) {
+    guard let rec = recorder else {
+      completion(nil)
+      return
+    }
+    stopTimer()
+    recorder = nil
+    let speechMs = meter.speechMs
+    Task { @MainActor in
+      if tail > 0 { try? await Task.sleep(nanoseconds: UInt64(tail * 1_000_000_000)) }
+      let duration = rec.currentTime
+      rec.stop()
+      try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: rec.url.path)
+      completion(Take(url: rec.url, durationMs: Int((duration * 1000).rounded()), speechMs: speechMs))
+    }
+  }
+
+  /// Ukončí nahrávku hned a vrátí ji k odeslání.
   func stop() -> Take? {
     guard let rec = recorder else { return nil }
     let duration = rec.currentTime

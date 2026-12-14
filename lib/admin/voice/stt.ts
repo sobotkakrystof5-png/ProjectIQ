@@ -54,9 +54,14 @@ const URLS: Record<SttProvider, string> = {
   openai: 'https://api.openai.com/v1/audio/transcriptions',
 }
 
-/** Výchozí modely — jediné místo (plán, oddíl 11). */
+/**
+ * Výchozí modely — jediné místo (plán, oddíl 11). Groq jede na plném
+ * `whisper-large-v3`, ne na `-turbo` (R-198): turbo má osekaný dekodér
+ * a v češtině plete koncovky, diakritiku a méně častá slova. Plný model
+ * stojí 0,111 USD za hodinu zvuku místo 0,04, u diktátů jde o haléře denně.
+ */
 export const DEFAULT_STT_MODEL: Record<SttProvider, string> = {
-  groq: 'whisper-large-v3-turbo',
+  groq: 'whisper-large-v3',
   openai: 'gpt-4o-transcribe',
 }
 

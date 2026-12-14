@@ -196,10 +196,19 @@ describe('kontrola výstupu (G6–G9)', () => {
     expect(checkCleanup('ne to ještě nepošlu', 'Ne, to ještě nepošlu.', [])).toEqual({ ok: true })
   })
 
+  it('G7b: zkrácení neprojde, výplně, slovník a samooprava ano (R-198)', () => {
+    const src = 'zavolej panu Novákovi že schůzka v pondělí bude u nás v kanceláři na Smíchově a vezmi s sebou smlouvu a ceník'
+    expect(checkCleanup(src, 'Zavolej panu Novákovi, že schůzka v pondělí bude u nás v kanceláři na Smíchově a vezmi s sebou smlouvu a ceník.', [])).toEqual({ ok: true })
+    expect(checkCleanup(src, 'Zavolej Novákovi, že schůzka v pondělí bude u nás v kanceláři, a vezmi s sebou smlouvu.', [])).toEqual({ ok: false, code: 'cleanup_dropped' })
+    expect(checkCleanup('no tak prostě pošli tu fakturu jako hned zítra', 'Pošli tu fakturu hned zítra.', [])).toEqual({ ok: true })
+    expect(checkCleanup('nahraj ten web na zakaz kvé a pak pošli odkaz klientovi', 'Nahraj ten web na ZakazIQ a pak pošli odkaz klientovi.', ['ZakazIQ'])).toEqual({ ok: true })
+    expect(checkCleanup('pošli to Pavlovi vlastně ne Martinovi', 'Pošli to Martinovi.', [])).toEqual({ ok: true })
+  })
+
   it('G9: převod slov na číslice projde, změna čísla ne', () => {
     expect(checkCleanup('stojí to dvě stě padesát korun', 'Stojí to 250 Kč.', [])).toEqual({ ok: true })
     expect(checkCleanup('stojí to dvě stě padesát korun', 'Stojí to 260 Kč.', [])).toMatchObject({ ok: false })
-    expect(checkCleanup('sejdeme se v 9 a pak v 10', 'Sejdeme se v 9.', [])).toEqual({ ok: false, code: 'cleanup_numbers' })
+    expect(checkCleanup('sejdeme se v 9 a pak v 10 u nás v kanceláři', 'Sejdeme se v 9 a pak u nás v kanceláři.', [])).toEqual({ ok: false, code: 'cleanup_numbers' })
     // Samooprava: číslo, které mluvčí vzal zpět, zmizet smí.
     expect(checkCleanup('sejdeme se v 9 teda v 10', 'Sejdeme se v 10.', [])).toEqual({ ok: true })
   })

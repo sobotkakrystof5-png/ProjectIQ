@@ -407,6 +407,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-192** · Cold calling: nejdřív Zvedl / Nezvedl, hovor = zvednutý, údaje oběma směry (2026-12-12)
 - **R-194** · Připomínka splatnosti faktury den předem, automaticky (2026-12-12)
 - **R-197** · Kalendář rozlišuje osobní schůzku, online schůzku a telefonát; kolize jen mezi schůzkami (2026-12-13)
+- **R-198** · ZakazIQ Voice přesněji a bez ořezávání: plný Whisper, hlídání vynechaných slov, dozvuk (2026-12-14)
 
 ---
 
@@ -1054,6 +1055,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-14 (ZakazIQ Voice — přesnější přepis a čištění bez zkracování, R-198)
+- **decision** R-198: plný `whisper-large-v3`, pojistka G7b proti vynechaným slovům, přísnější G7, dozvuk 0,3 s a 48 kb/s na Macu.
+- **fix** Přepis: výchozí Groq model `whisper-large-v3` (dřív `-turbo`), platí pro diktáty i schůzky. Čištění: prompt nově opravuje
+  zjevně špatně slyšená slova, „prostě/no/jakoby" maže jen jako vatu a zakazuje zkracovat, slučovat a přeformulovat. Kontrola výstupu:
+  G7 bez samoopravy 0,75× (do 12 slov 0,6×) bez měkkých výplní, nová G7b `cleanup_dropped` (max(2, 10 %) slov s významem smí zmizet,
+  slovník a převod na číslice/značky se nepočítá). Mac: po puštění Fn nahrává ještě 0,3 s (`Recorder.stop(tail:)`), diktát i schůzky
+  48 kb/s. Soubory: `lib/admin/voice/{stt,cleanup,guards,labels}.ts`, `voice-mac/Sources/ZakazIQVoice/{Audio/Recorder,Meeting/TrackRecorder,Dictation/DictationController}.swift`,
+  testy `voice-cleanup` (+1), `voice-pipeline`, `dictate`, zlatá sada `bezne.json` (+3). Bez migrace. Ověřeno: testy Voice 272 prošlo,
+  `tsc`, `make test` (147) a `make build` v `voice-mac/`. Na skutečném hlase a na produkci neověřeno.
 ### 2026-12-13 (kalendář — osobní schůzka, online schůzka, telefonát, R-197)
 - **decision** R-197: druh ručního termínu a kolize jen mezi schůzkami; telefonát se smí překrývat se vším.
 - **feat** Okno „Přidat do kalendáře": hlavní volba Osobní schůzka / Online schůzka / Telefonát s větou o kolizích, blokace

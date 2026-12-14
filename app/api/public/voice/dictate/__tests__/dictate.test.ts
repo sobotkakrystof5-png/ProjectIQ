@@ -165,7 +165,7 @@ describe('POST /api/public/voice/dictate', () => {
       words: 9,
       dictionary_fixes: 1,
       stt_provider: 'groq',
-      stt_model: 'whisper-large-v3-turbo',
+      stt_model: 'whisper-large-v3',
       guards: ['segments'],
       tokens_in: 900,
       tokens_out: 25,
