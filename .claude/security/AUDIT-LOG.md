@@ -1501,3 +1501,15 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
   routy, závislosti ani `NEXT_PUBLIC_`; CSP beze změny.
 - Fixed: nic. Rozhodnutí DECISIONS #089 (první e-mail klientovi bez kliknutí, přijaté riziko zbytečné připomínky).
 - Left open: nic; migrace 180 i nasazení na produkci 2026-12-12 (`0818fc1`). `web-security-audit` po nasazení neběžel.
+
+## 2026-12-14 — web-security-review: síť kontaktů (R-198)
+- Scope: migrace 185 (`contact_addresses`, trigger, `contacts_remember_address`, přepsaná `admin_erase_contact`),
+  `lib/admin/{contact-network,project-contact}.ts`, akce `findContacts`, `forgetAddress`, `restoreAddress`, ⌘K, našeptávač ve formulářích.
+- Checked: všechny akce `requireAuth` a Zod (UUID, délky, výčet druhu, ISO čas); SQL jen parametry, složené části (`root`,
+  `addrMatch`, `FOLD`, `DIGITS`) jsou pevný kód zapsaný v REVIEWED `sql-guard`; LIKE přes `likeContains`/`likePrefix`.
+  Neověřený vstup z webu (R-158) adresu ke kontaktu nepřipíše (test). Nová tabulka osobních údajů je v exportu (`vsechny_adresy`)
+  i ve výmazu; výmaz nebere adresu, kterou má i jiný kontakt (test), a adresy se mažou kaskádou i retencí. Práva `admin_app`
+  v migraci. Výsledky našeptávače a ⌘K nesou jen jméno, firmu, e-mail, telefon a stav, React escapuje. Bez nové veřejné routy,
+  závislosti, `NEXT_PUBLIC_` ani změny CSP.
+- Fixed: nic. Left open: migrace 185 a nasazení; `web-security-audit` po nasazení.
+

@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { formatDate } from '@/lib/utils'
+import { formatPhone } from '@/lib/contacts/href'
 
 /** Odkud adresa přišla (R-198) — `contact_addresses.source` obyčejnou češtinou. */
 const SOURCE_LABEL: Record<string, string> = {
@@ -92,7 +93,7 @@ export function ContactAddresses({
               </a>
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
-                  <span className={row.kind === 'phone' ? 'font-num' : 'break-all'}>{row.value}</span>
+                  <span className={row.kind === 'phone' ? 'font-num' : 'break-all'}>{row.kind === 'phone' ? (formatPhone(row.value) ?? row.value) : row.value}</span>
                   {row.primary && <Badge variant="neutral">Hlavní</Badge>}
                 </p>
                 <p className="text-xs text-quiet">

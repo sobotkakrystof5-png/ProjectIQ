@@ -1939,3 +1939,16 @@ konec posledního slova a 32 kb/s ořezalo sykavky. Plný model stojí 0,111 USD
 v `lib/admin/voice/guards.ts` (kód `cleanup_dropped`), prompt v `lib/admin/voice/cleanup.ts`, `Recorder.tailSeconds`
 a `stop(tail:)` v `voice-mac/`. Víc diktátů může skončit jako `raw` (přepis bez čištění), když model zkracuje — to je
 záměr, ne chyba. Ověřit na skutečném hlase (plán, oddíl 12a).
+### R-199 · Síť kontaktů: každá adresa u kontaktu, jedno hledání všude (2026-12-14)
+**Rozhodnutí:** Kontakt si pamatuje každý e-mail a telefon, který u něj admin kdy viděl (`contact_addresses`), hlavní
+údaje zůstávají v `contacts` (R-141). Kdekoli se v adminu píše člověk nebo e-mail, nabízí se našeptávač z celé sítě:
+kontakty (i podle dřívější adresy, bez ohledu na diakritiku) a za nimi firmy z cold callingu a od AI asistenta, které
+kontakt nemají. ⌘K hledá kontakty. Ruční zakázka a faktura bez zakázky se ke kontaktu připojí samy (vybraný, jinak podle
+telefonu a e-mailu; jen jméno kontakt nezaloží).
+**Proč:** Kryštof chce úplnou síť e-mailů a kontaktů, kterou systém doplňuje při každé změně a termínu, a vyhledávání
+všude, kde se dá využít. Analýza (plán oddíl 1) ukázala, že zakázky a faktury se ke kontaktům nepřipojovaly, druhý e-mail
+se zahazoval a ⌘K kontakty nehledal.
+**Důsledek:** firmy z cold callingu a od AI asistenta se do Kontaktů hromadně nekopírují (R-141, R-179 a retence R-180
+platí dál); kontakt z nich vznikne až výběrem a uložením. Neověřený vstup z webu (R-158) adresu nepamatuje. Výmaz na
+žádost bere i dřívější adresy, kromě těch, které má i jiný kontakt. Migrace 185, plán `docs/admin/KONTAKTY-SIT-PLAN.md`.
+

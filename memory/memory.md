@@ -408,11 +408,18 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-194** · Připomínka splatnosti faktury den předem, automaticky (2026-12-12)
 - **R-197** · Kalendář rozlišuje osobní schůzku, online schůzku a telefonát; kolize jen mezi schůzkami (2026-12-13)
 - **R-198** · ZakazIQ Voice přesněji a bez ořezávání: plný Whisper, hlídání vynechaných slov, dozvuk (2026-12-14)
+- **R-199** · Síť kontaktů: každá adresa u kontaktu, jedno hledání všude (2026-12-14)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Síť kontaktů (R-198) — migrace 185, nasazení a průchod:** kód na větvi `admin/kontakty-sit` (worktree `.claude/worktrees/kontakty-sit`),
+  migrace 185 nikde (ani testovací Neon). Po migraci: `node scripts/admin-contacts-backfill.mjs` (nejdřív bez `--ano`) připojí staré zakázky
+  a Hovory bez kontaktu. Projít přihlášený: ⌘K „novakova" i podle telefonu a starého e-mailu; Zakázka › Klient → výběr → „Kontakt: …"
+  → karta kontaktu zakázku ukáže; nová zakázka jen s e-mailem → nový kontakt; Faktura bez zakázky → odběratel v Kontaktech; odeslání
+  faktury na jinou adresu → karta › Všechny e-maily a telefony, Zapomenout a Zpět, Sloučit sem; nový řádek v Hovorech s firmou z cold
+  callingu; 390 a 1280 px. Vzhled sekce adres ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-14
 - [ ] **Druh termínu v kalendáři (R-197) — průchod:** ~~migrace 184~~ a ~~push~~ (produkce 2026-12-13). Projít přihlášený: Přidat → Telefonát do času schůzky (uloží se, v týdnu vedle schůzky), druhý telefonát tamtéž, Osobní
   schůzka do času jiné schůzky (hláška), Online schůzka s Meetem; úprava telefonátu na schůzku v kolizi; smazat telefonát a Zpět;
   v Hovorech druh „Telefonní hovor"; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-13
@@ -1066,6 +1073,19 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   `tsc`, `make test` (147) a `make build` v `voice-mac/`. Na skutečném hlase neověřeno.
 - **chore** **Na produkci** 2026-12-14 (`9dbb14e`, souhlas Kryštofa), nasazení Ready: `/api/public/voice/dictate` 405 na GET, 401 bez klíče.
   Mac aplikace s dozvukem a 48 kb/s se projeví až po `make -C voice-mac install`.
+### 2026-12-14 (síť kontaktů, R-199)
+- **decision** R-199: každá adresa u kontaktu, našeptávač z celé sítě všude, kde se píše člověk; cold calling a AI asistent se do Kontaktů hromadně nekopírují.
+- **feat** Paměť adres `contact_addresses` (trigger na hlavní údaje, `ensureContact`, `absorbIntoContact` se zdrojem, odeslání a vystavení faktury,
+  zakázka); `findContact` najde i podle dřívější adresy; `searchContactNetwork` bez diakritiky s firmami z cold callingu a od AI asistenta; ⌘K hledá
+  kontakty; karta kontaktu › Všechny e-maily a telefony (Zapomenout se Zpět, Sloučit sem); našeptávač u Klienta zakázky (připojí kontakt, Odpojit),
+  v novém řádku Hovorů, u odběratele faktury (IČO, DIČ, adresa), v nové nabídce a v e-mailových polích (odeslání a pravidelná faktura, Voice,
+  pozvánka do prostoru); faktura bez zakázky zapíše odběratele do Kontaktů; výmaz a export GDPR berou i dřívější adresy. Soubory:
+  `lib/admin/{contact-network,project-contact}.ts`, `lib/admin/{contacts,contact-sync,invoice-issue,invoice-send,contact-gdpr}.ts`,
+  `app/{contacts-actions,admin-search-actions,actions}.ts`, `components/admin/{contact-picker,email-field}.tsx`,
+  `components/admin/contacts/contact-addresses.tsx`, `components/{ProjectForm,LeadsTable}.tsx`, migrace 185 (aplikována: ne), testy
+  `admin-kontakty-sit` (15), `admin-gdpr-kontakt` (+1), `sql-guard` (REVIEWED). Ověřeno: `tsc`, celá sada 3141 prošlo (padá jen `ws-schema` na
+  mezeře 175 z `admin/efektivita`; `pripominky-faktur` jednou časovým limitem, samostatně 26/26), `npm run build`, sekce adres na dočasné
+  stránce 390 a 1280 px. Za přihlášením neověřeno. Plán a analýza `docs/admin/KONTAKTY-SIT-PLAN.md`.
 ### 2026-12-13 (kalendář — osobní schůzka, online schůzka, telefonát, R-197)
 - **decision** R-197: druh ručního termínu a kolize jen mezi schůzkami; telefonát se smí překrývat se vším.
 - **feat** Okno „Přidat do kalendáře": hlavní volba Osobní schůzka / Online schůzka / Telefonát s větou o kolizích, blokace
