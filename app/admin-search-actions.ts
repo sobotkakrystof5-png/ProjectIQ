@@ -8,7 +8,7 @@ import { searchContactNetwork } from '@/lib/admin/contact-network'
 import { coldFirmHrefFor } from '@/lib/admin/cold/links'
 
 // Hledání v administraci (⌘K). Vrací jen název a odkaz, žádné poznámky ani ceny.
-// Kontakty hledá síť kontaktů (R-198): jméno, firma, e-mail, telefon i dřívější
+// Kontakty hledá síť kontaktů (R-199): jméno, firma, e-mail, telefon i dřívější
 // adresy, s háčky i bez; firmy z cold callingu a od AI asistenta bez kontaktu zvlášť.
 
 export async function searchAdmin(query: string): Promise<SearchHit[]> {

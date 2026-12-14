@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * Síť kontaktů (R-198) proti skutečnému Postgresu se SQL z migrace 185:
+ * Síť kontaktů (R-199) proti skutečnému Postgresu se SQL z migrace 185:
  * každá adresa, kterou admin u kontaktu viděl, se zapamatuje; hledání najde
  * kontakt bez diakritiky i podle dřívější adresy a nabídne firmy z cold
  * callingu a od AI asistenta, které kontakt nemají; zakázka se ke kontaktu

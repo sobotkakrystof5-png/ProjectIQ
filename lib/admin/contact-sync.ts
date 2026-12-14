@@ -288,12 +288,12 @@ export async function absorbIntoContact(
   contactId: string,
   incoming: ContactValues,
   replaceable: ContactValues = { email: null, phone: null },
-  /** Odkud údaj přišel — pro síť adres (R-198): `hovory`, `voice`, `cold`, `asistent`, `faktura`. */
+  /** Odkud údaj přišel — pro síť adres (R-199): `hovory`, `voice`, `cold`, `asistent`, `faktura`. */
   source = 'admin',
 ): Promise<void> {
   const contact = await loadRoot(contactId)
   if (!contact) return
-  // Síť kontaktů (R-198): adresa, kterou kontakt jako hlavní nepřevezme
+  // Síť kontaktů (R-199): adresa, kterou kontakt jako hlavní nepřevezme
   // (má už jinou, nebo ji drží jiný kontakt), se pořád zapamatuje u něj.
   await rememberAddresses(contact.id, { email: incoming.email, phone: incoming.phone }, source)
   const email = normalizeEmail(incoming.email)
@@ -395,7 +395,7 @@ export async function absorbBillingIntoContact(
     )
   }
   // Fakturační e-mail (účtárna) bývá jiný než ten, na který se píše — hlavní
-  // nepřevezme, ale v síti adres zůstane (R-198).
+  // nepřevezme, ale v síti adres zůstane (R-199).
   await rememberAddresses(contact.id, { email, phone }, 'faktura')
   await propagateContact(contact.id, {
     email: contact.email,

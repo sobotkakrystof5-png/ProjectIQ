@@ -104,7 +104,7 @@ export async function undoMerge(sourceId: string): Promise<ContactWriteResult> {
 }
 
 /**
- * Našeptávač kontaktů (R-141, R-198): kontakty i s dřívějšími adresami,
+ * Našeptávač kontaktů (R-141, R-199): kontakty i s dřívějšími adresami,
  * a pokud `contactsOnly` není, i firmy z cold callingu a od AI asistenta.
  */
 export async function findContacts(raw: unknown, options: unknown = {}): Promise<ContactSuggestion[]> {
@@ -116,7 +116,7 @@ export async function findContacts(raw: unknown, options: unknown = {}): Promise
   return suggestContacts(query.data, limit ?? 6, { contactsOnly })
 }
 
-/** Zapomenout dřívější nebo další adresu kontaktu (R-198). Vrací data pro „Zpět". */
+/** Zapomenout dřívější nebo další adresu kontaktu (R-199). Vrací data pro „Zpět". */
 export async function forgetAddress(contactId: unknown, addressId: unknown): Promise<{ ok: true; undo: ForgottenAddress } | { ok: false; error: string }> {
   await requireAuth()
   const c = uuid.safeParse(contactId)

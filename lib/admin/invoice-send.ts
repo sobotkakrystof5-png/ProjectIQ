@@ -130,7 +130,7 @@ export async function sendIssuedInvoice(
 }
 
 /**
- * Adresa, kam faktura odešla, patří do sítě kontaktů (R-198): u zakázky
+ * Adresa, kam faktura odešla, patří do sítě kontaktů (R-199): u zakázky
  * s kontaktem se zapamatuje u něj, jinak se kontakt odběratele najde nebo
  * založí. E-mail už odešel, takže chyba tady jde jen do logu.
  */

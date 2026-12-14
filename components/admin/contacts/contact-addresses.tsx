@@ -12,7 +12,7 @@ import { toast } from '@/components/ui/toast'
 import { formatDate } from '@/lib/utils'
 import { formatPhone } from '@/lib/contacts/href'
 
-/** Odkud adresa přišla (R-198) — `contact_addresses.source` obyčejnou češtinou. */
+/** Odkud adresa přišla (R-199) — `contact_addresses.source` obyčejnou češtinou. */
 const SOURCE_LABEL: Record<string, string> = {
   manual: 'zapsané ručně',
   kontakt: 'úprava kontaktu',
@@ -40,7 +40,7 @@ export function sourceLabel(source: string): string {
 }
 
 /**
- * Všechny e-maily a telefony kontaktu (R-198): hlavní i ty dřívější a další,
+ * Všechny e-maily a telefony kontaktu (R-199): hlavní i ty dřívější a další,
  * odkud přišly a kdy naposledy. Hlavní se mění v Údajích; ostatní jde
  * zapomenout (překlep, cizí adresa) a „Zpět" je vrátí. Adresa, kterou má
  * jiný kontakt jako hlavní, nabídne sloučení.

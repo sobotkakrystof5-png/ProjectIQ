@@ -142,7 +142,7 @@ export function ProjectForm({ project, prefill, services, hasPhases = false }: P
   const [form, setForm] = useState<FormData>(
     project ? projectToForm(project) : prefill ? prefillToForm(prefill) : defaultData,
   )
-  // Kontakt klienta (R-198): vybraný v našeptávači nebo už připojený. Bez něj
+  // Kontakt klienta (R-199): vybraný v našeptávači nebo už připojený. Bez něj
   // ho server najde podle telefonu a e-mailu, nebo založí.
   const [contact, setContact] = useState<{ id: string; name: string } | null>(() =>
     project?.contact_id

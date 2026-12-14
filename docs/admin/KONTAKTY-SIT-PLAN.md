@@ -1,8 +1,8 @@
-# Síť kontaktů (R-198)
+# Síť kontaktů (R-199)
 
 > Cíl: kdekoli v adminu, kde se píše člověk nebo e-mail, najít ho jedním hledáním ze všeho, co kdy
 > v ZakazIQ bylo zapsané, a každou adresu, kterou při práci použijete, si zapamatovat. Stav: K1–K3 v kódu
-> 2026-12-14 na větvi `admin/kontakty-sit`, migrace 185 zatím nikde. Rozhodnutí: `memory/rozhodnuti.md` → R-198.
+> 2026-12-14 na větvi `admin/kontakty-sit`, migrace 185 zatím nikde. Rozhodnutí: `memory/rozhodnuti.md` → R-199.
 
 ## 1. Jak kontakty do adminu tečou dnes (analýza 2026-12-14)
 

@@ -76,7 +76,7 @@ export function NewOfferForm() {
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-ink">Název firmy</span>
-          {/* Firma, kterou už znáte (R-198): výběr doplní IČO, e-mail i telefon, takže nevznikne druhý kontakt. */}
+          {/* Firma, kterou už znáte (R-199): výběr doplní IČO, e-mail i telefon, takže nevznikne druhý kontakt. */}
           <ContactPicker
             value={fields.name}
             onChange={(v) => set({ name: v })}

@@ -7,7 +7,7 @@ import type { ContactSuggestion } from '@/lib/admin/contacts'
 import { cn } from '@/lib/utils'
 
 /**
- * Jméno s našeptávačem z celé sítě kontaktů (R-141, R-198). Píšete jméno,
+ * Jméno s našeptávačem z celé sítě kontaktů (R-141, R-199). Píšete jméno,
  * firmu, e-mail nebo telefon, s háčky i bez; po výběru se vyplní jméno,
  * telefon i e-mail najednou, takže se nic neopisuje. Kromě kontaktů najde
  * i firmy z cold callingu a od AI asistenta (`contactsOnly` je vynechá);

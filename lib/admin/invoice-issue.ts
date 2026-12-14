@@ -607,7 +607,7 @@ export async function rememberCounterpartyOnContact(
 }
 
 /**
- * Faktura bez zakázky (R-198): odběratel vybraný v našeptávači, jinak
+ * Faktura bez zakázky (R-199): odběratel vybraný v našeptávači, jinak
  * nalezený nebo založený podle e-mailu a telefonu, dostane údaje z faktury
  * stejným pravidlem jako kontakt zakázky. Jen jméno kontakt nezaloží.
  */

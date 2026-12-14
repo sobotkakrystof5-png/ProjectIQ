@@ -72,7 +72,7 @@ export type ProjectPayload = {
    */
   phases?: PhaseDraft[]
   /**
-   * Kontakt vybraný v našeptávači u Klienta (R-198). `undefined` = formulář
+   * Kontakt vybraný v našeptávači u Klienta (R-199). `undefined` = formulář
    * ho neposlal (najde se podle telefonu a e-mailu), `null` = odpojit.
    */
   contact_id?: string | null
@@ -242,7 +242,7 @@ export async function createProjectRecord(
   const publicToken = (rows[0] as { id: string; public_token: string }).public_token
 
   await saveProjectPaymentDates(newProjectId, payload.paid_on, payload.deposit_paid_on)
-  // Kontakt klienta (R-198): vybraný, nebo podle telefonu a e-mailu. Neshodí zakázku.
+  // Kontakt klienta (R-199): vybraný, nebo podle telefonu a e-mailu. Neshodí zakázku.
   await linkProjectContact(newProjectId, {
     contactId: payload.contact_id,
     name: payload.client_name,

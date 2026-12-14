@@ -5,7 +5,7 @@ import { likeContains, likePrefix } from '@/lib/security/sql'
 import { COLD_STATUS_LABELS } from './cold/model'
 
 /**
- * Síť kontaktů (R-198).
+ * Síť kontaktů (R-199).
  *
  * Hlavní e-mail a telefon člověka drží `contacts` (R-141). Každou další
  * adresu, kterou admin u kontaktu uvidí (jiný e-mail na faktuře, osobní mobil

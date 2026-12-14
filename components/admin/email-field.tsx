@@ -3,7 +3,7 @@
 import { ContactPicker } from '@/components/admin/contact-picker'
 
 /**
- * Pole pro e-mail s našeptávačem ze sítě kontaktů (R-198). Píše se adresa
+ * Pole pro e-mail s našeptávačem ze sítě kontaktů (R-199). Píše se adresa
  * nebo jméno; výběr vyplní e-mail kontaktu — a když se kontakt našel podle
  * dřívější nebo další adresy, tu, kterou jste začali psát.
  */

@@ -15,7 +15,7 @@ export type ProjectContactInput = {
 }
 
 /**
- * Zakázka a kontakt (R-198). Ručně založená zakázka se dřív ke kontaktu
+ * Zakázka a kontakt (R-199). Ručně založená zakázka se dřív ke kontaktu
  * nepřipojila vůbec, takže ji karta kontaktu neukázala a e-mail se nikde
  * nezapamatoval.
  *

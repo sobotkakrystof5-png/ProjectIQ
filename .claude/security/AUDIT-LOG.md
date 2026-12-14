@@ -1502,7 +1502,7 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
 - Fixed: nic. Rozhodnutí DECISIONS #089 (první e-mail klientovi bez kliknutí, přijaté riziko zbytečné připomínky).
 - Left open: nic; migrace 180 i nasazení na produkci 2026-12-12 (`0818fc1`). `web-security-audit` po nasazení neběžel.
 
-## 2026-12-14 — web-security-review: síť kontaktů (R-198)
+## 2026-12-14 — web-security-review: síť kontaktů (R-199)
 - Scope: migrace 185 (`contact_addresses`, trigger, `contacts_remember_address`, přepsaná `admin_erase_contact`),
   `lib/admin/{contact-network,project-contact}.ts`, akce `findContacts`, `forgetAddress`, `restoreAddress`, ⌘K, našeptávač ve formulářích.
 - Checked: všechny akce `requireAuth` a Zod (UUID, délky, výčet druhu, ISO čas); SQL jen parametry, složené části (`root`,

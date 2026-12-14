@@ -78,7 +78,7 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
     }),
     // Plátce DPH (migrace 169, R-182); bez migrace `null` a sekce se neukáže.
     loadContactVat(id),
-    // Síť kontaktů (R-198): všechny e-maily a telefony; bez migrace 185 prázdné.
+    // Síť kontaktů (R-199): všechny e-maily a telefony; bez migrace 185 prázdné.
     loadContactAddresses(id),
   ])
   if (detail === null) notFound()

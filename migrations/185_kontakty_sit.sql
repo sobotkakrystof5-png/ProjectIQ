@@ -1,4 +1,4 @@
--- 185 · Síť kontaktů (R-198)
+-- 185 · Síť kontaktů (R-199)
 --
 -- Každý e-mail a telefon, který admin u kontaktu kdy viděl, si pamatuje
 -- `contact_addresses`. Hlavní e-mail a telefon zůstávají v `contacts` (R-141);
@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS contact_addresses (
 CREATE INDEX IF NOT EXISTS contact_addresses_value_idx ON contact_addresses (kind, value);
 
 COMMENT ON TABLE contact_addresses IS
-  'Síť kontaktů (R-198): každý e-mail a telefon, který admin u kontaktu viděl. Hlavní údaje drží contacts.';
+  'Síť kontaktů (R-199): každý e-mail a telefon, který admin u kontaktu viděl. Hlavní údaje drží contacts.';
 
 -- Jeden zápis adresy pro trigger, doplnění i aplikaci: normalizuje, neplatnou
 -- hodnotu tiše přeskočí (adresa navíc nesmí shodit uložení kontaktu) a čas
@@ -137,7 +137,7 @@ BEGIN
 END
 $$;
 
--- ─── Výmaz na žádost bere i dřívější adresy (156 + R-198) ───────────────────
+-- ─── Výmaz na žádost bere i dřívější adresy (156 + R-199) ───────────────────
 CREATE OR REPLACE FUNCTION public.admin_erase_contact(p_contact uuid)
 RETURNS jsonb
 LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
@@ -170,7 +170,7 @@ BEGIN
     FROM contacts WHERE id = v_root OR merged_into = v_root;
   v_emails := coalesce(v_emails, '{}'); v_phones := coalesce(v_phones, '{}');
 
-  -- Síť kontaktů (R-198): i dřívější a další e-maily a telefony kontaktu.
+  -- Síť kontaktů (R-199): i dřívější a další e-maily a telefony kontaktu.
   -- Adresu, kterou má i jiný kontakt (třeba společné info@firma.cz), ne:
   -- výmaz jednoho člověka nesmí smazat Hovory a zakázky někoho jiného.
   IF to_regclass('public.contact_addresses') IS NOT NULL THEN

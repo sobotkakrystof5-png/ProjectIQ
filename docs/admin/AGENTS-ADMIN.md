@@ -341,7 +341,7 @@ Detail sloupců hledej v příslušné migraci a v `lib/types.ts` — tady je je
 | `client_leads` | 010, 017, 024, 049, 051 | **Hovory** — kontakty/leady, další akce, telefonát zvednut, portfolio odesláno, vazba na kalendář |
 | `lead_notes` | 058 | Poznámky s historií k leadu v Hovorech |
 | `contacts` | 104, 169 | **Kontakty** — jeden člověk, jeden řádek; popis výš v samostatné sekci (AD09). `vat_payer` (169, R-182): klient je plátce DPH; zápis přepíše jeho faktury, logika `lib/admin/contact-vat.ts` |
-| `contact_addresses` | 185 | **Síť kontaktů** (R-198) — každý e-mail a telefon kontaktu s původem a časy; trigger z `contacts`, `contacts_remember_address`, mazání kaskádou; popis v sekci „Síť kontaktů“ |
+| `contact_addresses` | 185 | **Síť kontaktů** (R-199) — každý e-mail a telefon kontaktu s původem a časy; trigger z `contacts`, `contacts_remember_address`, mazání kaskádou; popis v sekci „Síť kontaktů“ |
 | `agent_leads` | 052, **112** | AI-scorované leady z externího `vizeon-lead-agent`. Od AD16 visí v pruhu nad Hovory; `handled_at`, `client_lead_id` a `project_id` říkají, co už někdo vyřídil |
 | `completed_projects_archiv` | 011, 029, 047, 057, **106** | Původní **Dokončené** — kopie zakázky s vlastní cenou. Od AD11 se z ní nečte ani nepíše; drží se jen jako doklad, dokud daňové součty sedí. `migrated_project_id` říká, která zakázka z řádku vznikla. |
 | `costs` | 011, 012, 013, 060 | Náklady — firemní (`/dashboard/naklady`) i osobní fixní (`/dashboard/finance`), volitelná vazba na projekt |
@@ -1673,7 +1673,7 @@ jen seznam. Okno „Poslat e-mail" bere adresátovi z Hovorů chybějící e-mai
 
 Test: `lib/__tests__/admin-kontakt-jeden-zdroj.test.ts`.
 
-## Síť kontaktů: všechny adresy a jedno hledání (R-198)
+## Síť kontaktů: všechny adresy a jedno hledání (R-199)
 
 `contact_addresses` (migrace 185) drží každý e-mail a telefon, který admin u kontaktu viděl (`kind`, `value`
 normalizovaná, `source`, `first_seen_at`, `last_seen_at`, unikát kontakt + druh + hodnota, kaskáda s kontaktem).

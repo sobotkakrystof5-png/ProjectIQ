@@ -430,7 +430,7 @@ export async function ensureContact(input: EnsureContactInput): Promise<string |
   const found = await findContact(phone, email)
   if (found !== null && input.fillMissing === false) {
     // Neověřený vstup (R-158) si adresu u cizího kontaktu nepamatuje — jinak by
-    // ji příště `findContactByAddress` k tomu kontaktu přilepil (R-198).
+    // ji příště `findContactByAddress` k tomu kontaktu přilepil (R-199).
     await adminDb`
       UPDATE contacts SET last_seen_at = greatest(coalesce(last_seen_at, 'epoch'::timestamptz), coalesce(${input.seenAt ?? null}::timestamptz, now()))
        WHERE id = ${found}`
@@ -456,7 +456,7 @@ export async function ensureContact(input: EnsureContactInput): Promise<string |
         params: [found, input.seenAt ?? null, trimOrNull(input.company), email, phone],
       },
     ])
-    // Síť kontaktů (R-198): jiný e-mail nebo telefon, než má kontakt, se neztratí.
+    // Síť kontaktů (R-199): jiný e-mail nebo telefon, než má kontakt, se neztratí.
     await rememberAddresses(found, { email, phone }, input.source ?? 'manual', input.seenAt ?? null)
     return found
   }
@@ -479,7 +479,7 @@ export async function ensureContact(input: EnsureContactInput): Promise<string |
 
 /**
  * Kontakt podle telefonu, pak podle e-mailu; sloučené vede na jejich cíl.
- * Když hlavní údaje nesedí, zkusí dřívější a další adresy (R-198).
+ * Když hlavní údaje nesedí, zkusí dřívější a další adresy (R-199).
  */
 export async function findContact(phone: string | null, email: string | null): Promise<string | null> {
   return (await findContactByMain(phone, email)) ?? (await findContactByAddress(phone, email))
@@ -554,11 +554,11 @@ export async function unmergeContact(sourceId: string): Promise<ContactWriteResu
   }
 }
 
-/** Výsledek našeptávače: kontakt, nebo firma z cold callingu či od AI asistenta (R-198). */
+/** Výsledek našeptávače: kontakt, nebo firma z cold callingu či od AI asistenta (R-199). */
 export type ContactSuggestion = NetworkHit
 
 /**
- * Našeptávač kontaktů (R-141, R-198): jméno, firma, e-mail nebo telefon,
+ * Našeptávač kontaktů (R-141, R-199): jméno, firma, e-mail nebo telefon,
  * s diakritikou i bez, i podle dřívější adresy. `contactsOnly` vynechá firmy
  * bez kontaktu (třeba přiřazení nahrávky, které kontakt potřebuje hned).
  */

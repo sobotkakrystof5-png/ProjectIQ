@@ -285,7 +285,7 @@ export async function issueNewInvoice(
    * hodnotu a na faktuře je jiná, byla to oprava a kontakt ji převezme.
    */
   prefilled?: unknown,
-  /** Kontakt odběratele z našeptávače (R-198); u faktury se zakázkou rozhoduje kontakt zakázky. */
+  /** Kontakt odběratele z našeptávače (R-199); u faktury se zakázkou rozhoduje kontakt zakázky. */
   contactId?: unknown,
 ): Promise<{ error?: string; id?: string; number?: string }> {
   await requireAuth()

@@ -170,7 +170,7 @@ function LeadForm({
   return (
     <tr className="bg-navy-50/40">
       <td className="px-3 py-2">
-        {/* Našeptávač ze sítě kontaktů (R-198): vybraný kontakt vyplní jméno, telefon i e-mail. */}
+        {/* Našeptávač ze sítě kontaktů (R-199): vybraný kontakt vyplní jméno, telefon i e-mail. */}
         <ContactPicker
           autoFocus
           className={cn(cellInput)}

@@ -152,7 +152,7 @@ export function IssueInvoiceForm({
   const router = useRouter()
   const editingDraft = draftId !== null
   const [counterparty, setCounterparty] = useState<Party>(draft.counterparty)
-  // Odběratel vybraný z Kontaktů (R-198) — u faktury bez zakázky se k němu údaje zapíšou.
+  // Odběratel vybraný z Kontaktů (R-199) — u faktury bez zakázky se k němu údaje zapíšou.
   const [pickedContact, setPickedContact] = useState<string | null>(null)
   const [email, setEmail] = useState(draft.email)
   const [projectId, setProjectId] = useState<string>(draft.projectId ?? '')

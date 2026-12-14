@@ -64,7 +64,7 @@ CREATE TABLE offer_proposals (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), con
 const MIGRATION = fs.readFileSync(path.join(ROOT, 'migrations/156_gdpr_kontakt.sql'), 'utf8')
 // Cold calling (R-179): tabulky z 165, výmaz a souhrn z 167.
 const COLD = ['165_cold_calling.sql', '167_cold_retence.sql'].map((f) => fs.readFileSync(path.join(ROOT, 'migrations', f), 'utf8'))
-// Síť kontaktů (R-198): 185 přepíše výmaz tak, aby bral i dřívější adresy.
+// Síť kontaktů (R-199): 185 přepíše výmaz tak, aby bral i dřívější adresy.
 const NETWORK = fs.readFileSync(path.join(ROOT, 'migrations', '185_kontakty_sit.sql'), 'utf8')
 
 async function one<T>(sql: string, params: unknown[] = []): Promise<T> {
@@ -194,7 +194,7 @@ describe('Výmaz kontaktu na žádost (Z3)', () => {
     expect(stats).toEqual({ calls: 2, reached: 1, firms: 1 })
   })
 
-  it('bere i dřívější adresu kontaktu, ale ne tu, kterou má i jiný kontakt (R-198)', async () => {
+  it('bere i dřívější adresu kontaktu, ale ne tu, kterou má i jiný kontakt (R-199)', async () => {
     await db.query(`SELECT contacts_remember_address($1, 'email', 'jana.drive@example.cz', 'hovory')`, [A])
     await db.query(`SELECT contacts_remember_address($1, 'email', 'spolecna@example.cz', 'hovory')`, [A])
     await db.query(`SELECT contacts_remember_address($1, 'email', 'spolecna@example.cz', 'hovory')`, [B])

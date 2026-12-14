@@ -81,7 +81,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
   const emails = family.map((r) => r.email).filter((v): v is string => typeof v === 'string' && v !== '')
   const phones = family.map((r) => r.phone).filter((v): v is string => typeof v === 'string' && v !== '')
 
-  // Síť kontaktů (R-198): všechny adresy kontaktu jdou do exportu; hledá se
+  // Síť kontaktů (R-199): všechny adresy kontaktu jdou do exportu; hledá se
   // i podle nich, kromě těch, které má i jiný kontakt (stejně jako výmaz).
   const [addressRows] = await batchTolerant([
     q`SELECT jsonb_build_object('kind', a.kind, 'value', a.value, 'source', a.source,
