@@ -6,6 +6,8 @@ import { loadHandoverForPdf } from '@/lib/admin/handover'
 import { renderInvoicePdf } from '@/lib/invoice-pdf/render'
 import { renderHandoverPdf } from '@/lib/invoice-pdf/handover'
 import { sendInvoiceEmail } from '@/lib/email'
+import { rememberAddresses } from '@/lib/admin/contact-network'
+import { ensureContact } from '@/lib/admin/contacts'
 import { loadInvoiceEmailTemplate } from '@/lib/admin/invoice-email-settings'
 import { invoiceEmailValues, renderInvoiceEmail } from '@/lib/admin/invoice-email-template'
 
@@ -123,5 +125,27 @@ export async function sendIssuedInvoice(
       }
     }
   }
+  await rememberRecipient(invoiceId, opts.to)
   return { ok: true, number: issued.invoice.number }
+}
+
+/**
+ * Adresa, kam faktura odešla, patří do sítě kontaktů (R-198): u zakázky
+ * s kontaktem se zapamatuje u něj, jinak se kontakt odběratele najde nebo
+ * založí. E-mail už odešel, takže chyba tady jde jen do logu.
+ */
+async function rememberRecipient(invoiceId: string, to: string): Promise<void> {
+  try {
+    const rows = await adminDb<{ contact_id: string | null; client_name: string | null }>`
+      SELECT p.contact_id::text AS contact_id, i.client_name
+        FROM invoices i LEFT JOIN projects p ON p.id = i.project_id
+       WHERE i.id = ${invoiceId} LIMIT 1
+    `
+    const row = rows[0]
+    if (!row) return
+    if (row.contact_id) await rememberAddresses(row.contact_id, { email: to }, 'faktura')
+    else await ensureContact({ name: row.client_name, email: to, source: 'faktura' })
+  } catch (err) {
+    console.error('[Faktury] adresu odběratele se nepovedlo uložit do Kontaktů', (err as { code?: string })?.code ?? 'unknown')
+  }
 }

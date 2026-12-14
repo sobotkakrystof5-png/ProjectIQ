@@ -142,6 +142,9 @@ const REVIEWED: Record<string, string[]> = {
   // Výpisy adminu: `params.orderBy` je z whitelistu v `parseTableParams` (Object.hasOwn),
   // `where`/`filter.sql` skládají konstanty a `$n`, hodnoty jdou do `params`.
   'lib/admin/contacts.ts': ['where', 'filter.sql', 'params.orderBy', 'countFilter.sql', 'family'],
+  // Síť kontaktů (R-198): `root` je pevný podvýraz kořene kontaktu, `addrMatch` pevný
+  // poddotaz na contact_addresses (nebo NULL bez migrace 185); hodnoty jdou parametry.
+  'lib/admin/contact-network.ts': ['root', 'addrMatch'],
   'lib/admin/costs.ts': ['where(L, kind)', 'params.orderBy'],
   // `invoiceDeliveryColumns(deliveryReady)` = pevné sloupce doručení podle příznaku migrace 170 (boolean z kódu).
   'lib/admin/invoices.ts': ['invoiceColumns(L)', 'base', 'filter.sql', 'params.orderBy', 'invoiceDeliveryColumns(deliveryReady)'],

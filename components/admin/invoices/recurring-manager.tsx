@@ -1,10 +1,11 @@
 'use client'
 
+import { EmailField } from '@/components/admin/email-field'
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Input, inputClass } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/components/ui/toast'
 import { Card } from '@/components/admin/card'
@@ -267,7 +268,7 @@ function RecurringForm({
             <Input value={form.name} onChange={e => set({ name: e.target.value })} required maxLength={160} />
           </Field>
           <Field label="E-mail pro fakturu">
-            <Input type="email" value={form.email} onChange={e => set({ email: e.target.value })} placeholder="adresa@klient.cz" />
+            <EmailField value={form.email} onChange={v => set({ email: v })} className={inputClass} />
           </Field>
           <Field label="Adresa">
             <Input value={form.address} onChange={e => set({ address: e.target.value })} maxLength={400} />

@@ -19,6 +19,7 @@ import { undoMoveCalendarEvent } from '@/app/calendar-actions'
 import { meetingWhen } from '@/lib/admin/meeting-email'
 import { cn, formatDate } from '@/lib/utils'
 import { ContactActions } from '@/components/admin/contact-actions'
+import { ContactPicker } from '@/components/admin/contact-picker'
 import { formatPhone, mailtoHref, telHref } from '@/lib/contacts/href'
 import { pragueDateTimeToISO } from '@/lib/prague-time'
 import {
@@ -169,12 +170,23 @@ function LeadForm({
   return (
     <tr className="bg-navy-50/40">
       <td className="px-3 py-2">
-        <input
+        {/* Našeptávač ze sítě kontaktů (R-198): vybraný kontakt vyplní jméno, telefon i e-mail. */}
+        <ContactPicker
           autoFocus
           className={cn(cellInput)}
           placeholder="Název firmy *"
           value={form.company_name}
-          onChange={e => setForm(prev => ({ ...prev, company_name: e.target.value }))}
+          onChange={v => setForm(prev => ({ ...prev, company_name: v }))}
+          onPick={c =>
+            setForm(prev => ({
+              ...prev,
+              company_name: c.company ?? c.name,
+              contact_name: c.company && c.company !== c.name ? c.name : prev.contact_name,
+              phone: c.phone ?? prev.phone,
+              email: c.email ?? prev.email,
+            }))
+          }
+          maxLength={200}
         />
       </td>
       <td className="px-3 py-2">

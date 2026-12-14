@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Loader2, Search } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
 import { startOfferForFirmAction } from '@/app/offer-research-actions'
+import { ContactPicker } from '@/components/admin/contact-picker'
 
 /**
  * Nová nabídka pro firmu (R-160): web, IČO nebo název. ZakazIQ firmu najde
@@ -75,12 +76,22 @@ export function NewOfferForm() {
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-ink">Název firmy</span>
-          <input
+          {/* Firma, kterou už znáte (R-198): výběr doplní IČO, e-mail i telefon, takže nevznikne druhý kontakt. */}
+          <ContactPicker
             value={fields.name}
-            onChange={(e) => set({ name: e.target.value })}
+            onChange={(v) => set({ name: v })}
+            onPick={(c) =>
+              setFields((f) => ({
+                ...f,
+                name: c.company ?? c.name,
+                ico: c.ico ?? f.ico,
+                email: c.email ?? f.email,
+                phone: c.phone ?? f.phone,
+              }))
+            }
             placeholder="Doplní se z rejstříku"
-            autoComplete="off"
             className={fieldClass}
+            maxLength={200}
           />
         </label>
         <label className="flex flex-col gap-1.5">

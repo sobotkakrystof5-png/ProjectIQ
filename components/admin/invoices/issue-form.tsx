@@ -4,10 +4,11 @@ import { useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Plus, Search, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Input, inputClass } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
 import { itemTotals, invoiceTotal } from '@/lib/invoice-pdf/totals'
 import { getProjectIssueDraft, issueNewInvoice, lookupCompany } from '@/app/dashboard/finance/invoice-actions'
+import { ContactPicker } from '@/components/admin/contact-picker'
 import { saveInvoiceDraft } from '@/app/dashboard/faktury/koncepty-actions'
 import type { InvoiceProjectOption } from '@/lib/admin/invoice-queries'
 import type { IssueDraft } from '@/lib/admin/invoice-issue'
@@ -151,6 +152,8 @@ export function IssueInvoiceForm({
   const router = useRouter()
   const editingDraft = draftId !== null
   const [counterparty, setCounterparty] = useState<Party>(draft.counterparty)
+  // Odběratel vybraný z Kontaktů (R-198) — u faktury bez zakázky se k němu údaje zapíšou.
+  const [pickedContact, setPickedContact] = useState<string | null>(null)
   const [email, setEmail] = useState(draft.email)
   const [projectId, setProjectId] = useState<string>(draft.projectId ?? '')
   const [issuedOn, setIssuedOn] = useState(draft.issuedOn)
@@ -338,6 +341,7 @@ export function IssueInvoiceForm({
         replaces?.id ?? null,
         // Co formulář sám vyplnil: podle toho server pozná opravu údajů klienta (R-153).
         { ...autoParty.current, email: autoEmail.current },
+        pickedContact,
       )
       if (result.error || !result.id) {
         setError(result.error ?? 'Fakturu se nepodařilo vystavit.')
@@ -498,8 +502,28 @@ export function IssueInvoiceForm({
             </Button>
           </div>
         </div>
-        <Field label="Jméno nebo firma">
-          <Input value={counterparty.name} onChange={e => setCounterparty(p => ({ ...p, name: e.target.value }))} required={!editingDraft} />
+        <Field label="Jméno nebo firma" hint="Začněte psát a vyberte z Kontaktů: doplní se IČO, adresa, e-mail i telefon.">
+          <ContactPicker
+            value={counterparty.name}
+            onChange={v => {
+              setCounterparty(p => ({ ...p, name: v }))
+            }}
+            onPick={c => {
+              setCounterparty(p => ({
+                ...p,
+                name: c.company ?? c.name,
+                ico: c.ico ?? p.ico,
+                dic: c.dic ?? p.dic,
+                address: c.address ?? p.address,
+                phone: c.phone ?? p.phone,
+              }))
+              if (c.email) setEmail(c.email)
+              setPickedContact(c.id)
+            }}
+            className={inputClass}
+            maxLength={160}
+            required={!editingDraft}
+          />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Adresa">

@@ -20,6 +20,7 @@ import { addIsoDays, getPragueTodayISO } from '@/lib/prague-time'
 import { isValidIco, lookupIco } from '@/lib/ares'
 import type { PrefillSources } from './invoice-prefill'
 import { absorbBillingIntoContact, type BillingValues } from './contact-sync'
+import { ensureContact } from './contacts'
 import {
   DEFAULT_DUE_DAYS,
   EMPTY_ISSUER,
@@ -602,6 +603,30 @@ export async function rememberCounterpartyOnContact(
   ])
   const contactId = rows[0]?.id
   if (typeof contactId !== 'string' || contactId === '') return
+  await absorbBillingIntoContact(contactId, issued, prefilled)
+}
+
+/**
+ * Faktura bez zakázky (R-198): odběratel vybraný v našeptávači, jinak
+ * nalezený nebo založený podle e-mailu a telefonu, dostane údaje z faktury
+ * stejným pravidlem jako kontakt zakázky. Jen jméno kontakt nezaloží.
+ */
+export async function rememberCounterpartyWithoutProject(
+  pickedContactId: string | null,
+  issued: Partial<BillingValues>,
+  prefilled: Partial<BillingValues> | null = null,
+): Promise<void> {
+  let contactId: string | null = null
+  if (pickedContactId !== null) {
+    const [rows] = await adminDb.batch([
+      { text: `SELECT coalesce(merged_into, id)::text AS id FROM contacts WHERE id::text = $1`, params: [pickedContactId] },
+    ])
+    contactId = (rows[0]?.id as string | undefined) ?? null
+  }
+  if (contactId === null && (issued.email?.trim() || issued.phone?.trim())) {
+    contactId = await ensureContact({ name: issued.name ?? null, email: issued.email ?? null, phone: issued.phone ?? null, source: 'faktura' })
+  }
+  if (contactId === null) return
   await absorbBillingIntoContact(contactId, issued, prefilled)
 }
 

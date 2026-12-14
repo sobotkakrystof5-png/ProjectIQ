@@ -275,7 +275,8 @@ function contactsQuery(t: Terms, limit: number, withAddresses: boolean): AdminQu
     : `NULL::text`
   return {
     text: `SELECT * FROM (
-             SELECT c.id::text AS id, c.display_name AS name, c.company, c.email, c.phone, c.ico, c.dic,
+             SELECT c.id::text AS id, c.display_name AS name, c.company, c.email, c.phone,
+                    to_jsonb(c) ->> 'ico' AS ico, to_jsonb(c) ->> 'dic' AS dic,
                     to_jsonb(c) ->> 'address' AS address, c.last_seen_at,
                     ${FOLD('c.display_name')} LIKE $2 OR ${FOLD('c.company')} LIKE $2 AS prefix_hit,
                     ${FOLD('c.display_name')} LIKE $1 OR ${FOLD('c.company')} LIKE $1

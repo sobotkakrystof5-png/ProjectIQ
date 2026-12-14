@@ -1,5 +1,6 @@
 'use client'
 
+import { EmailField } from '@/components/admin/email-field'
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from '@/components/ui/toast'
@@ -135,7 +136,7 @@ export function InviteForm({ clientId }: { clientId: string }) {
       <form onSubmit={submit} className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
         <div>
           <label className="mb-1 block text-xs font-medium text-quiet" htmlFor="invite-email">E-mail klienta (pozvánku půjde použít jen s ním)</label>
-          <input id="invite-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={field} placeholder="jana@firma.cz" />
+          <EmailField id="invite-email" required value={email} onChange={setEmail} className={field} placeholder="jana@firma.cz" />
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-quiet" htmlFor="invite-role">Role</label>

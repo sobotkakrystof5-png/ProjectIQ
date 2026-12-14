@@ -28,6 +28,7 @@ export function ContactPicker({
   maxLength = 120,
   type = 'text',
   inputMode,
+  autoFocus,
 }: {
   value: string
   onChange: (value: string) => void
@@ -42,6 +43,7 @@ export function ContactPicker({
   /** `email` pro pole adresy: hledá se i podle jména a nabízí se e-mail. */
   type?: 'text' | 'email' | 'tel'
   inputMode?: 'text' | 'email' | 'tel'
+  autoFocus?: boolean
 }) {
   const listId = useId()
   const [results, setResults] = useState<ContactSuggestion[]>([])
@@ -96,6 +98,8 @@ export function ContactPicker({
     <div className="flex flex-col gap-1">
       <input
         id={id}
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- nový řádek v Hovorech: psát se začíná hned
+        autoFocus={autoFocus}
         type={type}
         inputMode={inputMode}
         required={required}

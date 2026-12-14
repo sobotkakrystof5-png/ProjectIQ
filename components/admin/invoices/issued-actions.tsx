@@ -1,11 +1,13 @@
 'use client'
 
+import { EmailField } from '@/components/admin/email-field'
+import { cn } from '@/lib/utils'
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Ban, Mail, PenLine, RotateCw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Input, inputClass } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
 import { formatDateTime } from '@/lib/utils'
 import { cancelIssuedInvoice, deleteIssuedInvoice } from '@/app/dashboard/finance/invoice-actions'
@@ -159,14 +161,7 @@ export function IssuedInvoiceActions({
               Přiložit předávací dokument
             </label>
           )}
-          <Input
-            type="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            placeholder="adresa@klient.cz"
-            className="w-56"
-            aria-label="E-mail odběratele"
-          />
+          <EmailField value={email} onChange={setEmail} className={cn(inputClass, 'w-56')} />
           <Button type="button" onClick={() => void send(email.trim(), predani)} disabled={sending || email.trim() === ''}>
             {sending ? 'Posílám…' : 'Odeslat s PDF'}
           </Button>

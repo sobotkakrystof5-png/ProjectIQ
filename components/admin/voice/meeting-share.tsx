@@ -1,5 +1,6 @@
 'use client'
 
+import { EmailField } from '@/components/admin/email-field'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CircleCheck, Download, Mail, MessageCircle } from 'lucide-react'
@@ -78,17 +79,7 @@ export function MeetingShareCard({
         <label htmlFor={`komu-${meetingId}`} className="text-sm font-medium text-ink">
           Komu
         </label>
-        <input
-          id={`komu-${meetingId}`}
-          type="email"
-          inputMode="email"
-          autoComplete="off"
-          maxLength={254}
-          value={to}
-          onChange={(e) => setTo(e.target.value)}
-          className={FIELD}
-          placeholder="klient@firma.cz"
-        />
+        <EmailField id={`komu-${meetingId}`} value={to} onChange={setTo} className={FIELD} placeholder="klient@firma.cz" />
         {!defaultTo && (
           <p className="text-xs text-quiet">
             {contactName

@@ -7,7 +7,7 @@ import { sql } from '@/lib/db'
 import { adminDb } from '@/lib/admin/db'
 import { parseInvoiceForm, insertInvoice, updateInvoiceRow, deleteInvoiceRow, invoiceSyncQueries } from '@/lib/invoices'
 import { isIsoDate } from '@/lib/prague-time'
-import { cancelInvoiceQuery, issueCorrection, issueInvoice, issueErrorMessage, loadIssueDraft, loadIssuerProfile, prepareKindIssue, rememberCounterpartyOnContact, saveIssuerProfile, type IssueDraft } from '@/lib/admin/invoice-issue'
+import { cancelInvoiceQuery, issueCorrection, issueInvoice, issueErrorMessage, loadIssueDraft, loadIssuerProfile, prepareKindIssue, rememberCounterpartyOnContact, rememberCounterpartyWithoutProject, saveIssuerProfile, type IssueDraft } from '@/lib/admin/invoice-issue'
 import { issueInvoiceSchema, issuerProfileSaveSchema } from '@/lib/admin/invoice-issue-schema'
 import { issueKindSchema } from '@/lib/admin/invoice-kinds'
 import { invoiceEmailTemplateSchema } from '@/lib/admin/invoice-email-template'
@@ -285,6 +285,8 @@ export async function issueNewInvoice(
    * hodnotu a na faktuře je jiná, byla to oprava a kontakt ji převezme.
    */
   prefilled?: unknown,
+  /** Kontakt odběratele z našeptávače (R-198); u faktury se zakázkou rozhoduje kontakt zakázky. */
+  contactId?: unknown,
 ): Promise<{ error?: string; id?: string; number?: string }> {
   await requireAuth()
   const replaces = replacesId ?? null
@@ -329,9 +331,17 @@ export async function issueNewInvoice(
       revalidatePath(`/dashboard/faktury/${replaces}`)
     }
     if (email.success) await rememberClientEmail(issued.id, email.data)
+    const before = prefilledSchema.safeParse(prefilled ?? null)
     if (input.projectId) {
-      const before = prefilledSchema.safeParse(prefilled ?? null)
       await rememberOnContact(input.projectId, input.counterparty, before.success ? before.data : null)
+    } else {
+      const picked = z.string().uuid().safeParse(contactId)
+      try {
+        await rememberCounterpartyWithoutProject(picked.success ? picked.data : null, input.counterparty, before.success ? before.data : null)
+        revalidatePath('/dashboard/kontakty', 'layout')
+      } catch (err) {
+        console.error('[faktury] odběratel se do Kontaktů nezapsal', err instanceof Error ? err.message : 'neznámá chyba')
+      }
     }
     revalidateInvoicePaths(parsed.data.projectId)
     return issued

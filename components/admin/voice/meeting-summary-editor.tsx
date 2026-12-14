@@ -1,5 +1,6 @@
 'use client'
 
+import { EmailField } from '@/components/admin/email-field'
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, CircleCheck, Download, Loader2, Mail, MessageCircle, Send, Undo2 } from 'lucide-react'
@@ -234,16 +235,7 @@ export function MeetingSummaryEditor({
         </h3>
         <label className="block">
           <span className="text-sm font-medium text-ink">Komu</span>
-          <input
-            type="email"
-            inputMode="email"
-            autoComplete="off"
-            maxLength={254}
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            className={`${FIELD} min-h-11`}
-            placeholder="klient@firma.cz"
-          />
+          <EmailField value={to} onChange={setTo} className={`${FIELD} min-h-11`} placeholder="klient@firma.cz" />
         </label>
         {!contactEmail && (
           <p className="text-xs text-quiet">
