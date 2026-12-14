@@ -414,8 +414,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Síť kontaktů (R-198) — migrace 185, nasazení a průchod:** kód na větvi `admin/kontakty-sit` (worktree `.claude/worktrees/kontakty-sit`),
-  migrace 185 nikde (ani testovací Neon). Po migraci: `node scripts/admin-contacts-backfill.mjs` (nejdřív bez `--ano`) připojí staré zakázky
+- [ ] **Síť kontaktů (R-199) — průchod:** ~~migrace 185~~ a ~~push~~ (produkce 2026-12-14; testovací Neon ne). Zbývá: `node scripts/admin-contacts-backfill.mjs` (nejdřív bez `--ano`) připojí staré zakázky
   a Hovory bez kontaktu. Projít přihlášený: ⌘K „novakova" i podle telefonu a starého e-mailu; Zakázka › Klient → výběr → „Kontakt: …"
   → karta kontaktu zakázku ukáže; nová zakázka jen s e-mailem → nový kontakt; Faktura bez zakázky → odběratel v Kontaktech; odeslání
   faktury na jinou adresu → karta › Všechny e-maily a telefony, Zapomenout a Zpět, Sloučit sem; nový řádek v Hovorech s firmou z cold
@@ -1086,6 +1085,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   `admin-kontakty-sit` (15), `admin-gdpr-kontakt` (+1), `sql-guard` (REVIEWED). Ověřeno: `tsc`, celá sada 3141 prošlo (padá jen `ws-schema` na
   mezeře 175 z `admin/efektivita`; `pripominky-faktur` jednou časovým limitem, samostatně 26/26), `npm run build`, sekce adres na dočasné
   stránce 390 a 1280 px. Za přihlášením neověřeno. Plán a analýza `docs/admin/KONTAKTY-SIT-PLAN.md`.
+- **db** Migrace 185 **aplikovaná na produkci** 2026-12-14 (souhlas Kryštofa; běhoun s `DATABASE_URL_OWNER`, v `schema_migrations`, po přečíslování
+  R-198 → R-199 v komentáři puštěná znovu, idempotentní). Ověřeno čtením: 138 adres u 86 z 88 kontaktů, trigger zapnutý, `admin_erase_contact`
+  bere `contact_addresses`, `admin_app` smí tabulku i funkci a čte. Rozhodnutí přečíslované na R-199 (R-198 mezitím dostal ZakazIQ Voice).
+- **chore** Push `admin/kontakty-sit` na `main` 2026-12-14 (souhlas Kryštofa) po rebase na `37714e9`; před pushem `tsc`, celá sada 3146 prošlo
+  (padá jen `ws-schema` na mezeře 175), `npm run build`.
 ### 2026-12-13 (kalendář — osobní schůzka, online schůzka, telefonát, R-197)
 - **decision** R-197: druh ručního termínu a kolize jen mezi schůzkami; telefonát se smí překrývat se vším.
 - **feat** Okno „Přidat do kalendáře": hlavní volba Osobní schůzka / Online schůzka / Telefonát s větou o kolizích, blokace

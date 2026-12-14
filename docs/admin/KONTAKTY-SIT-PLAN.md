@@ -1,8 +1,8 @@
 # Síť kontaktů (R-199)
 
 > Cíl: kdekoli v adminu, kde se píše člověk nebo e-mail, najít ho jedním hledáním ze všeho, co kdy
-> v ZakazIQ bylo zapsané, a každou adresu, kterou při práci použijete, si zapamatovat. Stav: K1–K3 v kódu
-> 2026-12-14 na větvi `admin/kontakty-sit`, migrace 185 zatím nikde. Rozhodnutí: `memory/rozhodnuti.md` → R-199.
+> v ZakazIQ bylo zapsané, a každou adresu, kterou při práci použijete, si zapamatovat. Stav: v kódu a na produkci
+> od 2026-12-14 i s migrací 185; za přihlášením neověřené. Rozhodnutí: `memory/rozhodnuti.md` → R-199.
 
 ## 1. Jak kontakty do adminu tečou dnes (analýza 2026-12-14)
 
@@ -64,7 +64,7 @@ a Napsat, **Zapomenout** se Zpět (hlavní ne), a když adresu drží jiný kont
 
 ## 3. Co zbývá (návrhy, nestavět bez souhlasu)
 
-1. **Migrace 185 na produkci** a průchod (Otevřené problémy v paměti).
+1. **Průchod za přihlášením** (Otevřené problémy v paměti).
 2. **Zpětné připojení starých zakázek a Hovorů bez kontaktu**: `scripts/admin-contacts-backfill.mjs` (AD09)
    to umí a podle paměti na produkci nikdy neběžel. Po migraci 185 ho pustit (nejdřív bez `--ano`).
    Doplnit do něj faktury bez zakázky (`invoices.client_email`) — dnes je nečte.
