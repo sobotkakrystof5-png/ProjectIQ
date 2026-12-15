@@ -108,6 +108,9 @@ export function issueErrorMessage(err: unknown): string {
   }
   if (message.includes('admin_invoice_items')) return 'Faktura musí mít aspoň jednu položku, nejvíc padesát.'
   if ((err as { code?: string })?.code === '23505') return 'Tohle číslo faktury už v evidenci je.'
+  // Neznámá chyba musí být v logu, jinak ji obecná věta schová (2026-12-15:
+  // trigger z migrace 169 shazoval každou fakturu se zakázkou a log byl prázdný).
+  console.error('[faktury] vystavení selhalo:', message)
   return 'Fakturu se nepodařilo vystavit. Zkuste to prosím znovu.'
 }
 

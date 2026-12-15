@@ -53,6 +53,9 @@ async function fresh(withContactMigration: boolean) {
     await db.exec(migration('169_kontakt_platce_dph.sql'))
     // Idempotence: druhý běh nesmí spadnout.
     await db.exec(migration('169_kontakt_platce_dph.sql'))
+    // 186: trigger se schématem, aby prošel i z admin_invoice_issue.
+    await db.exec(migration('186_faktura_dph_search_path.sql'))
+    await db.exec(migration('186_faktura_dph_search_path.sql'))
   }
   setAdminDbForTests(pgliteAdminDriver(db))
   vat.resetClientVatReadyForTests()
@@ -134,6 +137,22 @@ describe('s migrací 169', () => {
     )
     expect(await invoiceVat('F-4')).toEqual({ client_vat_payer: false, client_vat_source: 'rucne' })
     expect(await invoiceVat('F-5')).toEqual({ client_vat_payer: false, client_vat_source: 'rucne' })
+  })
+
+  it('faktura vložená z funkce s cestou pg_catalog (jako admin_invoice_issue) projde a převezme hodnotu', async () => {
+    // admin_invoice_issue má SET search_path = pg_catalog, pg_temp a ta platí
+    // i pro trigger. Před migrací 186 tu padalo „relation projects does not exist".
+    await db.exec(`
+      CREATE OR REPLACE FUNCTION zkouska_vystaveni(p_project uuid, p_ico text) RETURNS void
+      LANGUAGE plpgsql SET search_path TO 'pg_catalog', 'pg_temp' AS $$
+      BEGIN
+        INSERT INTO public.invoices (invoice_number, project_id, client_ico, issued_on, amount)
+        VALUES ('F-9', p_project, p_ico, DATE '2026-12-15', 100);
+      END $$;
+    `)
+    await contactVat.setContactVat(ids.firma, true)
+    await db.query(`SELECT zkouska_vystaveni($1, '27074358')`, [ids.zakazka])
+    expect(await invoiceVat('F-9')).toEqual({ client_vat_payer: true, client_vat_source: 'rucne' })
   })
 
   it('trigger nepřepíše ruční volbu ani údaj z rejstříku na faktuře', async () => {

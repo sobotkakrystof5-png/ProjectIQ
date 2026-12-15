@@ -2,7 +2,7 @@
 
 > Co se děje, proč je to takhle a co se stalo. Formát a pravidla zápisu: [`pravidla.md`](pravidla.md). Stručné instrukce: [`../AGENTS.md`](../AGENTS.md); technická fakta: [`../docs/AGENTS-REFERENCE.md`](../docs/AGENTS-REFERENCE.md).
 >
-> **Poslední aktualizace:** 2026-12-01 · podrobně v Changelogu níž. Dřívější odstavce „Poslední aktualizace / Předchozí"
+> **Poslední aktualizace:** 2026-12-15 · podrobně v Changelogu níž. Dřívější odstavce „Poslední aktualizace / Předchozí"
 > jsou v `archiv/2026-11.md` → Dřívější záhlaví paměti. Rozhodnutí v plném znění: [`rozhodnuti.md`](rozhodnuti.md).
 
 ---
@@ -1061,6 +1061,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-15 (faktury se zakázkou nešly vystavit)
+- **fix** Od 2026-12-06 (migrace 169, R-182) padalo vystavení každé faktury se zakázkou nebo s IČO odběratele (i „Schválit a poslat"
+  u konceptů a oprava faktury) s obecnou hláškou „Fakturu se nepodařilo vystavit". Trigger `admin_invoice_vat_from_contact` četl
+  `projects` a `contacts` bez schématu, ale `admin_invoice_issue` má `search_path = pg_catalog, pg_temp`, který platí i pro triggery
+  → `relation "projects" does not exist`. Migrace 186 trigger přepíše se schématem `public.` a vlastní cestou (aplikována: produkce
+  2026-12-15 běhounem s `DATABASE_URL_OWNER` na souhlas Kryštofa, v `schema_migrations`; ověřeno zkušebním vystavením zálohy pod
+  `admin_app` s vrácením, nic nezůstalo; testovací Neon ne). Neznámá chyba vystavení se teď zapíše do logu (`issueErrorMessage`).
+  Soubory: `migrations/186_faktura_dph_search_path.sql`, `lib/admin/invoice-issue.ts`, test `admin-kontakt-dph` (+1, s kódem 169
+  padá na stejnou chybu jako produkce). Ověřeno: `tsc`, testy faktur 96 prošlo. Bez nasazení aplikace funguje hned.
 ### 2026-12-14 (ZakazIQ Voice — přesnější přepis a čištění bez zkracování, R-198)
 - **decision** R-198: plný `whisper-large-v3`, pojistka G7b proti vynechaným slovům, přísnější G7, dozvuk 0,3 s a 48 kb/s na Macu.
 - **fix** Přepis: výchozí Groq model `whisper-large-v3` (dřív `-turbo`), platí pro diktáty i schůzky. Čištění: prompt nově opravuje
