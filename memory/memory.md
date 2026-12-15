@@ -1070,6 +1070,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   `admin_app` s vrácením, nic nezůstalo; testovací Neon ne). Neznámá chyba vystavení se teď zapíše do logu (`issueErrorMessage`).
   Soubory: `migrations/186_faktura_dph_search_path.sql`, `lib/admin/invoice-issue.ts`, test `admin-kontakt-dph` (+1, s kódem 169
   padá na stejnou chybu jako produkce). Ověřeno: `tsc`, testy faktur 96 prošlo. Bez nasazení aplikace funguje hned.
+- **chore** **Na produkci** 2026-12-15: push `55b57ba..70e6ead` (souhlas Kryštofa), nasazení `dpl_7hX3…` Ready: `/`, `/login`,
+  `/w/prihlaseni` 200, `/dashboard/faktury/nova` 307. Skutečné vystavení za přihlášením neověřené.
 ### 2026-12-14 (ZakazIQ Voice — přesnější přepis a čištění bez zkracování, R-198)
 - **decision** R-198: plný `whisper-large-v3`, pojistka G7b proti vynechaným slovům, přísnější G7, dozvuk 0,3 s a 48 kb/s na Macu.
 - **fix** Přepis: výchozí Groq model `whisper-large-v3` (dřív `-turbo`), platí pro diktáty i schůzky. Čištění: prompt nově opravuje
