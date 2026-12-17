@@ -215,7 +215,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 *Celé znění (proč, důsledek, nahrazení) je v [`rozhodnuti.md`](rozhodnuti.md) — čti ho, než sáhneš na to, co rozhodnutí upravuje. Nové rozhodnutí: plný zápis tam, jeden řádek sem.*
 
 - **R-001** · Osobní nástroj s jedním adminem (2026-06-14)
-- **R-002** · Neon místo Supabase (2026-06-14)
+- **R-002** · Neon místo Supabase (2026-06-14) · nahrazeno R-200
 - **R-003** · Rebrand ProjectIQ → ZakazIQ (2026-06-15)
 - **R-004** · Emaily přes Gmail SMTP, ne Resend (2026-06-15)
 - **R-005** · Kolize termínů řeší databáze (2026-06-15, rozšířeno migracemi 043/044)
@@ -378,7 +378,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-162** · Klientský prostor 3. vlna: společný kalendář, kontakt, obrázky projektu, Proces se záznamem práce (2026-11-28)
 - **R-163** · Pilot a klient webu 30 dní zdarma, zdroj účtu volí jen admin (2026-11-28)
 - **R-164** · Hosting zůstává Vercel Hobby, pilot až po přesunu na Cloudflare; hlídání vlastním souhrnem (2026-11-28)
-- **R-165** · Neon zůstává Free, admin dostane roli `admin_app` před pilotem (2026-11-28)
+- **R-165** · Neon zůstává Free, admin dostane roli `admin_app` před pilotem (2026-11-28) · část o Neonu nahrazena R-200
 - **R-166** · Po diktátu se text vždy vloží, karta ke zkopírování je navíc (2026-11-30)
 - **R-167** · Shrnutí schůzky jde klientovi e-mailem s PDF nebo přes WhatsApp, Schůzky mají vlastní sekci (2026-11-30)
 - **R-168** · Workspace jen pro obory péče o tělo, řemeslníci pryč (2026-11-30)
@@ -409,10 +409,18 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-197** · Kalendář rozlišuje osobní schůzku, online schůzku a telefonát; kolize jen mezi schůzkami (2026-12-13)
 - **R-198** · ZakazIQ Voice přesněji a bez ořezávání: plný Whisper, hlídání vynechaných slov, dozvuk (2026-12-14)
 - **R-199** · Síť kontaktů: každá adresa u kontaktu, jedno hledání všude (2026-12-14)
+- **R-200** · Celá databáze z Neonu do Supabase (2026-12-17)
 
 ---
 
 ## 3. Otevřené problémy
+
+- [ ] **VÝPADEK — Neon vyčerpal limit, přesun do Supabase (R-200):** od 2026-12-17 18:08 vrací Neon 402 a celý ZakazIQ nefunguje
+  (admin, Workspace, prostor, crony, nejspíš i příjem poptávek). Kód přesunu na větvi `infra/supabase-db` (worktree
+  `.claude/worktrees/supabase-db`), ovladač ověřený naostro proti Supabase pooleru. Blokuje: (1) Kryštof dočasně přepne Neon
+  na Launch (bez běžícího Neonu nejde data vyexportovat), (2) heslo role `postgres` v Supabase do ignorovaného
+  `.env.presun.local`. Pak kroky v `docs/SUPABASE-DB-PLAN.md`. Po přesunu: vlastní denní záloha (Supabase Free zálohy nemá),
+  hlídat strop 500 MB · od 2026-12-17
 
 - [ ] **Síť kontaktů (R-199) — průchod:** ~~migrace 185~~ a ~~push~~ (produkce 2026-12-14; testovací Neon ne). Zbývá: `node scripts/admin-contacts-backfill.mjs` (nejdřív bez `--ano`) připojí staré zakázky
   a Hovory bez kontaktu. Projít přihlášený: ⌘K „novakova" i podle telefonu a starého e-mailu; Zakázka › Klient → výběr → „Kontakt: …"
@@ -1061,6 +1069,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-17 (výpadek: Neon vyčerpal limit, přesun do Supabase, R-200)
+- **fix** Diagnóza: Neon Free vyčerpal 100 CU-hodin (401 h aktivity, minutová kontrola připomínek ho nenechá usnout), od 18:08
+  vrací 402 na každý dotaz, limit se obnoví až 2027-01-01. Kód beze vady.
+- **decision** R-200: celá databáze do Supabase.
+- **refactor** Ovladač `pg` místo Neon HTTP: `lib/pg/client.ts` (pool, transakce, TLS s CA Supabase `lib/pg/ca.ts`),
+  `lib/db.ts` se stejným rozhraním, `lib/{admin,ws,portal,ws/admin}/db.ts` přes `pgDriver`, skripty přes
+  `scripts/lib/pg-neon.mjs`; waitlist startupů (cizí databáze) zůstává na Neon ovladači. Přesun dat
+  `scripts/presun-do-supabase.mjs`. Nová závislost `pg` a `@types/pg`, env `DATABASE_CA_CERT` (volitelná). Ověřeno: `tsc`,
+  celá sada 3151 prošlo (2 známé pády: mezera 175 v `ws-schema`, časový limit `sql-guard`, samostatně 12/12), `lib/pg` testy 5/5,
+  zkouška naostro proti Supabase pooleru (RLS `set_config` v transakci, rollback, typy, souběh) s dočasnou rolí, smazanou.
+
 ### 2026-12-15 (faktury se zakázkou nešly vystavit)
 - **fix** Od 2026-12-06 (migrace 169, R-182) padalo vystavení každé faktury se zakázkou nebo s IČO odběratele (i „Schválit a poslat"
   u konceptů a oprava faktury) s obecnou hláškou „Fakturu se nepodařilo vystavit". Trigger `admin_invoice_vat_from_contact` četl

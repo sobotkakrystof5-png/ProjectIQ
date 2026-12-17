@@ -1,4 +1,4 @@
-import { neon } from '@neondatabase/serverless'
+import { pgDriver } from '../pg/client'
 
 // Jediný vstup do schématu ws (AGENTS.md B3, skill zakaziq-workspace-backend).
 //
@@ -23,29 +23,18 @@ export function q(strings: TemplateStringsArray, ...values: unknown[]): WsQuery 
 /** Ovladač DB: jedno volání = jedna transakce, výsledky v pořadí dotazů. */
 export type WsDriver = { transaction(queries: WsQuery[]): Promise<WsRow[][]> }
 
-// Neon HTTP: celá transakce jde jedním požadavkem (neinteraktivní —
-// dotaz nemůže číst výsledek předchozího; na to S10 přidá Pool).
-function neonDriver(): WsDriver {
+function defaultDriver(): WsDriver {
   const url = process.env.DATABASE_URL_WS
   if (!url) {
     throw new Error('Chybí DATABASE_URL_WS — Workspace se k DB připojuje jen rolí ws_app (docs/workspace/SETUP.md).')
   }
-  // Neon HTTP jde přes fetch a Next 14 by odpovědi uložil do data cache
-  // (i v route handlerech s force-dynamic) — veřejné stránky by pak četly
-  // stará data. Dotazy do DB se nikdy necachují.
-  const sql = neon(url, { fetchOptions: { cache: 'no-store' } })
-  return {
-    async transaction(queries) {
-      const results = await sql.transaction(queries.map((x) => sql.query(x.text, [...x.params])))
-      return results as WsRow[][]
-    },
-  }
+  return pgDriver(url)
 }
 
 let driver: WsDriver | null = null
-const getDriver = (): WsDriver => (driver ??= neonDriver())
+const getDriver = (): WsDriver => (driver ??= defaultDriver())
 
-/** Jen pro testy: podstrčí ovladač (PGlite). `null` vrátí Neon. */
+/** Jen pro testy: podstrčí ovladač (PGlite). `null` vrátí skutečnou databázi. */
 export function setWsDriverForTests(next: WsDriver | null): void {
   driver = next
 }
@@ -88,7 +77,7 @@ export async function wsSystem<T extends WsRow = WsRow>(
   return (await getDriver().transaction([q(strings, ...values)]))[0] as T[]
 }
 
-/** Kód chyby Postgresu (Neon i PGlite ho dávají do `code`). */
+/** Kód chyby Postgresu (pg i PGlite ho dávají do `code`). */
 export function pgErrorCode(e: unknown): string | undefined {
   if (typeof e === 'object' && e !== null && 'code' in e && typeof e.code === 'string') return e.code
   return undefined

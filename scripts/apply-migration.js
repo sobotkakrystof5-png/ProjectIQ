@@ -26,7 +26,7 @@
 const fs = require('fs')
 const path = require('path')
 const crypto = require('crypto')
-const { neon } = require('@neondatabase/serverless')
+const { neon } = require('./lib/pg-neon.mjs')
 
 // .env.local se čte ručně — dotenv není v závislostech projektu.
 function loadEnvLocal(name) {

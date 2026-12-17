@@ -18,7 +18,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { neon } from '@neondatabase/serverless'
+import { neon } from './lib/pg-neon.mjs'
 import { demoCleanupQueries, demoSeedQueries } from '../lib/ws/demo-seed.ts'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')

@@ -1,14 +1,13 @@
 import 'server-only'
-import { neon } from '@neondatabase/serverless'
+import { pgDriver } from '../pg/client'
 
 /**
  * Datová vrstva admin konzole (AD06). Tabulky adminu jsou ve schématu
  * `public`, bez RLS a bez `account_id` — připojuje se `DATABASE_URL`.
  *
- * Proti `lib/db.ts` umí jedinou věc navíc, a o tu tu jde: **dávku**. Neon
- * HTTP pošle celou transakci jedním požadavkem, takže pět dotazů stojí jedno
- * kolo po síti místo pěti. Obrazovky adminu dělaly 5–12 kol, většinu z nich
- * za sebou.
+ * Proti `lib/db.ts` umí jedinou věc navíc, a o tu tu jde: **dávku**. Celá
+ * dávka jde jedním spojením v jedné transakci (`lib/pg/client.ts`), místo aby
+ * obrazovka čekala na pět samostatných požadavků za sebou (R-092).
  *
  * `lib/db.ts` zůstává kvůli ~50 souborům, které ho používají. Nové a
  * přepisované **čtení** jde přes `adminDb`; zápisy se nepřepisují, dokud
@@ -31,29 +30,16 @@ export function q(strings: TemplateStringsArray, ...values: unknown[]): AdminQue
 /** Ovladač: jedno volání = jeden požadavek, výsledky v pořadí dotazů. */
 export type AdminDriver = { transaction(queries: AdminQuery[]): Promise<AdminRow[][]> }
 
-function neonDriver(): AdminDriver {
+function defaultDriver(): AdminDriver {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error('Chybí DATABASE_URL — admin konzole bez databáze neběží.')
-  // Neon HTTP jde přes fetch a Next by odpovědi uložil do data cache (i na
-  // stránkách s force-dynamic) — admin by pak ukazoval stará data.
-  const sql = neon(url, { fetchOptions: { cache: 'no-store' } })
-  return {
-    async transaction(queries) {
-      // Jeden dotaz nepotřebuje transakci — je to stejně jeden požadavek.
-      if (queries.length === 1) {
-        const rows = await sql.query(queries[0].text, [...queries[0].params])
-        return [rows as AdminRow[]]
-      }
-      const results = await sql.transaction(queries.map((x) => sql.query(x.text, [...x.params])))
-      return results as AdminRow[][]
-    },
-  }
+  return pgDriver(url)
 }
 
 let driver: AdminDriver | null = null
-const getDriver = (): AdminDriver => (driver ??= neonDriver())
+const getDriver = (): AdminDriver => (driver ??= defaultDriver())
 
-/** Jen pro testy: podstrčí ovladač (PGlite nebo čítač kol). `null` vrátí Neon. */
+/** Jen pro testy: podstrčí ovladač (PGlite nebo čítač kol). `null` vrátí skutečnou databázi. */
 export function setAdminDbForTests(next: AdminDriver | null): void {
   driver = next
 }

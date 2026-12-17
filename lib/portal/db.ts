@@ -1,4 +1,4 @@
-import { neon } from '@neondatabase/serverless'
+import { pgDriver } from '../pg/client'
 
 // Jediný vstup do schématu portal (KP05, migrace 095).
 //
@@ -24,22 +24,16 @@ export class PortalConfigError extends Error {
   }
 }
 
-function neonDriver(): PortalDriver {
+function defaultDriver(): PortalDriver {
   const url = process.env.DATABASE_URL_PORTAL
   if (!url) throw new PortalConfigError()
-  // Dotazy do DB se nikdy necachují (data cache Nextu by vracela stará data).
-  const sql = neon(url, { fetchOptions: { cache: 'no-store' } })
-  return {
-    async transaction(queries) {
-      return (await sql.transaction(queries.map((x) => sql.query(x.text, [...x.params])))) as PortalRow[][]
-    },
-  }
+  return pgDriver(url)
 }
 
 let driver: PortalDriver | null = null
-const getDriver = (): PortalDriver => (driver ??= neonDriver())
+const getDriver = (): PortalDriver => (driver ??= defaultDriver())
 
-/** Jen pro testy: podstrčí ovladač. `null` vrátí Neon. */
+/** Jen pro testy: podstrčí ovladač. `null` vrátí skutečnou databázi. */
 export function setPortalDriverForTests(next: PortalDriver | null): void {
   driver = next
 }

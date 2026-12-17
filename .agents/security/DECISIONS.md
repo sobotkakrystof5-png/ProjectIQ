@@ -763,3 +763,15 @@ Revize: 2027-06-01.
 - Spouští denní cron `/api/cron/invoice-reminders` jen s `CRON_SECRET` (Vercel ho posílá sám), bez klíče 401. Nová veřejná routa ani vstup od uživatele nepřibyly; server actions záložky za `requireAuth`, Zod (UUID, boolean, šablona).
 - Nejvýš jednou na fakturu a splatnost: UNIQUE v `invoice_reminders` a podmíněný zábor. Přerušené odeslání se samo neopakuje (raději žádná než dvě). Nejvýš 8 e-mailů na běh.
 - Přijaté riziko: chybně zadaná splatnost nebo nezapsaná platba znamená zbytečnou připomínku klientovi. Text proto říká „Pokud už je zaplacená, děkuju a tenhle e-mail prosím neřešte".
+
+## 090 — Databáze v Supabase: TLS, role API a PUBLIC (R-200)
+
+**Datum:** 2026-12-17 · **Revize:** po přesunu dat (krok `zabezpeceni` a `prava`) a při každé změně připojení k databázi
+
+- Celá databáze (`public`, `ws`, `portal`) přechází z Neonu do Supabase projektu `zakaziq`, kde je i přihlášení. Aplikace se připojuje ovladačem `pg` přes transakční pooler (`lib/pg/client.ts`) rolemi `admin_app`, `ws_app`, `portal_app` jako dřív (bez BYPASSRLS, RLS beze změny).
+- TLS se ověřuje vždy (`rejectUnauthorized: true`). Supabase podepisuje vlastní CA; její veřejný kořenový certifikát je v `lib/pg/ca.ts` (SHA-256 80:70:25:AD:…:CA:FA, platný do 2031-04-26, řetěz k `*.pooler.supabase.com` ověřen openssl). `sslmode` v adrese se ignoruje, takže ho nikdo nevypne omylem. Jiná CA jen přes `DATABASE_CA_CERT`.
+- Nové riziko proti Neonu: Supabase má veřejné API (PostgREST, GraphQL) s rolemi `anon` (publishable klíč v prohlížeči) a `authenticated` (přihlášení klienti a admin). Na data ZakazIQ nesmí ani jedna. Krok `zabezpeceni` přenese vše, co mělo v Neonu `PUBLIC`, výslovně na naše tři role (aplikace má stejný přístup) a `PUBLIC`, `anon`, `authenticated` práva odebere včetně výchozích práv pro budoucí migrace. Kontrola `node scripts/presun-do-supabase.mjs prava` musí vrátit 0 tabulek a 0 funkcí; pouštět i po každé nové migraci.
+- `service_role` (jen server, `SUPABASE_SERVICE_ROLE_KEY`) dostává od Supabase práva na nové tabulky v `public` sám; je to stejná úroveň důvěry jako vlastník databáze a klíč do prohlížeče nesmí.
+- Dump s osobními údaji klientů leží jen lokálně v `.migrace/` (gitignored, práva 0600) a po přesunu se maže. Heslo role `postgres` jen v ignorovaném `.env.presun.local`.
+- Při zkoušce ovladače (2026-12-17) vznikla dočasná role `zakaziq_probe` bez práv; po zkoušce smazaná (ověřeno, 0 řádků v `pg_roles`).
+- Přijaté riziko: Supabase Free nemá zálohy (Neon Free měl 6 h historie). Do zavedení vlastní denní zálohy je obnova možná jen z Neonu, který zůstává pár týdnů po přesunu.

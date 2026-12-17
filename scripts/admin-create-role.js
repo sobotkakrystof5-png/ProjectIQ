@@ -151,7 +151,7 @@ async function main() {
     console.error('Chybí DATABASE_URL_OWNER i DATABASE_URL (připojení vlastníka tabulek).')
     process.exit(1)
   }
-  const { neon } = require('@neondatabase/serverless')
+  const { neon } = require('./lib/pg-neon.mjs')
   const rotate = process.argv.includes('--rotate')
   const owner = neon(ownerUrl)
 

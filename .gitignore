@@ -52,3 +52,6 @@ route-bundle-stats.json
 # ZakazIQ Voice — sestavení aplikace na Macu (voice-mac/Makefile)
 voice-mac/.build/
 voice-mac/build/
+
+# Přesun databáze do Supabase (R-200): dump s osobními údaji, nikdy necommitovat
+.migrace/

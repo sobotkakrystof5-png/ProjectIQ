@@ -16,7 +16,7 @@
 const fs = require('fs')
 const path = require('path')
 const crypto = require('crypto')
-const { neon } = require('@neondatabase/serverless')
+const { neon } = require('./lib/pg-neon.mjs')
 
 const ENV_FILE = path.join(__dirname, '..', '.env.local')
 const GRANTS_FILE = path.join(__dirname, 'ws-grants.sql')

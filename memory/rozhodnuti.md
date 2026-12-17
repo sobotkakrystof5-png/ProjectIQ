@@ -1952,3 +1952,17 @@ se zahazoval a ⌘K kontakty nehledal.
 platí dál); kontakt z nich vznikne až výběrem a uložením. Neověřený vstup z webu (R-158) adresu nepamatuje. Výmaz na
 žádost bere i dřívější adresy, kromě těch, které má i jiný kontakt. Migrace 185, plán `docs/admin/KONTAKTY-SIT-PLAN.md`.
 
+### R-200 · Celá databáze z Neonu do Supabase (2026-12-17)
+**Rozhodnutí:** všechna data, schéma (`public`, `ws`, `portal`), role `admin_app`, `ws_app`, `portal_app`, migrace i crony
+přecházejí z Neonu do Supabase projektu `zakaziq` (eu-central-1), kde už je přihlášení (R-105, R-154) a pg_cron. Ovladač
+`@neondatabase/serverless` nahrazuje `pg` (nová závislost) za jedním modulem `lib/pg/client.ts`; ostatní kód beze změny.
+Neon zůstane po přesunu pár týdnů jako záloha, pak se smaže.
+**Proč:** 2026-12-17 v 18:08 vyčerpal Neon Free limit 100 CU-hodin měsíčně (401 h aktivity × 0,25 CU) a celý ZakazIQ přestal
+fungovat (HTTP 402). Příčina je minutová kontrola připomínek (R-137), která Neon nenechá usnout. Supabase Free hodiny běhu
+nepočítá. Kryštof nechce platit Neon, chce mít vše na jednom místě.
+**Důsledek:** připojení přes transakční pooler (6543) s ověřeným TLS proti kořenové CA Supabase; dump a obnova skriptem
+`scripts/presun-do-supabase.mjs` v jedné transakci a porovnání přesných počtů. V Supabase nesmí na data dosáhnout role API
+(`anon`, `authenticated`) ani přes `PUBLIC`; co měl v Neonu `PUBLIC`, dostanou výslovně naše tři role. Supabase Free má
+strop 500 MB a nemá zálohy — potřeba vlastní denní export (Otevřené problémy). Nahrazuje R-002 a R-165 v části „Neon".
+Postup: `docs/SUPABASE-DB-PLAN.md`.
+
