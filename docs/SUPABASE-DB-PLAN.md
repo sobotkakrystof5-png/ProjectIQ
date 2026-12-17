@@ -14,6 +14,22 @@ Hotovo, produkce běží v Supabase od 23:01 (Praha). Pořadí, které se osvěd
 
 Návrat, dokud v Supabase nepřibydou nová data: Vercel Instant Rollback na nasazení `1beb8d1` (proměnné Neonu) a v Neonu `ALTER DATABASE neondb RESET default_transaction_read_only`.
 
+## Záloha (R-201, od 2026-12-17)
+
+Supabase Free zálohy nedělá. Noční záloha běží v **soukromém** repu `sobotkakrystof5-png/zakaziq-zalohy` (repo ZakazIQ je veřejné):
+
+- workflow `Záloha databáze` 01:23 UTC (i ručně: `gh workflow run "Záloha databáze" -R sobotkakrystof5-png/zakaziq-zalohy`),
+- `pg_dump` 17 rolí `zaloha_ro` přes session pooler 5432: `public`, `ws`, `portal` celá, `auth` jen data (přihlašovací účty),
+- zkušební obnova do čistého Postgresu 17 v témže běhu; když neprojde, záloha se neuloží a GitHub pošle e-mail,
+- šifrování `age` veřejným klíčem z repa záloh; soukromý klíč jen v Klíčence `zakaziq-zaloha-age-klic` a ve správci hesel,
+- artefakt na 30 dní, vidí ho jen majitel repa.
+
+Role: `node scripts/zaloha-create-role.mjs` (založení a kontrola), `--rotate` nové heslo; připojení se zapíše do ignorovaného
+`.migrace/zaloha.env` a odtud jde do secretu `ZALOHA_DATABASE_URL` (postup v README repa záloh). Obnova krok za krokem: README repa záloh.
+
+Co záloha nemá: soubory ve Storage (`chat-prilohy`), úlohy pg_cron, tajemství ve Vault, nastavení Supabase (hooky, SMTP, šablony,
+Redirect URL). Úlohy pg_cron a Vault popisuje `docs/admin/RANNI-PREHLED-PLAN.md` oddíl 12 a `.claude/security/STATE.md`.
+
 ## Proč
 
 2026-12-17 v 18:08 vyčerpal Neon Free měsíční limit 100 CU-hodin a celý ZakazIQ přestal odpovídat (HTTP 402 na každý

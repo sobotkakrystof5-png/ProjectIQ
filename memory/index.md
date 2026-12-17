@@ -144,6 +144,7 @@
 
 ## Mimo tento repozitář
 
+- **zakaziq-zalohy** (soukromé repo `sobotkakrystof5-png/zakaziq-zalohy`) — noční šifrovaná záloha databáze se zkušební obnovou a návodem na obnovu (R-201).
 - **vizeon.cz** a **alteno.cz** — samostatné repozitáře webů; volají veřejná booking/leads API.
 - **vizeon-lead-agent** — Python/FastAPI, posílá leady na `/api/public/agent-leads` (`ZAKAZIQ_API_KEY` tam = `VIZEON_AGENT_API_KEY` tady).
 - **n8n** — chatbot leady (`/api/public/leads`) a faktury z emailu (`/api/public/invoices`).

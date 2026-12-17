@@ -775,3 +775,14 @@ Revize: 2027-06-01.
 - Dump s osobními údaji klientů leží jen lokálně v `.migrace/` (gitignored, práva 0600) a po přesunu se maže. Heslo role `postgres` jen v ignorovaném `.env.presun.local`.
 - Při zkoušce ovladače (2026-12-17) vznikla dočasná role `zakaziq_probe` bez práv; po zkoušce smazaná (ověřeno, 0 řádků v `pg_roles`).
 - Přijaté riziko: Supabase Free nemá zálohy (Neon Free měl 6 h historie). Do zavedení vlastní denní zálohy je obnova možná jen z Neonu, který zůstává pár týdnů po přesunu.
+
+## 091 — Noční záloha: role zaloha_ro s BYPASSRLS, šifrovaný artefakt v soukromém repu (R-201)
+
+**Datum:** 2026-12-17 · **Revize:** 2027-06-17, při změně hesla role nebo klíče `age`, a když přibude schéma s daty
+
+- `pg_dump` musí číst i tabulky s RLS, jinak skončí chybou; role `zaloha_ro` proto má BYPASSRLS a členství `pg_read_all_data`. Riziko úniku secretu = čtení všech dat klientů (stejně jako dump). Zmírnění: `default_transaction_read_only = on`, `statement_timeout` 15 min, žádné jiné členství, bez CREATE; secret jen v soukromém repu, ne ve veřejném ProjectIQ. Skript `scripts/zaloha-create-role.mjs` členství i zákaz zápisu při každém běhu ověřuje.
+- Repo ZakazIQ je veřejné: artefakty a logy veřejného repa si stáhne kdokoli přihlášený na GitHubu. Proto samostatné soukromé repo `sobotkakrystof5-png/zakaziq-zalohy` (workflow, veřejný klíč, CA Supabase, návod). Akce připnuté na commit (`checkout` v7.0.1, `upload-artifact` v7.0.2), `age` 1.4.0 s ověřeným SHA-256 (shodný s otiskem u vydání na GitHubu), `pg_dump` 17 z apt.postgresql.org s podpisem, TLS `verify-full` proti CA Supabase, `permissions: contents: read`, `persist-credentials: false`.
+- Záloha je šifrovaná i v soukromém repu (`age`, příjemce ML-KEM-768 + X25519). Soukromý klíč nikdy na GitHubu ani v repu: jen Klíčenka `zakaziq-zaloha-age-klic` a správce hesel Kryštofa. Ztráta klíče = zálohy nejdou obnovit.
+- Data `auth` (hash hesel, tajemství TOTP) jsou v záloze záměrně, bez nich by se po ztrátě projektu nikdo nepřihlásil. Chrání je totéž šifrování.
+- Zkušební obnova běží v kontejneru Postgres 17 uvnitř běhu s heslem jen pro ten běh; po skončení zaniká.
+- Přijaté riziko: GitHub (Microsoft, USA) jako zpracovatel šifrovaných záloh; obsah bez klíče nečitelný. Doplnit do seznamu zpracovatelů v `docs/klientsky-prostor/GDPR.md`, až se bude upravovat.

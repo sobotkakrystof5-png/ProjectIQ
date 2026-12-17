@@ -1966,3 +1966,13 @@ nepočítá. Kryštof nechce platit Neon, chce mít vše na jednom místě.
 strop 500 MB a nemá zálohy — potřeba vlastní denní export (Otevřené problémy). Nahrazuje R-002 a R-165 v části „Neon".
 Postup: `docs/SUPABASE-DB-PLAN.md`.
 
+### R-201 · Noční záloha databáze přes GitHub Actions v soukromém repu (2026-12-17)
+**Rozhodnutí:** každou noc (01:23 UTC) workflow v soukromém repu `sobotkakrystof5-png/zakaziq-zalohy` udělá `pg_dump` rolí
+`zaloha_ro` (schémata `public`, `ws`, `portal` celá, `auth` jen data), zkusí ji obnovit do dočasného Postgresu 17, zašifruje
+ji veřejným klíčem `age` a uloží jako artefakt na 30 dní. Soukromý klíč je jen u Kryštofa (Klíčenka `zakaziq-zaloha-age-klic`
+a správce hesel).
+**Proč:** Supabase Free zálohy nedělá (R-200). Kryštof vybral GitHub Actions; repo ZakazIQ je veřejné a artefakty veřejného
+repa si stáhne kdokoli s účtem na GitHubu, proto samostatné soukromé repo. Zdarma (asi 60 z 2 000 minut měsíčně, 30 × 3 MB).
+**Důsledek:** role `zaloha_ro` má BYPASSRLS a `pg_read_all_data`, ale `default_transaction_read_only = on`; zakládá ji
+a mění heslo `scripts/zaloha-create-role.mjs`. Záloha neobsahuje Storage, pg_cron, Vault ani nastavení Supabase. Selhání
+hlásí GitHub e-mailem. Postup obnovy: README v repu záloh a `docs/SUPABASE-DB-PLAN.md` → Záloha. DECISIONS #091.
