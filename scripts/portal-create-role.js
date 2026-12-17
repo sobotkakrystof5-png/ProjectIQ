@@ -16,7 +16,7 @@
 const fs = require('fs')
 const path = require('path')
 const crypto = require('crypto')
-const { neon } = require('./lib/pg-neon.mjs')
+const { neon, appRoleUrl } = require('./lib/pg-neon.mjs')
 
 const ENV_FILE = path.join(__dirname, '..', '.env.local')
 const GRANTS_FILE = path.join(__dirname, 'portal-grants.sql')
@@ -105,9 +105,7 @@ async function main() {
   console.log('✓ práva z scripts/portal-grants.sql nastavena')
 
   if (password) {
-    const url = new URL(ownerUrl)
-    url.username = 'portal_app'
-    url.password = password
+    const url = new URL(appRoleUrl(ownerUrl, 'portal_app', password))
     writeEnvValue('DATABASE_URL_PORTAL', url.toString())
     process.env.DATABASE_URL_PORTAL = url.toString()
     console.log('✓ DATABASE_URL_PORTAL zapsáno do .env.local (hodnota se nevypisuje) — nastavte ji i ve Vercelu')

@@ -29,6 +29,22 @@ export function clientConfig(url) {
   }
 }
 
+/**
+ * Připojení role aplikace odvozené z připojení vlastníka. U poolera Supabase
+ * musí jméno nést ref projektu (`ws_app.<ref>`) a aplikace jde přes
+ * transakční režim na portu 6543 (serverless, krátká spojení). Jinde jen
+ * vymění jméno a heslo.
+ */
+export function appRoleUrl(ownerUrl, role, password) {
+  const url = new URL(ownerUrl)
+  const pooler = /\.pooler\.supabase\.com$/.test(url.hostname)
+  const ref = pooler ? decodeURIComponent(url.username).split('.')[1] : undefined
+  url.username = ref ? `${role}.${ref}` : role
+  url.password = password
+  if (pooler) url.port = '6543'
+  return url.toString()
+}
+
 /** Líný dotaz: provede se při `await`, nebo jako součást `transaction`. */
 function lazy(pool, text, params) {
   let promise

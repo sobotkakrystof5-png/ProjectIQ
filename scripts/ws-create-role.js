@@ -16,7 +16,7 @@
 const fs = require('fs')
 const path = require('path')
 const crypto = require('crypto')
-const { neon } = require('./lib/pg-neon.mjs')
+const { neon, appRoleUrl } = require('./lib/pg-neon.mjs')
 
 const ENV_FILE = path.join(__dirname, '..', '.env.local')
 const GRANTS_FILE = path.join(__dirname, 'ws-grants.sql')
@@ -105,9 +105,7 @@ async function main() {
   console.log('✓ práva z scripts/ws-grants.sql nastavena')
 
   if (password) {
-    const url = new URL(ownerUrl)
-    url.username = 'ws_app'
-    url.password = password
+    const url = new URL(appRoleUrl(ownerUrl, 'ws_app', password))
     writeEnvValue('DATABASE_URL_WS', url.toString())
     process.env.DATABASE_URL_WS = url.toString()
     console.log('✓ DATABASE_URL_WS zapsáno do .env.local (hodnota se nevypisuje) — nastavte ji i ve Vercelu')

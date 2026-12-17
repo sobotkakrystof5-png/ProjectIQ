@@ -151,7 +151,7 @@ async function main() {
     console.error('Chybí DATABASE_URL_OWNER i DATABASE_URL (připojení vlastníka tabulek).')
     process.exit(1)
   }
-  const { neon } = require('./lib/pg-neon.mjs')
+  const { neon, appRoleUrl } = require('./lib/pg-neon.mjs')
   const rotate = process.argv.includes('--rotate')
   const owner = neon(ownerUrl)
 
@@ -187,9 +187,7 @@ async function main() {
   console.log('✓ práva a politiky z scripts/admin-grants.sql nastavené')
 
   if (password) {
-    const url = new URL(ownerUrl)
-    url.username = 'admin_app'
-    url.password = password
+    const url = new URL(appRoleUrl(ownerUrl, 'admin_app', password))
     writeEnvValue(file, 'DATABASE_URL_ADMIN', url.toString())
     process.env.DATABASE_URL_ADMIN = url.toString()
     console.log(`✓ DATABASE_URL_ADMIN zapsáno do ${path.basename(file)} (hodnota se nevypisuje) — ve Vercelu jako DATABASE_URL`)
