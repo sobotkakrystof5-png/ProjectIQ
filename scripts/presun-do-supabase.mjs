@@ -112,7 +112,7 @@ async function objectCounts(client) {
           WHERE NOT t.tgisinternal AND n.nspname = ANY($1)) AS triggery,
        (SELECT count(*) FROM pg_policies WHERE schemaname = ANY($1)) AS politiky,
        (SELECT count(*) FROM pg_indexes WHERE schemaname = ANY($1)) AS indexy,
-       (SELECT count(*) FROM pg_constraint co JOIN pg_namespace n ON n.oid = co.connamespace WHERE n.nspname = ANY($1)) AS omezeni,
+       (SELECT count(*) FROM pg_constraint co JOIN pg_namespace n ON n.oid = co.connamespace WHERE n.nspname = ANY($1) AND co.contype <> 'n') AS omezeni, -- NOT NULL je v PG18 omezení, v PG17 jen u sloupce
        (SELECT count(*) FROM pg_views WHERE schemaname = ANY($1)) AS pohledy`,
     [SCHEMAS, [...KEEP_FUNCTIONS]],
   )

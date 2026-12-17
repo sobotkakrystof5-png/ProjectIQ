@@ -1513,3 +1513,13 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
   závislosti, `NEXT_PUBLIC_` ani změny CSP.
 - Fixed: nic. Left open: migrace 185 a nasazení; `web-security-audit` po nasazení.
 
+
+## 2026-12-17 — přesun databáze z Neonu do Supabase (R-200)
+- Scope: výpadek (Neon Free 402) a přesun všech dat do Supabase `zakaziq`; DECISIONS #090.
+- Checked: TLS ověřený proti CA Supabase (pooler 5432 i 6543); po obnově `anon`/`authenticated` 0 tabulek a 0 funkcí v `public`, `ws`, `portal`
+  (práva PUBLIC převedená na tři role aplikace); role `admin_app`, `ws_app`, `portal_app` bez BYPASSRLS, `ws_app`/`portal_app` do `public` nevidí;
+  porovnání s Neonem 0 rozdílů; Supabase security advisor bez chyby (varování: 32 funkcí bez `search_path` jako v Neonu, `pg_net` v `public`,
+  vypnutá kontrola uniklých hesel). Hesla rolí nově vygenerovaná, ve Vercelu jako sensitive, nikde nevypsaná. Heslo `postgres` resetoval Kryštof,
+  leží jen v ignorovaném `.env.presun.local` worktree.
+- Fixed: výpadek. Left open: vlastní denní záloha, proměnné integrace `POSTGRES_*` ve Vercelu se starým heslem (nepoužívané), smazat Neon
+  po týdnu, `.migrace/` (dump s osobními údaji) smazat, až bude záloha jinde.

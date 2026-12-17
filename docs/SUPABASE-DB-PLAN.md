@@ -2,6 +2,18 @@
 
 Stav a historie: `memory/memory.md` (Otevřené problémy, changelog 2026-12-17). Rozhodnutí: `memory/rozhodnuti.md` → R-200.
 
+## Výsledek (2026-12-17)
+
+Hotovo, produkce běží v Supabase od 23:01 (Praha). Pořadí, které se osvědčilo:
+
+1. Nasadit kód s ovladačem `pg` ještě proti Neonu a ověřit zápis (spouštěč `reminders_tick_at`).
+2. `obnova --zkouska` (celý dump v transakci s `ROLLBACK`) — odhalila 986 značek `ALTER COLUMN … SET (pg_attver=…)` z Neonu, které Postgres 17 nezná; `dump` je teď vynechává.
+3. Neon zamknout: `ALTER DATABASE neondb SET default_transaction_read_only = on` + ukončit spojení aplikace (`pg_terminate_backend`).
+4. `dump` → `obnova --ano` (3 min) → `zabezpeceni --ano` → `porovnani` (NOT NULL se v Postgres 18 počítá jako omezení, v 17 ne; porovnání ho vynechává).
+5. `*-create-role.js --rotate` s `DATABASE_URL_OWNER` na Supabase (jméno `role.<ref>`, port 6543), `vercel env update … --sensitive`, `vercel redeploy`.
+
+Návrat, dokud v Supabase nepřibydou nová data: Vercel Instant Rollback na nasazení `1beb8d1` (proměnné Neonu) a v Neonu `ALTER DATABASE neondb RESET default_transaction_read_only`.
+
 ## Proč
 
 2026-12-17 v 18:08 vyčerpal Neon Free měsíční limit 100 CU-hodin a celý ZakazIQ přestal odpovídat (HTTP 402 na každý

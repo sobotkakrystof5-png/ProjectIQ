@@ -2,7 +2,7 @@
 
 > Co se děje, proč je to takhle a co se stalo. Formát a pravidla zápisu: [`pravidla.md`](pravidla.md). Stručné instrukce: [`../AGENTS.md`](../AGENTS.md); technická fakta: [`../docs/AGENTS-REFERENCE.md`](../docs/AGENTS-REFERENCE.md).
 >
-> **Poslední aktualizace:** 2026-12-15 · podrobně v Changelogu níž. Dřívější odstavce „Poslední aktualizace / Předchozí"
+> **Poslední aktualizace:** 2026-12-17 · podrobně v Changelogu níž. Dřívější odstavce „Poslední aktualizace / Předchozí"
 > jsou v `archiv/2026-11.md` → Dřívější záhlaví paměti. Rozhodnutí v plném znění: [`rozhodnuti.md`](rozhodnuti.md).
 
 ---
@@ -139,7 +139,7 @@ takže se vykreslila jen kostra, ne obsah. Odchylky: **R-104**.
 
 **Landing R-068:** vrácena interaktivní mřížka v hero, zploštěny dekorativní rámečky, přichycené scény omezeny na široké obrazovky a animace respektují reduced motion. Typová kontrola a náhledy 390/768/1440 px hotové; testy/build neprovedeny.
 
-**Databáze:** produkční Neon má migrace 064–096 a role `ws_app`, `portal_app`. Testovací Neon `ZakazIQ RD test` (větev `rd-test`) má totéž, `.env.local` míří na něj (bez admin tabulek → admin lokálně i v Preview padá/je prázdný). Práva `ws_app` doplní `node scripts/ws-create-role.js` (`scripts/ws-grants.sql`); na produkci po dnešním doplnění neověřeno. Migrace 099 (R-077) je připravená, neaplikovaná nikde; 097 a 098 na produkci už na heslo nečekají (`neondb_owner` vyměněné, Production `DATABASE_URL` opravená 2026-11-04), aplikované zatím nejsou; `.env.local` míří na test, pro produkci je potřeba produkční connection string.
+**Databáze (R-200, od 2026-12-17):** produkce běží v **Supabase** (projekt `zakaziq`, eu-central-1, Postgres 17), aplikace přes pooler 6543 rolemi `admin_app`, `ws_app`, `portal_app`, ovladač `pg` (`lib/pg/client.ts`). Migrace teď jen připojením `postgres` přes session pooler 5432 (`DATABASE_URL_OWNER`). Neon `Projectiq` zůstal jen pro čtení jako záloha. Testovací Neon `ZakazIQ RD test` dál slouží `.env.local` (bez admin tabulek). Postup a návrat: `docs/SUPABASE-DB-PLAN.md`.
 
 **Preview `ws/redesign-app`:** https://project-iq-git-ws-redesign-app-sobotkakrystof5-pngs-projects.vercel.app — testovací DB, vlastní `NEXT_PUBLIC_APP_URL`. Testovací účet `rdtest+clerk_test@example.com` (Clerk testovací kód), byznys `testovaci-salon` (kadeřnictví, ukázková data ze seedu, zapnuté Faktury, fiktivní dodavatel), předplatné `trialing` do 2026-11-14 ve Stripe sandboxu. Ověřeno s přihlášením 2026-10-31: Dnes, Kalendář, Poptávky, Zákazníci, Nastavení › Firma, vystavení faktury a PDF s QR (200, 1 strana), export ZIP, výmaz zákazníka; telefonní rozvržení (614 px). Vzhled PDF okem neověřen.
 
@@ -415,12 +415,16 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **VÝPADEK — Neon vyčerpal limit, přesun do Supabase (R-200):** od 2026-12-17 18:08 vrací Neon 402 a celý ZakazIQ nefunguje
-  (admin, Workspace, prostor, crony, nejspíš i příjem poptávek). Kód přesunu na větvi `infra/supabase-db` (worktree
-  `.claude/worktrees/supabase-db`), ovladač ověřený naostro proti Supabase pooleru. Blokuje: (1) Kryštof dočasně přepne Neon
-  na Launch (bez běžícího Neonu nejde data vyexportovat), (2) heslo role `postgres` v Supabase do ignorovaného
-  `.env.presun.local`. Pak kroky v `docs/SUPABASE-DB-PLAN.md`. Po přesunu: vlastní denní záloha (Supabase Free zálohy nemá),
-  hlídat strop 500 MB · od 2026-12-17
+- [ ] **Po přesunu do Supabase (R-200) — dokončit:** databáze běží v Supabase od 2026-12-17 23:01 (viz changelog).
+  Zbývá: (1) **vlastní denní záloha** (Supabase Free zálohy nemá; do té doby jediná kopie je dump
+  `.claude/worktrees/supabase-db/.migrace/zakaziq.sql` z přepnutí a Neon jen pro čtení), (2) Neon (`Projectiq`) nechat jen
+  pro čtení jako zálohu, po týdnu vrátit na Free a později smazat (Kryštof), (3) projít přihlášený admin, Workspace a `/klient`
+  na produkci, (4) zmeškané během přepnutí (22:56–23:01): denní `send-reminders` (pravidelné faktury, nabídky, pojistky) proběhne
+  znovu 2026-12-18 v 7:00 UTC, jeden zápis z Growth OS na `/api/public/outreach/handled` selhal (pokud ho Growth OS nezopakuje,
+  chybí jedna značka „vyřízeno"), (5) proměnné integrace `POSTGRES_*` ve Vercelu nesou staré heslo `postgres` (kód je nepoužívá,
+  smazat nebo odpojit integraci), (6) testovací databáze pro vývoj (`.env.local` hlavní kopie míří na testovací Neon),
+  (7) hlídat strop 500 MB (teď 35 MB), (8) varování Supabase: 32 funkcí bez pevné `search_path` (stejné jako v Neonu, API je
+  spustit nemůže), `pg_net` v `public`, vypnutá kontrola uniklých hesel · od 2026-12-17
 
 - [ ] **Síť kontaktů (R-199) — průchod:** ~~migrace 185~~ a ~~push~~ (produkce 2026-12-14; testovací Neon ne). Zbývá: `node scripts/admin-contacts-backfill.mjs` (nejdřív bez `--ano`) připojí staré zakázky
   a Hovory bez kontaktu. Projít přihlášený: ⌘K „novakova" i podle telefonu a starého e-mailu; Zakázka › Klient → výběr → „Kontakt: …"
@@ -1070,6 +1074,16 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 ### 2026-12-17 (výpadek: Neon vyčerpal limit, přesun do Supabase, R-200)
+- **db** **Databáze v Supabase od 2026-12-17 23:01 (R-200).** Neon dočasně na Launch (Kryštof), Supabase připravený (56 prázdných
+  starých tabulek a 5 funkcí smazáno, hook `before_user_created_jen_admin` zůstal), zkouška obnovy nanečisto (odhalila značky
+  `pg_attver` z Neonu, skript je vynechává), Neon `ALTER DATABASE … default_transaction_read_only`, finální dump, obnova v jedné
+  transakci, uzamčení před API Supabase (0 tabulek a 0 funkcí pro `anon`/`authenticated`), porovnání 158 tabulek, 11 767 řádků,
+  169 funkcí, 77 triggerů, 128 politik, 506 indexů, 934 omezení: 0 rozdílů (NOT NULL se v PG18 počítá zvlášť, 1063 sloupců sedí).
+  Role `admin_app`, `ws_app`, `portal_app` s novými hesly přes pooler 6543 (`role.ref`), ve Vercelu Production `DATABASE_URL`,
+  `DATABASE_URL_WS`, `DATABASE_URL_PORTAL`. Nasazení: nejdřív `1beb8d1` s ovladačem `pg` proti Neonu (ověřeno zápisem spouštěče),
+  pak redeploy s proměnnými Supabase (`dpl_7Jbt…` → nové). Ověřeno: veřejné stránky 200/404, spouštěč zapisuje do Supabase,
+  nové nasazení bez chyb v logu. Přihlášeně neověřeno. Návrat: Vercel Instant Rollback na `1beb8d1` + Neon zpět na zápis
+  (`ALTER DATABASE neondb RESET default_transaction_read_only`) — jen dokud v Supabase nepřibudou nová data.
 - **fix** Diagnóza: Neon Free vyčerpal 100 CU-hodin (401 h aktivity, minutová kontrola připomínek ho nenechá usnout), od 18:08
   vrací 402 na každý dotaz, limit se obnoví až 2027-01-01. Kód beze vady.
 - **decision** R-200: celá databáze do Supabase.
