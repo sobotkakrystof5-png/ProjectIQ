@@ -72,6 +72,8 @@ function libpqUrl(url) {
     u.searchParams.set('sslmode', 'verify-full')
     u.searchParams.set('sslrootcert', 'system')
   }
+  // URLSearchParams kóduje mezeru jako +, libpq rozumí jen %20 (cesta k projektu má mezeru).
+  u.search = u.search.replace(/\+/g, '%20')
   return u.toString()
 }
 
@@ -234,6 +236,10 @@ function dump() {
   rewrite('FOR ROLE neondb_owner → postgres', /FOR ROLE "neondb_owner"/g, 'FOR ROLE "postgres"')
   // Práva pro role, které v Supabase nejsou.
   rewrite('GRANT/REVOKE pro neondb_owner a neon_superuser vynecháno', /^(GRANT|REVOKE) [^\n]*"(neondb_owner|neon_superuser|cloud_admin|neon_service)"[^\n]*;\n/gm, '')
+  // Interní značka Neonu u sloupců (attoptions); Postgres v Supabase ji nezná a nic nedělá.
+  rewrite('ALTER COLUMN … SET (pg_attver) vynecháno', /^ALTER TABLE ONLY "[a-z_]+"\."[a-z0-9_]+" ALTER COLUMN "[a-z0-9_]+" SET \(pg_attver=[0-9]+\);\n/gm, '')
+  // Výchozí práva interních rolí Neonu (cloud_admin → neon_superuser).
+  rewrite('DEFAULT PRIVILEGES rolí Neonu vynecháno', /^ALTER DEFAULT PRIVILEGES [^\n]*"(neondb_owner|neon_superuser|cloud_admin|neon_service)"[^\n]*;\n/gm, '')
   fs.writeFileSync(DUMP, text, { mode: 0o600 })
   fs.unlinkSync(out)
   const leftovers = text.split('\n').filter((l) => /neon/i.test(l) && !/^--/.test(l))
@@ -246,8 +252,18 @@ function dump() {
 function obnova() {
   if (!fs.existsSync(DUMP)) throw new Error('Nejdřív krok dump.')
   const target = libpqUrl(process.env.SUPABASE_POSTGRES_URL)
+  if (process.argv.includes('--zkouska')) {
+    // Nanečisto: celý dump v transakci, která skončí ROLLBACK. Ověří, že Supabase vše přijme.
+    const wrap = path.join(path.dirname(DUMP), 'zkouska.sql')
+    fs.writeFileSync(wrap, `BEGIN;\n\\i '${DUMP.replace(/'/g, "''")}'\nROLLBACK;\n`, { mode: 0o600 })
+    const r = spawnSync('psql', ['--no-psqlrc', '-v', 'ON_ERROR_STOP=1', '--quiet', '--file', wrap, target], { stdio: 'inherit' })
+    fs.unlinkSync(wrap)
+    if (r.status !== 0) throw new Error(`Zkouška selhala (psql ${r.status}) — v Supabase nezůstalo nic.`)
+    say('Zkouška prošla: Supabase přijal celý dump, transakce vrácená, nic nezůstalo.')
+    return
+  }
   if (!yes) {
-    say(`Obnova ${path.relative(ROOT, DUMP)} do ${host(process.env.SUPABASE_POSTGRES_URL)} v jedné transakci. Spusť s --ano.`)
+    say(`Obnova ${path.relative(ROOT, DUMP)} do ${host(process.env.SUPABASE_POSTGRES_URL)} v jedné transakci. Spusť s --ano (nebo --zkouska nanečisto).`)
     return
   }
   // Jedna transakce: chyba kdekoli = v Supabase nezůstane nic napůl.
