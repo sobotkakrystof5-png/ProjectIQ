@@ -396,9 +396,17 @@ Bez migrace 150 se Proces jen neukáže (`isMissingProcess`). Bezpečnost DECISI
 jedny stopky (unikátní index). Klient vidí jen projekci `portal.work_notes` (věta a den u položky, plní ji
 trigger `portal.sync_work_note`; `portal_app` do `public` nesmí). Admin: u položky Začít / Hotovo (věta
 a opravitelná délka), záznamy se Smazat + Zpět, „Číslo pro Claude Code"; v záložce Proces karta Čas na
-zakázce (součet, efektivní hodinová sazba = cena / hodiny, ruční zápis). Obrazovka **Práce › Proces**
-`/dashboard/proces` (sloupce Čeká / Přijato / Pracuji / Ke kontrole přes všechny klienty, běžící stopky,
-výkaz za 12 měsíců po měsících a zakázkách), karta „Rozpracované položky" na Dnes
+zakázce (součet, efektivní hodinová sazba = cena / hodiny, práce bez položky se Smazat, ruční zápis).
+Obrazovka **Práce › Proces** `/dashboard/proces` (data `loadWorkBoard` jedním kolem, zobrazení
+`components/admin/process/board-view.tsx`): blok „Čeká na vás" (požadavky klientů k přijetí, Přijmout /
+Odložit / Nebude přímo na kartě), sloupce Přijato / Pracuji na tom / U klienta (čeká na potvrzení nebo
+kontrolu) / Hotovo za 14 dní, na kartě jak dlouho položka čeká (pražské dny) a hlavní krok (Začít, Poslat
+ke kontrole), méně časté pod „…" (`board-item.tsx`, akce `setWorkItemStatus`); filtr podle klienta
+`?klient=<portal client id>`; v hlavičce **Zapsat práci** (dialog: výběr zakázky a položky, ruční zápis
+nebo Spustit stopky, i bez položky přes `startProjectTimer`, délka pak jen do výkazu); výkaz: tento týden,
+tento měsíc, průměrná hodinová sazba (součet cen / součet hodin zakázek s cenou), graf 12 týdnů
+(`week-chart.tsx`), po měsících a po zakázkách (hodiny a sazba z celé zakázky, nejlíp a nejhůř
+vycházející). Čisté výpočty tabule `lib/process/board.ts`. Karta „Rozpracované položky" na Dnes
 (`components/admin/process/today-card.tsx`, vlastní dotaz v `Suspense`). Akce `app/work-time-actions.ts`,
 čtení `lib/admin/work-time.ts`, výpočty `lib/process/time.ts`, komponenty `components/admin/process/`.
 Zapomenuté stopky: po 4 h zvonek `work_timer` jednou (`remindForgottenTimers` v minutovém spouštěči

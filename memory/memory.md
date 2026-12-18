@@ -462,6 +462,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   `COSTS_AI_DAILY_LIMIT` volitelná (bez ní 40). Model ověřen jen s podvrženou odpovědí; Kryštof dodá skutečnou fakturu, pak změřit tokeny a cenu
   (odhad ~0,015 Kč za doklad na Haiku 5.5) a zapsat do plánu. Projít: Nahrát doklady (PDF, fotka z telefonu, HEIC) → Ke kontrole → Uložit náklad → Zpět;
   stejný soubor podruhé; duplicita „Uložit i tak"; Patří k fixnímu nákladu; sponka ve výpisu; řádek na Dnes; 390 a 1280 px · od 2026-12-10
+- [ ] **Práce › Proces (tabule s akcemi) — projít naostro:** kód na `main` od 2026-12-18. Projít přihlášený: požadavek klienta → Přijmout na tabuli → karta v Přijato; Začít → pruh stopek → Hotovo; Poslat
+  ke kontrole; „…" → Odložit s důvodem; filtr podle klienta; Zapsat práci → stopky u zakázky bez položky → Hotovo → v detailu
+  zakázky „Práce bez položky"; výkaz (týden, graf, sazby) na 390 a 1280 px. Vzhled ověřen jen na dočasné stránce · od 2026-12-12
 - [ ] **Poslat ukázku znovu (migrace 178) — projít naostro:** ~~migrace 178~~ a ~~push~~ (produkce 2026-12-10). U firmy s ukázkou a vlastním e-mailem v Kontaktech: Poslat ukázku znovu → e-mail s odkazem dorazí, v kartě „Doručeno"
   (jen s nastaveným webhookem R-146), druhé kliknutí do minuty odmítnuto; 390 a 1280 px · od 2026-12-10
 - [ ] **Ranní přehled a podklady (R-190, R-191) — spouštěč a průchod:** kód na produkci od 2026-12-10 (`c93e696`), migrace 176 a 177 na produkci,
@@ -1254,6 +1257,19 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   Ověřeno: `tsc`, dotčené testy 5 souborů 46 prošlo, celá sada 3071 prošlo, padá `ws-schema` (mezera 175, `admin/efektivita`)
   a `sql-guard` časovým limitem pod zátěží (samostatně 12/12). `npm run build` ne. Větev `admin/vizeon-rezervace`
   (worktree `../ZakazIQ-vizeon-rezervace`), necommitnuté, Google ani produkční DB nevolané.
+### 2026-12-12 (Práce › Proces — tabule s akcemi, filtr, zápis práce, výkaz)
+- **feat** `/dashboard/proces` přestavěná: blok „Čeká na vás" s požadavky klientů (Přijmout, Odložit, Nebude přímo na kartě,
+  doba čekání v pražských dnech), sloupce Přijato / Pracuji na tom / U klienta / Hotovo za 14 dní s hlavním krokem na kartě
+  (Začít, Poslat ke kontrole) a zbytkem pod „…", filtr `?klient=`, v hlavičce **Zapsat práci** (dialog s výběrem zakázky,
+  ruční zápis nebo Spustit stopky, i bez položky přes nové `startProjectTimer`), výkaz s tímto týdnem a měsícem, průměrnou
+  sazbou, grafem 12 týdnů a nejlíp a nejhůř vycházející zakázkou. Sazba po zakázkách se počítá z celé zakázky (dřív jen
+  z 12 měsíců, takže dlouhé zakázky vycházely líp, než jsou). Detail zakázky ukazuje práci bez položky se Smazat.
+  Hodiny stopek už nehlásí chybu hydratace. Soubory: `lib/process/board.ts`, `lib/admin/work-time.ts`,
+  `app/{work-time,process}-actions.ts`, `components/admin/process/{board-view,board-item,week-chart,add-time-entry,item-time}.tsx`,
+  `app/dashboard/proces/page.tsx`, `components/admin/project-detail-view.tsx`, testy `proces-tabule` (10), `kp20-cas-prace` (+3).
+  Bez migrace. Ověřeno: `tsc`, celá sada 3074 prošlo (padá jen známé `ws-schema` na chybějící 175 z `admin/efektivita`),
+  `npm run build`, dočasná stránka s vymyšlenými daty na 390/768/1280/1440 px (bez přetečení, plochy ≥ 44 px, konzole čistá,
+  „…", Odložit s důvodem a dialog se Escape). Za přihlášením a se skutečnými daty neověřeno. Větev `admin/proces-tuning`.
 ### 2026-12-10 (kalendář — „Minified React error #441" při uložení)
 - **fix** Okno události v kalendáři při kolizi termínu ukazovalo „Minified React error #441": akce chybu vyhodila a produkční
   Next.js text vyhozené chyby schová (v logu Vercelu „Tento termín se překrývá s jinou událostí"). Okno teď ukládá přes

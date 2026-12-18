@@ -3,6 +3,7 @@ import { adminDb, type AdminRow } from '@/lib/admin/db'
 import { isMissingProcess } from '@/lib/process/map'
 import type { WorkItemStatus } from '@/lib/process/model'
 import { TIMER_REMIND_HOURS, type RunningTimer, type WorkTimeEntry, type WorkTimeSource } from '@/lib/process/time'
+import { DONE_DAYS, type BoardEntry, type WeekTotal } from '@/lib/process/board'
 import { createNotification } from '@/lib/notifications'
 
 /**
@@ -98,17 +99,8 @@ export function loadProjectTime(projectId: string): Promise<ProjectTime> {
   )
 }
 
-export interface BoardItem {
-  id: string
-  projectId: string
-  projectName: string
-  clientName: string
-  body: string
-  status: WorkItemStatus
-  proposedBy: 'client' | 'admin'
-  updatedAt: string
-  minutes: number
-}
+/** Položka na tabuli Práce › Proces (tvar v lib/process/board.ts). */
+export type BoardItem = BoardEntry
 
 export interface MonthTotal {
   month: string
@@ -119,6 +111,7 @@ export interface MonthTotal {
 export interface ProjectTotal {
   projectId: string
   projectName: string
+  /** Všechna práce na zakázce (sazba se počítá z celé zakázky, ne jen z 12 měsíců). */
   minutes: number
   /** Záznamy bez délky (hlášení bez času od–do). */
   withoutLength: number
@@ -130,54 +123,83 @@ export interface WorkBoard {
   running: RunningTimer | null
   items: BoardItem[]
   months: MonthTotal[]
+  /** Hodiny po týdnech (pondělí), jen týdny se záznamem; doplní `fillWeeks`. */
+  weeks: WeekTotal[]
   projects: ProjectTotal[]
+  /** Zakázky, ke kterým jde zapsat práci (otevřené nebo s rozpracovanou položkou). */
+  openProjects: { id: string; name: string }[]
 }
 
+// Rozpracované položky přes všechny klienty a hotové za posledních DONE_DAYS dní.
 const BOARD_SQL = `
-  SELECT w.id::text, w.project_id::text, pp.name AS project_name, c.name AS client_name, w.body, w.status,
-         w.proposed_by, w.updated_at,
+  SELECT w.id::text, w.project_id::text, pp.name AS project_name, w.client_id::text, c.name AS client_name, w.body, w.status,
+         w.proposed_by, w.confirmed_at, w.updated_at,
          COALESCE((SELECT sum(t.minutes) FROM public.work_time_entries t
                    WHERE t.work_item_id = w.id AND t.deleted_at IS NULL), 0)::int AS minutes
   FROM portal.work_items w
   JOIN portal.projects pp ON pp.client_id = w.client_id AND pp.id = w.project_id
   JOIN portal.clients c ON c.id = w.client_id
   WHERE w.status IN ('pending', 'accepted', 'in_progress', 'review')
+     OR (w.status = 'done' AND w.updated_at >= now() - make_interval(days => ${DONE_DAYS}))
   ORDER BY w.updated_at DESC
-  LIMIT 200
+  LIMIT 300
 `
 
-// Výkaz za posledních 12 měsíců (pražské dny), po měsících a po zakázkách.
+const FINISHED = `t.deleted_at IS NULL AND NOT (t.source = 'timer' AND t.ended_at IS NULL)`
+
+// Výkaz za posledních 12 měsíců (pražské dny), po měsících.
 const MONTHS_SQL = `
   SELECT to_char(date_trunc('month', t.day), 'YYYY-MM') AS month,
          COALESCE(sum(t.minutes), 0)::int AS minutes, count(*)::int AS entries
   FROM public.work_time_entries t
-  WHERE t.deleted_at IS NULL AND NOT (t.source = 'timer' AND t.ended_at IS NULL)
+  WHERE ${FINISHED}
     AND t.day >= (date_trunc('month', (now() AT TIME ZONE 'Europe/Prague')) - interval '11 months')::date
   GROUP BY 1 ORDER BY 1 DESC
 `
 
+// Posledních 12 týdnů (týden začíná pondělím).
+const WEEKS_SQL = `
+  SELECT to_char(date_trunc('week', t.day), 'YYYY-MM-DD') AS week, COALESCE(sum(t.minutes), 0)::int AS minutes
+  FROM public.work_time_entries t
+  WHERE ${FINISHED}
+    AND t.day >= (date_trunc('week', (now() AT TIME ZONE 'Europe/Prague')) - interval '11 weeks')::date
+  GROUP BY 1 ORDER BY 1
+`
+
+// Zakázky s prací za posledních 12 měsíců; hodiny a sazba z celé zakázky.
 const PROJECTS_SQL = `
   SELECT t.project_id::text, p.client_name AS project_name, p.price,
          COALESCE(sum(t.minutes), 0)::int AS minutes,
          count(*) FILTER (WHERE t.minutes IS NULL)::int AS without_length
   FROM public.work_time_entries t
   JOIN public.projects p ON p.id = t.project_id
-  WHERE t.deleted_at IS NULL AND NOT (t.source = 'timer' AND t.ended_at IS NULL)
-    AND t.day >= (date_trunc('month', (now() AT TIME ZONE 'Europe/Prague')) - interval '11 months')::date
+  WHERE ${FINISHED}
   GROUP BY t.project_id, p.client_name, p.price
+  HAVING max(t.day) >= (date_trunc('month', (now() AT TIME ZONE 'Europe/Prague')) - interval '11 months')::date
   ORDER BY minutes DESC
   LIMIT 50
 `
 
-/** Práce › Proces: položky přes všechny klienty, běžící stopky a výkaz. */
+const OPEN_PROJECTS_SQL = `
+  SELECT p.id::text, p.client_name AS name
+  FROM public.projects p
+  WHERE p.status IN ('new', 'in_progress', 'review')
+     OR EXISTS (SELECT 1 FROM portal.work_items w WHERE w.project_id = p.id AND w.status IN ('accepted', 'in_progress', 'review'))
+  ORDER BY p.updated_at DESC
+  LIMIT 100
+`
+
+/** Práce › Proces: položky přes všechny klienty, běžící stopky a výkaz. Jedno kolo do databáze. */
 export function loadWorkBoard(): Promise<WorkBoard> {
   return tolerant<WorkBoard>(
     async () => {
-      const [items, running, months, projects] = await adminDb.batch([
+      const [items, running, months, weeks, projects, open] = await adminDb.batch([
         { text: BOARD_SQL, params: [] },
         { text: RUNNING_SQL, params: [] },
         { text: MONTHS_SQL, params: [] },
+        { text: WEEKS_SQL, params: [] },
         { text: PROJECTS_SQL, params: [] },
+        { text: OPEN_PROJECTS_SQL, params: [] },
       ])
       return {
         available: true,
@@ -186,14 +208,17 @@ export function loadWorkBoard(): Promise<WorkBoard> {
           id: String(r.id),
           projectId: String(r.project_id),
           projectName: String(r.project_name),
+          clientId: String(r.client_id),
           clientName: String(r.client_name),
           body: String(r.body),
           status: r.status as WorkItemStatus,
           proposedBy: r.proposed_by as 'client' | 'admin',
+          confirmedAt: isoOrNull(r.confirmed_at),
           updatedAt: iso(r.updated_at),
           minutes: Number(r.minutes ?? 0),
         })),
         months: months.map((r) => ({ month: String(r.month), minutes: Number(r.minutes), entries: Number(r.entries) })),
+        weeks: weeks.map((r) => ({ week: String(r.week), minutes: Number(r.minutes) })),
         projects: projects.map((r) => ({
           projectId: String(r.project_id),
           projectName: String(r.project_name),
@@ -201,9 +226,10 @@ export function loadWorkBoard(): Promise<WorkBoard> {
           withoutLength: Number(r.without_length),
           price: r.price === null || r.price === undefined ? null : Number(r.price),
         })),
+        openProjects: open.map((r) => ({ id: String(r.id), name: String(r.name) })),
       }
     },
-    { available: false, running: null, items: [], months: [], projects: [] },
+    { available: false, running: null, items: [], months: [], weeks: [], projects: [], openProjects: [] },
   )
 }
 

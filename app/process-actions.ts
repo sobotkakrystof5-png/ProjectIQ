@@ -25,6 +25,8 @@ function fail(err: unknown, where: string): Result {
 function refresh(projectId: string) {
   revalidatePath(projectPath(projectId))
   revalidatePath(`/dashboard/zpravy/${projectId}`)
+  revalidatePath('/dashboard/proces')
+  revalidatePath('/dashboard')
 }
 
 const addSchema = z.object({
