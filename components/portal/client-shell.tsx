@@ -180,8 +180,8 @@ export async function ClientPageHeader({ title, clientName }: { title: string; c
     <header className="flex items-center justify-between gap-3 border-b border-navy-100 bg-surface px-4 py-3 md:px-6">
       <div className="min-w-0">
         {ctx && ctx.spaceCount > 1 ? (
-          <Link href={PORTAL_SPACES_PATH} prefetch={false} className="inline-flex max-w-full items-center gap-1 truncate text-xs text-quiet underline-offset-2 hover:underline md:hidden">
-            {clientName}
+          <Link href={PORTAL_SPACES_PATH} prefetch={false} className="relative z-10 -my-3.5 inline-flex min-h-11 max-w-full items-center gap-1 text-xs text-quiet underline-offset-2 hover:underline md:hidden">
+            <span className="min-w-0 truncate">{clientName}</span>
             <span className="sr-only">, přepnout firmu</span>
             <ArrowLeftRight size={12} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
           </Link>

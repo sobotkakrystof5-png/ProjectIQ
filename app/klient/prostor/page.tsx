@@ -28,9 +28,9 @@ export default async function ProstorPage() {
                 <button
                   type="submit"
                   aria-current={s.current ? 'true' : undefined}
-                  className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-chip border border-navy-100 px-4 text-left text-sm font-medium text-ink hover:border-navy-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-chip border border-navy-100 px-4 py-3 text-left text-sm font-medium text-ink hover:border-navy-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span className="min-w-0 truncate">{s.clientName}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{s.clientName}</span>
                   {s.current && (
                     <span className="inline-flex shrink-0 items-center gap-1 text-xs text-quiet">
                       <Check size={14} strokeWidth={1.5} aria-hidden="true" />
