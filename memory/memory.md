@@ -145,7 +145,7 @@ takže se vykreslila jen kostra, ne obsah. Odchylky: **R-104**.
 
 **Landing R-068:** vrácena interaktivní mřížka v hero, zploštěny dekorativní rámečky, přichycené scény omezeny na široké obrazovky a animace respektují reduced motion. Typová kontrola a náhledy 390/768/1440 px hotové; testy/build neprovedeny.
 
-**Databáze (R-200, od 2026-12-17):** produkce běží v **Supabase** (projekt `zakaziq`, eu-central-1, Postgres 17), aplikace přes pooler 6543 rolemi `admin_app`, `ws_app`, `portal_app`, ovladač `pg` (`lib/pg/client.ts`). Migrace teď jen připojením `postgres` přes session pooler 5432 (`DATABASE_URL_OWNER`). Neon `Projectiq` zůstal jen pro čtení jako záloha. Testovací Neon `ZakazIQ RD test` dál slouží `.env.local` (bez admin tabulek). Postup a návrat: `docs/SUPABASE-DB-PLAN.md`.
+**Databáze (R-200, od 2026-12-17):** produkce běží v **Supabase** (projekt `zakaziq`, eu-central-1, Postgres 17), aplikace přes pooler 6543 rolemi `admin_app`, `ws_app`, `portal_app`, ovladač `pg` (`lib/pg/client.ts`). Migrace teď jen připojením `postgres` přes session pooler 5432 (`DATABASE_URL_OWNER`). Neon `Projectiq` zůstal jen pro čtení jako záloha. Noční šifrovaná záloha se zkušební obnovou v soukromém repu `zakaziq-zalohy` (R-201). Testovací Neon `ZakazIQ RD test` dál slouží `.env.local` (bez admin tabulek). Postup a návrat: `docs/SUPABASE-DB-PLAN.md`.
 
 **Preview `ws/redesign-app`:** https://project-iq-git-ws-redesign-app-sobotkakrystof5-pngs-projects.vercel.app — testovací DB, vlastní `NEXT_PUBLIC_APP_URL`. Testovací účet `rdtest+clerk_test@example.com` (Clerk testovací kód), byznys `testovaci-salon` (kadeřnictví, ukázková data ze seedu, zapnuté Faktury, fiktivní dodavatel), předplatné `trialing` do 2026-11-14 ve Stripe sandboxu. Ověřeno s přihlášením 2026-10-31: Dnes, Kalendář, Poptávky, Zákazníci, Nastavení › Firma, vystavení faktury a PDF s QR (200, 1 strana), export ZIP, výmaz zákazníka; telefonní rozvržení (614 px). Vzhled PDF okem neověřen.
 
@@ -418,6 +418,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-199** · Síť kontaktů: každá adresa u kontaktu, jedno hledání všude (2026-12-14)
 - **R-200** · Celá databáze z Neonu do Supabase (2026-12-17)
 - **R-189** · Efektivita: deník a úkolníček v adminu, přepis fotky v předplatném (2026-12-09)
+- **R-201** · Noční záloha databáze přes GitHub Actions v soukromém repu (2026-12-17)
 - **R-202** · Náklady z přijatých dokladů: AI přečte, člověk uloží (2026-12-10)
 
 ---
@@ -425,8 +426,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 3. Otevřené problémy
 
 - [ ] **Po přesunu do Supabase (R-200) — dokončit:** databáze běží v Supabase od 2026-12-17 23:01 (viz changelog).
-  Zbývá: (1) **vlastní denní záloha** (Supabase Free zálohy nemá; do té doby jediná kopie je dump
-  `.claude/worktrees/supabase-db/.migrace/zakaziq.sql` z přepnutí a Neon jen pro čtení), (2) Neon (`Projectiq`) nechat jen
+  Zbývá: ~~(1) vlastní denní záloha~~ (R-201, od 2026-12-17; zbývá soukromý klíč `age` z Klíčenky
+  `zakaziq-zaloha-age-klic` uložit do správce hesel, pak smazat dump `.claude/worktrees/supabase-db/.migrace/zakaziq.sql`), (2) Neon (`Projectiq`) nechat jen
   pro čtení jako zálohu, po týdnu vrátit na Free a později smazat (Kryštof), (3) projít přihlášený admin, Workspace a `/klient`
   na produkci, (4) zmeškané během přepnutí (22:56–23:01): denní `send-reminders` (pravidelné faktury, nabídky, pojistky) proběhne
   znovu 2026-12-18 v 7:00 UTC, jeden zápis z Growth OS na `/api/public/outreach/handled` selhal (pokud ho Growth OS nezopakuje,
@@ -1103,8 +1104,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **chore** `admin/novinky-auto` (R-195) a `admin/naklady-ai` sloučené do `main` (souhlas Kryštofa „pokračuj"). Přečíslováno kvůli
   kolizím: náklady R-192 → **R-202** (R-192 je cold calling, R-193 a R-196 drží jiné větve, R-201 záloha), bezpečnostní záznam novinek
   #090 → **#092**. Soubory migrací 179, 182, 183 beze změny (otisk shodný s evidencí). `ws-schema` už bez mezery.
+- **chore** Větev `infra/zaloha-db` (noční záloha R-201, DECISIONS #091, skript `scripts/zaloha-create-role.mjs`) sloučená do `main`
+  (souhlas Kryštofa); jen skript role a dokumentace, workflow žije v soukromém repu `zakaziq-zalohy`.
 
 ### 2026-12-17 (výpadek: Neon vyčerpal limit, přesun do Supabase, R-200)
+- **feat** **Noční záloha databáze (R-201).** Soukromé repo `sobotkakrystof5-png/zakaziq-zalohy`: workflow 01:23 UTC, `pg_dump` 17
+  rolí `zaloha_ro` (public, ws, portal + data `auth`), zkušební obnova do Postgresu 17 v běhu, šifrování `age` 1.4 (klíč ML-KEM + X25519,
+  soukromý jen v Klíčence `zakaziq-zaloha-age-klic`), artefakt 30 dní. Role `scripts/zaloha-create-role.mjs` (BYPASSRLS, `pg_read_all_data`,
+  jen čtení; heslo do ignorovaného `.migrace/zaloha.env`, odtud secret `ZALOHA_DATABASE_URL`). Ověřeno: první běh 50172294396 prošel
+  (158 + 27 tabulek, obnoveno 158 tabulek a 11 767 řádků, 3 MB), artefakt stažený a rozšifrovaný klíčem z Klíčenky. DECISIONS #091.
 - **db** **Databáze v Supabase od 2026-12-17 23:01 (R-200).** Neon dočasně na Launch (Kryštof), Supabase připravený (56 prázdných
   starých tabulek a 5 funkcí smazáno, hook `before_user_created_jen_admin` zůstal), zkouška obnovy nanečisto (odhalila značky
   `pg_attver` z Neonu, skript je vynechává), Neon `ALTER DATABASE … default_transaction_read_only`, finální dump, obnova v jedné

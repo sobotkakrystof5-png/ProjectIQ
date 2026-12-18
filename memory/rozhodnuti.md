@@ -1975,6 +1975,17 @@ nepočítá. Kryštof nechce platit Neon, chce mít vše na jednom místě.
 (`anon`, `authenticated`) ani přes `PUBLIC`; co měl v Neonu `PUBLIC`, dostanou výslovně naše tři role. Supabase Free má
 strop 500 MB a nemá zálohy — potřeba vlastní denní export (Otevřené problémy). Nahrazuje R-002 a R-165 v části „Neon".
 Postup: `docs/SUPABASE-DB-PLAN.md`.
+### R-201 · Noční záloha databáze přes GitHub Actions v soukromém repu (2026-12-17)
+**Rozhodnutí:** každou noc (01:23 UTC) workflow v soukromém repu `sobotkakrystof5-png/zakaziq-zalohy` udělá `pg_dump` rolí
+`zaloha_ro` (schémata `public`, `ws`, `portal` celá, `auth` jen data), zkusí ji obnovit do dočasného Postgresu 17, zašifruje
+ji veřejným klíčem `age` a uloží jako artefakt na 30 dní. Soukromý klíč je jen u Kryštofa (Klíčenka `zakaziq-zaloha-age-klic`
+a správce hesel).
+**Proč:** Supabase Free zálohy nedělá (R-200). Kryštof vybral GitHub Actions; repo ZakazIQ je veřejné a artefakty veřejného
+repa si stáhne kdokoli s účtem na GitHubu, proto samostatné soukromé repo. Zdarma (asi 60 z 2 000 minut měsíčně, 30 × 3 MB).
+**Důsledek:** role `zaloha_ro` má BYPASSRLS a `pg_read_all_data`, ale `default_transaction_read_only = on`; zakládá ji
+a mění heslo `scripts/zaloha-create-role.mjs`. Záloha neobsahuje Storage, pg_cron, Vault ani nastavení Supabase. Selhání
+hlásí GitHub e-mailem. Postup obnovy: README v repu záloh a `docs/SUPABASE-DB-PLAN.md` → Záloha. DECISIONS #091.
+
 ### R-202 · Náklady z přijatých dokladů: AI přečte, člověk uloží (2026-12-10)
 *Na větvi vzniklo jako R-192; přečíslováno 2026-12-18 při sloučení, R-192 patří cold callingu. Komentář migrace 179 nese staré číslo.*
 **Rozhodnutí:** V Nákladech jde nahrát PDF nebo fotku přijatého dokladu. AI přečte dodavatele, IČO, číslo dokladu, data, částku, měnu a variabilní symbol, doklad čeká v seznamu Ke kontrole a náklad vznikne až klepnutím na Uložit náklad (D-NA1). Model `vision`, při prázdném výstupu `smart`, denní strop `COSTS_AI_DAILY_LIMIT` 40 (D-NA2). Kategorie podle posledního nákladu téhož IČO, jinak návrh AI (D-NA3). Duplicita = IČO + číslo dokladu, nebo jméno + částka + datum, uložit jde jen vědomě (D-NA4). Soubory v bucketu `chat-prilohy` pod `naklady/` (D-NA5), drží se do konce 10. roku po vystavení (D-NA6, ověření s účetní `[DOPLNIT]`). Název a sídlo dodavatele z ARES mají přednost před AI (D-NA7). Měna se nepřepočítává (D-NA8).

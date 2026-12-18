@@ -16,6 +16,16 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-17 — review: noční záloha databáze (R-201, DECISIONS #091)
+Spouštěč: nová role s BYPASSRLS a nový secret mimo Vercel
+Rozsah: `scripts/zaloha-create-role.mjs`, workflow `zaloha.yml` v soukromém repu `zakaziq-zalohy`, šifrování a obnova
+Výsledek: 0 chyb. Role `zaloha_ro` čte všechna tři schémata, zápis odmítnut (ověřeno skriptem), heslo nikde nevypsané
+(jen `.migrace/zaloha.env` 0600 → `gh secret set` z roury). Repo záloh soukromé (ověřeno `gh repo view`). První běh prošel,
+artefakt stažený a rozšifrovaný klíčem z Klíčenky, lokální kopie smazané.
+Nálezy: repo ZakazIQ je veřejné, artefakty by byly veřejně ke stažení → záloha v samostatném soukromém repu.
+Opraveno: —
+Zůstává: soukromý klíč `age` do správce hesel (Kryštof); dump z přepnutí `.migrace/zakaziq.sql` smazat potom.
+
 ## 2026-12-13 — review: kalendář, druh termínu a kolize jen mezi schůzkami (R-197, migrace 184)
 Spouštěč: před commitem a deployem (`web-security-review`), větev `admin/kalendar-druh-terminu`
 Rozsah: `app/calendar-actions.ts` (`insertEvent`, `updateCalendarEvent`, `deleteCalendarEvent`, `restoreCalendarEvent`), `components/{AdminEventModal,SmartCalendar}.tsx`, `lib/admin/{calendar,calendar-lanes}.ts`, `lib/types.ts`, migrace 184 (nový sloupec `calendar_events.appointment_type`, nové těla `check_calendar_overlap` a `check_consultation_overlap`).
