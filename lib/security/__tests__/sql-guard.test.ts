@@ -145,7 +145,8 @@ const REVIEWED: Record<string, string[]> = {
   // Síť kontaktů (R-199): `root` je pevný podvýraz kořene kontaktu, `addrMatch` pevný
   // poddotaz na contact_addresses (nebo NULL bez migrace 185); hodnoty jdou parametry.
   'lib/admin/contact-network.ts': ['root', 'addrMatch'],
-  'lib/admin/costs.ts': ['where(L, kind)', 'params.orderBy'],
+  // Doklady k nákladům (R-202): `costDocColumns`/`costCzkAmount` vrací pevný kód podle příznaku migrace 179 (boolean z kódu).
+  'lib/admin/costs.ts': ['where(L, kind)', 'params.orderBy', 'costDocColumns(docs)', 'costCzkAmount(docs)'],
   // `invoiceDeliveryColumns(deliveryReady)` = pevné sloupce doručení podle příznaku migrace 170 (boolean z kódu).
   'lib/admin/invoices.ts': ['invoiceColumns(L)', 'base', 'filter.sql', 'params.orderBy', 'invoiceDeliveryColumns(deliveryReady)'],
   // Přehled podle DPH (migrace 168): `cond` = `where()` z evidence faktur (konstanty a `$n`)

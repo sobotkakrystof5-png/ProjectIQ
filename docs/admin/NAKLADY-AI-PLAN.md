@@ -10,7 +10,7 @@ V Nákladech tlačítko **Nahrát doklady**: přetáhnu jedno nebo víc PDF nebo
 **Ke kontrole** s vyplněným formulářem; jedním klepnutím **Uložit náklad**. Soubor zůstane u nákladu.
 V NA02 přibude druhá cesta: doklad přeposlaný e-mailem (n8n) skončí ve stejném seznamu, a export nákladů s doklady za rok.
 
-## 2. Rozhodnutí (návrh, potvrdí Kryštof na začátku NA01 → R-xxx)
+## 2. Rozhodnutí (přijato 2026-12-10 → R-202)
 
 | # | Návrh | Proč |
 |---|---|---|
@@ -102,8 +102,19 @@ uložit, export.
 | # | Stav | Datum | Poznámka |
 |---|---|---|---|
 | plán | hotovo | 2026-12-09 | tento dokument |
-| NA01 | nezačato | | |
+| NA01 | v kódu | 2026-12-10 | R-202, migrace 179 neaplikovaná; odchylky a cena v oddílu 9.1; skutečný doklad dodá Kryštof |
 | NA02 | nezačato | | |
+
+### 9.1 Odchylky NA01 a cena
+
+- Složka `lib/admin/cost-docs/` místo `lib/admin/costs/` (soubor `lib/admin/costs.ts` už existuje).
+- Jeden soubor na požadavek do 4 MB, ne 10 MB: Vercel pustí tělo nejvýš 4,5 MB. Fotky prohlížeč zmenší na 2000 px JPEG; PDF nad 4 MB odmítne s hláškou. Najednou nejvýš 20 souborů.
+- HEIC se uloží, ale AI ho nečte (API bere JPEG, PNG, WebP, GIF a PDF); vyplní se ručně. V prohlížeči ho zmenšení obvykle převede na JPEG.
+- `costs.currency` (CZK/EUR): výdaje ve Financích umí jen tyto dvě (migrace 109). Doklad v jiné měně ukáže nápovědu a uloží se v korunách podle výpisu. Součty v Nákladech sčítají jen CZK.
+- Navíc „Patří k fixnímu nákladu": přiloží doklad k opakovanému nákladu bez nového výdaje (jinak by měsíční předplatné bylo dvakrát).
+- Zpět 60 s místo 10 s (stejně jako jiné peněžní akce v adminu); výdaj má datum vystavení dokladu.
+- Úklid zahozených dokladů a výmaz po `retain_until` patří do NA02.
+- **Cena (odhad):** doklad ~5 000 vstupních a ~300 výstupních tokenů na Haiku 5.5 ($0,10 / $0,50 za MTok) ≈ $0,00065, tedy asi 0,015 Kč; druhý pokus na Sonnet 5.5 ≈ 0,3 Kč. Strop 40 dokladů denně drží horní mez kolem 12 Kč. Ověřit skutečným dokladem (spotřeba se píše do logu `[naklady-ai] tokeny`).
 
 ## 10. Hotovo celé, když
 

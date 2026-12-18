@@ -18,6 +18,7 @@ import { UpcomingList } from '@/components/admin/today/upcoming-list'
 import { WorkTodayCard } from '@/components/admin/process/today-card'
 import { SummaryTodayCard } from '@/components/admin/client-summary/today-card'
 import { ColdTodayCard } from '@/components/admin/cold/today-card'
+import { CostDocsTodayCard } from '@/components/admin/costs/today-card'
 import { BriefingTodayCard } from '@/components/admin/today/briefing-card'
 import { DiaryTodayCard } from '@/components/admin/diary/today-card'
 
@@ -268,6 +269,9 @@ export default async function TodayPage() {
           {/* Cold calling (R-179, CC05): Zavolat znovu na dnešek a Proběhla schůzka?. */}
           <Suspense fallback={null}>
             <ColdTodayCard nowIso={now.toISOString()} />
+          </Suspense>
+          <Suspense fallback={null}>
+            <CostDocsTodayCard />
           </Suspense>
           {voice && <VoiceTodayCard voice={voice} />}
         </div>

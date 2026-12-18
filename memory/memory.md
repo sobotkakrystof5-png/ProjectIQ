@@ -36,7 +36,8 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA (náklady AI), SW (Správa webů), PV (provize). **NZ01 a NZ02 v kódu 2026-12-09**
 (R-188, větev `admin/nabidka-zakazka` sloučená do `main`), **na produkci od 2026-12-09 (`da5a388`, migrace 174)**; zbývá ostrý průchod (Otevřené problémy). **RP01 v kódu 2026-12-10** (R-190,
 větev `admin/ranni-prehled`, worktree `.claude/worktrees/ranni-prehled`): ranní e-mail a blok na Dnes; migrace 176 na produkci od 2026-12-10. **RP02 v kódu 2026-12-10** (R-191): podklady ke schůzce v panelu,
-na stránce a e-mailem hodinu předem. **Obojí na produkci od 2026-12-10 (`c93e696`, migrace 176 a 177)**; chybí jen pg_cron v Supabase (Otevřené problémy). Ostatní oblasti nezačaté;
+na stránce a e-mailem hodinu předem. **Obojí na produkci od 2026-12-10 (`c93e696`, migrace 176 a 177)**; chybí jen pg_cron v Supabase (Otevřené problémy). **NA01 v kódu 2026-12-10** (R-202, větev `admin/naklady-ai`,
+worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kontrole, řádek na Dnes; **v `main` a migrace 179 na produkci od 2026-12-18**. Ostatní oblasti nezačaté;
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), v `main`
@@ -417,6 +418,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-199** · Síť kontaktů: každá adresa u kontaktu, jedno hledání všude (2026-12-14)
 - **R-200** · Celá databáze z Neonu do Supabase (2026-12-17)
 - **R-189** · Efektivita: deník a úkolníček v adminu, přepis fotky v předplatném (2026-12-09)
+- **R-202** · Náklady z přijatých dokladů: AI přečte, člověk uloží (2026-12-10)
 
 ---
 
@@ -452,10 +454,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   necommitnutá úprava `call-mode.tsx` a `lead-panel.tsx` (Smazat firmu v kartě), při sloučení se srazí s přepsaným volacím režimem · od 2026-12-12
 - [ ] **Připomínka splatnosti (R-194) — projít naostro:** ~~migrace 180~~ a ~~push~~ (produkce 2026-12-12, `0818fc1`). První skutečná
   připomínka podle dat na produkci: faktura 2026005 (splatnost 16. 12.) ráno 15. 12.; 2026006 splatná 12. 12. už žádnou nedostane.
-  Číslo 179 drží `admin/naklady-ai` (migrace na produkci od 2026-12-18); dokud se nesloučí, padá na `main` `ws-schema` na mezeře 179 (a 182, 183 z `admin/novinky-auto`). Projít: Finance › Připomínky
+  Projít: Finance › Připomínky
   na 390 a 1280 px za přihlášením, 15. 12. dopoledne zvonek „Připomínka splatnosti odešla" a řádek v Odeslaných, štítek „Doručeno"
   (jen s webhookem R-146), „Nepřipomínat" a Zpět. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-12
 - [ ] **Novinky z Claude Code (R-195) — spustit:** ~~(1) migrace 182 a 183~~ (produkce 2026-12-18, práva `portal_app` z migrace 183 ověřená), ~~(2) push na `main`~~ (2026-12-18); (3) hook je v tomto repu zapnutý (`core.hooksPath=.githooks`), jinde `scripts/codex-setup.sh`; (4) první skutečná novinka: po nasazení do minuty v admin › Novinky se štítkem „z Claude Code“, ve zvonku `/w` a v `/klient` › Přehled na 390 a 1280 px. Admin a Přehled ověřené jen testy a `tsc`, v prohlížeči ne · od 2026-12-12
+- [ ] **Doklady k nákladům (R-202, NA01) — migrace, nasazení a skutečný doklad:** ~~kód a migrace 179~~ (produkce 2026-12-18; testovací Neon ne),
+  `COSTS_AI_DAILY_LIMIT` volitelná (bez ní 40). Model ověřen jen s podvrženou odpovědí; Kryštof dodá skutečnou fakturu, pak změřit tokeny a cenu
+  (odhad ~0,015 Kč za doklad na Haiku 5.5) a zapsat do plánu. Projít: Nahrát doklady (PDF, fotka z telefonu, HEIC) → Ke kontrole → Uložit náklad → Zpět;
+  stejný soubor podruhé; duplicita „Uložit i tak"; Patří k fixnímu nákladu; sponka ve výpisu; řádek na Dnes; 390 a 1280 px · od 2026-12-10
 - [ ] **Poslat ukázku znovu (migrace 178) — projít naostro:** ~~migrace 178~~ a ~~push~~ (produkce 2026-12-10). U firmy s ukázkou a vlastním e-mailem v Kontaktech: Poslat ukázku znovu → e-mail s odkazem dorazí, v kartě „Doručeno"
   (jen s nastaveným webhookem R-146), druhé kliknutí do minuty odmítnuto; 390 a 1280 px · od 2026-12-10
 - [ ] **Ranní přehled a podklady (R-190, R-191) — spouštěč a průchod:** kód na produkci od 2026-12-10 (`c93e696`), migrace 176 a 177 na produkci,
@@ -1093,7 +1099,10 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   na produkci v Supabase** 2026-12-18 na pokyn Kryštofa („pusť všechny migrace"), běhounem s připojením `postgres` přes session
   pooler, v `schema_migrations`. Ověřeno čtením: `cost_documents` jen pro `admin_app` (ne `anon`/`authenticated`, výchozí práva
   z R-200 platí), `costs.currency` 7× CZK, `ws.product_news.audience` a `source_key`, `portal.product_news` jen pro `portal_app`.
-  Kód obou větví v `main` není; aditivní, stávající kód je nečte. Do jejich sloučení padá `ws-schema` na mezerách 179, 182 a 183.
+  Obě větve sloučené týž den (viz níž).
+- **chore** `admin/novinky-auto` (R-195) a `admin/naklady-ai` sloučené do `main` (souhlas Kryštofa „pokračuj"). Přečíslováno kvůli
+  kolizím: náklady R-192 → **R-202** (R-192 je cold calling, R-193 a R-196 drží jiné větve, R-201 záloha), bezpečnostní záznam novinek
+  #090 → **#092**. Soubory migrací 179, 182, 183 beze změny (otisk shodný s evidencí). `ws-schema` už bez mezery.
 
 ### 2026-12-17 (výpadek: Neon vyčerpal limit, přesun do Supabase, R-200)
 - **db** **Databáze v Supabase od 2026-12-17 23:01 (R-200).** Neon dočasně na Launch (Kryštof), Supabase připravený (56 prázdných
@@ -1222,6 +1231,18 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   v prohlížeči ne. `LeadsTable` (Zpět přesunu v Hovorech) zůstává na staré akci.
 - **chore** **Na produkci** 2026-12-10 (`422ab29`, `dpl_4RQR…` Ready, souhlas Kryštofa): `/`, `/login`, `/w/prihlaseni` 200,
   `/dashboard/calendar` 307. Za přihlášením neověřeno.
+### 2026-12-10 (NA01 — doklady k nákladům, R-202)
+- **decision** R-202: náklad z nahraného dokladu, AI jen vyplní, člověk uloží; Kryštof přijal D-NA1–D-NA8.
+- **feat** Náklady › Nahrát doklady (i přetažením): PDF, JPG, PNG, WebP, HEIC po jednom do 4 MB (fotky zmenšené v prohlížeči), typ z bajtů,
+  stejný soubor jednou (`sha256`). Čtení `extractReceivedDocument` (vision → smart, nedůvěryhodný text, Zod + `cleanExtract`), ARES přepíše název
+  a sídlo, kategorie podle historie IČO. Ke kontrole: zvýrazněná chybějící pole, „Tohle už máte", Uložit náklad (náklad + výdaj v měně dokladu,
+  Zpět 60 s), Patří k fixnímu nákladu, Zahodit; sponka ve výpisu, součty jen CZK; řádek na Dnes. Soubory: `lib/admin/cost-docs/{model,extract,
+  documents,ready}.ts`, `app/api/costs/documents/{route.ts,[id]/route.ts}`, `app/cost-docs-actions.ts`, `components/admin/costs/{cost-docs-upload,
+  cost-docs-review,today-card}.tsx`, `lib/admin/costs.ts`, `app/dashboard/{naklady/page,page}.tsx`, migrace 179 (aplikována: ne), test
+  `naklady-doklady` (19), `prompt-guard` a `sql-guard` (REVIEWED). DECISIONS #087, AUDIT-LOG 2026-12-10.
+  Ověřeno: `tsc`, celá sada 3075 prošlo (padá `ws-schema` na známé mezeře 175 z `admin/efektivita` a `sql-guard` časovým limitem PGlite,
+  samostatně prochází), `npm run build:check`, dočasná stránka s vymyšlenými doklady 390 a 1280 px (bez přetečení, plochy ≥ 44 px, konzole čistá).
+  Za přihlášením a se skutečným modelem neověřeno.
 ### 2026-12-10 (AI asistent — Poslat ukázku znovu)
 - **feat** Detail firmy v AI asistentovi › karta Ukázka má **Poslat ukázku znovu**: okno s adresou z kontaktu (jen ke čtení,
   odkaz Opravit v Kontaktech) a textem z `buildProposalMail`, odejde z krystof@vizeon.cz. Server bere adresu i odkaz z DB

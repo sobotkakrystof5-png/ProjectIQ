@@ -785,3 +785,12 @@ Revize: 2027-06-01.
 - E-mailem všem jde jen novinka pro Workspace, hlídá to i CHECK `product_news_email_audience_check`, takže klientům prostoru nemůže omylem odejít e-mail podle seznamu majitelů Workspace.
 - Přijaté riziko: novinka se zveřejní sama hned po nasazení, bez lidské kontroly textu. Píše ji agent podle `novinky/NAVOD.md` a `zakaziq-ux-texty-cs`, je vidět v diffu commitu a admin ji jedním klikem skryje. CSP beze změny.
 
+## 087 — Doklady k nákladům: nahrání souboru, čtení modelem a privátní úložiště (R-202, NA01)
+
+**Datum:** 2026-12-10 · **Revize:** při přidání příjmu dokladů e-mailem (NA02) nebo změně modelu či úložiště
+
+- Nová route `POST /api/costs/documents` přijme jen přihlášeného admina (`getAdminSession`) se shodným `Origin` (`sameOrigin`), tělo čte `readFormDataLimited` se stropem 4 MB + 64 kB a bere právě jeden soubor. Typ se pozná z prvních bajtů (`sniffCostDocMime`: PDF, JPEG, PNG, WebP, HEIC), přípona ani `Content-Type` od prohlížeče se nevěří; uložený `mime` je ten zjištěný.
+- Soubor jde do privátního bucketu `chat-prilohy` pod `naklady/<rok>/<uuid>.<přípona>`; jméno souboru od uživatele se do cesty nedostane, drží se jen v `original_name`. Stažení `GET /api/costs/documents/[id]` jen za přihlášením, id ověřené jako UUID, hlavičky `attachmentHeaders` (`nosniff`, obrázek inline, ostatní příloha, jméno přes `filename*`).
+- Čtení modelem: text dokladu je nedůvěryhodný (systémový pokyn podle `lib/ai/untrusted.ts`, hlídá `prompt-guard`), výstup jen strukturovaný přes Zod a pak `cleanExtract` (skryté znaky pryč, IČO 8 číslic, data v rozsahu, částka nezáporná). Model nic nezapisuje: náklad vznikne až klepnutím na Uložit náklad (`requireAuth`, Zod v `app/cost-docs-actions.ts`).
+- Náklady na API hlídá denní strop `COSTS_AI_DAILY_LIMIT` (výchozí 40); razítko `ai_read_at` se zapíše před voláním, takže ani opakované nahrávání strop nepřekoná. Stejný soubor (`sha256`) se znovu nečte.
+- Přijaté riziko: doklady (jména dodavatelů, částky, u fyzických osob i adresa) jdou ke zpracování Anthropicu v USA (stejně jako dnešní čtení PDF faktur, SCC). Soubory se drží 10 let od vystavení (`retain_until`, § 35 zákona o účetnictví); úklid zahozených a prošlých doplní NA02.

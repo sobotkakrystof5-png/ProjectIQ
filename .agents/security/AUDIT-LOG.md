@@ -29,6 +29,12 @@ Rozsah: `app/cold-calling-actions.ts` (`callbackAt`, `restore` u opravy výsledk
 Výsledek: 0 chyb. Nové a změněné akce volají `requireAuth` a Zod (UUID, výčty stavů a výsledků, termíny ISO od 5 minut zpátky po 366 dní dopředu, obor do 80 znaků, nejvýš 5000 id pro Zpět). Rychlá schůzka jde přes `domluvitSchuzku` (stejné schéma a služba jako velký formulář), e-mail hosta se validuje tam a k firmě se zapíše jen platný a ne u Nevolat. SQL jen parametry; vložený fragment `HOVORY_UNDO_CTES` je konstanta v kódu jako `RESTORE_FROM_BEFORE`. Propis kontakt ↔ firma ↔ Hovory kopíruje jen e-mail, telefon a jméno mezi tabulkami, které už osobní údaje firmy nesou (výmaz a export kontaktu je zahrnují od CC06), Nevolat se nemění. Bez nové routy, env, závislosti a změny CSP; `sql-guard` a `xss-guard` prošly.
 Nálezy: žádné.
 Zůstává: —
+## 2026-12-10 — review: Doklady k nákladům (R-202, NA01, migrace 179)
+Spouštěč: před commitem (`web-security-review`), větev `admin/naklady-ai`
+Rozsah: `app/api/costs/documents/{route.ts,[id]/route.ts}`, `app/cost-docs-actions.ts`, `lib/admin/cost-docs/{model,extract,documents,ready}.ts`, `lib/admin/costs.ts`, `components/admin/costs/{cost-docs-upload,cost-docs-review,today-card}.tsx`, migrace 179
+Výsledek: 0 chyb. Nahrání: `getAdminSession`, `sameOrigin`, `readFormDataLimited` (4 MB + 64 kB), právě jeden soubor, typ z bajtů, cesta v úložišti bez jména od uživatele. Stažení: UUID, přihlášení, privátní bucket, `nosniff`. Akce: `requireAuth`, Zod (IČO 8 číslic, částka kladná, měna CZK/EUR, délky), `Result` bez throw. SQL jen parametry; dva vložené fragmenty (`costDocColumns`, `costCzkAmount`) jsou konstanty v kódu, zapsané v `sql-guard` REVIEWED. Model: dokument jako nedůvěryhodný (`prompt-guard` DOCUMENT_READERS), výstup Zod + `cleanExtract`, nic nezapisuje sám. Žádný secret v klientu, žádné `dangerouslySetInnerHTML`, CSP beze změny.
+Nálezy: žádné.
+Zůstává: úklid zahozených dokladů a retence souborů (NA02); skutečné čtení modelem zatím jen s podvrženou odpovědí v testech.
 
 ## 2026-12-10 — review: AI asistent, Poslat ukázku znovu (migrace 178)
 Spouštěč: před commitem (`web-security-review`), větev `main` (admin)

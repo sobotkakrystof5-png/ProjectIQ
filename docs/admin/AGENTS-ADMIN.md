@@ -344,7 +344,8 @@ Detail sloupců hledej v příslušné migraci a v `lib/types.ts` — tady je je
 | `contact_addresses` | 185 | **Síť kontaktů** (R-199) — každý e-mail a telefon kontaktu s původem a časy; trigger z `contacts`, `contacts_remember_address`, mazání kaskádou; popis v sekci „Síť kontaktů“ |
 | `agent_leads` | 052, **112** | AI-scorované leady z externího `vizeon-lead-agent`. Od AD16 visí v pruhu nad Hovory; `handled_at`, `client_lead_id` a `project_id` říkají, co už někdo vyřídil |
 | `completed_projects_archiv` | 011, 029, 047, 057, **106** | Původní **Dokončené** — kopie zakázky s vlastní cenou. Od AD11 se z ní nečte ani nepíše; drží se jen jako doklad, dokud daňové součty sedí. `migrated_project_id` říká, která zakázka z řádku vznikla. |
-| `costs` | 011, 012, 013, 060 | Náklady — firemní (`/dashboard/naklady`) i osobní fixní (`/dashboard/finance`), volitelná vazba na projekt |
+| `costs` | 011, 012, 013, 060, 109, 179 | Náklady — firemní (`/dashboard/naklady`) i osobní fixní (`/dashboard/finance`), volitelná vazba na projekt. Od 179 (R-202): `document_id` (doklad, ze kterého vznikl), `supplier_ico`, `currency` (`CZK`/`EUR`; součty v Nákladech sčítají jen CZK) |
+| `cost_documents` | 179 | Přijaté doklady k nákladům (R-202): soubor v bucketu `chat-prilohy` pod `naklady/<rok>/`, `sha256` unikátní (stejný soubor dvakrát nevznikne), `extracted` (co přečetla AI), opravená pole, `status` `pending`/`confirmed`/`rejected`, `cost_id`, `ai_read_at` (denní strop), `retain_until` = konec 10. roku po vystavení. Logika `lib/admin/cost-docs/`, popis v sekci „Doklady k nákladům (R-202)" |
 | `project_surveys` | 016, 046, **106**, **118** | Dotazník spokojenosti (`/h/[token]`, `projects.survey_token`) — max 1 na zakázku. Od AD11 visí na `project_id`; `completed_project_id` je jen odkaz do archivu. Je to **odpověď** klienta, proto razítka odeslání nesou `projects.survey_*` (AD16). Od 118 (R-119): `nps` 0–10, `rating_result/communication/schedule/value` 1–5, `improve_text`, `publish_mode` (`named`/`anonymous`/`private`, drží `consent`), `reviewer_role`, `completed_at` (řádek vzniká už známkou), `detractor_alerted_at`, `followed_up_at`, `google_review_clicked_at`; staré `rating_*` nejsou povinné. `admin_settings.google_review_url`. |
 | `notifications` | 018 | In-app notifikace (`/dashboard/notifications`) |
 | `meeting_guests` | 162 | Hosté schůzky s Meetem (R-177): kontakt, jméno, e-mail, telefon, pozvánka (`invite_status`, `invite_send_after`, `invite_provider_id`), účast a `attendance_token`, `removed_at`. Popis v sekci „Schůzky s Google Meet (R-177)". Výmaz události smaže hosty (CASCADE) |
@@ -1005,6 +1006,27 @@ smazala **všechny** jeho vygenerované měsíční výdaje. Chybějící period
 všem transakcím zakázky (potřebuje rozhodnutí, neměnit potichu) · `declared` na šesti místech ·
 obousměrná automatika `costs` ↔ `finance_transactions` · dvě sady daňových sazeb ·
 `pdf_data bytea` v řádku faktury.
+
+### Doklady k nákladům (R-202, NA01, plán `docs/admin/NAKLADY-AI-PLAN.md`)
+
+Náklady › **Nahrát doklady** (nebo přetažení do pole): PDF, JPG, PNG, WebP nebo HEIC, jeden soubor na požadavek
+`POST /api/costs/documents` (Vercel pustí nejvýš 4,5 MB; strop 4 MB, fotky prohlížeč předtím zmenší na 2000 px JPEG),
+nejvýš 20 najednou. Typ se pozná z prvních bajtů (`sniffCostDocMime`), ne z přípony. Stejný soubor (`sha256`)
+nevznikne dvakrát; zahozený se vrátí do Ke kontrole.
+
+Čtení: `extractReceivedDocument` (`lib/admin/cost-docs/extract.ts`) pošle PDF jako `document`, obrázek jako `image`
+s pravidlem nedůvěryhodného textu; nejdřív `ADMIN_AI_MODEL_VISION`, když nevrátí nic, `ADMIN_AI_MODEL_SMART`. HEIC
+model nečte (soubor se uloží, vyplní se ručně). Výsledek čistí `cleanExtract` (IČO 8 číslic, data 2000–2100, měna 3
+písmena). S IČO se dodavatel ověří v ARES a název i sídlo z rejstříku mají přednost. Kategorie: podle posledního
+nákladu téhož IČO, jinak od AI. Strop `COSTS_AI_DAILY_LIMIT` za pražský den; nad ním se doklad uloží bez čtení.
+
+Ke kontrole (`components/admin/costs/cost-docs-review.tsx`): pole, která AI nenašla, jsou zvýrazněná; **Uložit
+náklad** založí jednorázový náklad (`starts_on` = datum vystavení) a výdaj ve `finance_transactions` v měně dokladu
+(jen CZK nebo EUR, jinou měnu přepíše člověk na částku z výpisu), Zpět do 60 s smaže obojí. Duplicita (IČO + číslo
+dokladu, nebo jméno + částka + datum) chce „Uložit i tak". **Patří k fixnímu nákladu** jen přiloží doklad
+k existujícímu nákladu, výdaj nezakládá. Výpis Nákladů má u řádku sponku s odkazem na soubor
+(`GET /api/costs/documents/[id]`, za přihlášením). Řádek na Dnes jen, když nějaký doklad čeká.
+Bez migrace 179 se tlačítko neukáže a výpis jede postaru (`isCostDocsReady`).
 
 ### AI asistent koná sám, člověk vrací (R-111, plán `docs/admin/ASISTENT-PLAN.md`)
 
