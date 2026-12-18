@@ -66,7 +66,7 @@ export function StopTimerForm({ timer, onDone }: { timer: RunningTimer; onDone?:
           if (!res.success) return setError(res.error ?? 'Nepodařilo se to uložit.')
           setError(null)
           onDone?.()
-          toast.success('Uloženo', { description: 'Klient u položky uvidí vaši větu, délku ne.' })
+          toast.success('Uloženo', { description: timer.workItemId ? 'Klient u položky uvidí vaši větu, délku ne.' : 'Jen do výkazu, klient nic nevidí.' })
           router.refresh()
         })
       }}
@@ -78,7 +78,7 @@ export function StopTimerForm({ timer, onDone }: { timer: RunningTimer; onDone?:
         </p>
       )}
       <label className="block">
-        <span className="text-sm text-ink">Co jste udělali (klient to uvidí)</span>
+        <span className="text-sm text-ink">Co jste udělali{timer.workItemId ? ' (klient to uvidí)' : ''}</span>
         <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} className={`${field} py-2`} />
       </label>
       <label className="block max-w-40">
@@ -133,7 +133,8 @@ function DiscardButton({ timerId, disabled }: { timerId: string; disabled: boole
 export function TimerClock({ startedAt }: { startedAt: string }) {
   const now = useNow(true)
   return (
-    <span className="font-num text-sm font-semibold text-ink" aria-label={`Běží ${formatMinutes(elapsedMinutes(startedAt, now))}`}>
+    // Server a prohlížeč vykreslí jinou sekundu; hodiny se hned přepíšou, takže rozdíl nevadí.
+    <span suppressHydrationWarning className="font-num text-sm font-semibold text-ink" aria-label={`Běží ${formatMinutes(elapsedMinutes(startedAt, now))}`}>
       {formatClock(startedAt, now)}
     </span>
   )
@@ -206,14 +207,21 @@ export function ItemTime({
       {done.length > 0 && (
         <details className="mt-2">
           <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-navy-700">Záznamy práce</summary>
-          <ul className="mt-1 divide-y divide-navy-100">
-            {done.map((e) => (
-              <EntryRow key={e.id} entry={e} />
-            ))}
-          </ul>
+          <EntryList entries={done} />
         </details>
       )}
     </div>
+  )
+}
+
+/** Záznamy práce s délkou a Smazat (se Zpět). */
+export function EntryList({ entries }: { entries: WorkTimeEntry[] }) {
+  return (
+    <ul className="mt-1 divide-y divide-navy-100">
+      {entries.map((e) => (
+        <EntryRow key={e.id} entry={e} />
+      ))}
+    </ul>
   )
 }
 
@@ -270,8 +278,8 @@ function CopyId({ itemId }: { itemId: string }) {
   )
 }
 
-/** Samotné Začít (obrazovka Práce › Proces). */
-export function StartTimerButton({ itemId, otherRunning }: { itemId: string; otherRunning: boolean }) {
+/** Samotné Začít (obrazovka Práce › Proces). `strong` = hlavní akce karty. */
+export function StartTimerButton({ itemId, otherRunning, strong = false }: { itemId: string; otherRunning: boolean; strong?: boolean }) {
   const router = useRouter()
   const [pending, start] = useTransition()
   return (
@@ -286,7 +294,11 @@ export function StartTimerButton({ itemId, otherRunning }: { itemId: string; oth
           router.refresh()
         })
       }
-      className="-my-1 inline-flex min-h-11 items-center gap-1.5 rounded-chip px-2 text-sm text-navy-700 hover:bg-navy-50 disabled:opacity-60"
+      className={
+        strong
+          ? primary
+          : 'inline-flex min-h-11 items-center gap-1.5 rounded-chip px-3 text-sm text-navy-700 hover:bg-navy-50 disabled:opacity-60'
+      }
     >
       {pending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Play size={14} strokeWidth={1.75} aria-hidden="true" />}
       Začít

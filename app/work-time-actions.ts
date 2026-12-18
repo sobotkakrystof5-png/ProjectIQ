@@ -36,6 +36,16 @@ function refresh(projectId: string | null) {
   revalidatePath('/dashboard')
 }
 
+/** Druhé stopky nepustí unikátní index; řekne, u které zakázky ty první běží. */
+async function alreadyRunning(): Promise<Result> {
+  const running = await adminDb`
+    SELECT p.client_name FROM public.work_time_entries t JOIN public.projects p ON p.id = t.project_id
+    WHERE t.source = 'timer' AND t.ended_at IS NULL AND t.deleted_at IS NULL LIMIT 1
+  `.catch(() => [])
+  const name = running[0]?.client_name ? String(running[0].client_name) : null
+  return { success: false, error: name ? `Už běží stopky u zakázky ${name}. Nejdřív je zastavte.` : 'Už běží jiné stopky. Nejdřív je zastavte.' }
+}
+
 /** Začít: stopky u položky. Přijatou položku posune na „Pracuji na tom". */
 export async function startTimer(itemId: string): Promise<Result> {
   await requireAuth()
@@ -60,18 +70,34 @@ export async function startTimer(itemId: string): Promise<Result> {
     ])
     projectId = inserted[0]?.project_id ? String(inserted[0].project_id) : null
   } catch (err) {
-    if (pgErrorCode(err) === '23505') {
-      const running = await adminDb`
-        SELECT p.client_name FROM public.work_time_entries t JOIN public.projects p ON p.id = t.project_id
-        WHERE t.source = 'timer' AND t.ended_at IS NULL AND t.deleted_at IS NULL LIMIT 1
-      `.catch(() => [])
-      const name = running[0]?.client_name ? String(running[0].client_name) : null
-      return { success: false, error: name ? `Už běží stopky u zakázky ${name}. Nejdřív je zastavte.` : 'Už běží jiné stopky. Nejdřív je zastavte.' }
-    }
+    if (pgErrorCode(err) === '23505') return alreadyRunning()
     return fail(err, 'začátek stopek')
   }
   if (!projectId) return { success: false, error: 'Na položce jde pracovat, až je přijatá.' }
   refresh(projectId)
+  return { success: true }
+}
+
+/**
+ * Stopky jen u zakázky, bez položky (Práce › Proces › Zapsat práci). Délka
+ * jde jen do výkazu; klient nic nevidí, protože věta nepatří k žádné položce.
+ */
+export async function startProjectTimer(projectId: string): Promise<Result> {
+  await requireAuth()
+  const id = idSchema.safeParse(projectId)
+  if (!id.success) return { success: false, error: 'Zakázku jsme nenašli.' }
+  try {
+    const rows = await adminDb`
+      INSERT INTO public.work_time_entries (project_id, source, started_at, day)
+      SELECT p.id, 'timer', now(), ${pragueDay()}::date FROM public.projects p WHERE p.id = ${id.data}
+      RETURNING project_id::text
+    `
+    if (!rows[0]) return { success: false, error: 'Zakázku jsme nenašli.' }
+  } catch (err) {
+    if (pgErrorCode(err) === '23505') return alreadyRunning()
+    return fail(err, 'stopky u zakázky')
+  }
+  refresh(id.data)
   return { success: true }
 }
 

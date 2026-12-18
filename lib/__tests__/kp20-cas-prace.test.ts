@@ -26,7 +26,9 @@ vi.mock('@/lib/admin/project-media', () => ({ autoSnapshotAfterReport: vi.fn(asy
 vi.mock('@/lib/notifications', () => ({ createNotification: (...args: unknown[]) => notify(...(args as [])) }))
 vi.mock('@/lib/email', () => ({ sendActivityDigestEmail: async () => true }))
 
-import { addTimeEntry, deleteTimeEntry, discardTimer, startTimer, stopTimer, undoDeleteTimeEntry } from '@/app/work-time-actions'
+import { addTimeEntry, deleteTimeEntry, discardTimer, startProjectTimer, startTimer, stopTimer, undoDeleteTimeEntry } from '@/app/work-time-actions'
+import { setWorkItemStatus } from '@/app/process-actions'
+import { splitBoard } from '@/lib/process/board'
 import { approveActivity } from '@/app/project-activity-actions'
 import { loadProjectTime, loadTodayWork, loadWorkBoard, remindForgottenTimers } from '@/lib/admin/work-time'
 import { loadClientWorkItems } from '@/lib/portal/process'
@@ -340,6 +342,65 @@ describe('KP20 — Práce › Proces a Dnes', () => {
     const today2 = await loadTodayWork()
     expect(today2?.inProgressCount).toBe(1)
     expect(today2?.running?.projectName).toBe('Web A')
+  })
+
+  it('tabule: požadavek klienta čeká na vás, hotové za 14 dní, klient pro filtr', async () => {
+    const asked = (await db.query<{ id: string }>(
+      "INSERT INTO portal.work_items (client_id, project_id, body, proposed_by) VALUES ($1, $2, 'Přidat mapu', 'client') RETURNING id::text",
+      [A, PA],
+    )).rows[0].id
+    const done = await acceptedItem(PA, 'Hotová věc')
+    const old = await acceptedItem(PA, 'Stará hotová věc')
+    await db.query("UPDATE portal.work_items SET status = 'done', updated_at = now() - interval '2 days' WHERE id = $1", [done])
+    await db.query("UPDATE portal.work_items SET status = 'done', updated_at = now() - interval '20 days' WHERE id = $1", [old])
+    await acceptedItem(PB, 'Fotky')
+
+    const board = await loadWorkBoard()
+    const { onMe, columns } = splitBoard(board.items)
+    expect(onMe.map((i) => i.id)).toEqual([asked])
+    expect(columns.done.map((i) => i.id)).toEqual([done])
+    expect(board.items.some((i) => i.id === old)).toBe(false)
+    expect(new Set(board.items.map((i) => i.clientId))).toEqual(new Set([A, B]))
+    expect(board.items.find((i) => i.id === asked)?.confirmedAt).toBeNull()
+    expect(board.openProjects.map((p) => p.id).sort()).toEqual([PA, PB].sort())
+
+    // Přijmout přímo z tabule: položka se posune do Přijato.
+    expect(await setWorkItemStatus(asked, { status: 'accepted', reason: '' })).toEqual({ success: true })
+    expect(splitBoard((await loadWorkBoard()).items).columns.accepted.map((i) => i.id)).toContain(asked)
+  })
+
+  it('výkaz: týdny a sazba z celé zakázky, ne jen z posledních 12 měsíců', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(new Date())
+    await addTimeEntry({ projectId: PA, workItemId: null, day: today, duration: '5 h', note: 'Letos' })
+    // Starší práce na téže zakázce (mimo 12 měsíců) se do sazby počítá, do měsíců ne.
+    await db.query(
+      "INSERT INTO work_time_entries (project_id, source, minutes, day, note) VALUES ($1, 'manual', 300, (now() - interval '400 days')::date, 'Loni')",
+      [PA],
+    )
+    const board = await loadWorkBoard()
+    expect(board.months.reduce((a, m) => a + m.minutes, 0)).toBe(300)
+    expect(board.weeks.reduce((a, w) => a + w.minutes, 0)).toBe(300)
+    const pa = board.projects.find((p) => p.projectId === PA)!
+    expect(pa.minutes).toBe(600)
+    expect(effectiveRate(pa.price, pa.minutes)).toBe(2000)
+  })
+
+  it('stopky jen u zakázky: bez položky, klient nic nevidí, druhé nepustí', async () => {
+    const item = await acceptedItem(PA, 'Menu')
+    expect(await startProjectTimer(PA)).toEqual({ success: true })
+    const [timer] = await running()
+    expect(timer).toBeTruthy()
+    expect((await db.query('SELECT work_item_id FROM work_time_entries WHERE id = $1', [timer.id])).rows[0]).toEqual({ work_item_id: null })
+    expect((await loadWorkBoard()).running?.projectName).toBe('Web A')
+
+    const second = await startTimer(item)
+    expect(second.success).toBe(false)
+    expect(second.error).toContain('Web A')
+    expect((await startProjectTimer(PB)).success).toBe(false)
+
+    expect(await stopTimer(timer.id, { note: 'Konzultace po telefonu', duration: '0:45' })).toEqual({ success: true })
+    expect((await db.query('SELECT count(*)::int AS n FROM portal.work_notes')).rows[0]).toEqual({ n: 0 })
+    expect((await startProjectTimer('00000000-0000-4000-8000-000000000000')).success).toBe(false)
   })
 
   it('bez položek a stopek Dnes kartu neukáže', async () => {

@@ -33,7 +33,7 @@ import { ProjectSummaries } from '@/components/admin/client-summary/project-summ
 import { loadAdminProjectProcess } from '@/lib/admin/process'
 import { isAgreement } from '@/lib/process/model'
 import { setWorkItemStatus } from '@/app/process-actions'
-import { ItemTime } from '@/components/admin/process/item-time'
+import { EntryList, ItemTime } from '@/components/admin/process/item-time'
 import { AddTimeEntryForm, RunningTimerBar } from '@/components/admin/process/add-time-entry'
 import { loadProjectTime } from '@/lib/admin/work-time'
 import { effectiveRate, formatHours, formatRate, sumMinutes } from '@/lib/process/time'
@@ -599,6 +599,14 @@ async function ProcessTab({ project }: { project: Project }) {
               {rate === null && <p className="mt-0.5 text-xs text-quiet">{time.price ? 'Po prvních 15 minutách práce.' : 'Zakázka nemá cenu.'}</p>}
             </div>
           </dl>
+          {finished.some((e) => e.workItemId === null) && (
+            <details className="mb-5">
+              <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-navy-700">
+                Práce bez položky ({finished.filter((e) => e.workItemId === null).length})
+              </summary>
+              <EntryList entries={finished.filter((e) => e.workItemId === null)} />
+            </details>
+          )}
           <h3 className="mb-2 text-sm font-semibold text-ink">Zapsat práci ručně</h3>
           <AddTimeEntryForm projectId={project.id} items={workable.map((i) => ({ id: i.id, body: i.body }))} />
         </Card>
