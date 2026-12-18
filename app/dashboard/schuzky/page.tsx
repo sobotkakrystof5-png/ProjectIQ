@@ -144,12 +144,12 @@ async function PastView({ today, selected }: { today: string; selected: string |
     const [all, without, chosen] = await Promise.all([
       listRecordings(null),
       linkReady ? recordingsWithoutMeeting(100) : Promise.resolve(null),
-      selected ? loadMeeting(selected, null) : Promise.resolve(null),
+      selected ? loadMeeting(selected, null, { withAnalysis: true }) : Promise.resolve(null),
     ])
     recordings = all
     const looseIds = without ? new Set(without.map((r) => r.id)) : null
     loose = looseIds ? all.filter((r) => looseIds.has(r.id)) : all
-    detail = chosen ?? (all[0] ? await loadMeeting(all[0].id, null) : null)
+    detail = chosen ?? (all[0] ? await loadMeeting(all[0].id, null, { withAnalysis: true }) : null)
   } catch (err) {
     if (!isMissingVoiceSchema(err)) throw err
     voiceReady = false

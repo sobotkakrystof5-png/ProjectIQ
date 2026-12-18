@@ -1474,3 +1474,15 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
 - Fixed: nic. Rozhodnutí DECISIONS #086, stav STATE.md → Aplikace.
 - Left open: migrace 177 na produkci; `MORNING_BRIEF_SECRET` a pg_cron z RP01.
 
+
+## 2026-12-12 — web-security-review: rozbor schůzek ve Voice (R-195)
+
+- Scope: `lib/admin/voice/{meeting-analysis,meeting-overview,meeting-overview-load,meeting-analysis-prompt,meetings,meeting-transcript,queries}.ts`,
+  `components/admin/voice/{meeting-analysis,meetings-overview,meetings}.tsx`, `app/dashboard/{voice,schuzky}/page.tsx`.
+- Findings: žádný. Obě stránky `requireAdminPage`; `?tab=` i `?obdobi=` jen z pevného seznamu (`isMeetingPeriod`), jinak výchozí.
+  Dotazy jen tagged template s parametry (okamžik začátku období, strop 80 jako konstanta). Přepis, otázky klienta a slova
+  vykresluje React jako text, žádné `dangerouslySetInnerHTML`. „Zkopírovat pro Claude" nic nevolá; přepis jde přes `frame`,
+  název, jméno kontaktu a slova přes `cleanForPrompt`, s `UNTRUSTED_RULE`. API pro Mac rozbor nenese (`withAnalysis` jen v adminu).
+  Bez nové routy, migrace, závislosti, env ani `NEXT_PUBLIC_`; CSP beze změny.
+- Fixed: nic.
+- Left open: nic bezpečnostního; průchod naostro v Otevřených problémech paměti.

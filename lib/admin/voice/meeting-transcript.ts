@@ -20,6 +20,8 @@ export interface MeetingTurnRow {
   idx: number
   startMs: number
   durationMs: number
+  /** Čas řeči bez ticha uvnitř promluvy (Mac). Chybí-li, počítá se délka promluvy. */
+  speechMs?: number | null
   status: string
   text: string | null
 }
@@ -63,12 +65,20 @@ export function isEcho(me: MeetingTurnRow, others: MeetingTurnRow[]): boolean {
 const spokenTurns = (turns: MeetingTurnRow[]): MeetingTurnRow[] =>
   turns.filter((t) => t.status === 'ok' && t.text && t.text.trim())
 
-/** Promluvy s textem → odstavce rozhovoru v pořadí, jak zazněly. */
-export function buildTranscript(turns: MeetingTurnRow[]): TranscriptBlock[] {
+/**
+ * Promluvy, které v přepisu opravdu jsou: s textem, bez ozvěny, seřazené podle
+ * času. Z nich se skládá přepis i rozbor schůzky (`meeting-analysis.ts`).
+ */
+export function audibleTurns(turns: MeetingTurnRow[]): MeetingTurnRow[] {
   const spoken = spokenTurns(turns)
   const others = spoken.filter((t) => t.track === 'other')
   const kept = spoken.filter((t) => t.track === 'other' || !isEcho(t, others))
-  kept.sort((a, b) => a.startMs - b.startMs || (a.track === b.track ? a.idx - b.idx : a.track === 'me' ? -1 : 1))
+  return kept.sort((a, b) => a.startMs - b.startMs || (a.track === b.track ? a.idx - b.idx : a.track === 'me' ? -1 : 1))
+}
+
+/** Promluvy s textem → odstavce rozhovoru v pořadí, jak zazněly. */
+export function buildTranscript(turns: MeetingTurnRow[]): TranscriptBlock[] {
+  const kept = audibleTurns(turns)
 
   const blocks: TranscriptBlock[] = []
   for (const t of kept) {

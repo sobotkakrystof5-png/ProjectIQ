@@ -401,11 +401,16 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-188** · Přijatá nabídka sama vytvoří zakázku a koncept zálohy (2026-12-09)
 - **R-190** · Ranní přehled v 7:00 e-mailem a na Dnes (2026-12-10)
 - **R-191** · Podklady ke schůzce v panelu, na stránce a e-mailem hodinu předem (2026-12-10)
+- **R-195** · Rozbor schůzek ve Voice pravidly z přepisu, podrobný rozbor v Claude na předplatném (2026-12-12)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Rozbor schůzek ve Voice (R-195) — projít naostro:** kód na větvi `admin/voice-rozbor` (worktree `.claude/worktrees/voice-rozbor`), na produkci není.
+  Projít přihlášený: Schůzky › Proběhlé › nahrávka → karta Rozbor schůzky (čísla proti přepisu, časová osa, otázky klienta, částky),
+  Zkopírovat pro Claude → vložit do Claude; ZakazIQ Voice › Rozbor schůzek, přepínání 30 dní / 90 dní / Rok, proklik na schůzku;
+  390 a 1280 px. Hlídat rychlost záložky (načítá přepisy až 80 schůzek) a jestli prahy vět sedí na skutečných schůzkách · od 2026-12-12
 - [ ] **Poslat ukázku znovu (migrace 178) — projít naostro:** ~~migrace 178~~ a ~~push~~ (produkce 2026-12-10). U firmy s ukázkou a vlastním e-mailem v Kontaktech: Poslat ukázku znovu → e-mail s odkazem dorazí, v kartě „Doručeno"
   (jen s nastaveným webhookem R-146), druhé kliknutí do minuty odmítnuto; 390 a 1280 px · od 2026-12-10
 - [ ] **Ranní přehled a podklady (R-190, R-191) — spouštěč a průchod:** kód na produkci od 2026-12-10 (`c93e696`), migrace 176 a 177 na produkci,
@@ -1031,6 +1036,18 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-12 (ZakazIQ Voice — rozbor schůzek, R-195)
+- **decision** R-195: rozbor schůzek pravidly z přepisu, podrobný rozbor přes zadání pro Claude v předplatném.
+- **feat** Detail nahrávky (Schůzky › Proběhlé) má kartu **Rozbor schůzky**: délka, mluvilo se, ticho, střídání, pruh podílu řeči,
+  „Co z čísel plyne", časová osa kdo kdy mluvil, řeč po úsecích, srovnání vy a klient (čas řeči, slova, tempo, úseky řeči, nejdelší
+  řeč v kuse, otázky, vstupy do řeči, pauza před odpovědí, slovní vata), nejčastější slova, otázky klienta a věty s částkou s časem;
+  „Zkopírovat pro Claude" dá zadání s čísly a přepisem v rámci (`frame`). ZakazIQ Voice má záložku **Rozbor schůzek** (`?tab=rozbor&obdobi=30|90|rok`):
+  dlaždice, podíl řeči, věty za období (převaha, vývoj podílu, otázky na schůzku, sluchátka), čas na schůzkách po týdnech nebo měsících,
+  podle klientů, o čem mluví klienti, seznam schůzek s proklikem na rozbor. Soubory: `lib/admin/voice/{meeting-analysis,meeting-overview,meeting-overview-load,meeting-analysis-prompt}.ts`,
+  `lib/admin/voice/{meetings,meeting-transcript,queries}.ts` (`audibleTurns`, `speech_ms`, `withAnalysis`, `PENDING_SQL`), `components/admin/voice/{meeting-analysis,meetings-overview,meetings}.tsx`,
+  `app/dashboard/{voice,schuzky}/page.tsx`, testy `meeting-analysis` (16) a `voice-rozbor-schuzek` (6, PGlite). Bez migrace.
+  Ověřeno: `tsc`, celá sada 3083 prošlo (padá jen známá mezera 175 v `ws-schema`), `npm run build`, dočasná stránka s vymyšlenými daty
+  390 a 1280 px (bez přetečení, plochy ≥ 44 px, konzole čistá). Za přihlášením a na skutečných schůzkách neověřeno.
 ### 2026-12-10 (kalendář — „Minified React error #441" při uložení)
 - **fix** Okno události v kalendáři při kolizi termínu ukazovalo „Minified React error #441": akce chybu vyhodila a produkční
   Next.js text vyhozené chyby schová (v logu Vercelu „Tento termín se překrývá s jinou událostí"). Okno teď ukládá přes

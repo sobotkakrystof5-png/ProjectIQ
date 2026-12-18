@@ -2117,6 +2117,14 @@ Tady jen to, co je v kódu.
   `MeetingSummaryEditor` ukládá úpravy (`saveMeetingSummary` → `saveMeetingSummaryEdits`, `shares` zůstanou), e-mail
   a WhatsApp skládá `shareMessage` z polí, do prostoru `sendMeetingToPortal` (upsert `meeting_summaries` se `source = 'voice'`,
   `scheduleSend`, `deliverAfterDelay`; „Zpět" `undoSendSummary`). Koncept KP21 ze schůzky v záložce Proces odkazuje na Schůzky.
+- **Rozbor schůzky (R-195):** `analyzeMeeting` (`lib/admin/voice/meeting-analysis.ts`) počítá z promluv bez modelu: čas řeči
+  (`speech_ms`, jinak délka promluvy), ticho (sjednocení úseků), podíl řeči, slova, tempo (od 30 s řeči), úseky řeči a střídání
+  (odstavce `buildTranscript`), nejdelší řeč v kuse, otázky (věty s `?`), vstupy do řeči (≥ 3 slova, druhá strana ještě ≥ 1 s mluví),
+  medián pauzy před odpovědí (≤ 10 s, od 3 odpovědí), slovní vatu, nejčastější slova (bez `STOPWORDS`) a úseky časové osy (nejvýš 20).
+  Základ je `audibleTurns` (bez ozvěny), stejný jako přepis. Detail: `loadMeeting(id, null, { withAnalysis: true })` přidá `analysis`
+  (`stats`, `moments` = otázky klienta a věty s částkou, `timeline`, `insights`); API pro Mac ho nenese. Záložka `/dashboard/voice?tab=rozbor`
+  (`loadMeetingsOverview`, jedna dávka, nejvýš 80 nejnovějších schůzek v období, `summarizeMeetings`). „Zkopírovat pro Claude" skládá
+  `buildMeetingAnalysisPrompt` (přepis přes `frame`, `UNTRUSTED_RULE`); nic nevolá. Bez migrace.
 - **Nabídka nahrát hovor (R-152, jen Mac):** `CallWatcher` (`voice-mac/…/Meeting/CallWatcher.swift`) každé 2 s
   zjistí přes `MicUsage` (Core Audio, seznam procesů s otevřeným vstupem, bez oprávnění), které aplikace na hovory
   nebo prohlížeče drží mikrofon; pomocné procesy převede na hlavní aplikaci (`com.google.Chrome.helper` → Chrome,
