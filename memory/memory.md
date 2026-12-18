@@ -429,8 +429,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 - [ ] **Po přesunu do Supabase (R-200) — dokončit:** databáze běží v Supabase od 2026-12-17 23:01 (viz changelog).
   Zbývá: ~~(1) vlastní denní záloha~~ (R-201, od 2026-12-17; soukromý klíč `age` je v Klíčence
-  `zakaziq-zaloha-age-klic`, kopii do správce hesel potvrdil Kryštof; dump z přepnutí smazaný 2026-12-18), (2) Neon (`Projectiq`) nechat jen
-  pro čtení jako zálohu, po týdnu vrátit na Free a později smazat (Kryštof), (3) projít přihlášený admin, Workspace a `/klient`
+  `zakaziq-zaloha-age-klic`, kopii do správce hesel potvrdil Kryštof; dump z přepnutí smazaný 2026-12-18), (2) Neon je od 2026-12-18 zpátky na Free;
+  `Projectiq` (jen pro čtení) má vyčerpaný limit výpočtu, do 2027-01-01 se nedá ani číst; později smazat (Kryštof), (3) projít přihlášený admin, Workspace a `/klient`
   na produkci, (4) zmeškané během přepnutí (22:56–23:01): denní `send-reminders` (pravidelné faktury, nabídky, pojistky) proběhne
   znovu 2026-12-18 v 7:00 UTC, jeden zápis z Growth OS na `/api/public/outreach/handled` selhal (pokud ho Growth OS nezopakuje,
   chybí jedna značka „vyřízeno"), ~~(5) proměnné `POSTGRES_*` ve Vercelu~~ (smazané 2026-12-18; byly z integrace Supabase, ne Neonu, proto se integrace neodpojuje — dodává i `SUPABASE_*` pro přihlášení; kdyby je integrace při synchronizaci vrátila, smazat znovu), (6) testovací databáze pro vývoj (`.env.local` hlavní kopie míří na testovací Neon),
@@ -1129,6 +1129,10 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   (obnova teď z noční zálohy R-201, Neon jen jako záloha pro čtení).
 - **chore** Úklid: smazaný dump z přepnutí (`.migrace/zakaziq.sql`, osobní data), staré větve `admin/cold-upravy` (`5937fbc`, nahrazená
   migrací 181) a `ws/supabase` (`1360e0c`, pokus z 2026-11-10, i na GitHubu) a jejich worktree; obě byly čisté.
+- **chore** Kontrola den po přesunu (R-200): aplikace zapisuje do Supabase (3 spojení rolí aplikace, změna v Hovorech, oznámení,
+  spouštěč připomínek), crony `send-reminders`, `ops-summary`, `ws-email`, `client-retention` doběhly bez chyby, Vercel 20 h bez
+  běhových chyb, do Neonu `Projectiq` od 2026-12-17 23:03 nic nepřišlo. Kryštof pak přepnul organizaci Neonu z Launch na Free.
+  Na Neonu zůstává testovací `ZakazIQ RD test` (`.env.local`) a cizí databáze waitlistů startupů.
 
 ### 2026-12-17 (výpadek: Neon vyčerpal limit, přesun do Supabase, R-200)
 - **feat** **Noční záloha databáze (R-201).** Soukromé repo `sobotkakrystof5-png/zakaziq-zalohy`: workflow 01:23 UTC, `pg_dump` 17
