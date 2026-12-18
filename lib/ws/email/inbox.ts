@@ -5,7 +5,8 @@ import { isNewsTag, type NewsTag } from '../news-format'
 import { newsImagePath } from './news-email'
 
 // Zvonek v aplikaci (S15): upozornění se po otevření označí jako přečtená,
-// „Co je nového“ ukazuje novinky ZakazIQ (ws.product_news, píše admin S17).
+// „Co je nového“ ukazuje novinky ZakazIQ pro Workspace (ws.product_news, píše
+// admin S17 nebo přijdou z repozitáře R-195; novinky pro klientský prostor ne).
 
 export type NewsItem = {
   id: string
@@ -22,7 +23,7 @@ export type NewsItem = {
 export function newsQueries(ctx: WsContext): [WsQuery, WsQuery] {
   return [
     q`SELECT id, title, body, link_url, tag, image_type IS NOT NULL AS has_image, published_at FROM ws.product_news
-      WHERE published_at IS NOT NULL AND published_at <= now() AND published_at > now() - interval '120 days'
+      WHERE audience = 'workspace' AND published_at IS NOT NULL AND published_at <= now() AND published_at > now() - interval '120 days'
       ORDER BY published_at DESC LIMIT 3`,
     q`SELECT news_seen_at FROM ws.members WHERE account_id = ${ctx.accountId} AND clerk_user_id = ${ctx.userId}`,
   ]

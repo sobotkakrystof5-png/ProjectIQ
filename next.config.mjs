@@ -84,6 +84,10 @@ const nextConfig = {
     '/api/cron/ws-email': ['./node_modules/@sparticuz/chromium/bin/**/*'],
     // Připomínka splatnosti den předem posílá fakturu v PDF znovu (R-194).
     '/api/cron/invoice-reminders': ['./node_modules/@sparticuz/chromium/bin/**/*'],
+    // Novinky ke změnám z Claude Code (R-195): lib/novinky/sync.ts je čte za běhu
+    // a zveřejní je minutový spouštěč nebo otevření Novinek v adminu.
+    '/api/cron/meeting-reminders': ['./novinky/*.md'],
+    '/dashboard/novinky': ['./novinky/*.md'],
   },
   experimental: {
     // Zpět a Vpřed v adminu po dobu 30 s nesahají do databáze (AD06). Dřív

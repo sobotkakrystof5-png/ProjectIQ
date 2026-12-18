@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { toast } from '@/components/ui/toast'
 import { Eye, EyeOff, Mail, Pencil, Trash2 } from 'lucide-react'
-import { NEWS_TAG_LABELS, type NewsTag } from '@/lib/ws/news-format'
+import { NEWS_AUDIENCE_LABELS, NEWS_TAG_LABELS, type NewsAudience, type NewsTag } from '@/lib/ws/news-format'
 import { cn } from '@/lib/utils'
 import {
   deleteNewsAction,
@@ -18,12 +18,14 @@ export type ListNews = {
   id: string
   title: string
   tag: NewsTag
+  audience: NewsAudience
+  fromRepo: boolean
   publishedAt: string | null
   emailedAt: string | null
   emailRecipients: number | null
 }
 
-const BUTTON = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[13px] font-medium border border-navy-100 rounded-chip bg-surface hover:bg-muted transition-colors disabled:opacity-60'
+const BUTTON = 'inline-flex min-h-11 items-center gap-1.5 px-2.5 py-1.5 text-[13px] font-medium border border-navy-100 rounded-chip bg-surface hover:bg-muted transition-colors disabled:opacity-60'
 
 const people = (n: number) => (n === 1 ? '1 člověku' : `${n} lidem`)
 const accounts = (n: number) => (n === 1 ? '1 účtu' : `${n} účtech`)
@@ -62,8 +64,10 @@ function Row({ item }: { item: ListNews }) {
   const status = item.emailedAt
     ? { label: `E-mailem ${item.emailRecipients ?? 0}×`, cls: 'bg-navy-100 text-navy-900 ring-navy-200' }
     : item.publishedAt
-      ? { label: 'V aplikaci', cls: 'bg-navy-50 text-quiet ring-navy-100' }
-      : { label: 'Koncept', cls: 'bg-muted text-quiet ring-border' }
+      ? { label: item.audience === 'klient' ? 'V prostoru' : 'V aplikaci', cls: 'bg-navy-50 text-quiet ring-navy-100' }
+      : item.fromRepo
+        ? { label: 'Skrytá', cls: 'bg-muted text-quiet ring-border' }
+        : { label: 'Koncept', cls: 'bg-muted text-quiet ring-border' }
 
   return (
     <li className="px-4 py-3 space-y-2">
@@ -71,7 +75,8 @@ function Row({ item }: { item: ListNews }) {
         <div className="min-w-0">
           <p className="text-sm font-semibold text-ink truncate">{item.title}</p>
           <p className="text-[12px] text-quiet">
-            {NEWS_TAG_LABELS[item.tag]}
+            {NEWS_AUDIENCE_LABELS[item.audience]} · {NEWS_TAG_LABELS[item.tag]}
+            {item.fromRepo && ' · z Claude Code'}
             {item.publishedAt && ` · zveřejněno ${new Date(item.publishedAt).toLocaleDateString('cs-CZ', { timeZone: 'Europe/Prague' })}`}
           </p>
         </div>
@@ -101,24 +106,31 @@ function Row({ item }: { item: ListNews }) {
             Upravit
           </Link>
           {!item.publishedAt && (
-            <button type="button" disabled={pending} onClick={() => run(() => publishNewsAction({ id: item.id }), 'Novinka je v aplikaci klientů.')} className={BUTTON}>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => run(() => publishNewsAction({ id: item.id }), item.audience === 'klient' ? 'Novinka je v klientském prostoru.' : 'Novinka je v aplikaci klientů.')}
+              className={BUTTON}
+            >
               <Eye size={13} strokeWidth={1.5} />
-              Zveřejnit v aplikaci
+              {item.audience === 'klient' ? 'Zveřejnit v prostoru' : 'Zveřejnit v aplikaci'}
             </button>
           )}
           {item.publishedAt && !item.emailedAt && (
             <>
-              <button type="button" disabled={pending} onClick={askSend} className={BUTTON}>
-                <Mail size={13} strokeWidth={1.5} />
-                Poslat e-mailem všem
-              </button>
+              {item.audience === 'workspace' && (
+                <button type="button" disabled={pending} onClick={askSend} className={BUTTON}>
+                  <Mail size={13} strokeWidth={1.5} />
+                  Poslat e-mailem všem
+                </button>
+              )}
               <button type="button" disabled={pending} onClick={() => run(() => unpublishNewsAction({ id: item.id }), 'Novinka je skrytá.')} className={BUTTON}>
                 <EyeOff size={13} strokeWidth={1.5} />
                 Skrýt
               </button>
             </>
           )}
-          {!item.publishedAt && (
+          {!item.publishedAt && !item.fromRepo && (
             <button type="button" disabled={pending} onClick={() => run(() => deleteNewsAction({ id: item.id }), 'Koncept smazaný.')} className={cn(BUTTON, 'hover:text-danger')}>
               <Trash2 size={13} strokeWidth={1.5} />
               Smazat

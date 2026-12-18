@@ -252,6 +252,19 @@ describe('odpočet a novinky', () => {
     ])
     expect(feed.map((f) => f.title)).toEqual(['Nový úvod', 'Hotová etapa: Návrh'])
   })
+
+  it('novinky ZakazIQ v prostoru se zařadí podle data a nemají zakázku (R-195)', () => {
+    const p = project('a', { phases: [phase('1', 'Návrh', 'done', null, [], '2026-11-27T10:00:00.000Z')] })
+    const feed = newsFeed([p], [{ id: '1', projectId: 'a', title: 'Nový úvod', publishedAt: '2026-11-29T10:00:00.000Z' }], [
+      { id: 'n1', title: 'Komentář přímo do obrázku', body: 'Klikněte do návrhu.', publishedAt: '2026-11-28T10:00:00.000Z' },
+    ])
+    expect(feed.map((f) => [f.title, f.projectName])).toEqual([
+      ['Nový úvod', 'Zakázka a'],
+      ['Komentář přímo do obrázku', null],
+      ['Hotová etapa: Návrh', 'Zakázka a'],
+    ])
+    expect(feed[1].body).toBe('Klikněte do návrhu.')
+  })
 })
 
 /* ─── Migrace 149 a čtení jako portal_app ─────────────────────────────────── */

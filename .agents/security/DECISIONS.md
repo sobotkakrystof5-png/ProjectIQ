@@ -775,3 +775,13 @@ Revize: 2027-06-01.
 - Dump s osobními údaji klientů leží jen lokálně v `.migrace/` (gitignored, práva 0600) a po přesunu se maže. Heslo role `postgres` jen v ignorovaném `.env.presun.local`.
 - Při zkoušce ovladače (2026-12-17) vznikla dočasná role `zakaziq_probe` bez práv; po zkoušce smazaná (ověřeno, 0 řádků v `pg_roles`).
 - Přijaté riziko: Supabase Free nemá zálohy (Neon Free měl 6 h historie). Do zavedení vlastní denní zálohy je obnova možná jen z Neonu, který zůstává pár týdnů po přesunu.
+## 092 — Novinky z repozitáře: zápis ze spouštěče a čtení v prostoru jen funkcí (R-195)
+
+**Datum:** 2026-12-12 · **Revize:** při změně publika novinek nebo přidání dalšího čtenáře
+
+- Obsah novinek z Claude Code pochází ze souborů `novinky/*.md` v repozitáři, ne z požadavku: kdo umí zapsat novinku, umí i commitnout kód. Do DB jde jen to, co projde `parseNovinka` (štítek a publikum z výčtu, limity délek shodné s CHECK, odkaz jen `https://`) a jen jako parametry (`unnest($1::text[], …)`).
+- Zápis dělá `adminDb` (role `admin_app`, v `ws` smí jen `product_news` a `audit_log`) i z minutového spouštěče `/api/cron/meeting-reminders` za jeho klíčem `MEETING_REMINDERS_SECRET`. Klíč tím nedostal nic nového: volání jen zveřejní soubory, které už jsou v nasazení, a `ON CONFLICT DO NOTHING` nepřepíše úpravu ani skrytí od admina. Nová routa ani env nepřibyla.
+- Klientský prostor do `ws` dál nevidí. Novinky pro prostor vydá `portal.product_news(limit)` (migrace 183): `SECURITY DEFINER`, `search_path = pg_catalog, pg_temp`, `REVOKE` od `PUBLIC`, `EXECUTE` jen `portal_app`. Vrací jen nadpis, text, štítek a datum zveřejněných novinek s `audience = 'klient'` za 120 dní, nejvýš 20; nic o účtech ani klientech. Text se v Přehledu vykresluje jako text (React escapuje), obrázek ani odkaz se v prostoru neukazují.
+- E-mailem všem jde jen novinka pro Workspace, hlídá to i CHECK `product_news_email_audience_check`, takže klientům prostoru nemůže omylem odejít e-mail podle seznamu majitelů Workspace.
+- Přijaté riziko: novinka se zveřejní sama hned po nasazení, bez lidské kontroly textu. Píše ji agent podle `novinky/NAVOD.md` a `zakaziq-ux-texty-cs`, je vidět v diffu commitu a admin ji jedním klikem skryje. CSP beze změny.
+

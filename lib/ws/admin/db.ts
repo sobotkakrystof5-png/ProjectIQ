@@ -4,7 +4,9 @@ import { q, type WsDriver, type WsQuery, type WsRow } from '../db'
 
 // Admin konzole nad schématem ws (S17, R-052). Připojení přes DATABASE_URL —
 // vlastník tabulek, RLS nepodléhá a vidí všechny účty. Proto jen tady, jen
-// z /dashboard/klienti a /dashboard/novinky a jen po requireAdmin().
+// z /dashboard/klienti a /dashboard/novinky a jen po requireAdmin(). Výjimka:
+// novinky z repozitáře (lib/novinky/sync.ts, R-195) zapisuje i minutový
+// spouštěč za svým klíčem — jen do ws.product_news a jen obsah ze souborů.
 //
 // Zapisuje jen do: ws.product_news, ws.audit_log. Historická tabulka
 // ws.account_admin_notes se kvůli ochraně soukromí už v konzoli nečte ani nepíše.

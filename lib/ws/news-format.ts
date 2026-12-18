@@ -12,6 +12,21 @@ export const NEWS_TAG_LABELS: Record<NewsTag, string> = {
 
 export const isNewsTag = (v: unknown): v is NewsTag => typeof v === 'string' && (NEWS_TAGS as readonly string[]).includes(v)
 
+/**
+ * Komu novinka patří (R-195, migrace 182): klientům Workspace (zvonek „Co je
+ * nového“, e-mail všem) nebo klientům v klientském prostoru (Přehled › Co je
+ * nového, migrace 183). E-mailem všem jde jen novinka pro Workspace.
+ */
+export const NEWS_AUDIENCES = ['workspace', 'klient'] as const
+export type NewsAudience = (typeof NEWS_AUDIENCES)[number]
+
+export const NEWS_AUDIENCE_LABELS: Record<NewsAudience, string> = {
+  workspace: 'Workspace',
+  klient: 'Klientský prostor',
+}
+
+export const isNewsAudience = (v: unknown): v is NewsAudience => typeof v === 'string' && (NEWS_AUDIENCES as readonly string[]).includes(v)
+
 /** Shodné s CHECK v migracích 081 a 083. */
 export const NEWS_LIMITS = { title: 120, body: 2000, link: 500, imageBytes: 600 * 1024 } as const
 

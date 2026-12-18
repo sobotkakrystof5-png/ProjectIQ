@@ -20,5 +20,8 @@ if [[ "${1:-}" == "--check" ]]; then
   exit 0
 fi
 
+# Git hook commit-msg hlídá novinky pro klienty u změn Workspace a prostoru (R-195).
+git config core.hooksPath .githooks
+
 npm ci --no-audit --no-fund
 echo "Závislosti nainstalované. Připojení služeb nastavte podle .env.example a docs/CODEX.md."

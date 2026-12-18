@@ -2,13 +2,15 @@ import 'server-only'
 import { q } from '../db'
 import { flushAll } from '../email/queue'
 import { queueNewsForAccount } from '../email/scheduled'
-import { isNewsTag, NEWS_LIMITS, normalizeNewsLink, sniffImageType, type NewsTag } from '../news-format'
+import { isNewsAudience, isNewsTag, NEWS_LIMITS, normalizeNewsLink, sniffImageType, type NewsAudience, type NewsTag } from '../news-format'
 import { adminDb } from './db'
 import { type AdminIdentity } from './auth'
 
 // /dashboard/novinky (S17): novinky ZakazIQ pro všechny klienty. Koncept →
 // „Zveřejnit v aplikaci“ (zvonek „Co je nového“) → „Poslat e-mailem všem“
 // (jednou, s potvrzeným počtem příjemců, jen účtům s novinkami zapnutými).
+// Od R-195 i pro klientský prostor (audience) a z repozitáře (source_key,
+// lib/novinky/sync.ts): ty se zveřejní samy po nasazení a smazat nejdou.
 
 export type AdminNews = {
   id: string
@@ -16,6 +18,9 @@ export type AdminNews = {
   body: string
   link: string | null
   tag: NewsTag
+  audience: NewsAudience
+  /** Přišla ze souboru novinky/… v repozitáři (Claude Code), ne z editoru. */
+  fromRepo: boolean
   hasImage: boolean
   publishedAt: Date | null
   emailedAt: Date | null
@@ -32,6 +37,8 @@ function mapNews(r: Record<string, unknown>): AdminNews {
     body: String(r.body),
     link: (r.link_url as string | null) ?? null,
     tag: isNewsTag(r.tag) ? r.tag : 'new',
+    audience: isNewsAudience(r.audience) ? r.audience : 'workspace',
+    fromRepo: r.source_key != null,
     hasImage: Boolean(r.has_image),
     publishedAt: toDate(r.published_at),
     emailedAt: toDate(r.emailed_at),
@@ -40,7 +47,7 @@ function mapNews(r: Record<string, unknown>): AdminNews {
   }
 }
 
-const COLUMNS = `id, title, body, link_url, tag, image_type IS NOT NULL AS has_image, published_at, emailed_at, email_recipients, updated_at`
+const COLUMNS = `id, title, body, link_url, tag, audience, source_key, image_type IS NOT NULL AS has_image, published_at, emailed_at, email_recipients, updated_at`
 
 export async function listNews(): Promise<AdminNews[]> {
   const [rows] = await adminDb.batch([{ text: `SELECT ${COLUMNS} FROM ws.product_news ORDER BY coalesce(published_at, created_at) DESC LIMIT 100`, params: [] }])
@@ -58,7 +65,8 @@ export async function getNewsItem(id: string): Promise<(AdminNews & { imageDataU
 
 export type NewsImageInput = { action: 'keep' } | { action: 'remove' } | { action: 'set'; base64: string }
 
-export type NewsInput = { title: string; body: string; link: string; tag: NewsTag; image: NewsImageInput }
+/** Bez `audience` je novinka pro Workspace. */
+export type NewsInput = { title: string; body: string; link: string; tag: NewsTag; audience?: NewsAudience; image: NewsImageInput }
 
 export class NewsInputError extends Error {}
 
@@ -94,11 +102,12 @@ export async function saveNews(admin: AdminIdentity, id: string | null, input: N
   const imageB64 = image ? image.bytes.toString('base64') : null
   const imageType = image ? image.type : null
   const setImage = input.image.action !== 'keep'
+  const audience: NewsAudience = input.audience ?? 'workspace'
 
   if (!id) {
     const [row] = await adminDb<{ id: string }>`
-      INSERT INTO ws.product_news (title, body, link_url, tag, image_data, image_type)
-      VALUES (${title}, ${body}, ${link}, ${input.tag}, decode(${imageB64}, 'base64'), ${imageType})
+      INSERT INTO ws.product_news (title, body, link_url, tag, audience, image_data, image_type)
+      VALUES (${title}, ${body}, ${link}, ${input.tag}, ${audience}, decode(${imageB64}, 'base64'), ${imageType})
       RETURNING id`
     console.info('admin.news_created', { id: row.id, by: admin.email })
     return row.id
@@ -106,10 +115,12 @@ export async function saveNews(admin: AdminIdentity, id: string | null, input: N
   const rows = setImage
     ? await adminDb<{ id: string }>`
         UPDATE ws.product_news SET title = ${title}, body = ${body}, link_url = ${link}, tag = ${input.tag},
+          audience = CASE WHEN emailed_at IS NULL THEN ${audience} ELSE audience END,
           image_data = decode(${imageB64}, 'base64'), image_type = ${imageType}
         WHERE id = ${id} RETURNING id`
     : await adminDb<{ id: string }>`
-        UPDATE ws.product_news SET title = ${title}, body = ${body}, link_url = ${link}, tag = ${input.tag}
+        UPDATE ws.product_news SET title = ${title}, body = ${body}, link_url = ${link}, tag = ${input.tag},
+          audience = CASE WHEN emailed_at IS NULL THEN ${audience} ELSE audience END
         WHERE id = ${id} RETURNING id`
   if (!rows[0]) throw new NewsInputError('Tahle novinka už neexistuje.')
   return id
@@ -127,9 +138,13 @@ export async function unpublishNews(id: string): Promise<boolean> {
   return rows.length > 0
 }
 
-/** Smazat jde jen koncept (nezveřejněný a neodeslaný). */
+/**
+ * Smazat jde jen koncept (nezveřejněný a neodeslaný) z editoru. Novinku
+ * z repozitáře ne: synchronizace by ji po dalším nasazení zapsala znovu.
+ */
 export async function deleteNewsDraft(id: string): Promise<boolean> {
-  const rows = await adminDb`DELETE FROM ws.product_news WHERE id = ${id} AND published_at IS NULL AND emailed_at IS NULL RETURNING id`
+  const rows = await adminDb`DELETE FROM ws.product_news
+    WHERE id = ${id} AND published_at IS NULL AND emailed_at IS NULL AND source_key IS NULL RETURNING id`
   return rows.length > 0
 }
 
@@ -155,6 +170,8 @@ export type SendNewsResult =
   | { status: 'recipients_changed'; recipients: NewsRecipients }
   | { status: 'not_published' }
   | { status: 'already_sent' }
+  /** E-mailem všem jde jen novinka pro Workspace (CHECK v migraci 182). */
+  | { status: 'not_workspace' }
 
 /**
  * „Poslat e-mailem všem“. Jednou za novinku (emailed_at se nastaví atomicky),
@@ -163,9 +180,10 @@ export type SendNewsResult =
  * denní cron) a hned se zkusí odeslat. Bez WS_EMAIL_FROM čekají ve frontě.
  */
 export async function sendNewsEmail(admin: AdminIdentity, id: string, confirmedPeople: number): Promise<SendNewsResult> {
-  const [item] = await adminDb<{ published: boolean; emailed: boolean }>`
-    SELECT published_at IS NOT NULL AS published, emailed_at IS NOT NULL AS emailed FROM ws.product_news WHERE id = ${id}`
+  const [item] = await adminDb<{ published: boolean; emailed: boolean; audience: string }>`
+    SELECT published_at IS NOT NULL AS published, emailed_at IS NOT NULL AS emailed, audience FROM ws.product_news WHERE id = ${id}`
   if (!item || !item.published) return { status: 'not_published' }
+  if (item.audience !== 'workspace') return { status: 'not_workspace' }
   if (item.emailed) return { status: 'already_sent' }
 
   const recipients = await newsRecipients()
@@ -173,7 +191,7 @@ export async function sendNewsEmail(admin: AdminIdentity, id: string, confirmedP
 
   const [marked, accounts] = await adminDb.batch([
     q`UPDATE ws.product_news SET emailed_at = now(), email_recipients = ${recipients.people}
-      WHERE id = ${id} AND published_at IS NOT NULL AND emailed_at IS NULL RETURNING id`,
+      WHERE id = ${id} AND audience = 'workspace' AND published_at IS NOT NULL AND emailed_at IS NULL RETURNING id`,
     { text: `SELECT DISTINCT a.id ${RECIPIENTS_FROM}`, params: [] },
   ])
   if (!marked[0]) return { status: 'already_sent' }

@@ -336,7 +336,7 @@ export async function queueNewsForAccount(scope: Scope): Promise<number> {
   const [account, news, owners] = await wsDb(scope).batch([
     q`SELECT news_emails, created_at FROM ws.accounts WHERE id = ${acc}`,
     q`SELECT id, title, body, link_url, tag, image_type IS NOT NULL AS has_image, emailed_at FROM ws.product_news
-      WHERE published_at IS NOT NULL AND emailed_at IS NOT NULL AND emailed_at > now() - interval '14 days'
+      WHERE audience = 'workspace' AND published_at IS NOT NULL AND emailed_at IS NOT NULL AND emailed_at > now() - interval '14 days'
       ORDER BY emailed_at`,
     q`SELECT email FROM ws.members WHERE account_id = ${acc} AND role = 'owner' AND email IS NOT NULL`,
   ])

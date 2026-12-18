@@ -9,6 +9,7 @@ Platí pro Codex, Claude Code, Cursor, Copilot i lidi. Závaznou součástí je 
 - Navazuj na rozpracované, čti dotčený kód, dokonči a ověř zadání. Cizí změny nepřepisuj, nevracej ani nestaguj. Běžné vratné kroky v zadání nevyžadují další souhlas; mimo zadání schval nové produktové rozhodnutí, změnu rozhodnutí v paměti, destruktivní operaci či deploy. Dřívější souhlas platí dál.
 - Skutečné migrace, seed a změny externích služeb jen s výslovným zadáním/souhlasem; příprava SQL a PGlite bez dalšího schválení. `.env.local` může mířit na produkční Neon.
 - Každou dokončenou změnu zapiš do changelogu; podle potřeby aktualizuj stav, rozhodnutí a problémy. Technická fakta oprav v referenci, nové dokumenty v indexu; paměť patří do stejného commitu. Historie a stav žijí pouze v `memory/`.
+- Změna, kterou uvidí klient Workspace nebo klientského prostoru, nese ve stejném commitu novinku `novinky/RRRR-MM-DD-nazev.md` podle `novinky/NAVOD.md` (pro klienty, oslovení vy, bez žargonu); po nasazení se zveřejní sama (R-195). Bez ní commit zastaví hook `commit-msg` (`git config core.hooksPath .githooks`); změna, kterou klient nepozná, má ve zprávě `[bez novinky]`.
 
 ## Kontext a povinné čtení
 

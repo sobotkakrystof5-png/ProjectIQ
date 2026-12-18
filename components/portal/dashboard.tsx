@@ -358,9 +358,10 @@ export function NewsCard({ items, showProject }: { items: FeedItem[]; showProjec
               <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-navy-300" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="break-words text-sm text-ink">{i.title}</p>
+                {i.body && <p className="mt-0.5 line-clamp-3 whitespace-pre-line break-words text-sm text-quiet">{i.body}</p>}
                 <p className="text-xs text-quiet">
                   {formatDate(i.at)}
-                  {showProject ? ` · ${i.projectName}` : ''}
+                  {i.projectName === null ? ' · Novinka v klientském prostoru' : showProject ? ` · ${i.projectName}` : ''}
                 </p>
               </div>
             </li>

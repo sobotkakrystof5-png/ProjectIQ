@@ -13,7 +13,7 @@ import {
   unpublishNews,
   type NewsRecipients,
 } from '@/lib/ws/admin/news'
-import { NEWS_LIMITS, NEWS_TAGS } from '@/lib/ws/news-format'
+import { NEWS_AUDIENCES, NEWS_LIMITS, NEWS_TAGS } from '@/lib/ws/news-format'
 import { fail, ok, type Result } from '@/lib/ws/result'
 
 // Akce /dashboard/novinky (S17). Jen admin s NextAuth session.
@@ -28,6 +28,7 @@ const saveSchema = z.object({
   body: z.string().max(NEWS_LIMITS.body + 200),
   link: z.string().max(NEWS_LIMITS.link + 50),
   tag: z.enum(NEWS_TAGS),
+  audience: z.enum(NEWS_AUDIENCES),
   image: z.discriminatedUnion('action', [
     z.object({ action: z.literal('keep') }),
     z.object({ action: z.literal('remove') }),
@@ -81,7 +82,7 @@ export async function unpublishNewsAction(raw: unknown) {
 }
 
 export async function deleteNewsAction(raw: unknown) {
-  return simple(raw, deleteNewsDraft, 'Smazat jde jen koncept. Zveřejněnou novinku nejdřív skryj.')
+  return simple(raw, deleteNewsDraft, 'Smazat jde jen koncept z editoru. Zveřejněnou novinku nejdřív skryj, novinku z Claude Code jde jen skrýt.')
 }
 
 /** Kolik lidí novinku dostane — ukáže se v potvrzení před odesláním. */
@@ -106,6 +107,7 @@ export async function sendNewsEmailAction(raw: unknown): Promise<Result<{ recipi
     refresh()
     if (r.status === 'not_published') return fail('Nejdřív novinku zveřejni v aplikaci.')
     if (r.status === 'already_sent') return fail('Tahle novinka už e-mailem odešla.')
+    if (r.status === 'not_workspace') return fail('E-mailem všem jde jen novinka pro Workspace.')
     if (r.status === 'recipients_changed') return fail(`Počet příjemců se mezitím změnil na ${r.recipients.people}. Potvrď to prosím znovu.`)
     return ok({ recipients: r.recipients, delivered: r.delivered, waiting: !process.env.WS_EMAIL_FROM })
   } catch (e) {
