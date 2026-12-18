@@ -426,8 +426,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 3. Otevřené problémy
 
 - [ ] **Po přesunu do Supabase (R-200) — dokončit:** databáze běží v Supabase od 2026-12-17 23:01 (viz changelog).
-  Zbývá: ~~(1) vlastní denní záloha~~ (R-201, od 2026-12-17; zbývá soukromý klíč `age` z Klíčenky
-  `zakaziq-zaloha-age-klic` uložit do správce hesel, pak smazat dump `.claude/worktrees/supabase-db/.migrace/zakaziq.sql`), (2) Neon (`Projectiq`) nechat jen
+  Zbývá: ~~(1) vlastní denní záloha~~ (R-201, od 2026-12-17; soukromý klíč `age` je v Klíčence
+  `zakaziq-zaloha-age-klic`, kopii do správce hesel potvrdil Kryštof; dump z přepnutí smazaný 2026-12-18), (2) Neon (`Projectiq`) nechat jen
   pro čtení jako zálohu, po týdnu vrátit na Free a později smazat (Kryštof), (3) projít přihlášený admin, Workspace a `/klient`
   na produkci, (4) zmeškané během přepnutí (22:56–23:01): denní `send-reminders` (pravidelné faktury, nabídky, pojistky) proběhne
   znovu 2026-12-18 v 7:00 UTC, jeden zápis z Growth OS na `/api/public/outreach/handled` selhal (pokud ho Growth OS nezopakuje,
@@ -1106,6 +1106,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   #090 → **#092**. Soubory migrací 179, 182, 183 beze změny (otisk shodný s evidencí). `ws-schema` už bez mezery.
 - **chore** Větev `infra/zaloha-db` (noční záloha R-201, DECISIONS #091, skript `scripts/zaloha-create-role.mjs`) sloučená do `main`
   (souhlas Kryštofa); jen skript role a dokumentace, workflow žije v soukromém repu `zakaziq-zalohy`.
+- **chore** Úklid: smazaný dump z přepnutí (`.migrace/zakaziq.sql`, osobní data), staré větve `admin/cold-upravy` (`5937fbc`, nahrazená
+  migrací 181) a `ws/supabase` (`1360e0c`, pokus z 2026-11-10, i na GitHubu) a jejich worktree; obě byly čisté.
 
 ### 2026-12-17 (výpadek: Neon vyčerpal limit, přesun do Supabase, R-200)
 - **feat** **Noční záloha databáze (R-201).** Soukromé repo `sobotkakrystof5-png/zakaziq-zalohy`: workflow 01:23 UTC, `pg_dump` 17
