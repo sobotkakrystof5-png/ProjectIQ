@@ -24,6 +24,15 @@ import {
   type MeetingShare,
 } from './meeting-share'
 import { isAiConfigured } from '@/lib/ai/models'
+import {
+  analyzeMeeting,
+  meetingInsights,
+  meetingMoments,
+  timelineSegments,
+  type MeetingAnalysis,
+  type MeetingMoments,
+  type TimelineSegment,
+} from './meeting-analysis'
 import { telDigits } from '@/lib/contacts/href'
 
 /**
@@ -72,6 +81,16 @@ export interface MeetingDetail extends MeetingListItem {
   share: { subject: string; body: string } | null
   /** Shrnutí se po konci schůzky připravuje samo (`meeting-auto.ts`); Mac i admin se mají podívat znovu. */
   summaryPending: boolean
+  /** Rozbor schůzky (R-204), jen když si ho volající řekne (`withAnalysis`); Mac ho nedostává. */
+  analysis?: MeetingAnalysisView
+}
+
+/** Rozbor pro detail v adminu: čísla, momenty, časová osa a věty. */
+export interface MeetingAnalysisView {
+  stats: MeetingAnalysis
+  moments: MeetingMoments
+  timeline: Record<MeetingTrack, TimelineSegment[]>
+  insights: string[]
 }
 
 type MeetingRow = {
@@ -183,25 +202,49 @@ export async function listMeetings(deviceId: string | null): Promise<MeetingList
   return (rows as MeetingRow[]).map(toListItem)
 }
 
-type TurnDbRow = { track: MeetingTrack; idx: number; start_ms: number; duration_ms: number; status: string; text: string | null }
+export type TurnDbRow = {
+  track: MeetingTrack
+  idx: number
+  start_ms: number
+  duration_ms: number
+  speech_ms: number | null
+  status: string
+  text: string | null
+}
 
-/** Schůzka s přepisem. `deviceId = null` = admin (jakákoli schůzka). */
-export async function loadMeeting(id: string, deviceId: string | null): Promise<MeetingDetail | null> {
+export const toTurnRow = (t: TurnDbRow): MeetingTurnRow => ({
+  track: t.track,
+  idx: Number(t.idx),
+  startMs: Number(t.start_ms),
+  durationMs: Number(t.duration_ms),
+  speechMs: t.speech_ms === null || t.speech_ms === undefined ? null : Number(t.speech_ms),
+  status: t.status,
+  text: t.text,
+})
+
+/** Rozbor schůzky z promluv (R-204). */
+export function meetingAnalysisView(turns: MeetingTurnRow[], durationMs: number | null): MeetingAnalysisView {
+  const stats = analyzeMeeting(turns, durationMs)
+  return { stats, moments: meetingMoments(turns), timeline: timelineSegments(turns, durationMs), insights: meetingInsights(stats) }
+}
+
+/**
+ * Schůzka s přepisem. `deviceId = null` = admin (jakákoli schůzka).
+ * `withAnalysis` přidá rozbor (R-204) — jen pro detail v adminu, API pro Mac ho nenese.
+ */
+export async function loadMeeting(
+  id: string,
+  deviceId: string | null,
+  opts: { withAnalysis?: boolean } = {},
+): Promise<MeetingDetail | null> {
   const [meetingRows, turnRows] = await adminDb.batch([
     deviceId ? meetingQuery('WHERE m.id = $1 AND m.device_id = $2', [id, deviceId]) : meetingQuery('WHERE m.id = $1', [id]),
-    q`SELECT track, idx, start_ms, duration_ms, status, text FROM voice_meeting_turns
+    q`SELECT track, idx, start_ms, duration_ms, speech_ms, status, text FROM voice_meeting_turns
       WHERE meeting_id = ${id} ORDER BY start_ms, track, idx`,
   ])
   const r = (meetingRows as MeetingRow[])[0]
   if (!r) return null
-  const turns: MeetingTurnRow[] = (turnRows as TurnDbRow[]).map((t) => ({
-    track: t.track,
-    idx: Number(t.idx),
-    startMs: Number(t.start_ms),
-    durationMs: Number(t.duration_ms),
-    status: t.status,
-    text: t.text,
-  }))
+  const turns: MeetingTurnRow[] = (turnRows as TurnDbRow[]).map(toTurnRow)
   const names: SpeakerNames = { ...DEFAULT_SPEAKERS, other: r.contact_name?.trim() || DEFAULT_SPEAKERS.other }
   const blocks = buildTranscript(turns)
   const summary = parseStoredSummary(r.summary)
@@ -232,6 +275,7 @@ export async function loadMeeting(id: string, deviceId: string | null): Promise<
       endedAt !== null &&
       Date.now() - new Date(endedAt).getTime() < AUTO_SUMMARY_WINDOW_MS &&
       isAiConfigured(),
+    ...(opts.withAnalysis ? { analysis: meetingAnalysisView(turns, r.duration_ms === null ? null : Number(r.duration_ms)) } : {}),
   }
 }
 

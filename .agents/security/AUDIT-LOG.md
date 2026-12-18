@@ -1539,3 +1539,14 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
   leží jen v ignorovaném `.env.presun.local` worktree.
 - Fixed: výpadek. Left open: vlastní denní záloha, proměnné integrace `POSTGRES_*` ve Vercelu se starým heslem (nepoužívané), smazat Neon
   po týdnu, `.migrace/` (dump s osobními údaji) smazat, až bude záloha jinde.
+## 2026-12-12 — web-security-review: rozbor schůzek ve Voice (R-204)
+
+- Scope: `lib/admin/voice/{meeting-analysis,meeting-overview,meeting-overview-load,meeting-analysis-prompt,meetings,meeting-transcript,queries}.ts`,
+  `components/admin/voice/{meeting-analysis,meetings-overview,meetings}.tsx`, `app/dashboard/{voice,schuzky}/page.tsx`.
+- Findings: žádný. Obě stránky `requireAdminPage`; `?tab=` i `?obdobi=` jen z pevného seznamu (`isMeetingPeriod`), jinak výchozí.
+  Dotazy jen tagged template s parametry (okamžik začátku období, strop 80 jako konstanta). Přepis, otázky klienta a slova
+  vykresluje React jako text, žádné `dangerouslySetInnerHTML`. „Zkopírovat pro Claude" nic nevolá; přepis jde přes `frame`,
+  název, jméno kontaktu a slova přes `cleanForPrompt`, s `UNTRUSTED_RULE`. API pro Mac rozbor nenese (`withAnalysis` jen v adminu).
+  Bez nové routy, migrace, závislosti, env ani `NEXT_PUBLIC_`; CSP beze změny.
+- Fixed: nic.
+- Left open: nic bezpečnostního; průchod naostro v Otevřených problémech paměti.

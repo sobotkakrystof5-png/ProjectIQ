@@ -9,6 +9,8 @@ import { formatDateTime } from '@/lib/utils'
 import { MeetingActions, MeetingContact, MeetingCopyButton, MeetingSummarizeButton } from './meeting-controls'
 import { MeetingSummaryEditor, type PortalState } from './meeting-summary-editor'
 import { MeetingAutoRefresh } from './auto-refresh'
+import { MeetingAnalysisCard } from './meeting-analysis'
+import { buildMeetingAnalysisPrompt } from '@/lib/admin/voice/meeting-analysis-prompt'
 
 /**
  * ZakazIQ Voice — schůzky (R-151): seznam a detail v adminu. Text přepisu
@@ -148,6 +150,24 @@ export function VoiceMeetingDetail({
           </p>
         )}
       </Card>
+
+      {meeting.analysis && (
+        <MeetingAnalysisCard
+          view={meeting.analysis}
+          otherLabel={meeting.contactName?.trim() || 'Klient'}
+          prompt={
+            meeting.blocks.length > 0
+              ? buildMeetingAnalysisPrompt({
+                  title: meeting.title,
+                  startedAt: formatDateTime(meeting.startedAt),
+                  contactName: meeting.contactName,
+                  transcript: meeting.transcript,
+                  view: meeting.analysis,
+                })
+              : null
+          }
+        />
+      )}
 
       <Card>
         <CardHead title="Přepis" />

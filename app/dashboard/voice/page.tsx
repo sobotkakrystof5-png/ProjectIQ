@@ -11,6 +11,9 @@ import { VoiceHistoryView } from '@/components/admin/voice/history'
 import { VoiceLearningPanel } from '@/components/admin/voice/learning-panel'
 import { RunLearningButton } from '@/components/admin/voice/run-learning'
 import { VoiceOverviewView } from '@/components/admin/voice/overview'
+import { VoiceMeetingsOverview } from '@/components/admin/voice/meetings-overview'
+import { loadMeetingsOverview } from '@/lib/admin/voice/meeting-overview-load'
+import { DEFAULT_MEETING_PERIOD, isMeetingPeriod, type MeetingPeriod } from '@/lib/admin/voice/meeting-overview'
 import { VoiceDeleteCard, VoiceSettingsForm } from '@/components/admin/voice/settings-panel'
 import { isVoiceKeyConfigured } from '@/lib/admin/voice/keys'
 import { isDictationStatus } from '@/lib/admin/voice/labels'
@@ -29,13 +32,15 @@ export const metadata: Metadata = { title: 'ZakazIQ Voice' }
 export const dynamic = 'force-dynamic'
 
 /**
- * ZakazIQ Voice (R-150, VO10): Přehled · Historie · Učení · Slovník · Nastavení. Schůzky mají vlastní stránku `/dashboard/schuzky`.
+ * ZakazIQ Voice (R-150, VO10): Přehled · Rozbor schůzek · Historie · Učení · Slovník · Nastavení. Schůzky mají vlastní
+ * stránku `/dashboard/schuzky`; tady je jejich rozbor za období (R-204), rozbor jedné schůzky je v jejím detailu.
  * Záložka v adrese (`?tab=`), každá záložka čte jednou dávkou (R-092).
  */
 
 const PATH = '/dashboard/voice'
 const TABS = [
   { key: 'prehled', label: 'Přehled' },
+  { key: 'rozbor', label: 'Rozbor schůzek' },
   { key: 'historie', label: 'Historie' },
   { key: 'uceni', label: 'Učení' },
   { key: 'slovnik', label: 'Slovník' },
@@ -55,8 +60,17 @@ function MissingTables() {
   )
 }
 
-async function tabContent(tab: Tab, filter: HistoryFilter): Promise<{ body: React.ReactNode; pending: number | null }> {
+async function tabContent(
+  tab: Tab,
+  filter: HistoryFilter,
+  period: MeetingPeriod,
+): Promise<{ body: React.ReactNode; pending: number | null }> {
   switch (tab) {
+    case 'rozbor': {
+      const res = await loadMeetingsOverview(period)
+      if (!res.ok) return { body: <MissingTables />, pending: null }
+      return { pending: res.pending, body: <VoiceMeetingsOverview o={res.data} /> }
+    }
     case 'historie': {
       const res = await loadVoiceHistory(filter)
       if (!res.ok) return { body: <MissingTables />, pending: null }
@@ -136,8 +150,10 @@ export default async function VoicePage({ searchParams }: { searchParams: Promis
   const query = (one(params.hledat) ?? '').replace(/\s+/g, ' ').trim().slice(0, SEARCH_MAX) || null
   const status = one(params.stav)
   const filter: HistoryFilter = { query, status: isDictationStatus(status) ? status : null }
+  const rawPeriod = one(params.obdobi)
+  const period: MeetingPeriod = isMeetingPeriod(rawPeriod) ? rawPeriod : DEFAULT_MEETING_PERIOD
 
-  const { body, pending } = await tabContent(tab, filter)
+  const { body, pending } = await tabContent(tab, filter, period)
 
   return (
     <PageShell width="wide">

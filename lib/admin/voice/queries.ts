@@ -37,7 +37,7 @@ const PRAGUE_DAY = `to_char((started_at AT TIME ZONE 'Europe/Prague')::date, 'YY
 const SPEECH = 'coalesce(speech_ms, duration_ms)'
 
 const SETTINGS_SQL = q`SELECT key, value FROM voice_settings`
-const PENDING_SQL = q`SELECT count(*)::int AS n FROM voice_suggestions WHERE status = 'pending'`
+export const PENDING_SQL = q`SELECT count(*)::int AS n FROM voice_suggestions WHERE status = 'pending'`
 
 export type VoiceLoad<T> = { ok: true; data: T; pending: number } | { ok: false; reason: 'missing_tables' }
 

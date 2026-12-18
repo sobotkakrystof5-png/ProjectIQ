@@ -421,6 +421,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-201** · Noční záloha databáze přes GitHub Actions v soukromém repu (2026-12-17)
 - **R-202** · Náklady z přijatých dokladů: AI přečte, člověk uloží (2026-12-10)
 - **R-203** · Rezervace 30minutového hovoru z vizeon.cz z Volna pro klienty (2026-12-11)
+- **R-204** · Rozbor schůzek ve Voice pravidly z přepisu, podrobný rozbor v Claude na předplatném (2026-12-12)
 
 ---
 
@@ -465,6 +466,10 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - [ ] **Práce › Proces (tabule s akcemi) — projít naostro:** kód na `main` od 2026-12-18. Projít přihlášený: požadavek klienta → Přijmout na tabuli → karta v Přijato; Začít → pruh stopek → Hotovo; Poslat
   ke kontrole; „…" → Odložit s důvodem; filtr podle klienta; Zapsat práci → stopky u zakázky bez položky → Hotovo → v detailu
   zakázky „Práce bez položky"; výkaz (týden, graf, sazby) na 390 a 1280 px. Vzhled ověřen jen na dočasné stránce · od 2026-12-12
+- [ ] **Rozbor schůzek ve Voice (R-204) — projít naostro:** kód na `main` od 2026-12-18.
+  Projít přihlášený: Schůzky › Proběhlé › nahrávka → karta Rozbor schůzky (čísla proti přepisu, časová osa, otázky klienta, částky),
+  Zkopírovat pro Claude → vložit do Claude; ZakazIQ Voice › Rozbor schůzek, přepínání 30 dní / 90 dní / Rok, proklik na schůzku;
+  390 a 1280 px. Hlídat rychlost záložky (načítá přepisy až 80 schůzek) a jestli prahy vět sedí na skutečných schůzkách · od 2026-12-12
 - [ ] **Poslat ukázku znovu (migrace 178) — projít naostro:** ~~migrace 178~~ a ~~push~~ (produkce 2026-12-10). U firmy s ukázkou a vlastním e-mailem v Kontaktech: Poslat ukázku znovu → e-mail s odkazem dorazí, v kartě „Doručeno"
   (jen s nastaveným webhookem R-146), druhé kliknutí do minuty odmítnuto; 390 a 1280 px · od 2026-12-10
 - [ ] **Ranní přehled a podklady (R-190, R-191) — spouštěč a průchod:** kód na produkci od 2026-12-10 (`c93e696`), migrace 176 a 177 na produkci,
@@ -1112,6 +1117,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **db** Migrace 187 `187_pevna_cesta_funkci.sql`: 28 funkcím v plpgsql pevná cesta `public, extensions, pg_temp` (lint Supabase 0011),
   čtyři SQL funkce volané z RLS záměrně bez ní (DECISIONS #093). Ověřeno testy Workspace (492) s migrací v PGlite. Aplikována: produkce 2026-12-18 běhounem (souhlas Kryštofa),
   v `schema_migrations`; ověřeno čtením: 28 funkcí s cestou, bez ní jen čtyři výjimky, spouštěč běží. Testovací Neon ne.
+- **chore** Tři hotové, ale necommitnuté funkce z 2026-12-10 až 12 dokončené a sloučené do `main` (souhlas Kryštofa „dokonči"):
+  rezervace 30min hovoru z vizeon.cz (`admin/vizeon-rezervace`, R-194 → **R-203**, DECISIONS #089 → **#094**), Práce › Proces
+  jako tabule (`admin/proces-tuning`) a rozbor schůzek ve Voice (`admin/voice-rozbor`, R-195 → **R-204**). Bez migrací.
 - **chore** Ve Vercelu Production smazané proměnné `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `POSTGRES_PRISMA_URL`, `POSTGRES_USER`,
   `POSTGRES_HOST`, `POSTGRES_PASSWORD`, `POSTGRES_DATABASE` (souhlas Kryštofa). Patřily integraci Supabase, kód je nečte;
   `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` a `SUPABASE_SERVICE_ROLE_KEY` zůstaly.
@@ -1270,6 +1278,18 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   Bez migrace. Ověřeno: `tsc`, celá sada 3074 prošlo (padá jen známé `ws-schema` na chybějící 175 z `admin/efektivita`),
   `npm run build`, dočasná stránka s vymyšlenými daty na 390/768/1280/1440 px (bez přetečení, plochy ≥ 44 px, konzole čistá,
   „…", Odložit s důvodem a dialog se Escape). Za přihlášením a se skutečnými daty neověřeno. Větev `admin/proces-tuning`.
+### 2026-12-12 (ZakazIQ Voice — rozbor schůzek, R-204)
+- **decision** R-204: rozbor schůzek pravidly z přepisu, podrobný rozbor přes zadání pro Claude v předplatném.
+- **feat** Detail nahrávky (Schůzky › Proběhlé) má kartu **Rozbor schůzky**: délka, mluvilo se, ticho, střídání, pruh podílu řeči,
+  „Co z čísel plyne", časová osa kdo kdy mluvil, řeč po úsecích, srovnání vy a klient (čas řeči, slova, tempo, úseky řeči, nejdelší
+  řeč v kuse, otázky, vstupy do řeči, pauza před odpovědí, slovní vata), nejčastější slova, otázky klienta a věty s částkou s časem;
+  „Zkopírovat pro Claude" dá zadání s čísly a přepisem v rámci (`frame`). ZakazIQ Voice má záložku **Rozbor schůzek** (`?tab=rozbor&obdobi=30|90|rok`):
+  dlaždice, podíl řeči, věty za období (převaha, vývoj podílu, otázky na schůzku, sluchátka), čas na schůzkách po týdnech nebo měsících,
+  podle klientů, o čem mluví klienti, seznam schůzek s proklikem na rozbor. Soubory: `lib/admin/voice/{meeting-analysis,meeting-overview,meeting-overview-load,meeting-analysis-prompt}.ts`,
+  `lib/admin/voice/{meetings,meeting-transcript,queries}.ts` (`audibleTurns`, `speech_ms`, `withAnalysis`, `PENDING_SQL`), `components/admin/voice/{meeting-analysis,meetings-overview,meetings}.tsx`,
+  `app/dashboard/{voice,schuzky}/page.tsx`, testy `meeting-analysis` (16) a `voice-rozbor-schuzek` (6, PGlite). Bez migrace.
+  Ověřeno: `tsc`, celá sada 3083 prošlo (padá jen známá mezera 175 v `ws-schema`), `npm run build`, dočasná stránka s vymyšlenými daty
+  390 a 1280 px (bez přetečení, plochy ≥ 44 px, konzole čistá). Za přihlášením a na skutečných schůzkách neověřeno.
 ### 2026-12-10 (kalendář — „Minified React error #441" při uložení)
 - **fix** Okno události v kalendáři při kolizi termínu ukazovalo „Minified React error #441": akce chybu vyhodila a produkční
   Next.js text vyhozené chyby schová (v logu Vercelu „Tento termín se překrývá s jinou událostí"). Okno teď ukládá přes
