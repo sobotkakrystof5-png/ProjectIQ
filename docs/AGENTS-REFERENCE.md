@@ -106,7 +106,7 @@ Co se z adminu přebírá (příjem poptávek, časové helpery, faktury, daně,
 
 > Kryštofův osobní produkční systém (VIZEON, ALTENO, Hub, klientský portál). **Úplný popis kódu adminu je v [`docs/admin/AGENTS-ADMIN.md`](../docs/admin/AGENTS-ADMIN.md)** — tech stack, databázový model a katalog tabulek, struktura aplikace, server actions, routy, API, crony, stránky, stavy zakázky, e-maily, bezpečnost, UX pravidla a poznámky pro AI. Přečti ho před jakoukoli změnou adminu (R-042). Tady zůstávají jen příkazy a env proměnné, které platí pro celé repo.
 
-Admin v kostce: Next.js 16 App Router, Neon přes `sql` tag z `lib/db.ts` (bez ORM), Supabase Auth (e-mail, heslo, TOTP; R-105) s jedním adminem, e-maily přes Resend z vizeon.cz (`sendVizeonMail` z `lib/admin/vizeon-mail.ts`, volá ho `lib/email.ts`; R-116; Gmail SMTP jen záloha), Vercel Hobby (crony max 1× denně). Neon vrací `date`/`timestamptz` jako `Date`, ne string. Částky v CZK a EUR se nikdy nesčítají.
+Admin v kostce: Next.js 16 App Router, Postgres v Supabase (R-200) přes `sql` tag z `lib/db.ts` (ovladač `pg` v `lib/pg/client.ts`, bez ORM), Supabase Auth (e-mail, heslo, TOTP; R-105) s jedním adminem, e-maily přes Resend z vizeon.cz (`sendVizeonMail` z `lib/admin/vizeon-mail.ts`, volá ho `lib/email.ts`; R-116; Gmail SMTP jen záloha), Vercel Hobby (crony max 1× denně). Neon vrací `date`/`timestamptz` jako `Date`, ne string. Částky v CZK a EUR se nikdy nesčítají.
 
 ### Příkazy
 
@@ -155,7 +155,7 @@ Kompletní a komentovaný seznam je v **`.env.example`** — to je zdroj pravdy,
 Nejdůležitější s popisem:
 
 ```env
-DATABASE_URL=             # Neon connection string (pooled); od SP05 role admin_app (DECISIONS #064)
+DATABASE_URL=             # Supabase transaction pooler (port 6543, uživatel admin_app.<ref>, R-200); role admin_app od SP05 (DECISIONS #064)
 DATABASE_URL_OWNER=       # jen lokálně: vlastník tabulek pro migrace a tvorbu rolí, nikdy ve Vercelu
 NEXTAUTH_SECRET=          # nepoužívá se od R-105 (přihlášení drží Supabase Auth); z Vercelu jde odebrat
 NEXTAUTH_URL=             # http://localhost:3000 (dev) / https://... (prod)
@@ -198,7 +198,7 @@ ZakazIQ Workspace je SaaS pro obory péče o tělo, které pracují na objednáv
 
 ## B2. Tech stack
 
-Next.js 16 App Router (Turbopack) · React 19 · TypeScript strict · Tailwind CSS + shadcn/ui (`components/ui/`) · Neon Postgres (`@neondatabase/serverless`) · Supabase Auth (admin, klientský prostor i Workspace, R-105/R-107/R-154) · Stripe Billing · Resend + React Email · Zod + react-hook-form · Framer Motion · Lucide (`strokeWidth={1.5}`) · Vitest · Vercel (+ Cron).
+Next.js 16 App Router (Turbopack) · React 19 · TypeScript strict · Tailwind CSS + shadcn/ui (`components/ui/`) · Postgres v Supabase (ovladač `pg`, `lib/pg/client.ts`; R-200; Neon ovladač zbyl jen pro waitlist startupů) · Supabase Auth (admin, klientský prostor i Workspace, R-105/R-107/R-154) · Stripe Billing · Resend + React Email · Zod + react-hook-form · Framer Motion · Lucide (`strokeWidth={1.5}`) · Vitest · Vercel (+ Cron).
 
 - Nové závislosti jen s důvodem zapsaným jako rozhodnutí do `memory/rozhodnuti.md` (+ řádek v rejstříku `memory.md`).
 - UI kit stojí na Radix UI (`@radix-ui/react-*`), `class-variance-authority`, `cmdk` (⌘K) a `react-day-picker` (kalendář) — R-028.
@@ -222,10 +222,10 @@ Next.js 16 App Router (Turbopack) · React 19 · TypeScript strict · Tailwind C
 
 | Co | Kde |
 |---|---|
-| Schéma `ws` — 42 tabulek | migrace `064_ws_zaklad` … `091_ws_skupinove_lekce` (přehled níže; na produkčním Neonu jsou aplikované 064–083 a 085–091; migrace 084 stále čeká. Migrace 080 a 087–091 byly aplikovány 2026-10-19 v tomto pořadí: 080 → 087 → 088 → 089 → 090 → 091) |
+| Schéma `ws` — 42 tabulek | migrace `064_ws_zaklad` … `091_ws_skupinove_lekce` (přehled níže; na produkci (do 2026-12-17 Neon, od R-200 Supabase) jsou aplikované 064–083 a 085–091; migrace 084 stále čeká. Migrace 080 a 087–091 byly aplikovány 2026-10-19 v tomto pořadí: 080 → 087 → 088 → 089 → 090 → 091) |
 | Role `admin_app` a její práva (admin, crony) | `scripts/admin-create-role.js` (`--env`, `--rotate`), `scripts/admin-grants.sql`: DML `public`/`portal`, v `ws` jen čtení + `product_news` + `INSERT audit_log`, politika `admin_app_vsechny_ucty` na každé tabulce s RLS. **Po migraci s novou tabulkou skript pustit znovu.** Postup na produkci `.claude/security/STATE.md` → Role databáze |
-| Role `ws_app` a její práva | `scripts/ws-create-role.js` (zakládá přes SQL, nikdy v Neon konzoli — `neon_superuser` má BYPASSRLS), `scripts/ws-grants.sql`, postup `docs/workspace/SETUP.md` |
-| Přístup do DB | `lib/ws/db.ts`: `wsDb(ctx)` (tag + `.batch()`), každé volání = transakce `set_config('app.account_id')` + dotazy přes Neon HTTP; `wsSystem` jen pro `SECURITY DEFINER` funkce a systémové tabulky; `q` pro sestavení dotazu do dávky; `isOverlapError` (23P01), `isUniqueViolation` (23505). Neon HTTP volá `fetch` s `cache: 'no-store'` — jinak by odpovědi DB skončily v data cache Nextu |
+| Role `ws_app` a její práva | `scripts/ws-create-role.js` (zakládá přes SQL, nikdy v konzoli Supabase ani Neonu — role z konzole můžou dostat BYPASSRLS (v Neonu `neon_superuser`)), `scripts/ws-grants.sql`, postup `docs/workspace/SETUP.md` |
+| Přístup do DB | `lib/ws/db.ts`: `wsDb(ctx)` (tag + `.batch()`), každé volání = transakce `set_config('app.account_id')` + dotazy přes ovladač `pg` (pooler Supabase, R-200); `wsSystem` jen pro `SECURITY DEFINER` funkce a systémové tabulky; `q` pro sestavení dotazu do dávky; `isOverlapError` (23P01), `isUniqueViolation` (23505). Neon HTTP volá `fetch` s `cache: 'no-store'` — jinak by odpovědi DB skončily v data cache Nextu |
 | Kontext | `lib/ws/context.ts`: `requireWorkspace()` (účet a role z `ws.members` přes `ws.member_account`, R-154), `requireBusiness(ctx, slug)` (cizí = 404), `requireRole`/`hasRole`; přihlášení přes Supabase `getClaims()`, testy si identitu podstrčí `setWsAuthProvider` |
 | Kontext obrazovky byznysu (RD02) | `lib/ws/scope.ts`: `loadBusinessScope(slug)` volá layout `/w/[business]` jako první a jedním dotazem `ws.business_scope(org, slug)` (migrace 085, SECURITY DEFINER, DECISIONS #016) dostane účet, byznys, předplatné, zapnuté funkce a byznysy pro přepínač. Výsledek uloží do paměti požadavku (`seedRequestScope` v `context.ts`, `React.cache`, klíč `accountId:slug`), takže `requireWorkspace()`, `requireBusiness()` a `getEnabledModules()` na stránce už do DB nesahají. Mimo render (server action, route handler, testy) se nic neukládá a čte se jako dřív. Chybí-li funkce v DB (kód 42883), jede se starým postupem po částech — záložní větev smazat, až bude 085 všude. Zvonek, novinky a služby pro ⌘K (`lib/ws/chrome.ts`, jeden `wsDb.batch`) se neawaitují: layout je pošle kostře jako Promise (`AppFrame` prop `chrome`, `use()` + `Suspense`), takže stránka na ně nečeká; chyba se jen zaloguje a vrátí prázdné hodnoty. Každá hlavní obrazovka má `loading.tsx` (kostry v `components/ws/app/skeletons.tsx`), `DetailSlot` má vlastní `Suspense`. Test: `ws-request-scope.test.ts` (izolace účtů, počet kol) |
 | Rychlost (RD03) | Součty plateb po měsících a měnách jdou z SQL (`getMoneyTotals` v `lib/ws/money/data.ts`, výstup ve tvaru `MoneyEntry`, takže `currencyTotals`/`monthSeries` zůstaly; řádky `getFinance` jen za zvolený měsíc, Daně čtou jen součty), shodnost hlídá `ws-money-totals.test.ts`. `getChangeStamp` = `max(updated_at)` ze tří tabulek (aplikace řádky nemaže); route `/api/ws/[byznys]/zmeny` bere kontext z `loadBusinessScope` a e-maily odesílá po odpovědi (`after`). Framer Motion jen jako `m` pod `LazyMotion` ve `WsRoot` (funkce `lib/ws/motion-features.ts`, `domAnimation`: bez `layout` a `drag`), paleta ⌘K je `next/dynamic` a zkratka je v `components/ui/use-command-shortcut.ts`; hlídá `ws-bundle-guard.test.ts` |
@@ -325,8 +325,8 @@ Plán a rozhodnutí: `docs/klientsky-prostor/PLAN.md` (R-070 a dál v `memory/me
 
 ## B4. Přihlášení a role
 
-- **Veškeré přihlašování vede Supabase Auth** (projekt `zakaziq`): admin (R-105), klientský prostor (R-107) i Workspace (R-154). Clerk z repa odešel. Data zůstávají v Neonu (R-002), Supabase drží jen identitu.
-- Účet Workspace (firma, jedno IČO, předplatné) a členství jsou jen v Neonu: `ws.members.clerk_user_id` nese id uživatele v Supabase (název z doby Clerku, migrace 141). Role `owner`, `staff` z `ws.members.role`. Jeden člověk vlastní nejvýš jeden účet (`members_one_owner_per_user`, R-026).
+- **Veškeré přihlašování vede Supabase Auth** (projekt `zakaziq`): admin (R-105), klientský prostor (R-107) i Workspace (R-154). Clerk z repa odešel. Od 2026-12-17 jsou v Supabase i data (R-200): identita v `auth.*`, data v `public`, `ws` a `portal`; čtou je jen naše role, ne API Supabase.
+- Účet Workspace (firma, jedno IČO, předplatné) a členství jsou jen v našich tabulkách (`ws`), ne v Supabase Auth: `ws.members.clerk_user_id` nese id uživatele v Supabase (název z doby Clerku, migrace 141). Role `owner`, `staff` z `ws.members.role`. Jeden člověk vlastní nejvýš jeden účet (`members_one_owner_per_user`, R-026).
 - Tentýž účet v Supabase platí pro `/w` i `/klient`: klient webu se do Workspace přihlásí stejným e-mailem.
 - Přihlášení heslem, nebo jednorázovým kódem z e-mailu (bez hesla). Registrace jen s oprávněním: pozvánka vlastníka od admina, nebo povolení k registraci (když je `WS_SIGNUP_OPEN`) — obojí hlídá hook „Before User Created".
 - Jedna doména: landing na `/`, aplikace na `/w/*` (R-017). Cesty veřejných částí viz Hranice v repu (R-016).
@@ -599,7 +599,7 @@ Jak je systém v kódu (S01, R-027):
 | Zatím nepostavené obrazovky | `app/w/[business]/[section]/page.tsx` — zástupná stránka pro zapnuté funkce; skutečná `app/w/[business]/<část>/page.tsx` má přednost (od S10 Poptávky, Kalendář, Zakázky; od S11 Nastavení) |
 | Rezervované slugy | `RESERVED_BUSINESS_SLUGS` v `lib/ws/paths.ts` — pevné cesty pod `/w` (`novy`, `ucet`…). Nová pevná cesta pod `/w` = přidat sem, jinak by zakryla byznys se stejným slugem |
 | Čas | `lib/ws/time.ts`: `pragueToday`, `pragueParts`, `pragueToUtc` (přes letní/zimní čas), `weekStartOf`, `formatDayShort` („pá 9. 10.“), `formatRelativeDay` |
-| Ukázková data | `node scripts/ws-seed.mjs <slug> --ano` (smazání `--smazat --ano`), data v `lib/ws/demo-seed.ts` (bez runtime importů, Node 24 ho spustí bez překladu). Označená, jiných dat se nedotkne. Pozor: `.env.local` míří na produkční Neon |
+| Ukázková data | `node scripts/ws-seed.mjs <slug> --ano` (smazání `--smazat --ano`), data v `lib/ws/demo-seed.ts` (bez runtime importů, Node 24 ho spustí bez překladu). Označená, jiných dat se nedotkne. Pozor: ověřte, kam míří `.env.local` (hlavní kopie na testovací Neon, produkce je Supabase, R-200) |
 | Testy | `lib/ws/__tests__/ws-app-shell.test.ts` (čas, parser, kalendář, navigace, `?detail=`), `ws-today.test.ts` (Dnes nad ukázkovými daty v PGlite, oddělení účtů, hledání, smazání ukázky) |
 
 - `requireWorkspace` a `requireBusiness` jsou obalené `React.cache` — layout a stránka téhož požadavku se ptají jen jednou.

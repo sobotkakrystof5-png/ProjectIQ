@@ -7,13 +7,13 @@ Platí pro Codex, Claude Code, Cursor, Copilot i lidi. Závaznou součástí je 
 - Česky, stručně, věcně (i komentáře, commity, paměť); rozuměj překlepům. Na začátku řekni záměr, průběžně důležitá zjištění, na konci výsledek, skutečné ověření a zbývající kroky.
 - Před prací čti [index](memory/index.md), [živý stav a rejstřík rozhodnutí](memory/memory.md) (plné znění v [rozhodnuti.md](memory/rozhodnuti.md) podle úlohy), [pravidla paměti](memory/pravidla.md), plán oblasti a její skilly; zkontroluj větev a `git status`. Codex musí paměť otevřít výslovně, `@soubor` z CLAUDE.md ji neimportuje.
 - Navazuj na rozpracované, čti dotčený kód, dokonči a ověř zadání. Cizí změny nepřepisuj, nevracej ani nestaguj. Běžné vratné kroky v zadání nevyžadují další souhlas; mimo zadání schval nové produktové rozhodnutí, změnu rozhodnutí v paměti, destruktivní operaci či deploy. Dřívější souhlas platí dál.
-- Skutečné migrace, seed a změny externích služeb jen s výslovným zadáním/souhlasem; příprava SQL a PGlite bez dalšího schválení. `.env.local` může mířit na produkční Neon.
+- Skutečné migrace, seed a změny externích služeb jen s výslovným zadáním/souhlasem; příprava SQL a PGlite bez dalšího schválení. Produkce je v Supabase (R-200), `.env.local` hlavní kopie míří na testovací Neon; před zápisem vždy ověř, kam.
 - Každou dokončenou změnu zapiš do changelogu; podle potřeby aktualizuj stav, rozhodnutí a problémy. Technická fakta oprav v referenci, nové dokumenty v indexu; paměť patří do stejného commitu. Historie a stav žijí pouze v `memory/`.
 - Změna, kterou uvidí klient Workspace nebo klientského prostoru, nese ve stejném commitu novinku `novinky/RRRR-MM-DD-nazev.md` podle `novinky/NAVOD.md` (pro klienty, oslovení vy, bez žargonu); po nasazení se zveřejní sama (R-195). Bez ní commit zastaví hook `commit-msg` (`git config core.hooksPath .githooks`); změna, kterou klient nepozná, má ve zprávě `[bez novinky]`.
 
 ## Kontext a povinné čtení
 
-Jedna Next.js 16 App Router aplikace (React 19, Turbopack, TypeScript strict, Neon bez ORM, Vercel Hobby): osobní admin (Supabase Auth + TOTP, R-105), veřejná landing page a SaaS Workspace (Supabase Auth, Stripe, Resend; R-154). Workspace: poptávky → kalendář → zákazníci/věrnost, zakázky, faktury, příjmy a daně. 249 Kč konečná cena/měsíc, 14 dní s kartou, 1 byznys a neomezeně pracovníků; další byznys v UI vypnutý.
+Jedna Next.js 16 App Router aplikace (React 19, Turbopack, TypeScript strict, Postgres v Supabase přes `pg` bez ORM (R-200), Vercel Hobby): osobní admin (Supabase Auth + TOTP, R-105), veřejná landing page a SaaS Workspace (Supabase Auth, Stripe, Resend; R-154). Workspace: poptávky → kalendář → zákazníci/věrnost, zakázky, faktury, příjmy a daně. 249 Kč konečná cena/měsíc, 14 dní s kartou, 1 byznys a neomezeně pracovníků; další byznys v UI vypnutý.
 
 | Úloha | Před prací čti |
 |---|---|

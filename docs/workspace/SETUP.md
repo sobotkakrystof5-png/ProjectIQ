@@ -1,12 +1,12 @@
 # ZakazIQ Workspace — nastavení databáze a Stripe
 
-> Jak rozjet schéma `ws` v Neonu, jak spouštět testy oddělení účtů a jak nastavit Stripe pro předplatné. Pravidla jsou v `AGENTS.md` → B3 a B5, proč je to takhle v `memory/memory.md` → R-035, R-036, R-038, R-039.
+> Jak rozjet schéma `ws` v databázi (od 2026-12-17 Supabase, R-200; dřív Neon), jak spouštět testy oddělení účtů a jak nastavit Stripe pro předplatné. Pravidla jsou v `AGENTS.md` → B3 a B5, proč je to takhle v `memory/memory.md` → R-035, R-036, R-038, R-039.
 
 ## Co v databázi je
 
 - **Schéma `ws`** — tabulky Workspace a navazující funkce/indexy (migrace `064`–`091`). Admin tabulky v `public` se nemění.
 - **Role `ws_app`** — jediná role, kterou se aplikace Workspace připojuje (`DATABASE_URL_WS`). Platí pro ni Row Level Security, do `public` nevidí.
-- **Vlastník tabulek** (`neondb_owner`, `DATABASE_URL`) — pouští migrace a čte `ws` pro admin stránku `/dashboard/klienti`. RLS pro něj neplatí.
+- **Vlastník tabulek** (v Supabase `postgres` přes session pooler 5432 jako `DATABASE_URL_OWNER`, R-200; v Neonu dřív `neondb_owner`) — pouští migrace a čte `ws` pro admin stránku `/dashboard/klienti`. RLS pro něj neplatí.
 
 ## První nastavení (jednou)
 
@@ -29,7 +29,7 @@ node scripts/apply-migration.js \
   091_ws_skupinove_lekce.sql
 ```
 
-Jde to i ručně v Neon SQL editoru (obsah souborů po jednom, v tomhle pořadí). Migrace jsou idempotentní, opakované spuštění nic nerozbije.
+Jde to i ručně v SQL editoru Supabase (obsah souborů po jednom, v tomhle pořadí). Migrace jsou idempotentní, opakované spuštění nic nerozbije.
 
 ### 2. Role `ws_app`
 
@@ -43,7 +43,7 @@ Skript:
 3. zapíše `DATABASE_URL_WS` do `.env.local` — **heslo nevypisuje**,
 4. přihlásí se jako `ws_app` a ověří: role nemá `BYPASSRLS`, do `public.projects` nevidí, bez nastaveného účtu nevidí žádný řádek.
 
-> **Roli nezakládejte v Neon konzoli.** Role z konzole dostanou členství v `neon_superuser`, který má `BYPASSRLS` — Row Level Security by pro ně neplatila a druhá pojistka oddělení účtů by zmizela.
+> **Roli nezakládejte v konzoli Supabase ani Neonu.** Role z konzole můžou dostat `BYPASSRLS` (v Neonu členstvím v `neon_superuser`) — Row Level Security by pro ně neplatila a druhá pojistka oddělení účtů by zmizela.
 
 ### 3. Vercel
 
@@ -158,7 +158,11 @@ Na delší scénáře (obnova po měsíci, opakované pokusy o platbu) jsou v da
 
 Před spuštěním (S19) totéž v live módu: produkt a cena, omezený klíč, Customer Portal, e-maily, šablona faktury, webhook endpoint. Live klíče a `whsec_…` jen do Vercelu (Production). Sandbox klíče zůstávají v Preview a lokálně.
 
-## Obnova ze zálohy (Neon, SP05)
+## Obnova ze zálohy
+
+Od 2026-12-17 je produkce v Supabase Free, které zálohy nemá. Platí noční šifrovaná záloha (R-201): obnova podle README v soukromém repu `sobotkakrystof5-png/zakaziq-zalohy`, klíč v Klíčence `zakaziq-zaloha-age-klic`. Postup níž platí jen pro Neon, který zůstal jako záloha jen pro čtení.
+
+### Obnova z Neonu (historie, SP05)
 
 Tarif Free drží historii **6 hodin** (`history_retention_seconds = 21600`, R-165). Obnova = nová větev k času před chybou, produkce se nemění.
 

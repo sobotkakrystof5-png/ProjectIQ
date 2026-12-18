@@ -433,8 +433,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   znovu 2026-12-18 v 7:00 UTC, jeden zápis z Growth OS na `/api/public/outreach/handled` selhal (pokud ho Growth OS nezopakuje,
   chybí jedna značka „vyřízeno"), (5) proměnné integrace `POSTGRES_*` ve Vercelu nesou staré heslo `postgres` (kód je nepoužívá,
   smazat nebo odpojit integraci), (6) testovací databáze pro vývoj (`.env.local` hlavní kopie míří na testovací Neon),
-  (7) hlídat strop 500 MB (teď 35 MB), (8) varování Supabase: 32 funkcí bez pevné `search_path` (stejné jako v Neonu, API je
-  spustit nemůže), `pg_net` v `public`, vypnutá kontrola uniklých hesel · od 2026-12-17
+  (7) hlídat strop 500 MB (teď 35 MB), (8) varování Supabase: ~~32 funkcí bez `search_path`~~ (migrace 187, čtyři záměrně bez, DECISIONS #093), `pg_net` v `public` (nechat), vypnutá kontrola uniklých hesel (Kryštof v Authentication › Policies) · od 2026-12-17
 
 - [ ] **Síť kontaktů (R-199) — průchod:** ~~migrace 185~~ a ~~push~~ (produkce 2026-12-14; testovací Neon ne). Zbývá: `node scripts/admin-contacts-backfill.mjs` (nejdřív bez `--ano`) připojí staré zakázky
   a Hovory bez kontaktu. Projít přihlášený: ⌘K „novakova" i podle telefonu a starého e-mailu; Zakázka › Klient → výběr → „Kontakt: …"
@@ -1106,6 +1105,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   #090 → **#092**. Soubory migrací 179, 182, 183 beze změny (otisk shodný s evidencí). `ws-schema` už bez mezery.
 - **chore** Větev `infra/zaloha-db` (noční záloha R-201, DECISIONS #091, skript `scripts/zaloha-create-role.mjs`) sloučená do `main`
   (souhlas Kryštofa); jen skript role a dokumentace, workflow žije v soukromém repu `zakaziq-zalohy`.
+- **db** Migrace 187 `187_pevna_cesta_funkci.sql`: 28 funkcím v plpgsql pevná cesta `public, extensions, pg_temp` (lint Supabase 0011),
+  čtyři SQL funkce volané z RLS záměrně bez ní (DECISIONS #093). Ověřeno testy Workspace (492) s migrací v PGlite. Aplikována: produkce 2026-12-18 běhounem (souhlas Kryštofa),
+  v `schema_migrations`; ověřeno čtením: 28 funkcí s cestou, bez ní jen čtyři výjimky, spouštěč běží. Testovací Neon ne.
+- **docs** Zmínky o Neonu jako produkční databázi opravené v `AGENTS.md`, `docs/AGENTS-REFERENCE.md` a `docs/workspace/SETUP.md`
+  (obnova teď z noční zálohy R-201, Neon jen jako záloha pro čtení).
 - **chore** Úklid: smazaný dump z přepnutí (`.migrace/zakaziq.sql`, osobní data), staré větve `admin/cold-upravy` (`5937fbc`, nahrazená
   migrací 181) a `ws/supabase` (`1360e0c`, pokus z 2026-11-10, i na GitHubu) a jejich worktree; obě byly čisté.
 

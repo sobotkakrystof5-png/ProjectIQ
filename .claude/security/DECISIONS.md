@@ -805,3 +805,12 @@ Revize: 2027-06-01.
 - Čtení modelem: text dokladu je nedůvěryhodný (systémový pokyn podle `lib/ai/untrusted.ts`, hlídá `prompt-guard`), výstup jen strukturovaný přes Zod a pak `cleanExtract` (skryté znaky pryč, IČO 8 číslic, data v rozsahu, částka nezáporná). Model nic nezapisuje: náklad vznikne až klepnutím na Uložit náklad (`requireAuth`, Zod v `app/cost-docs-actions.ts`).
 - Náklady na API hlídá denní strop `COSTS_AI_DAILY_LIMIT` (výchozí 40); razítko `ai_read_at` se zapíše před voláním, takže ani opakované nahrávání strop nepřekoná. Stejný soubor (`sha256`) se znovu nečte.
 - Přijaté riziko: doklady (jména dodavatelů, částky, u fyzických osob i adresa) jdou ke zpracování Anthropicu v USA (stejně jako dnešní čtení PDF faktur, SCC). Soubory se drží 10 let od vystavení (`retain_until`, § 35 zákona o účetnictví); úklid zahozených a prošlých doplní NA02.
+
+## 093 — Pevná cesta schémat u funkcí, čtyři SQL funkce záměrně bez ní (R-200, migrace 187)
+
+**Datum:** 2026-12-18 · **Revize:** při každé nové funkci (nastavit `SET search_path` rovnou v migraci) a při změně výchozí cesty databáze
+
+- Supabase hlásil 32 funkcí bez `search_path` (lint 0011). Funkce pak hledá tabulky a funkce v cestě volajícího; kdo smí tvořit objekty ve schématu z cesty, mohl by podstrčit vlastní objekt stejného jména. Dnes takovou možnost nemá nikdo mimo `postgres` (API Supabase je od R-200 zamčené, role aplikace nemají CREATE), takže jde o pojistku, ne o díru.
+- Migrace 187 dává 28 funkcím v plpgsql `search_path = public, extensions, pg_temp`, tedy přesně cestu, se kterou dnes běží (výchozí cesta databáze, role aplikace jinou nemají, kód si ji nemění). `pg_temp` na konci, aby dočasné objekty nic nezakryly. Ověřeno: testy Workspace (492) s migrací 187 v PGlite.
+- Přijatá výjimka: `ws.current_account()`, `portal.current_client()`, `is_alteno_pending()` a `is_vizeon_pending()` zůstávají bez cesty. První dvě volá 64 pravidel RLS a Postgres je vkládá do dotazu; nastavená cesta by vkládání vypnula a zpomalila každý řádek. Všechny čtyři volají jen vestavěné funkce a operátory, které se hledají v `pg_catalog` jako první, takže podstrčení nejde. Lint je bude dál hlásit.
+- Zbylá varování lintu: `pg_net` ve schématu `public` (rozšíření Supabase, přesun by rozbil spouštěče pg_cron; nechat) a vypnutá kontrola uniklých hesel v Supabase Auth (zapíná Kryštof v Authentication › Policies, Free plán ji podle dokumentace nemusí nabízet).
