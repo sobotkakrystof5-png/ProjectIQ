@@ -9,7 +9,7 @@
 export type NavIcon =
   | 'today' | 'projects' | 'done' | 'requests' | 'inbox'
   | 'calendar' | 'calls' | 'contacts' | 'invoices' | 'costs' | 'finance' | 'clients' | 'news'
-  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings' | 'coldCalling'
+  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings' | 'coldCalling' | 'diary'
 
 export type CountKey = 'requests' | 'leads' | 'notifications' | 'drafts' | 'messages' | 'coldCallbacks'
 
@@ -86,6 +86,8 @@ export const ADMIN_NAV: NavGroup[] = [
   {
     label: 'Osobní',
     items: [
+      // Deník a úkolníček (R-189): večer plán na zítřek, přes den odškrtávání.
+      { href: '/dashboard/efektivita', label: 'Efektivita', icon: 'diary' },
       { href: '/dashboard/projekty', label: 'Projekty', icon: 'personal' },
       { href: '/dashboard/startup', label: 'Startup', icon: 'startup' },
       // Diktování na Macu přes Fn (R-150): zařízení, později statistiky a učení (VO10).

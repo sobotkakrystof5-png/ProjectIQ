@@ -39,6 +39,11 @@ větev `admin/ranni-prehled`, worktree `.claude/worktrees/ranni-prehled`): rann�
 na stránce a e-mailem hodinu předem. **Obojí na produkci od 2026-12-10 (`c93e696`, migrace 176 a 177)**; chybí jen pg_cron v Supabase (Otevřené problémy). Ostatní oblasti nezačaté;
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
+**Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), v `main`
+od 2026-12-18. EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
+zítřek), menu Osobní, karta na Dnes, migrace 175 (na produkci od 2026-12-10, testovací Neon ne). Dál EF02 (fotka a přepis cloudovou úlohou), EF03 (e-mail 7:00
+a připomínka 20:00), EF04 (Přehled a archiv).
+
 **Cold calling (R-179, od 2026-12-04):** plán `docs/admin/COLDCALLING-PLAN.md`, prompty
 `new - area of zakaziq/prompty/cold-calling/` (CC01–CC06), větev `admin/cold-calling` (worktree `.claude/worktrees/cold-calling`).
 CC01 a CC02 v kódu 2026-12-04: migrace 165, import seznamů z CSV nebo Excelu, volací režim (fronta, výsledek jedním klikem,
@@ -410,6 +415,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-198** · ZakazIQ Voice přesněji a bez ořezávání: plný Whisper, hlídání vynechaných slov, dozvuk (2026-12-14)
 - **R-199** · Síť kontaktů: každá adresa u kontaktu, jedno hledání všude (2026-12-14)
 - **R-200** · Celá databáze z Neonu do Supabase (2026-12-17)
+- **R-189** · Efektivita: deník a úkolníček v adminu, přepis fotky v předplatném (2026-12-09)
 
 ---
 
@@ -445,7 +451,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   necommitnutá úprava `call-mode.tsx` a `lead-panel.tsx` (Smazat firmu v kartě), při sloučení se srazí s přepsaným volacím režimem · od 2026-12-12
 - [ ] **Připomínka splatnosti (R-194) — projít naostro:** ~~migrace 180~~ a ~~push~~ (produkce 2026-12-12, `0818fc1`). První skutečná
   připomínka podle dat na produkci: faktura 2026005 (splatnost 16. 12.) ráno 15. 12.; 2026006 splatná 12. 12. už žádnou nedostane.
-  Číslo 179 drží `admin/naklady-ai`; dokud se nesloučí, padá na `main` `ws-schema` na mezeře 179. Projít: Finance › Připomínky
+  Číslo 179 drží `admin/naklady-ai` (migrace na produkci od 2026-12-18); dokud se nesloučí, padá na `main` `ws-schema` na mezeře 179 (a 182, 183 z `admin/novinky-auto`). Projít: Finance › Připomínky
   na 390 a 1280 px za přihlášením, 15. 12. dopoledne zvonek „Připomínka splatnosti odešla" a řádek v Odeslaných, štítek „Doručeno"
   (jen s webhookem R-146), „Nepřipomínat" a Zpět. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-12
 - [ ] **Poslat ukázku znovu (migrace 178) — projít naostro:** ~~migrace 178~~ a ~~push~~ (produkce 2026-12-10). U firmy s ukázkou a vlastním e-mailem v Kontaktech: Poslat ukázku znovu → e-mail s odkazem dorazí, v kartě „Doručeno"
@@ -456,6 +462,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   (agentovi dotaz do Supabase oprávnění nepustilo). Do té doby ranní e-mail nechodí; podklady hodinu předem jedou minutovým spouštěčem už teď.
   Projít: zkušební schůzka za 70 min s vlastním kontaktem → za ~10 min e-mail s podklady, stránka podkladů na telefonu, panel › Podklady,
   tisk; ranní e-mail v 7:00; blok na Dnes a vypínače v Profilu na 390 a 1280 px · od 2026-12-10
+- [ ] **Efektivita EF01 (R-189) — migrace 175 a průchod:** kód v `main` od 2026-12-18, ~~migrace 175~~ na produkci
+  od 2026-12-10 (testovací Neon ne). Ověřeno testem nad PGlite (`diary`, 12), `tsc` a vzhledem na dočasné stránce
+  s vymyšlenými daty (390 a 1280 px). Projít přihlášený: přidat úkoly (i víc řádků), hvězdička (čtvrtá se odmítne), odškrtnout,
+  zahodit a smazat se Zpět, návrh odkazu Propojit, večer Plánovat zítřek → Na zítra, přetažení, Všechno na zítra a Zpět,
+  hodnocení a poznámky, Zítřek je naplánovaný; karta na Dnes · od 2026-12-09
 - [ ] **Přijatá nabídka → zakázka (R-188) — ostrý průchod:** kód i migrace 174 na produkci od 2026-12-09 (`da5a388`). Projít: zkušební nabídka
   na vlastní e-mail → na telefonu vybrat variantu → zvonek, zakázka s cenou, rozsahem a etapami, koncept zálohy 30 % → změnit variantu → cena i koncept
   se přepočítají → Dnes › Poslat zálohu na vlastní e-mail (PDF, QR jen s IBANem) → na `/nabidka` už jen věta „změníme spolu“; 390 a 1280 px · od 2026-12-09
@@ -1073,6 +1084,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-18 (efektivita do main, migrace 179, 182 a 183 v Supabase)
+- **chore** Větev `admin/efektivita` (R-189, EF01, migrace 175 na produkci od 2026-12-10) sloučená do `main` (souhlas Kryštofa);
+  konflikty jen v importech Dnes (`BriefingTodayCard` i `DiaryTodayCard`) a v paměti, obě strany zachované.
+- **db** Migrace 179 (`admin/naklady-ai`, doklady k nákladům), 182 a 183 (`admin/novinky-auto`, novinky z repa, R-195) **aplikované
+  na produkci v Supabase** 2026-12-18 na pokyn Kryštofa („pusť všechny migrace"), běhounem s připojením `postgres` přes session
+  pooler, v `schema_migrations`. Ověřeno čtením: `cost_documents` jen pro `admin_app` (ne `anon`/`authenticated`, výchozí práva
+  z R-200 platí), `costs.currency` 7× CZK, `ws.product_news.audience` a `source_key`, `portal.product_news` jen pro `portal_app`.
+  Kód obou větví v `main` není; aditivní, stávající kód je nečte. Do jejich sloučení padá `ws-schema` na mezerách 179, 182 a 183.
+
 ### 2026-12-17 (výpadek: Neon vyčerpal limit, přesun do Supabase, R-200)
 - **db** **Databáze v Supabase od 2026-12-17 23:01 (R-200).** Neon dočasně na Launch (Kryštof), Supabase připravený (56 prázdných
   starých tabulek a 5 funkcí smazáno, hook `before_user_created_jen_admin` zůstal), zkouška obnovy nanečisto (odhalila značky
@@ -1238,6 +1258,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **chore** Kolize čísel s lokální větví `admin/efektivita` (R-189 a migrace 175 `175_efektivita_denik.sql`, na produkci dřív): ranní přehled
   přečíslovaný na R-190 a migraci 176, řádek evidence na produkci přejmenovaný na `176_ranni_prehled.sql` s novým otiskem.
   Na větvi do sloučení `admin/efektivita` padá `ws-schema` na mezeře 175 (jako dřív u 161).
+### 2026-12-09 (Efektivita EF01 — deník a úkolníček, R-189)
+- **decision** R-189: sekce Efektivita, přepis fotky deníku cloudovou úlohou v předplatném, nesplněné přesouvá Kryštof sám,
+  e-mail v 7:00 samostatně, připomínka ve 20:00, odkazy jen jako návrh. Plán `docs/admin/EFEKTIVITA-PLAN.md`.
+- **feat** `/dashboard/efektivita`: Dnes (úkoly s prioritami, odškrtnutí jedním klepnutím, úprava, zahodit a smazat se Zpět,
+  pořadí přetažením, návrh odkazu na kontakt nebo zakázku podle jména, zápisník) a Plánovat zítřek (od 17:00; nesplněné
+  Na zítra, přetažením i Všechno na zítra se Zpět, hodnocení dne 1–5, Zítřek je naplánovaný). Menu Osobní, karta na Dnes.
+  Soubory: `lib/admin/diary/{model,link-match,store,today}.ts`, `app/diary-actions.ts`, `components/admin/diary/`,
+  `app/dashboard/efektivita/`, `lib/admin-nav.ts`, `components/admin/admin-icons.tsx`, `app/dashboard/page.tsx`,
+  migrace 175 (aplikována: produkce 2026-12-10 běhounem s `DATABASE_URL_OWNER`, v `schema_migrations`; ověřeno čtením: tři tabulky,
+  `admin_settings.diary_settings`, práva `admin_app`; testovací Neon ne), test `lib/__tests__/diary.test.ts` (12).
+  Komentář tabulky bez středníku (běhoun dělí podle `;` i v textu, Otevřené problémy).
 ### 2026-12-09 (NZ — nasazení, R-188)
 - **db** Migrace 174 **aplikovaná na produkci** 2026-12-09 (souhlas Kryštofa; `scripts/apply-migration.js` s `DATABASE_URL_OWNER`, v `schema_migrations`).
   Ověřeno čtením: `projects.offer_proposal_id`, indexy `projects_offer_proposal_key` a `invoice_drafts_offer_accepted_key`, omezení zdroje s `offer_accepted`,

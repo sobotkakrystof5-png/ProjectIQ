@@ -19,6 +19,7 @@ import { WorkTodayCard } from '@/components/admin/process/today-card'
 import { SummaryTodayCard } from '@/components/admin/client-summary/today-card'
 import { ColdTodayCard } from '@/components/admin/cold/today-card'
 import { BriefingTodayCard } from '@/components/admin/today/briefing-card'
+import { DiaryTodayCard } from '@/components/admin/diary/today-card'
 
 // Dnes (KP02): co je teď potřeba udělat. Jedna hlavní věc nahoře, zbytek pod ní.
 // Seznam všech zakázek je na /dashboard/zakazky. Vpravo peníze za tenhle měsíc
@@ -251,6 +252,10 @@ export default async function TodayPage() {
         )}
 
         <div className="flex min-w-0 flex-col gap-4 lg:self-start">
+          {/* Efektivita (R-189): dnešní priority z deníku, večer Naplánovat zítřek. */}
+          <Suspense fallback={null}>
+            <DiaryTodayCard nowIso={now.toISOString()} />
+          </Suspense>
           <MonthMoneyPanel money={money} now={now} />
           {/* Proces (KP20): vlastní dotaz, nezdrží zbytek Dnes. */}
           <Suspense fallback={null}>
