@@ -24,7 +24,7 @@
 | Styling | Tailwind CSS (+ `clsx`, `tailwind-merge`) | Vlastní komponenty, brand-* barvy — shadcn/ui admin nepoužívá |
 | Animace | Framer Motion přes `m` + `LazyMotion` v `AdminRoot` (AD08) | Kalendář a čtyři modaly. **Nikdy `motion`** — stáhlo by celý balíček předem; výjimka je `BookingModal` na portálu `/p`, který kořen adminu nemá. Hlídá `components/admin/__tests__/admin-bundle-guard.test.ts`. |
 | Ikony | Lucide React | Konzistentní `strokeWidth={1.5}` napříč celou app |
-| Databáze | Neon (serverless PostgreSQL) | `@neondatabase/serverless`, připojení přes `DATABASE_URL`. Čtení obrazovek jde od AD06 přes `lib/admin/db.ts` (dávky), starší volání přes `lib/db.ts` |
+| Databáze | PostgreSQL v Supabase (od 2026-12-17, R-200; dřív Neon) | ovladač `pg` (`lib/pg/client.ts`), připojení přes `DATABASE_URL` na transakční pooler 6543 rolí `admin_app`. Čtení obrazovek jde od AD06 přes `lib/admin/db.ts` (dávky), starší volání přes `lib/db.ts` |
 | Validace | Zod + react-hook-form | `lib/feedback-schema.ts` |
 | Auth | Supabase Auth (e-mail, heslo, TOTP; R-105) | Jediný admin podle `ADMIN_EMAIL`, session 12 h od přihlášení (R-106, `lib/supabase/session-age.ts`), bez zámku na IP (DECISIONS #030), chráněno přes `proxy.ts` a `requireAdminPage()` (`lib/auth.ts`) |
 | Email | Resend z vizeon.cz (R-116) | `lib/email.ts` — `deliver()` přes `sendVizeonMail` (`lib/admin/vizeon-mail.ts`), záložně Nodemailer + Gmail SMTP, když chybí `VIZEON_RESEND_API_KEY`; branded HTML layout |
@@ -45,9 +45,8 @@ Základní schéma je v tomto souboru níže. Inkrementální změny (nové tabu
 ### Jak admin čte z databáze (AD06)
 
 - **`lib/admin/db.ts`** je datová vrstva obrazovek adminu: tag `q`, `adminDb\`…\`` pro
-  jeden dotaz a **`adminDb.batch([...])`** pro víc dotazů **jedním požadavkem** (Neon HTTP
-  pošle celou transakci najednou). `fetchOptions: { cache: 'no-store' }`, jinak by Next
-  odpovědi uložil do data cache a admin ukazoval stará data. `setAdminDbForTests` podstrčí
+  jeden dotaz a **`adminDb.batch([...])`** pro víc dotazů **jednou transakcí** (`pgTransaction` v `lib/pg/client.ts`, jedno spojení z poolu; dřív
+  Neon HTTP). Ovladač `pg` nejde přes `fetch`, takže data cache Nextu se ho netýká. `setAdminDbForTests` podstrčí
   ovladač v testech.
 - **`batchTolerant([...])`** je dávka, která snese chybějící tabulku: transakce padá celá,
   když jeden dotaz narazí na `client_requests` (092) nebo `project_activity` (093) tam, kde
@@ -420,7 +419,7 @@ components/
 └── AdminEventModal.tsx          ← Admin: vytvoření manuální události/blokace
 
 lib/
-├── db.ts                        ← Neon klient: sql tagged template
+├── db.ts                        ← sql tagged template nad ovladačem pg (R-200)
 ├── lead-origins.ts              ← Zdroje poptávek: název, doména, `source`, klíče API, okno rate limitu (dřív business.ts)
 ├── legacy-redirects.mjs         ← Staré adresy adminu → nové (čte next.config.mjs i test)
 ├── web-leads.ts                 ← Příjem poptávek z webů: booking i kontaktní formulář, jeden inbox (dřív web-booking.ts)
@@ -1545,7 +1544,7 @@ Veškerá email logika je centralizovaná v `lib/email.ts` (`sendBrandedEmail`/`
 - **`lead_pending` je generovaný sloupec** — do žádného `INSERT INTO projects` nepatří, jinak Postgres celý zápis odmítne. Čekající poptávku poznáš `WHERE lead_pending`, ne porovnáváním `source` a příznaků
 - **Stará adresa se nesmí stát 404:** nová nebo přesunutá obrazovka = řádek v `lib/legacy-redirects.mjs` (odkazy leží v `notifications.link` a ve starých e-mailech)
 - Dotaz nad `projects` nebo `calendar_events` už **nefiltruje podle byznysu** — je jeden. `lead_origin` je štítek pro zobrazení a filtry v UI, ne hranice dat
-- Neon vrací `date`/`timestamptz` jako **`Date` objekt, ne string** — nikdy na tom nevolej `.split()` apod. (opakovaný zdroj pádů v historii)
+- Ovladač `pg` (stejně jako dřív Neon) vrací `date`/`timestamptz` jako **`Date` objekt, ne string** — nikdy na tom nevolej `.split()` apod. (opakovaný zdroj pádů v historii)
 - Daně a odvody počítej **jen** přes `lib/tax.ts` + `lib/tax-constants.ts`; daňové termíny jsou pevný kalendář v `lib/tax-deadlines.ts`
 - AI přepis faktury **nikdy neblokuje** ruční uložení — bez `ANTHROPIC_API_KEY` musí appka fungovat dál
 - Částky v různých měnách (CZK/EUR) se **nikdy** nesčítají do jednoho čísla
