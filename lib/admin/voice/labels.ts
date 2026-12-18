@@ -31,6 +31,7 @@ export const STATUS_HINT: Record<DictationStatus, string> = {
 export const GUARD_LABEL: Readonly<Record<string, string>> = {
   no_speech: 'V nahrávce nebyla řeč',
   prompt_echo: 'Přepis zopakoval nápovědu',
+  context_echo: 'Přepis zopakoval dřívější větu nebo druhou stranu',
   segments: 'Vyřazený úsek bez řeči',
   repeat: 'Sloučené opakování',
   blocklist: 'Blokovaná fráze',

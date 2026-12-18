@@ -823,3 +823,17 @@ Revize: 2027-06-01.
 - Okno `vizeon_booking` sdílí stará i nová cesta (stará počítá IP spojení, nová IP návštěvníka). Když nový web hlavičku nepošle, dělí se 5 rezervací za 10 min mezi všechny návštěvníky.
 - Kontaktní formulář (`webLeadPostHandler`, všechny `/api/public/<zdroj>-leads`): dřív limit 10/min jen na IP spojení, tedy na výstupní IP serveru webu, takže jeden spammer zablokoval formulář všem návštěvníkům. Teď stejné pořadí jako #082: podpis → IP (`x-visitor-ip` jen s platným podpisem a jen platná IPv4/IPv6, jinak IP spojení) → limit (počítá se i neplatný podpis) → 401. Bez hlavičky se nic nemění (formuláře alteno.cz a prvotka.cz ji neposílají). Podpis se ověřuje dál před čtením těla.
 - Přijaté riziko: kdo zná podpis nebo klíč, může střídat `x-visitor-ip` a limit obejít. Klíče leží jen na serveru webu, únik = rotace. Brána `proxy.ts` (`frontGate`) dál počítá IP spojení (#082 c).
+
+## 095 — Přepis schůzek přes OpenAI s nápovědou o lidech a rozhovoru (R-196)
+
+*Při sloučení 2026-12-18 přečíslováno z #091 (to drží noční záloha).*
+
+**Datum:** 2026-12-12 · **Revize:** při změně poskytovatele přepisu schůzek nebo obsahu nápovědy
+
+- Promluvy schůzek ve Voice jdou nově hlavně do OpenAI (`gpt-4o-transcribe`, `OPENAI_API_KEY`, #018), Groq (`whisper-large-v3`) je záloha. Diktování se nemění (Groq hlavní).
+- Nápověda pro OpenAI nese kromě slovníku jména a firmu druhé strany (kontakt nahrávky a hosté schůzky v kalendáři), název schůzky a posledních ~400 znaků přepisu téže schůzky. Každá hodnota projde `stripHidden` a `stripControlChars`, je v jednom řádku a zkrácená. Nic o zařízení, IP ani e-maily a telefony. Groq dostane dál jen slovník.
+- Nápověda není pokyn: přepisový model ji bere jako předchozí text a nic nevykonává. Riziko je opačné, opsání nápovědy do přepisu; zachytí ho pojistka `context_echo` (věta z aspoň pěti slov shodná s nápovědou a opsaný úvod se zahodí, `lib/admin/voice/meeting-context.ts`).
+- Shrnutí schůzky (Anthropic, #018) dostane jména druhé strany a název schůzky přes `cleanForPrompt` (`lib/ai/untrusted.ts`), jen jako pravopis jmen.
+- Nahrávka se po konci sama přiřadí ke schůzce z kalendáře (`finish` route, klíč zařízení, jen vlastní nahrávka) a převezme kontakt schůzky. Hromadné přiřazení a Zpět jsou server actions za `requireAuth` se Zodem (nejvýš 500 položek, Zpět vrátí jen nahrávky, které jsou pořád u té schůzky). SQL s parametry; podmínka `= ANY($1::uuid[])` se skládá jen z pevného textu (REVIEWED v `sql-guard`).
+- Poslat shrnutí klientovi jedním kliknutím: `POST /api/voice/meetings/[id]/send` smí vynechat předmět a text, pak pošle zprávu z uloženého shrnutí. Přihlášení a shodný `Origin` beze změny; e-mail příjemce dál přes Zod. Stejný text na stejnou adresu do 24 h Resend znovu nepošle (klíč idempotence).
+- Přijaté riziko: zvuk schůzek (hlas klienta) je teď hlavně u OpenAI podle podmínek API (uchování až 30 dní kvůli zneužití, bez učení na datech), ne u Groq se Zero Data Retention. Kdo to nechce, nastaví `VOICE_MEETING_STT_PROVIDER=groq` (horší přepis, oddíl 12b plánu Voice).

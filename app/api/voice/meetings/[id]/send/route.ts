@@ -11,7 +11,8 @@ import { sendMeetingSummary } from '@/lib/admin/voice/meeting-send'
  * Route handler a ne server action, protože PDF příloha vzniká v Chromiu a ten
  * `next.config.mjs` stopuje jen k cestám, které ho potřebují. Přihlášení na
  * `/api` proxy nehlídá, proto je tady jediná ochrana spolu se shodným `Origin`.
- * Posílá se jen na kliknutí, text vidí Kryštof před odesláním.
+ * Posílá se jen na kliknutí: text vidí Kryštof před odesláním v editoru, nebo
+ * u schůzky jako hotové shrnutí (pak se pošle zpráva přesně z něj).
  */
 
 export const runtime = 'nodejs'
@@ -19,10 +20,11 @@ export const maxDuration = 60
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+// Předmět a text vynechané = zpráva ze shrnutí („Poslat shrnutí klientovi" u schůzky, R-196).
 const bodySchema = z.object({
   to: z.string().trim().max(254).email(),
-  subject: z.string().trim().min(1).max(200),
-  text: z.string().trim().min(1).max(8000),
+  subject: z.string().trim().min(1).max(200).optional(),
+  text: z.string().trim().min(1).max(8000).optional(),
   pdf: z.boolean(),
 })
 

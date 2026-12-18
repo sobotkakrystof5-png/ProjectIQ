@@ -37,6 +37,8 @@ export interface SttOk {
   /** Selhal hlavní a text je ze zálohy. */
   fallback: boolean
   attempts: SttAttempt[]
+  /** Nápověda, kterou dostal poskytovatel, od kterého je text (kvůli pojistce G12). */
+  prompt?: string
 }
 
 export interface SttFail {
@@ -89,6 +91,37 @@ export function sttOrder(): SttProvider[] {
 
 export const isSttConfigured = (): boolean => Boolean(keyFor('groq') || keyFor('openai'))
 
+/**
+ * Volby jednoho přepisu: pořadí poskytovatelů, model a nápověda pro každého
+ * zvlášť. Bez nich platí nastavení diktátu (`sttOrder`, `sttModel`, jedna nápověda).
+ */
+export interface SttOptions {
+  order?: SttProvider[]
+  models?: Partial<Record<SttProvider, string>>
+  prompts?: Partial<Record<SttProvider, string>>
+}
+
+/**
+ * Schůzky (R-196): jiný model než diktát. Promluvy jsou krátké, z hovoru přes
+ * Meet a bez souvislosti, s tím si `whisper-large-v3-turbo` poradí hůř.
+ * Test 2026-12-12 (zhoršený syntetický hlas, 16 promluv): turbo 10,4 % chybných
+ * slov, `gpt-4o-transcribe` se jmény a předchozími větami 5,2 %. Whisper naopak
+ * s předchozími větami horší, proto záloha Groq jede s nápovědou slovníku.
+ */
+export const MEETING_STT_MODEL: Record<SttProvider, string> = {
+  openai: 'gpt-4o-transcribe',
+  groq: 'whisper-large-v3',
+}
+
+export function meetingSttOptions(): Required<Pick<SttOptions, 'order' | 'models'>> {
+  const primary: SttProvider = env('VOICE_MEETING_STT_PROVIDER') === 'groq' ? 'groq' : 'openai'
+  const backup: SttProvider = primary === 'groq' ? 'openai' : 'groq'
+  const models = { ...MEETING_STT_MODEL }
+  const override = env('VOICE_MEETING_STT_MODEL')
+  if (override) models[primary] = override
+  return { order: [primary, backup], models }
+}
+
 function fileName(type: string): string {
   const base = type.split(';')[0]?.trim().toLowerCase()
   return base === 'audio/wav' || base === 'audio/x-wav' ? 'diktat.wav' : 'diktat.m4a'
@@ -107,8 +140,9 @@ async function callProvider(
   audio: Blob,
   prompt: string,
   fetchImpl: typeof fetch,
+  modelOverride?: string,
 ): Promise<{ attempt: SttAttempt; data?: Verbose }> {
-  const model = sttModel(provider)
+  const model = modelOverride || sttModel(provider)
   const key = keyFor(provider)
   if (!key) return { attempt: { provider, model, ok: false, skipped: true, status: 0, ms: 0 } }
 
@@ -142,11 +176,17 @@ async function callProvider(
   }
 }
 
-export async function transcribeVoice(audio: Blob, prompt: string, fetchImpl: typeof fetch = fetch): Promise<SttResult> {
+export async function transcribeVoice(
+  audio: Blob,
+  prompt: string,
+  fetchImpl: typeof fetch = fetch,
+  options: SttOptions = {},
+): Promise<SttResult> {
   const started = Date.now()
   const attempts: SttAttempt[] = []
-  for (const provider of sttOrder()) {
-    const { attempt, data } = await callProvider(provider, audio, prompt, fetchImpl)
+  for (const provider of options.order ?? sttOrder()) {
+    const used = options.prompts?.[provider] ?? prompt
+    const { attempt, data } = await callProvider(provider, audio, used, fetchImpl, options.models?.[provider])
     attempts.push(attempt)
     if (!attempt.ok || !data) continue
     const text = typeof data.text === 'string' ? data.text.trim() : ''
@@ -169,6 +209,7 @@ export async function transcribeVoice(audio: Blob, prompt: string, fetchImpl: ty
       ms: Date.now() - started,
       fallback: attempts.some((a) => !a.ok && !a.skipped),
       attempts,
+      prompt: used,
     }
   }
   return {

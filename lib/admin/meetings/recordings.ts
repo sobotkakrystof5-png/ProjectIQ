@@ -93,3 +93,88 @@ export async function recordingsWithoutMeeting(limit = 50): Promise<LooseRecordi
     hasSummary: r.has_summary === true,
   }))
 }
+
+// ─── Samo podle kalendáře (R-196) ─────────────────────────────────────────────
+
+/**
+ * Ke které schůzce nahrávka patří: schůzka s Meetem, která se s nahrávkou časem
+ * kryje (s rezervou 15 minut na obě strany). Vyhrává největší překryv, pak
+ * stejný kontakt, pak nejbližší začátek. Kontakt nahrávky, když chybí, se vezme
+ * ze schůzky (hlavní kontakt, jinak první host s kontaktem), sloučený jako kořen.
+ */
+function pickSql(onlyIds: boolean): string {
+  return `
+    SELECT DISTINCT ON (v.id)
+           v.id AS voice_id, e.id AS event_id, v.contact_id AS old_contact,
+           coalesce(v.contact_id, (
+             SELECT coalesce(c.merged_into, c.id) FROM contacts c
+              WHERE c.id = coalesce(e.contact_id, (
+                SELECT g.contact_id FROM meeting_guests g
+                 WHERE g.event_id = e.id AND g.removed_at IS NULL AND g.contact_id IS NOT NULL
+                 ORDER BY g.created_at LIMIT 1))
+           )) AS new_contact
+      FROM voice_meetings v
+      CROSS JOIN LATERAL (
+        SELECT greatest(v.started_at, coalesce(v.ended_at, v.started_at + coalesce(v.duration_ms, 0) * interval '1 millisecond')) AS ends
+      ) r
+      JOIN calendar_events e
+        ON e.meet_url IS NOT NULL
+       AND e.starts_at < r.ends + interval '15 minutes'
+       AND e.ends_at > v.started_at - interval '15 minutes'
+     WHERE v.calendar_event_id IS NULL ${onlyIds ? 'AND v.id = ANY($1::uuid[])' : ''}
+     ORDER BY v.id,
+              extract(epoch FROM least(e.ends_at, r.ends) - greatest(e.starts_at, v.started_at)) DESC,
+              (v.contact_id IS NOT NULL AND e.contact_id = v.contact_id) DESC,
+              abs(extract(epoch FROM e.starts_at - v.started_at)), e.id`
+}
+
+export type RecordingLink = { voiceId: string; eventId: string; previousContactId: string | null }
+
+/**
+ * Přiřadí nahrávky bez schůzky ke schůzkám z kalendáře (`ids` = jen tyhle,
+ * jinak všechny). Ručně přiřazenou nahrávku nemění. Vrací, co přiřadil, ať jde
+ * vrátit (`unlinkRecordings`).
+ */
+export async function linkRecordingsToCalendar(ids?: string[]): Promise<RecordingLink[]> {
+  if (ids && ids.length === 0) return []
+  if (!(await voiceLinkAvailable())) return []
+  const [rows] = await adminDb.batch([
+    {
+      text: `
+        WITH pick AS (${pickSql(Boolean(ids))})
+        UPDATE voice_meetings v
+           SET calendar_event_id = p.event_id, contact_id = p.new_contact, updated_at = now()
+          FROM pick p
+         WHERE v.id = p.voice_id AND v.calendar_event_id IS NULL
+        RETURNING v.id::text AS voice_id, p.event_id::text AS event_id, p.old_contact::text AS old_contact`,
+      params: ids ? [ids] : [],
+    },
+  ])
+  return (rows as { voice_id: string; event_id: string; old_contact: string | null }[]).map((r) => ({
+    voiceId: r.voice_id,
+    eventId: r.event_id,
+    previousContactId: r.old_contact,
+  }))
+}
+
+/** Kolik nahrávek bez schůzky jde přiřadit podle kalendáře (tlačítko v Proběhlých). */
+export async function linkableRecordingsCount(): Promise<number> {
+  if (!(await voiceLinkAvailable())) return 0
+  const [rows] = await adminDb.batch([{ text: `SELECT count(*)::int AS n FROM (${pickSql(false)}) p`, params: [] }])
+  return Number((rows as { n: number }[])[0]?.n ?? 0)
+}
+
+/** Zpět po `linkRecordingsToCalendar`: jen nahrávky, které jsou pořád u téže schůzky. */
+export async function unlinkRecordings(links: RecordingLink[]): Promise<number> {
+  if (links.length === 0 || !(await voiceLinkAvailable())) return 0
+  const results = await adminDb.batch(
+    links.map(
+      (l) => ({
+        text: `UPDATE voice_meetings SET calendar_event_id = NULL, contact_id = $3, updated_at = now()
+                WHERE id = $1 AND calendar_event_id = $2 RETURNING id`,
+        params: [l.voiceId, l.eventId, l.previousContactId],
+      }),
+    ),
+  )
+  return results.reduce((sum, rows) => sum + rows.length, 0)
+}

@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { isMissingVoiceSchema } from '@/lib/admin/voice/devices'
 import { authorizeVoiceDevice, voiceFail, voiceOk } from '@/lib/admin/voice/http'
 import { summarizeMeeting } from '@/lib/admin/voice/meeting-summary'
-import { loadMeeting, saveMeetingSummary } from '@/lib/admin/voice/meetings'
+import { loadMeeting, loadMeetingSttContext, saveMeetingSummary } from '@/lib/admin/voice/meetings'
 
 // ZakazIQ Voice — schůzky (R-151): shrnutí přepisu modelem, jen na kliknutí.
 // Výsledek se uloží ke schůzce a vrátí se celá schůzka.
@@ -30,7 +30,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
   try {
     const meeting = await loadMeeting(id.data, auth.device.id)
     if (!meeting) return voiceFail(404, 'NOT_FOUND')
-    const res = await summarizeMeeting(meeting.transcript, meeting.startedAt)
+    const { people, topic } = await loadMeetingSttContext(meeting.id)
+    const res = await summarizeMeeting(meeting.transcript, meeting.startedAt, { people, topic })
     if (!res.ok) return voiceFail(FAIL[res.code], `SUMMARY_${res.code}`)
     await saveMeetingSummary(id.data, res.summary, res.model, res.costUsd)
     return voiceOk({ meeting: await loadMeeting(id.data, auth.device.id) })

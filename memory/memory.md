@@ -413,6 +413,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-192** · Cold calling: nejdřív Zvedl / Nezvedl, hovor = zvednutý, údaje oběma směry (2026-12-12)
 - **R-194** · Připomínka splatnosti faktury den předem, automaticky (2026-12-12)
 - **R-195** · Novinky pro klienty píše agent ke každé změně, zveřejní se samy po nasazení (2026-12-12)
+- **R-196** · Přepis schůzek přes gpt-4o-transcribe s kontextem, nahrávka sama u schůzky, shrnutí klientovi jedním kliknutím (2026-12-12)
 - **R-197** · Kalendář rozlišuje osobní schůzku, online schůzku a telefonát; kolize jen mezi schůzkami (2026-12-13)
 - **R-198** · ZakazIQ Voice přesněji a bez ořezávání: plný Whisper, hlídání vynechaných slov, dozvuk (2026-12-14)
 - **R-199** · Síť kontaktů: každá adresa u kontaktu, jedno hledání všude (2026-12-14)
@@ -470,6 +471,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   Projít přihlášený: Schůzky › Proběhlé › nahrávka → karta Rozbor schůzky (čísla proti přepisu, časová osa, otázky klienta, částky),
   Zkopírovat pro Claude → vložit do Claude; ZakazIQ Voice › Rozbor schůzek, přepínání 30 dní / 90 dní / Rok, proklik na schůzku;
   390 a 1280 px. Hlídat rychlost záložky (načítá přepisy až 80 schůzek) a jestli prahy vět sedí na skutečných schůzkách · od 2026-12-12
+- [ ] **Přepis schůzek a shrnutí ze Schůzek (R-196) — projít naostro:** kód na `main` od 2026-12-18, bez migrace.
+  Projít: skutečná schůzka v Meetu (10+ minut, sluchátka) naplánovaná v kalendáři s kontaktem → přepis jmen a odborných slov, žádné opsané věty
+  (pojistka „Přepis zopakoval dřívější větu…" v detailu promluv) → po konci nahrávka sama u schůzky v Schůzkách › Proběhlé a v panelu →
+  Poslat shrnutí klientovi na vlastní e-mail (PDF) → „Odesláno …"; Proběhlé › Přiřadit ke schůzkám z kalendáře u starších nahrávek a Zpět; 390 a 1280 px.
+  Hlídat cenu přepisu v `/dashboard/voice` (asi 8 Kč za hodinu schůzky) · od 2026-12-12
 - [ ] **Poslat ukázku znovu (migrace 178) — projít naostro:** ~~migrace 178~~ a ~~push~~ (produkce 2026-12-10). U firmy s ukázkou a vlastním e-mailem v Kontaktech: Poslat ukázku znovu → e-mail s odkazem dorazí, v kartě „Doručeno"
   (jen s nastaveným webhookem R-146), druhé kliknutí do minuty odmítnuto; 390 a 1280 px · od 2026-12-10
 - [ ] **Ranní přehled a podklady (R-190, R-191) — spouštěč a průchod:** kód na produkci od 2026-12-10 (`c93e696`), migrace 176 a 177 na produkci,
@@ -1102,6 +1108,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 ### 2026-12-18 (efektivita do main, migrace 179, 182 a 183 v Supabase)
+- **chore** Větev `admin/voice-prepis-schuzky` (R-196: přepis schůzek `gpt-4o-transcribe` s nápovědou, nahrávka sama u schůzky, shrnutí
+  klientovi z panelu schůzky) sloučená do `main` (souhlas Kryštofa „continue"). Bezpečnostní záznam přečíslovaný #091 → **#095** (#091 je noční
+  záloha). Konflikt s rozborem schůzek (R-204) v `lib/admin/voice/meetings.ts`: promluvy nesou `speech_ms` i `guards`, detail Schůzek dál s rozborem.
+  Bez migrace. Na Macu beze změny (nápověda jde ze serveru).
+- **fix** Výběr firmy v `/klient/prostor` a přepínač firmy v horní liště na telefonu: dlouhý název se zalomí, odkaz má plochu 44 px (převzato
+  z rozdělané větve `z-plan`).
 - **chore** Větev `admin/efektivita` (R-189, EF01, migrace 175 na produkci od 2026-12-10) sloučená do `main` (souhlas Kryštofa);
   konflikty jen v importech Dnes (`BriefingTodayCard` i `DiaryTodayCard`) a v paměti, obě strany zachované.
 - **db** Migrace 179 (`admin/naklady-ai`, doklady k nákladům), 182 a 183 (`admin/novinky-auto`, novinky z repa, R-195) **aplikované
@@ -1214,6 +1226,22 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   a okno v šířce 358 px. Za přihlášením neověřeno.
 - **chore** **Na produkci** 2026-12-13: push `27c88dc..2647669` na `main` (souhlas Kryštofa), nasazení `dpl_3Phy…` Ready: `/`, `/login`,
   `/w/prihlaseni` 200, `/dashboard` a `/dashboard/calendar` 307, bez běhových chyb. `web-security-review` bez nálezu (AUDIT-LOG).
+### 2026-12-12 (Voice — přepis schůzek, nahrávka u schůzky, shrnutí klientovi, R-196)
+- **decision** R-196: schůzky přepisuje `gpt-4o-transcribe` s kontextem, nahrávka se sama přiřadí ke schůzce z kalendáře, shrnutí jde poslat z panelu schůzky.
+- **feat** Přepis promluvy schůzky dostane nápovědu (kdo mluví z kontaktu a hostů schůzky, název schůzky, slovník, posledních ~400 znaků
+  rozhovoru), hlavní `gpt-4o-transcribe`, záloha Groq `whisper-large-v3` jen se slovníkem (env `VOICE_MEETING_STT_PROVIDER`, `VOICE_MEETING_STT_MODEL`).
+  Pojistka `context_echo` zahodí věty opsané z nápovědy; zahozená promluva mikrofonu přes promluvu druhé strany se dál počítá jako ozvěna.
+  Test na syntetickém hlasu se zvukem jako z Meetu: chybná slova 10,4 % → 5,2 % (plán Voice oddíl 12b). Shrnutí zná jména a název schůzky.
+- **feat** Nahrávka se po konci sama přiřadí ke schůzce s Meetem, která se s ní časem kryje nejvíc, a převezme její kontakt (`finish` route);
+  Schůzky › Proběhlé má Přiřadit ke schůzkám z kalendáře se Zpět pro starší nahrávky. Panel schůzky: úvod shrnutí a **Poslat shrnutí klientovi**
+  (e-mail s PDF hostům schůzky, bez hostů kontaktu; text ze shrnutí), po odeslání „Odesláno … na …". Soubory: `lib/admin/voice/{meeting-context,stt,
+  meeting-turn,meeting-transcript,meetings,meeting-summary,meeting-send,meeting-auto}.ts`, `lib/admin/meetings/{recordings,service}.ts`,
+  `app/meeting-actions.ts`, `app/api/public/voice/meetings/[id]/{turns,finish,summary}/route.ts`, `app/api/voice/meetings/[id]/send/route.ts`,
+  `components/admin/meetings/{recording-send,meeting-panel,recording-meeting}.tsx`, `app/dashboard/schuzky/page.tsx`, testy `meeting-context` (10),
+  `voice-schuzky-kalendar` (8), `sql-guard` (REVIEWED). Bez migrace. Ověřeno: `tsc`, celá sada 3080 prošlo (padá jen `ws-schema` na mezeře 175),
+  `npm run build`, panel a tlačítko na dočasné stránce 390 a 1280 px (bez přetečení, plochy ≥ 44 px). Skutečná schůzka a za přihlášením neověřeno.
+  DECISIONS #095.
+
 ### 2026-12-12 (cold calling — Smazat firmu přímo ve volacím režimu)
 - **feat** Volací režim má v dolní řadě vedle Přeskočit tlačítko **Smazat firmu** (R-186): potvrzení přímo pod kartou firmy
   („Smazat natrvalo" má focus, Escape a Nechat zavřou, zkratky 1–7 během potvrzení nic nezapíšou), po smazání hned další firma

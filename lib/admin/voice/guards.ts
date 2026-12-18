@@ -45,6 +45,8 @@ export const ECHO_MIN_WORDS = 3
 export const GUARD = {
   noSpeech: 'no_speech',
   promptEcho: 'prompt_echo',
+  /** Schůzky (R-196): věta opsaná z nápovědy s předchozím rozhovorem, nebo ozvěna druhé strany. */
+  contextEcho: 'context_echo',
   segments: 'segments',
   repeat: 'repeat',
   blocklist: 'blocklist',

@@ -11,7 +11,8 @@ import {
   isImplausiblyFast,
   type BlockPhrase,
 } from './guards'
-import type { SttResult } from './stt'
+import { EMPTY_MEETING_CONTEXT, buildMeetingPrompt, stripPromptEcho, type MeetingSttContext } from './meeting-context'
+import type { SttProvider, SttResult } from './stt'
 import { countWords, stripFillers, tidy } from './text'
 
 /**
@@ -21,6 +22,10 @@ import { countWords, stripFillers, tidy } from './text'
  * ale bez zkratek, „nového řádku" a bez čištění modelem: přepis schůzky má
  * zůstat, jak zazněl (jen bez „ehm"). Přepis se předává zvenku, takže jde
  * testovat bez sítě.
+ *
+ * Od R-196 dostane OpenAI nápovědu s lidmi, tématem a posledními větami
+ * rozhovoru (`meeting-context.ts`), záloha Groq jen slovník (Whisper se
+ * s předchozími větami zhoršil). Věty opsané z nápovědy se zahodí.
  */
 
 export type MeetingTurnStatus = 'ok' | 'empty' | 'blocked' | 'error'
@@ -28,7 +33,12 @@ export type MeetingTurnStatus = 'ok' | 'empty' | 'blocked' | 'error'
 export interface MeetingTurnConfig {
   terms: VoiceTerm[]
   blocklist: BlockPhrase[]
+  /** Kdo mluví, o čem a co zaznělo předtím (R-196). Bez něj jen slovník. */
+  context?: MeetingSttContext
 }
+
+/** Nápověda pro každého poskytovatele zvlášť. */
+export type MeetingTurnPrompts = Record<SttProvider, string>
 
 export interface MeetingTurnInput {
   audio: Blob
@@ -50,7 +60,7 @@ export interface MeetingTurnOutcome {
 export async function processMeetingTurn(
   input: MeetingTurnInput,
   config: MeetingTurnConfig,
-  transcribe: (audio: Blob, prompt: string) => Promise<SttResult>,
+  transcribe: (audio: Blob, prompts: MeetingTurnPrompts) => Promise<SttResult>,
 ): Promise<MeetingTurnOutcome> {
   const out: MeetingTurnOutcome = {
     status: 'empty',
@@ -69,8 +79,12 @@ export async function processMeetingTurn(
     return out
   }
 
-  const prompt = buildSttPrompt(config.terms)
-  const stt = await transcribe(input.audio, prompt)
+  const dictionaryPrompt = buildSttPrompt(config.terms)
+  const prompts: MeetingTurnPrompts = {
+    openai: buildMeetingPrompt(config.context ?? EMPTY_MEETING_CONTEXT, config.terms),
+    groq: dictionaryPrompt,
+  }
+  const stt = await transcribe(input.audio, prompts)
   if (!stt.ok) {
     out.status = 'error'
     out.notConfigured = stt.notConfigured
@@ -86,16 +100,25 @@ export async function processMeetingTurn(
   if (stt.fallback) out.guards.push(GUARD.sttFallback)
 
   let text = stt.text
-  if (echoesPrompt(text, prompt)) {
-    out.guards.push(GUARD.promptEcho)
-    text = ''
-  }
+  // G2 skládá text znovu ze segmentů, proto před kontrolou ozvěny (jinak by ji vrátil).
   if (text && stt.segments) {
     const filtered = filterSegments(stt.segments)
     if (filtered.dropped > 0) {
       out.guards.push(GUARD.segments)
       text = filtered.text
     }
+  }
+  const usedPrompt = stt.prompt ?? prompts[stt.provider]
+  // Seznam výrazů ze slovníku (slova v pořadí). Na dlouhou nápovědu s předchozími
+  // větami se tahle kontrola nehodí, „ano, to je dobře" by v ní našla vždycky.
+  if (echoesPrompt(text, dictionaryPrompt)) {
+    out.guards.push(GUARD.promptEcho)
+    text = ''
+  }
+  const echo = stripPromptEcho(text, usedPrompt)
+  if (echo.echoed) {
+    out.guards.push(GUARD.contextEcho)
+    text = echo.text
   }
   const repeats = collapseRepeats(text)
   if (repeats.collapsed) out.guards.push(GUARD.repeat)
