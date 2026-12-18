@@ -1120,6 +1120,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **chore** Tři hotové, ale necommitnuté funkce z 2026-12-10 až 12 dokončené a sloučené do `main` (souhlas Kryštofa „dokonči"):
   rezervace 30min hovoru z vizeon.cz (`admin/vizeon-rezervace`, R-194 → **R-203**, DECISIONS #089 → **#094**), Práce › Proces
   jako tabule (`admin/proces-tuning`) a rozbor schůzek ve Voice (`admin/voice-rozbor`, R-195 → **R-204**). Bez migrací.
+- **fix** `scripts/zaloha-create-role.mjs` skládal DDL z proměnných a padal na něm `sql-guard` (v `main` od sloučení zálohy, celá sada
+  tehdy nepuštěná). Heslo teď do příkazu vkládá databáze přes `format('%L')`, jméno role je pevně v textu.
 - **chore** Ve Vercelu Production smazané proměnné `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `POSTGRES_PRISMA_URL`, `POSTGRES_USER`,
   `POSTGRES_HOST`, `POSTGRES_PASSWORD`, `POSTGRES_DATABASE` (souhlas Kryštofa). Patřily integraci Supabase, kód je nečte;
   `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` a `SUPABASE_SERVICE_ROLE_KEY` zůstaly.

@@ -69,21 +69,22 @@ async function main() {
   try {
     const exists = (await c.query('select 1 from pg_roles where rolname = $1', [ROLE])).rowCount > 0
     if (!exists || rotate) password = crypto.randomBytes(32).toString('hex')
-    // Heslo je hex, uvozovky v něm být nemůžou; quote_literal ho stejně ošetří.
-    const pw = password ? (await c.query('select quote_literal($1::text) as s', [password])).rows[0].s : null
+    // DDL neumí parametry: heslo do příkazu vloží až databáze přes format('%L'),
+    // jméno role je pevně v textu. Skript tak SQL z proměnných neskládá (sql-guard).
+    const ddl = async (template) => (await c.query('select format($1, $2::text) as s', [template, password])).rows[0].s
     if (!exists) {
-      await c.query(`create role ${ROLE} login bypassrls password ${pw}`)
+      await c.query(await ddl('create role zaloha_ro login bypassrls password %L'))
       console.log(`Role ${ROLE} založená.`)
     } else if (rotate) {
-      await c.query(`alter role ${ROLE} password ${pw}`)
+      await c.query(await ddl('alter role zaloha_ro password %L'))
       console.log(`Role ${ROLE}: nové heslo.`)
     } else {
       console.log(`Role ${ROLE} už je, heslo beze změny (nové: --rotate).`)
     }
-    await c.query(`alter role ${ROLE} login bypassrls nocreatedb nocreaterole inherit`)
-    await c.query(`alter role ${ROLE} set default_transaction_read_only = on`)
-    await c.query(`alter role ${ROLE} set statement_timeout = '15min'`)
-    await c.query(`grant pg_read_all_data to ${ROLE}`)
+    await c.query('alter role zaloha_ro login bypassrls nocreatedb nocreaterole inherit')
+    await c.query('alter role zaloha_ro set default_transaction_read_only = on')
+    await c.query("alter role zaloha_ro set statement_timeout = '15min'")
+    await c.query('grant pg_read_all_data to zaloha_ro')
 
     const extra = await c.query(
       `select b.rolname from pg_auth_members m join pg_roles r on r.oid = m.member join pg_roles b on b.oid = m.roleid
