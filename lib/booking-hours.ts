@@ -1,7 +1,8 @@
 import { isoToPragueDateAndTime } from '@/lib/prague-time'
 
 /**
- * Začátky hovorů pevné délky (Prvotka: 60 minut) z volných časů konzultací.
+ * Začátky hovorů pevné délky (podle zdroje: Prvotka 60, VIZEON 30 minut,
+ * `BOOKING_MINUTES` v `lib/web-leads.ts`) z volných časů konzultací.
  *
  * Volné časy dává databáze (`consultation_free_slots`, migrace 123): volno pro
  * klienty mínus události, konzultace a plánované hovory, rozsekané po délce

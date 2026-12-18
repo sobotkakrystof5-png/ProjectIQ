@@ -40,6 +40,23 @@ const RATE_LIMIT_MAX_REQUESTS = 10
 // přečetl, co klíč pošle (Workspace má totéž v lib/ws/intake/http.ts).
 const MAX_BODY_BYTES = 64 * 1024
 
+const VISITOR_IP_HEADER = 'x-visitor-ip'
+
+/**
+ * IP pro rate limit. Volá-li server webu (rezervace s ověřeným volnem,
+ * kontaktní formulář), spojení má výstupní IP Vercelu a limit by se dělil mezi
+ * všechny návštěvníky. S **platným** klíčem se proto počítá IP návštěvníka
+ * z `x-visitor-ip` (jen skutečná IPv4/IPv6); bez klíče se hlavička nebere
+ * vůbec, ať si ji útočník nemůže střídat. Bez hlavičky IP spojení jako dřív.
+ */
+function rateLimitIp(req: NextRequest, keyOk: boolean): string {
+  if (keyOk) {
+    const visitor = req.headers.get(VISITOR_IP_HEADER)?.trim()
+    if (visitor && visitor.length <= 45 && isIP(visitor) !== 0) return visitor
+  }
+  return getClientIp(req)
+}
+
 function allowedOrigins(origin: LeadOrigin): string[] {
   const domain = LEAD_ORIGINS[origin].domain
   // localhost patří do vývoje. V produkci by stránka z localhostu směla čtením
@@ -77,13 +94,13 @@ export function bookingOptionsHandler(origin: LeadOrigin) {
   }
 }
 
-/** Odkaz na Meet u rezervace s ověřeným volnem (Prvotka); `null` = nevytvořil se. */
+/** Odkaz na Meet u rezervace s ověřeným volnem (Prvotka, VIZEON); `null` = nevytvořil se. */
 type BookingMeet = { meetUrl: string | null }
 
 /**
  * Co se po uložené rezervaci děje mimo odpověď webu: kontakt, e-mail adminu,
  * oznámení a rozbor firmy. Klientovi se odsud nic neposílá. `meet` mají jen
- * rezervace s ověřeným volnem; bez něj je výstup stejný jako dřív (vizeon, alteno).
+ * rezervace s ověřeným volnem; bez něj je výstup stejný jako dřív (bookingPostHandler).
  */
 async function afterBookingSaved(
   cfg: LeadOriginConfig,
@@ -212,16 +229,21 @@ export function bookingPostHandler(origin: LeadOrigin) {
   }
 }
 
-// ─── Rezervace s ověřeným volnem (Prvotka) ───────────────────────────────────
+// ─── Rezervace s ověřeným volnem (Prvotka, VIZEON) ───────────────────────────
 //
-// Web Prvotky volá ZakazIQ ze svého serveru (server-to-server, bez CORS):
-//   GET  …/slots  → volné začátky hovorů na hodinu z „Volna pro klienty"
+// Web volá ZakazIQ ze svého serveru (server-to-server, bez CORS):
+//   GET  …/slots  → volné začátky hovorů z „Volna pro klienty"
 //   POST …        → rezervace jednoho z nich, Meet v kalendáři Kryštofa
-// Na rozdíl od bookingPostHandler (vizeon, alteno) se termín mimo volno
-// odmítne. Potvrzení s Meetem a .ics posílá klientovi web Prvotky, ZakazIQ
-// klientovi nic nepíše.
+// Na rozdíl od bookingPostHandler (původní /api/public/booking pro vizeon.cz,
+// alteno) se termín mimo volno odmítne. Potvrzení s Meetem a .ics posílá
+// klientovi web sám, ZakazIQ klientovi nic nepíše.
 
-const BOOKING_MINUTES = 60
+/**
+ * Délka hovoru podle zdroje (minuty): VIZEON 30 (R-203), ostatní hodina
+ * (Prvotka, R-183). Z ní jsou začátky ve výpisu, ověření rezervace i konec
+ * události v kalendáři, a tedy i délka Meetu.
+ */
+const BOOKING_MINUTES: Record<LeadOrigin, number> = { vizeon: 30, alteno: 60, prvotka: 60, jiny: 60 }
 const SLOTS_DEFAULT_DAYS = 28
 const SLOTS_MAX_DAYS = 60
 /** Výpis je jen čtení a web si ho drží 30 s v paměti — velkorysý strop. */
@@ -233,24 +255,9 @@ const VERIFIED_BOOKING_RATE = { windowMinutes: 10, max: 5 }
  * a 163): rezervace z webu a konzultace z prostoru se serializují navzájem.
  */
 const CONSULTATION_LOCK = `SELECT pg_advisory_xact_lock(hashtext('public.consultation_book'))`
-const VISITOR_IP_HEADER = 'x-visitor-ip'
 
 function serverFail(status: number, error: string, code: string): NextResponse {
   return NextResponse.json({ success: false, error, code }, { status, headers: { 'Cache-Control': 'no-store' } })
-}
-
-/**
- * IP pro rate limit. Volá server webu, takže spojení má výstupní IP Vercelu
- * a limit by se dělil mezi všechny návštěvníky. S **platným** klíčem se proto
- * počítá IP návštěvníka z `x-visitor-ip` (jen skutečná IPv4/IPv6); bez klíče
- * se hlavička nebere vůbec, ať si ji útočník nemůže střídat.
- */
-function rateLimitIp(req: NextRequest, keyOk: boolean): string {
-  if (keyOk) {
-    const visitor = req.headers.get(VISITOR_IP_HEADER)?.trim()
-    if (visitor && visitor.length <= 45 && isIP(visitor) !== 0) return visitor
-  }
-  return getClientIp(req)
 }
 
 /** Klíč, pak limit (i neplatný klíč se počítá, podle IP spojení), pak 401. */
@@ -279,7 +286,8 @@ function isMissingSlotsSchema(err: unknown): boolean {
 /**
  * Meet k uložené rezervaci přes službu schůzek (R-177): z události se stane
  * schůzka bez hostů, bez pozvánek a bez připomínek — klientovi píše web
- * Prvotky. Selhání rezervaci nezruší; vrátí `null` a Kryštof dostane oznámení.
+ * sám. Délku bere z události. Selhání rezervaci nezruší; vrátí `null`
+ * a Kryštof dostane oznámení.
  */
 async function attachMeet(eventId: string, origin: LeadOrigin): Promise<string | null> {
   try {
@@ -306,11 +314,12 @@ async function attachMeet(eventId: string, origin: LeadOrigin): Promise<string |
   return null
 }
 
-/** `GET /api/public/booking/<zdroj>/slots?days=28` — volné začátky hovorů na hodinu. */
+/** `GET /api/public/booking/<zdroj>/slots?days=28` — volné začátky hovorů délky podle zdroje. */
 export function bookingSlotsGetHandler(origin: LeadOrigin) {
   const keyEnv = LEAD_ORIGIN_KEYS[origin].booking
   if (!keyEnv) throw new Error(`Zdroj ${origin} nemá nastavený booking endpoint (lib/lead-origins.ts)`)
   const endpoint = bookingSlotsRateLimitKey(origin)
+  const minutes = BOOKING_MINUTES[origin]
 
   return async function GET(req: NextRequest): Promise<NextResponse> {
     const blocked = await guardServerRequest(req, keyEnv, endpoint, SLOTS_RATE)
@@ -337,9 +346,9 @@ export function bookingSlotsGetHandler(origin: LeadOrigin) {
     return NextResponse.json(
       {
         success: true,
-        durationMinutes: BOOKING_MINUTES,
+        durationMinutes: minutes,
         timezone: 'Europe/Prague',
-        slots: groupStartsByDay(hourStartsFromFreeSlots(rows, BOOKING_MINUTES)),
+        slots: groupStartsByDay(hourStartsFromFreeSlots(rows, minutes)),
       },
       { headers: { 'Cache-Control': 'no-store' } },
     )
@@ -354,7 +363,8 @@ export function bookingSlotsGetHandler(origin: LeadOrigin) {
  * 2. Jedna transakce pod zámkem konzultací: e-mail nemá jinou budoucí
  *    rezervaci z tohoto webu (jinak 409 ALREADY_BOOKED), sloty, na kterých
  *    začátek stojí, jsou pořád volné (jinak 409 SLOT_TAKEN), pak zakázka
- *    a událost na hodinu jedním příkazem. Překryv v kalendáři (23P01) → 409.
+ *    a událost na délku hovoru zdroje (`BOOKING_MINUTES`) jedním příkazem.
+ *    Překryv v kalendáři (23P01) → 409.
  * 3. Meet synchronně přes službu schůzek; selhání rezervaci nezruší.
  */
 export function verifiedBookingPostHandler(origin: LeadOrigin) {
@@ -365,6 +375,7 @@ export function verifiedBookingPostHandler(origin: LeadOrigin) {
   }
   const schema = bookingSchemaFor(cfg.source)
   const endpoint = bookingRateLimitKey(origin)
+  const minutes = BOOKING_MINUTES[origin]
   const taken = () => serverFail(409, 'Tento termín už není volný. Zvolte prosím jiný.', 'SLOT_TAKEN')
 
   return async function POST(req: NextRequest): Promise<NextResponse> {
@@ -396,7 +407,7 @@ export function verifiedBookingPostHandler(origin: LeadOrigin) {
       const rows = await adminDb<FreeSlotRow>`
         SELECT starts_at, ends_at FROM consultation_free_slots(${dayFrom}::timestamptz, ${dayTo}::timestamptz)
       `
-      chosen = hourStartsFromFreeSlots(rows, BOOKING_MINUTES).find((s) => s.date === data.date && s.time === data.time)
+      chosen = hourStartsFromFreeSlots(rows, minutes).find((s) => s.date === data.date && s.time === data.time)
     } catch (err) {
       if (!isMissingSlotsSchema(err)) {
         console.error(`[api/public/booking:${origin}] DB chyba při čtení volna:`, err instanceof Error ? err.message : err)
@@ -406,7 +417,7 @@ export function verifiedBookingPostHandler(origin: LeadOrigin) {
     if (!chosen) return taken()
 
     const startsAt = chosen.startsAt
-    const endsAt = new Date(new Date(startsAt).getTime() + BOOKING_MINUTES * 60_000).toISOString()
+    const endsAt = new Date(new Date(startsAt).getTime() + minutes * 60_000).toISOString()
     const evStarts = chosen.evidence.map((e) => e.startsAt)
     const evEnds = chosen.evidence.map((e) => e.endsAt)
     const evFrom = evStarts.reduce((a, b) => (a < b ? a : b))
@@ -513,19 +524,23 @@ export function webLeadPostHandler(origin: LeadOrigin) {
   const signatureHeader = `x-${origin}-lead-signature`
 
   return async function POST(req: NextRequest): Promise<NextResponse> {
-    const ip = getClientIp(req)
     const fail = (status: number, error: string, code: string) =>
       NextResponse.json({ success: false, error, code }, { status })
+
+    // Podpis, pak limit (i neplatný podpis se počítá, podle IP spojení), pak 401
+    // — stejně jako guardServerRequest. Formulář posílá server webu, takže
+    // s platným podpisem se limit počítá na IP návštěvníka z `x-visitor-ip`;
+    // bez hlavičky na IP spojení jako dřív. Klíč se nikdy neloguje — ani
+    // v chybové odpovědi, ani v konzoli.
+    const keyOk = verifyApiKey(req, secretEnv, signatureHeader)
+    const ip = rateLimitIp(req, keyOk)
 
     if (await isApiRateLimited(endpoint, ip, RATE_LIMIT_WINDOW_MINUTES, RATE_LIMIT_MAX_REQUESTS)) {
       return fail(429, 'Příliš mnoho požadavků. Zkuste to prosím později.', 'RATE_LIMITED')
     }
     await recordApiRequest(endpoint, ip)
 
-    // Klíč se nikdy neloguje — ani v chybové odpovědi, ani v konzoli.
-    if (!verifyApiKey(req, secretEnv, signatureHeader)) {
-      return fail(401, 'Neplatný nebo chybějící podpis', 'UNAUTHORIZED')
-    }
+    if (!keyOk) return fail(401, 'Neplatný nebo chybějící podpis', 'UNAUTHORIZED')
 
     const read = await readJsonLimited(req, MAX_BODY_BYTES)
     if (!read.ok) {
