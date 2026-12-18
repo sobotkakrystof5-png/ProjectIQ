@@ -401,6 +401,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-188** · Přijatá nabídka sama vytvoří zakázku a koncept zálohy (2026-12-09)
 - **R-190** · Ranní přehled v 7:00 e-mailem a na Dnes (2026-12-10)
 - **R-191** · Podklady ke schůzce v panelu, na stránce a e-mailem hodinu předem (2026-12-10)
+- **R-194** · Rezervace 30minutového hovoru z vizeon.cz z Volna pro klienty (2026-12-11)
 
 ---
 
@@ -427,6 +428,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   výsledku, hláška po schůzce a po splnění cíle; karta na Dnes s Pokračovat ve volání; 390 a 1280 px. Vzhled ověřen jen na
   dočasné stránce s vymyšlenými daty · od 2026-12-08
 - [ ] **Cold calling R-187 — průchod:** kód na `main` a na produkci od 2026-12-08, ~~migrace 172~~ na produkci od 2026-12-09 (testovací Neon ne). Projít: Warm call se Zítra v 9:00 → řádek v Hovorech a v kalendáři; Zavolat jindy → pohled Zavolat jindy → Vrátit (a Zpět) → firma ve frontě mezi domluvenými; Poslat portfolio (E) na vlastní e-mail z firmy bez e-mailu → e-mail se uložil k firmě, v Gmailu odkazy klikací; 390 a 1280 px · od 2026-12-08
+- [ ] **Rezervace hovoru z vizeon.cz (R-194) — sloučení a nasazení:** kód na větvi `admin/vizeon-rezervace` (worktree `../ZakazIQ-vizeon-rezervace`), necommitnutý. Zbývá: projít a commitnout, push na `main` se souhlasem Kryštofa (bez migrace a nové env, `VIZEON_API_KEY` ve Vercelu už je); server nového webu posílá `x-api-key` a `x-visitor-ip` (rezervace i kontaktní formulář); ve Volnu pro klienty volno po 15 nebo 30 min (hodinový slot zabere celý i půlhodinový hovor). Naostro neověřeno: Meet z Googlu, výpis a rezervace proti produkční DB · od 2026-12-11
 - [ ] **Rezervace hovoru z prvotka.cz (R-183) — nasazení:** ~~commit a push~~ (2026-12-09). Zbývá: `PRVOTKA_API_KEY` do Vercelu (Production) a stejná hodnota na server webu Prvotky (do té doby endpointy vše odmítnou), nové nasazení, ve Volnu pro klienty nastavit volno (délka slotu 15–120 min, hovor potřebuje aspoň hodinu souvislého volna). Migrace 123 a 162 na produkci jsou. Naostro neověřeno: Meet z Googlu, výpis a rezervace proti produkční DB · od 2026-12-07
 - [ ] **Plátce DPH u kontaktu (R-182) — migrace 169 a průchod:** kód na produkci od 2026-12-06 (`144c8d6`), migrace 169 na produkci od 2026-12-06 (Neon MCP, v evidenci; ověřeno čtením: sloupec, trigger zapnutý, práva `admin_app`); testovací Neon ne. Projít: kontakt firmy s fakturou → DPH › Plátce DPH → toast „uloženo i u faktur klienta (N)" → `/dashboard/faktury` dlaždice; nová faktura ze zakázky kontaktu má zařazení hned; Finance › Podnikání › Klienti podle DPH a proklik; kalkulačka pod 50 000 Kč a nad; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-06
 - [ ] **Plátci a neplátci DPH ve Fakturách (R-181) — migrace 168 a průchod:** kód i migrace 168 na produkci od 2026-12-05 (ověřeno čtením: sloupce, omezení, index, práva `admin_app`, evidence). Projít: `/dashboard/faktury` → dlaždice Plátci / Neplátci / Zatím nevíme,
@@ -1031,6 +1033,21 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-11 (rezervace 30minutového hovoru z vizeon.cz, R-194)
+- **decision** R-194: nový vizeon.cz rezervuje hovor z Volna pro klienty stejně jako Prvotka (R-183), hovor trvá 30 minut, Prvotka dál 60.
+- **feat** `GET /api/public/booking/vizeon/slots?days=1–60` a `POST /api/public/booking/vizeon` (`bookingSlotsGetHandler('vizeon')`,
+  `verifiedBookingPostHandler('vizeon')`, klíč `VIZEON_API_KEY`, server webu, bez CORS). Délka hovoru podle zdroje
+  `BOOKING_MINUTES` v `lib/web-leads.ts` (VIZEON 30, ostatní 60): `durationMinutes` a začátky ve výpisu, ověření začátku,
+  konec události a tím i Meet. Původní `POST /api/public/booking` beze změny (událost 60 min).
+- **fix** Kontaktní formulář (`webLeadPostHandler`, `/api/public/<zdroj>-leads`) počítal limit 10/min na IP spojení, tedy na server
+  webu, a jeden spammer by zablokoval formulář všem. Teď podpis → IP návštěvníka z `x-visitor-ip` jen s platným podpisem → limit → 401
+  (jako `guardServerRequest`); bez hlavičky beze změny. `rateLimitIp` přesunutá nahoru jako sdílená. DECISIONS #089, STATE.
+  Soubory: `lib/web-leads.ts`, `lib/booking-hours.ts` (komentář), `app/api/public/booking/vizeon/{route,slots/route}.ts`,
+  testy `vizeon-booking` (7, nový), `booking-hours` (+1), `vizeon-leads` (+3, 1 přejmenovaný), `docs/admin/AGENTS-ADMIN.md`,
+  `docs/AGENTS-REFERENCE.md`, `.claude/security/{DECISIONS,STATE}.md` + synchronizace `.agents/`. Bez migrace a bez nové env.
+  Ověřeno: `tsc`, dotčené testy 5 souborů 46 prošlo, celá sada 3071 prošlo, padá `ws-schema` (mezera 175, `admin/efektivita`)
+  a `sql-guard` časovým limitem pod zátěží (samostatně 12/12). `npm run build` ne. Větev `admin/vizeon-rezervace`
+  (worktree `../ZakazIQ-vizeon-rezervace`), necommitnuté, Google ani produkční DB nevolané.
 ### 2026-12-10 (kalendář — „Minified React error #441" při uložení)
 - **fix** Okno události v kalendáři při kolizi termínu ukazovalo „Minified React error #441": akce chybu vyhodila a produkční
   Next.js text vyhozené chyby schová (v logu Vercelu „Tento termín se překrývá s jinou událostí"). Okno teď ukládá přes

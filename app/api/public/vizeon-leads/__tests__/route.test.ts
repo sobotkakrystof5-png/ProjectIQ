@@ -137,11 +137,44 @@ describe('POST /api/public/vizeon-leads', () => {
     expect((await res.json()).code).toBe('INVALID_BODY')
   })
 
-  it('při překročení limitu vrátí 429 a klíč neověřuje', async () => {
+  it('při překročení limitu vrátí 429 (i se špatným podpisem, dřív než 401) a nic neuloží', async () => {
     vi.mocked(isApiRateLimited).mockResolvedValue(true)
     const res = await POST(request(payload()))
     expect(res.status).toBe(429)
     expect(isApiRateLimited).toHaveBeenCalledWith('vizeon_lead', expect.any(String), 1, 10)
+    const forged = await POST(request(payload(), { 'x-vizeon-lead-signature': 'spatny-podpis' }))
+    expect(forged.status).toBe(429)
+    expect((await forged.json()).code).toBe('RATE_LIMITED')
     expect(sql).not.toHaveBeenCalled()
+  })
+
+  describe('IP pro limit', () => {
+    const ips = { 'x-visitor-ip': '203.0.113.7', 'x-forwarded-for': '198.51.100.1' }
+    const limitIps = () => vi.mocked(recordApiRequest).mock.calls.map(([endpoint, ip]) => `${endpoint} ${ip}`)
+
+    beforeEach(() => {
+      vi.mocked(recordApiRequest).mockClear()
+    })
+
+    it('s platným podpisem IP návštěvníka z x-visitor-ip', async () => {
+      const res = await POST(request(payload(), { 'x-vizeon-lead-signature': SECRET, ...ips }))
+      expect(res.status).toBe(201)
+      expect(limitIps()).toEqual(['vizeon_lead 203.0.113.7'])
+    })
+
+    it('se špatným podpisem x-visitor-ip ignoruje (IP spojení) a vrátí 401', async () => {
+      const res = await POST(request(payload(), { 'x-vizeon-lead-signature': 'spatny-podpis', ...ips }))
+      expect(res.status).toBe(401)
+      expect(limitIps()).toEqual(['vizeon_lead 198.51.100.1'])
+      expect(sql).not.toHaveBeenCalled()
+    })
+
+    it('bez hlavičky nebo s nesmyslem v ní IP spojení jako dřív', async () => {
+      await POST(request(payload(), { 'x-vizeon-lead-signature': SECRET, 'x-forwarded-for': '198.51.100.1' }))
+      await POST(
+        request(payload(), { 'x-vizeon-lead-signature': SECRET, 'x-visitor-ip': 'nic<script>', 'x-forwarded-for': '198.51.100.1' }),
+      )
+      expect(limitIps()).toEqual(['vizeon_lead 198.51.100.1', 'vizeon_lead 198.51.100.1'])
+    })
   })
 })

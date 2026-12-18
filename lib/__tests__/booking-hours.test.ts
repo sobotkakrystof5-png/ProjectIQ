@@ -76,6 +76,18 @@ describe('hourStartsFromFreeSlots', () => {
     ]
     expect(times(rows)).toEqual([`${DAY} 14:00`, `${DAY} 14:30`])
   })
+
+  it('30minutový hovor (VIZEON, R-194): osamocený půlhodinový slot stačí, hodina ne', () => {
+    const half = (rows: FreeSlotRow[]) => hourStartsFromFreeSlots(rows, 30).map((s) => s.time)
+    expect(half(slots('14:00', '14:30', 30))).toEqual(['14:00'])
+    expect(times(slots('14:00', '14:30', 30))).toEqual([])
+    // Čtvrthodinové volno: začátek tam, kde navazují dva sloty; evidence jsou oba.
+    expect(half(slots('14:00', '15:00', 15))).toEqual(['14:00', '14:15', '14:30'])
+    expect(hourStartsFromFreeSlots(slots('14:00', '14:30', 15), 30)[0]?.evidence).toEqual([
+      { startsAt: at('14:00'), endsAt: at('14:15') },
+      { startsAt: at('14:15'), endsAt: at('14:30') },
+    ])
+  })
 })
 
 describe('groupStartsByDay', () => {

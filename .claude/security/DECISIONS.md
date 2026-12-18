@@ -753,3 +753,13 @@ Revize: 2027-06-01.
 - E-mail hodinu předem jde jen na `ADMIN_EMAIL` a nese jen název schůzky, čas, jméno a firmu kontaktu, počty („3 body na co se zeptat, 1 nezaplacená faktura“) a odkaz za přihlášením. Žádné částky, poznámky, telefony ani e-maily klienta. Název schůzky a jméno se escapují, odkaz na Meet jen https.
 - Odesílá stávající minutový spouštěč (`/api/cron/meeting-reminders`, `MEETING_REMINDERS_SECRET`), nová veřejná routa nepřibyla. Zábor `prep_sent_for` zaručí nejvýš jeden e-mail k danému začátku i při souběžných bězích (`FOR UPDATE SKIP LOCKED`).
 - Přijaté riziko: v Gmailu zůstane, s kým a kdy má Kryštof schůzku. Totéž už dnes nese pozvánka z Google Kalendáře; vypnout jde v Profilu.
+
+## 089 — Rezervace hovoru z vizeon.cz a limit kontaktního formuláře na IP návštěvníka (R-194)
+
+**Datum:** 2026-12-11 · **Revize:** 2027-06-01 nebo při změně volání z webů
+
+- Nové endpointy `GET /api/public/booking/vizeon/slots` a `POST /api/public/booking/vizeon` jdou stejnou cestou jako Prvotka (#082): volá jen server webu, `x-api-key` = `VIZEON_API_KEY`, bez CORS a bez `OPTIONS`, limit na IP návštěvníka z `x-visitor-ip` jen s platným klíčem, výpis 60/min (`vizeon_booking_slots`), rezervace 5 / 10 min (`vizeon_booking`), zámek konzultací, `ALREADY_BOOKED`, Zod s délkami, tělo do 64 kB, `Cache-Control: no-store`. Jediný rozdíl je délka hovoru 30 minut.
+- `VIZEON_API_KEY` sdílejí nové endpointy s původním `POST /api/public/booking` (volá ho server starého webu, CORS allowlist vizeon.cz zůstává). Vlastní klíč jsme nezaváděli: zadání Kryštofa, oba konce běží na serveru webu VIZEON. Únik = rotace jednoho klíče pro obě cesty.
+- Okno `vizeon_booking` sdílí stará i nová cesta (stará počítá IP spojení, nová IP návštěvníka). Když nový web hlavičku nepošle, dělí se 5 rezervací za 10 min mezi všechny návštěvníky.
+- Kontaktní formulář (`webLeadPostHandler`, všechny `/api/public/<zdroj>-leads`): dřív limit 10/min jen na IP spojení, tedy na výstupní IP serveru webu, takže jeden spammer zablokoval formulář všem návštěvníkům. Teď stejné pořadí jako #082: podpis → IP (`x-visitor-ip` jen s platným podpisem a jen platná IPv4/IPv6, jinak IP spojení) → limit (počítá se i neplatný podpis) → 401. Bez hlavičky se nic nemění (formuláře alteno.cz a prvotka.cz ji neposílají). Podpis se ověřuje dál před čtením těla.
+- Přijaté riziko: kdo zná podpis nebo klíč, může střídat `x-visitor-ip` a limit obejít. Klíče leží jen na serveru webu, únik = rotace. Brána `proxy.ts` (`frontGate`) dál počítá IP spojení (#082 c).

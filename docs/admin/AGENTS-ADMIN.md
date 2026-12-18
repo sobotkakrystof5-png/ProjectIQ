@@ -459,13 +459,15 @@ Strom výše ukazuje jádro. **Úplný seznam** souborů server actions, rout a 
 
 | Endpoint | Auth | Účel |
 |----------|------|------|
-| `POST /api/public/booking` | `x-api-key` = `VIZEON_API_KEY` | Rezervace z vizeon.cz (`lib/web-leads.ts`) |
+| `POST /api/public/booking` | `x-api-key` = `VIZEON_API_KEY` | Rezervace z původního vizeon.cz, termín bez ověření volna, událost 60 min (`lib/web-leads.ts`) |
+| `GET /api/public/booking/vizeon/slots?days=1–60` | `x-api-key` = `VIZEON_API_KEY` (server webu, bez CORS) | Volné začátky 30min hovorů z Volna pro klienty (`bookingSlotsGetHandler`, R-194) |
+| `POST /api/public/booking/vizeon` | `x-api-key` = `VIZEON_API_KEY` (server webu, bez CORS) | Rezervace 30min hovoru jen ve volnu + Meet přes službu schůzek (`verifiedBookingPostHandler`, R-194) |
 | `POST /api/public/booking/alteno` | `x-api-key` = `ALTENO_API_KEY` | Rezervace z alteno.cz |
 | `GET /api/public/booking/prvotka/slots?days=1–60` | `x-api-key` = `PRVOTKA_API_KEY` (server webu, bez CORS) | Volné začátky 60min hovorů z Volna pro klienty (`bookingSlotsGetHandler`, R-183) |
 | `POST /api/public/booking/prvotka` | `x-api-key` = `PRVOTKA_API_KEY` (server webu, bez CORS) | Rezervace hovoru jen ve volnu + Meet přes službu schůzek (`verifiedBookingPostHandler`, R-183) |
 | `POST /api/public/alteno-leads` | `x-alteno-lead-signature` = `ALTENO_LEAD_WEBHOOK_SECRET` | Kontaktní formulář alteno.cz → nepotvrzená poptávka |
 | `POST /api/public/prvotka-leads` | `x-prvotka-lead-signature` = `PRVOTKA_LEAD_WEBHOOK_SECRET` | Kontaktní formulář prvotka.cz → nepotvrzená poptávka (AD02; web ještě napojený není) |
-| `POST /api/public/vizeon-leads` | `x-vizeon-lead-signature` = `VIZEON_LEAD_WEBHOOK_SECRET` | Kontaktní formulář vizeon.cz → nepotvrzená poptávka (R-136; web volá `www.zakaziq.cz`) |
+| `POST /api/public/vizeon-leads` | `x-vizeon-lead-signature` = `VIZEON_LEAD_WEBHOOK_SECRET` | Kontaktní formulář vizeon.cz → nepotvrzená poptávka (R-136; web volá `www.zakaziq.cz`, limit na IP návštěvníka z `x-visitor-ip`, DECISIONS #089) |
 | `POST /api/public/leads` | `N8N_API_KEY` | Leady z n8n chatbota → Hovory |
 | `POST /api/public/agent-leads` | Bearer `VIZEON_AGENT_API_KEY` | AI-scorované leady z `vizeon-lead-agent` |
 | `GET /api/google/connect`, `GET /api/google/callback` | session (kontrola v route) + `state` a PKCE v HttpOnly cookie | Propojení Google Kalendáře pro schůzky s Meet (R-114, DECISIONS #035). Obnovovací token zašifrovaný `GOOGLE_TOKEN_KEY` v `admin_settings.google_oauth` |
@@ -1290,29 +1292,45 @@ VIZEON a ALTENO už nejsou dvě firmy. Je to **jeden byznys**, který přijímá
 
 | Zdroj | Doména | `projects.source` | Endpointy |
 |---|---|---|---|
-| `vizeon` | vizeon.cz | `vizeon_web` | `POST /api/public/booking` (`VIZEON_API_KEY`), `POST /api/public/vizeon-leads` (`VIZEON_LEAD_WEBHOOK_SECRET`, R-136) |
+| `vizeon` | vizeon.cz | `vizeon_web` | `POST /api/public/booking` (`VIZEON_API_KEY`, původní web), `POST /api/public/vizeon-leads` (`VIZEON_LEAD_WEBHOOK_SECRET`, R-136); rezervace 30min hovoru `GET /api/public/booking/vizeon/slots` a `POST /api/public/booking/vizeon` (`VIZEON_API_KEY`, R-194) |
 | `alteno` | alteno.cz | `alteno_web` | `POST /api/public/booking/alteno` (`ALTENO_API_KEY`), `POST /api/public/alteno-leads` (`ALTENO_LEAD_WEBHOOK_SECRET`) |
 | `prvotka` | prvotka.cz | `prvotka_web` | `POST /api/public/prvotka-leads` (`PRVOTKA_LEAD_WEBHOOK_SECRET`) — web napojený ještě není; rezervace hovoru `GET /api/public/booking/prvotka/slots` a `POST /api/public/booking/prvotka` (`PRVOTKA_API_KEY`, R-183) |
 | `jiny` | — | — | jen štítek pro data bez webu |
 
 Všechno, co se u zdroje liší, je v `lib/lead-origins.ts`. **Přidání dalšího webu (estetik.cz) je jeden řádek v `LEAD_ORIGINS`** plus případně soubor routy s jedním řádkem; žádná nová logika. Každý zdroj má vlastní klíč a vlastní okno rate limitu (`<zdroj>_booking`, `<zdroj>_lead`), aby si weby limit nebraly navzájem a uniklý klíč nepustil poptávky za ostatní weby.
 
-**Rezervace hovoru z prvotka.cz (R-183)** — jiná cesta než vizeon/alteno: termín se bere jen z Volna pro klienty.
-`GET …/booking/prvotka/slots` vrací `{ success, durationMinutes: 60, timezone: 'Europe/Prague', slots: [{ date, times[] }] }`;
-začátky počítá `hourStartsFromFreeSlots` (`lib/booking-hours.ts`) z `consultation_free_slots(now(), now()+days)`: navazující
-volné sloty téhož pražského dne se slijí a začátek je každý začátek slotu s aspoň 60 min souvislého volna (přes půlnoc ne).
-Bez migrace 123 prázdné `slots`. `POST …/booking/prvotka` (tělo `bookingSchemaFor('prvotka_web')`) spočítá totéž pro den
-rezervace; čas mimo začátky → 409 `SLOT_TAKEN`. Pak jedna transakce (`adminDb.batch`) pod zámkem
+**Kontaktní formulář (`webLeadPostHandler`, `/api/public/<zdroj>-leads`)** — podpis `x-<zdroj>-lead-signature`, limit
+10/min (`<zdroj>_lead`). Pořadí jako u rezervací z volna: ověří podpis, spočítá limit (i neplatný podpis se počítá),
+teprve pak 401. S platným podpisem se limit počítá na IP návštěvníka z `x-visitor-ip` (jen platná IPv4/IPv6), jinak
+a bez hlavičky na IP spojení jako dřív (DECISIONS #089). Web, který volá ze svého serveru, má hlavičku posílat.
+
+**Rezervace hovoru z Volna pro klienty (Prvotka R-183, VIZEON R-194)** — jiná cesta než `POST /api/public/booking`
+(původní vizeon.cz) a alteno: termín se bere jen z Volna pro klienty. Délka hovoru je podle zdroje (`BOOKING_MINUTES`
+v `lib/web-leads.ts`): **VIZEON 30 min, Prvotka 60 min**. Routy `app/api/public/booking/{prvotka,vizeon}/{route,slots/route}.ts`,
+klíč `x-api-key` (`PRVOTKA_API_KEY`, `VIZEON_API_KEY`), volá jen server webu, bez CORS.
+`GET …/booking/<zdroj>/slots?days=1–60` (výchozí 28) vrací `{ success: true, durationMinutes: 30 | 60, timezone: 'Europe/Prague',
+slots: [{ date: 'YYYY-MM-DD', times: ['HH:MM', …] }] }` (jen dny s aspoň jedním časem, seřazené; pražský čas);
+začátky počítá `hourStartsFromFreeSlots(rows, minutes)` (`lib/booking-hours.ts`) z `consultation_free_slots(now(), now()+days)`:
+navazující volné sloty téhož pražského dne se slijí a začátek je každý začátek slotu, od kterého je souvisle volno aspoň
+délku hovoru (přes půlnoc ne). Začátky leží jen na začátcích slotů: s hodinovými sloty ve Volnu dostane VIZEON jen celé
+hodiny a půlhodinový hovor zabere celý slot, pro VIZEON proto volno po 15 nebo 30 min.
+Bez migrace 123 prázdné `slots`. `POST …/booking/<zdroj>` (tělo `bookingSchemaFor('<zdroj>_web')`: `clientName`, `clientEmail`,
+`date`, `time`, `projectType`, `source`, volitelně `clientPhone`, `message`) spočítá totéž pro den rezervace; čas mimo
+začátky → 409 `SLOT_TAKEN`. Pak jedna transakce (`adminDb.batch`) pod zámkem
 `pg_advisory_xact_lock(hashtext('public.consultation_book'))` (stejný jako `consultation_book` a přesuny konzultací):
-budoucí rezervace téhož e-mailu (`lower`) z prvotka → 409 `ALREADY_BOOKED`; sloty, na kterých začátek stojí, musí
-`consultation_free_slots` pořád vracet (jinak `SLOT_TAKEN`); zakázka + událost 60 min (`lead_origin='prvotka'`) jedním
-příkazem, `23P01` → `SLOT_TAKEN`. Meet synchronně přes `convertToMeeting` (služba schůzek, R-177; bez hostů, pozvánek
-a připomínek, `source='web'`) → `calendar_events.meet_url` a `google_event_id`. Selhání Googlu (nebo chybí Google účet
-či migrace 162) → rezervace platí, `meetUrl: null`, oznámení `consultation_meet_failed`. Admin e-mail a `web_lead`
-v `after()` jako u ostatních (`afterBookingSaved`, s řádkem Google Meet). Klientovi ZakazIQ nic neposílá, potvrzení s .ics
-posílá web. Limity: výpis 60/min, rezervace 5 / 10 min (`prvotka_booking_slots`, `prvotka_booking`) na IP návštěvníka
-z `x-visitor-ip` — jen s platným klíčem a jen platná IPv4/IPv6, jinak IP spojení. Chyby `{ success: false, code, error }`,
-`Cache-Control: no-store`.
+budoucí rezervace téhož e-mailu (`lower`) z téhož zdroje → 409 `ALREADY_BOOKED` (u VIZEON počítá i budoucí termín
+z původního `POST /api/public/booking`, oba mají `lead_origin='vizeon'`); sloty, na kterých začátek stojí, musí
+`consultation_free_slots` pořád vracet (jinak `SLOT_TAKEN`); zakázka + událost na délku hovoru (`lead_origin` zdroje,
+název „Prvotka: hovor s …“ / „Vizeon: hovor s …“) jedním příkazem, `23P01` → `SLOT_TAKEN`. Meet synchronně přes
+`convertToMeeting` (služba schůzek, R-177; délku bere z události; bez hostů, pozvánek a připomínek, `source='web'`)
+→ `calendar_events.meet_url` a `google_event_id`. Selhání Googlu (nebo chybí Google účet či migrace 162) → rezervace
+platí, `meetUrl: null`, oznámení `consultation_meet_failed`. Úspěch 200 `{ success: true, bookingId, eventId, meetUrl }`.
+Admin e-mail a `web_lead` v `after()` jako u ostatních (`afterBookingSaved`, s řádkem Google Meet). Klientovi ZakazIQ nic
+neposílá, potvrzení s .ics posílá web. Limity: výpis 60/min, rezervace 5 / 10 min (`<zdroj>_booking_slots`, `<zdroj>_booking`)
+na IP návštěvníka z `x-visitor-ip` — jen s platným klíčem a jen platná IPv4/IPv6, jinak IP spojení. `vizeon_booking`
+sdílí okno s původním `POST /api/public/booking` (ten počítá IP spojení). Chyby `{ success: false, code, error }`
+(401 `UNAUTHORIZED`, 429 `RATE_LIMITED`, 400 `VALIDATION_ERROR` / `INVALID_BODY`, 413 `TOO_LARGE`, 409 `SLOT_TAKEN` /
+`ALREADY_BOOKED`, 500 `SERVER_ERROR`), `Cache-Control: no-store`.
 
 **Payload, adresy a klíče volané cizími repozitáři se nemění** — formuláře na vizeon.cz i alteno.cz žijí v jiných repech. `types/booking.ts` a `types/web-lead.ts` jsou proto parametrizované funkcí podle zdroje, ne nová schémata.
 
