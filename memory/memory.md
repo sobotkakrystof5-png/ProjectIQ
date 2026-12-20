@@ -435,7 +435,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 3. Otevřené problémy
 
 - [ ] **Reklamy RK01–RK02 (R-205) — průchod a nasazení:** migrace 188 na testovacím Neonu 2026-12-20 (ukázková data tam zůstala), produkce ne,
-  větev `admin/reklamy` nesloučená. Testovací Neon nemá migraci 184, takže tam Leady ukážou jen nepřiřazené poptávky. Projít přihlášený
+  větev `admin/reklamy` nesloučená. Projít přihlášený
   `/dashboard/reklamy` (Přehled, Kampaně, Reklamy, Leady, Přiřadit a Zpět, Zrušit přiřazení a Zpět, panel, Synchronizovat teď, Smazat ukázková data)
   na 390 a 1280 px; na produkci se ukázkový účet nezapne (`VERCEL_ENV`), takže tam sekce do RK05 ukáže jen prázdný stav · od 2026-12-20
 
@@ -1121,13 +1121,16 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ### 2026-12-20 (dokumentace: návrat na Neon už není)
 - **docs** Aktuální stav, `docs/SUPABASE-DB-PLAN.md`, `docs/workspace/SETUP.md` a `.claude/security/STATE.md` (+ `.agents/`) už neuvádějí Neon `Projectiq` jako zálohu a cestu zpět: má vyčerpaný limit výpočtu a do 2027-01-01 vrací 402, rollback na `1beb8d1` by způsobil výpadek. Jediný zdroj obnovy je noční záloha (R-201). Nález z `/code-review`.
 ### 2026-12-20 (plán sekce Reklamy, R-205)
+- **db** Migrace 184 (druh termínu v kalendáři) **aplikovaná na testovacím Neonu** 2026-12-20 na souhlas Kryštofa, aby lokálně
+  fungovaly Leady v Reklamách; v `schema_migrations`, ověřeno čtením (sloupec `appointment_type`, oba hlídače kolizí napojené)
+  a dotazem leadů v transakci vrácené zpět. Produkce ji má od 2026-12-13.
 - **feat** RK02: pohled **Reklamy** (galerie kreativ, značky Nejlepší / Unavená / Málo dat, řazení), pohled **Leady** (leady z reklam
   a jejich stav v CRM, nepřiřazené poptávky z webů, ruční přiřazení ke kampani se Zpět), Přehled s leady, schůzkami, klienty
   a tržbami z CRM a trychtýřem až ke klientům. Soubory: `lib/admin/ads/{crm,creatives,attributions}.ts`, `lib/admin/ads/load.ts`,
   `app/ads-actions.ts`, `components/admin/ads/{creatives,leads,lead-controls,overview,views}.tsx`, testy `ads-leads` (12, PGlite),
   `ads-creatives` (8). Bez migrace. Ověřeno: `tsc`, celá sada 3 314 prošlo, build, pohledy proti testovacímu Neonu na 390
   a 1280 px; SQL přiřazení, Zpět a vrácení na testovacím Neonu (nic nezůstalo). Testovací Neon nemá migraci 184, Leady tam
-  proto ukážou jen nepřiřazené poptávky (pojistka `adsBatch`). AUDIT-LOG 2026-12-20.
+  proto ukázaly jen nepřiřazené poptávky (pojistka `adsBatch`); 184 tam od téhož dne je. AUDIT-LOG 2026-12-20.
 - **chore** RK01 proti testovacímu Neonu (dočasná stránka bez přihlášení, smazaná): synchronizace ukázkového účtu 4 kampaně,
   5 sad, 8 reklam, 1 051 denních řádků, druhý běh stejné počty; smazání ukázkových dat kaskádou a prázdný stav; Přehled, Kampaně
   a panely na 390 a 1280 px bez přetečení a chyb v konzoli. Opraveno: odkazy v drobečkové navigaci panelu 44 px, širší sloupce cen.
