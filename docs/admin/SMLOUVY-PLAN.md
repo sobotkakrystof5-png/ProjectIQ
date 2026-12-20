@@ -233,7 +233,7 @@ vzhled na 390 a 1280 px (Dílky, R-081), changelog a stav v oddílu 9.
 
 | Sezení | Stav |
 |---|---|
-| SM01 | nezačaté |
+| SM01 | rozpracované 2026-12-20: migrace 188 a test `smlouvy-schema` (10) hotové; čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla |
 | SM02 | nezačaté |
 | SM03 | nezačaté |
 | SM04 | nezačaté |
