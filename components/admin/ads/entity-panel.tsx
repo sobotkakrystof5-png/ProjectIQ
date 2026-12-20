@@ -89,16 +89,16 @@ export function AdsEntityPanel({
         </SheetHeader>
 
         {(detail.campaign || detail.adset) && (
-          <nav aria-label="Kam položka patří" className="mt-3 flex flex-wrap items-center gap-x-2 text-sm text-quiet">
+          <nav aria-label="Kam položka patří" className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-quiet">
             {detail.campaign && (
-              <Link className="underline-offset-2 hover:underline" href={itemHref[`campaign:${detail.campaign.externalId}`] ?? '#'} scroll={false}>
+              <Link className="inline-flex min-h-11 items-center underline-offset-2 hover:underline" href={itemHref[`campaign:${detail.campaign.externalId}`] ?? '#'} scroll={false}>
                 {detail.campaign.name}
               </Link>
             )}
             {detail.adset && (
               <>
                 <span aria-hidden="true">›</span>
-                <Link className="underline-offset-2 hover:underline" href={itemHref[`adset:${detail.adset.externalId}`] ?? '#'} scroll={false}>
+                <Link className="inline-flex min-h-11 items-center underline-offset-2 hover:underline" href={itemHref[`adset:${detail.adset.externalId}`] ?? '#'} scroll={false}>
                   {detail.adset.name}
                 </Link>
               </>

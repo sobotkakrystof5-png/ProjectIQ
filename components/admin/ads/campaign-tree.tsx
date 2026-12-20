@@ -99,14 +99,14 @@ export function AdsCampaignTree({
         <thead>
           <tr className="text-xs text-quiet">
             <th scope="col" className="py-3 pl-4 pr-2 font-medium">Název</th>
-            <th scope="col" className="hidden w-32 px-3 py-3 font-medium sm:table-cell">Stav</th>
+            <th scope="col" className="hidden w-28 px-3 py-3 font-medium sm:table-cell">Stav</th>
             <th scope="col" className="w-24 px-3 py-3 text-right font-medium sm:w-28">Útrata</th>
             <th scope="col" className="hidden w-28 px-3 py-3 text-right font-medium md:table-cell">Výsledky</th>
-            <th scope="col" className="hidden w-28 px-3 py-3 text-right font-medium sm:table-cell">Cena za výsledek</th>
+            <th scope="col" className="hidden w-32 px-3 py-3 text-right font-medium sm:table-cell">Cena za výsledek</th>
             <th scope="col" className="hidden w-24 px-3 py-3 text-right font-medium lg:table-cell">Prokliky</th>
             <th scope="col" className="hidden w-20 px-3 py-3 text-right font-medium lg:table-cell">CTR</th>
             <th scope="col" className="hidden w-20 px-3 py-3 text-right font-medium xl:table-cell">Leady</th>
-            <th scope="col" className="hidden w-28 py-3 pl-3 pr-4 text-right font-medium xl:table-cell">Cena za lead</th>
+            <th scope="col" className="hidden w-32 py-3 pl-3 pr-4 text-right font-medium xl:table-cell">Cena za lead</th>
           </tr>
         </thead>
         <tbody>

@@ -333,7 +333,7 @@ reference a Vercelu. Do RK05 žádná nová env.
 
 | Sezení | Co přinese | Data | Stav |
 |---|---|---|---|
-| **RK01** | Migrace 188, `lib/admin/ads/` (zdroj, ukázkový zdroj, synchronizace, výpočty), menu Marketing › Reklamy, **Přehled** a **Kampaně** s panelem, prázdné stavy | ukázková | **v kódu 2026-12-20** (migrace 188 neaplikovaná) |
+| **RK01** | Migrace 188, `lib/admin/ads/` (zdroj, ukázkový zdroj, synchronizace, výpočty), menu Marketing › Reklamy, **Přehled** a **Kampaně** s panelem, prázdné stavy | ukázková | **v kódu 2026-12-20** (migrace 188 na testovacím Neonu, produkce ne) |
 | **RK02** | **Reklamy** (galerie, únava), **Leady** a přiřazení (`ads_attributions`, ruční přiřazení), trychtýř až po klienty a tržby | ukázková | — |
 | **RK03** | **Deník** (rozdíly ze synchronizace, ruční záznam, vyhodnocení po 7 dnech), **Poznatky**, **upozornění**, odznak v menu, karta na Dnes | ukázková | — |
 | **RK04** | **Kontext pro AI**, **Rozbory** a doporučení, Vložit rozbor, vstupy pro cloudovou úlohu, skill `zakaziq-rozbor-reklam` | ukázková | — |

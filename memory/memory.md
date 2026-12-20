@@ -40,6 +40,10 @@ na stránce a e-mailem hodinu předem. **Obojí na produkci od 2026-12-10 (`c93e
 worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kontrole, řádek na Dnes; **v `main` a migrace 179 na produkci od 2026-12-18**. Ostatní oblasti nezačaté;
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
+**Reklamy z Mety (R-205, od 2026-12-20, větev `admin/reklamy`, worktree `.claude/worktrees/reklamy`):** plán `docs/admin/REKLAMY-PLAN.md`
+(RK01–RK07). **RK01 v kódu 2026-12-20**: Přehled a Kampaně nad ukázkovým zdrojem, migrace 188 na testovacím Neonu (produkce ne).
+Dál RK02 (pohled Reklamy a upozornění); skutečná data z Marketing API až v RK05.
+
 **Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), v `main`
 od 2026-12-18. EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
 zítřek), menu Osobní, karta na Dnes, migrace 175 (na produkci od 2026-12-10, testovací Neon ne). Dál EF02 (fotka a přepis cloudovou úlohou), EF03 (e-mail 7:00
@@ -428,6 +432,10 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ---
 
 ## 3. Otevřené problémy
+
+- [ ] **Reklamy RK01 (R-205) — průchod a nasazení:** migrace 188 na testovacím Neonu 2026-12-20 (ukázková data tam zůstala), produkce ne,
+  větev `admin/reklamy` nesloučená. Projít přihlášený `/dashboard/reklamy` (Přehled, Kampaně, panel, Synchronizovat teď, Smazat ukázková data)
+  na 390 a 1280 px; na produkci se ukázkový účet nezapne (`VERCEL_ENV`), takže tam sekce do RK05 ukáže jen prázdný stav · od 2026-12-20
 
 - [ ] **Po přesunu do Supabase (R-200) — dokončit:** databáze běží v Supabase od 2026-12-17 23:01 (viz changelog).
   Zbývá: ~~(1) vlastní denní záloha~~ (R-201, od 2026-12-17; soukromý klíč `age` je v Klíčence
@@ -1111,11 +1119,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ### 2026-12-20 (dokumentace: návrat na Neon už není)
 - **docs** Aktuální stav, `docs/SUPABASE-DB-PLAN.md`, `docs/workspace/SETUP.md` a `.claude/security/STATE.md` (+ `.agents/`) už neuvádějí Neon `Projectiq` jako zálohu a cestu zpět: má vyčerpaný limit výpočtu a do 2027-01-01 vrací 402, rollback na `1beb8d1` by způsobil výpadek. Jediný zdroj obnovy je noční záloha (R-201). Nález z `/code-review`.
 ### 2026-12-20 (plán sekce Reklamy, R-205)
+- **chore** RK01 proti testovacímu Neonu (dočasná stránka bez přihlášení, smazaná): synchronizace ukázkového účtu 4 kampaně,
+  5 sad, 8 reklam, 1 051 denních řádků, druhý běh stejné počty; smazání ukázkových dat kaskádou a prázdný stav; Přehled, Kampaně
+  a panely na 390 a 1280 px bez přetečení a chyb v konzoli. Opraveno: odkazy v drobečkové navigaci panelu 44 px, širší sloupce cen.
+  Ukázková data na testovacím Neonu zůstala. Za přihlášením neověřeno (heslo a TOTP má jen Kryštof).
 - **feat** RK01: sekce Reklamy (menu Marketing) s Přehledem (čísla se změnou proti minulému období, útrata po dnech,
   trychtýř zobrazení → prokliky → leady, kampaně v období) a Kampaněmi (strom kampaň → sada → reklama, panel s nastavením,
   publikem, kreativou a odkazem do Ads Manageru). Data přes rozhraní zdroje, zatím jen ukázkový účet (mimo produkci);
   synchronizace jednou transakcí, posledních 28 dní, chyba zdroje bez tokenů. Soubory: `lib/admin/ads/`, `app/ads-actions.ts`,
-  `components/admin/ads/`, `app/dashboard/reklamy/`, `lib/admin-nav.ts`, migrace 188 (aplikována: ne), testy `ads-metrics` (18)
+  `components/admin/ads/`, `app/dashboard/reklamy/`, `lib/admin-nav.ts`, migrace 188 (aplikována: testovací Neon 2026-12-20, v `schema_migrations`; ověřeno čtením: 11 tabulek `ads_*` jen pro `admin_app`, `anon`/`authenticated` bez práv, `admin_settings.ads_settings`; produkce ne), testy `ads-metrics` (18)
   a `ads-sync` (8, PGlite). Ověřeno: `tsc`, testy, vzhled na dočasné stránce 390/768/1280 px. AUDIT-LOG 2026-12-20.
 - **decision** R-205: sekce Reklamy čte Metu přes Marketing API, nic v ní nemění, měřítko je cena za klienta a tržby, rozbor v předplatném.
 - **docs** Plán `docs/admin/REKLAMY-PLAN.md` z brainstormingu (smyčka učení, sedm pohledů, výpočty, upozornění, přiřazení leadů,
