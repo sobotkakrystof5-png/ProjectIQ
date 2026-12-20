@@ -175,5 +175,5 @@ describe('bez migrace', () => {
       setAdminDbForTests(pgliteAdminDriver(db, { transactional: true }))
       await empty.close()
     }
-  })
+  }, 30_000) // nová PGlite startuje při plné sadě i přes 5 s
 })
