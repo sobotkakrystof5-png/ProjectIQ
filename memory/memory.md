@@ -1111,6 +1111,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ### 2026-12-20 (dokumentace: návrat na Neon už není)
 - **docs** Aktuální stav, `docs/SUPABASE-DB-PLAN.md`, `docs/workspace/SETUP.md` a `.claude/security/STATE.md` (+ `.agents/`) už neuvádějí Neon `Projectiq` jako zálohu a cestu zpět: má vyčerpaný limit výpočtu a do 2027-01-01 vrací 402, rollback na `1beb8d1` by způsobil výpadek. Jediný zdroj obnovy je noční záloha (R-201). Nález z `/code-review`.
 ### 2026-12-20 (plán sekce Reklamy, R-205)
+- **feat** RK01: sekce Reklamy (menu Marketing) s Přehledem (čísla se změnou proti minulému období, útrata po dnech,
+  trychtýř zobrazení → prokliky → leady, kampaně v období) a Kampaněmi (strom kampaň → sada → reklama, panel s nastavením,
+  publikem, kreativou a odkazem do Ads Manageru). Data přes rozhraní zdroje, zatím jen ukázkový účet (mimo produkci);
+  synchronizace jednou transakcí, posledních 28 dní, chyba zdroje bez tokenů. Soubory: `lib/admin/ads/`, `app/ads-actions.ts`,
+  `components/admin/ads/`, `app/dashboard/reklamy/`, `lib/admin-nav.ts`, migrace 188 (aplikována: ne), testy `ads-metrics` (18)
+  a `ads-sync` (8, PGlite). Ověřeno: `tsc`, testy, vzhled na dočasné stránce 390/768/1280 px. AUDIT-LOG 2026-12-20.
 - **decision** R-205: sekce Reklamy čte Metu přes Marketing API, nic v ní nemění, měřítko je cena za klienta a tržby, rozbor v předplatném.
 - **docs** Plán `docs/admin/REKLAMY-PLAN.md` z brainstormingu (smyčka učení, sedm pohledů, výpočty, upozornění, přiřazení leadů,
   deník ze synchronizace, kontext pro AI, datový model migrace 188, zdroj dat, sezení RK01–RK07). Větev `admin/reklamy`

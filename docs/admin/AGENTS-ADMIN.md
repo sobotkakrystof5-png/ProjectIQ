@@ -2722,3 +2722,13 @@ podle vlastníka (`owner_caller_id`), hovory podle volajícího hovoru. Testy `c
 - **Kód:** `lib/admin/meetings/prep.ts` (`loadMeetingPrep`, jedno kolo přes `loadParts`, „rodina" kontaktu = kořen sloučených a všechno do něj sloučené), `prep-model.ts` (typy, `prepQuestions` podle D-RP6 bez AI: faktura po splatnosti, nabídka neotevřená nebo bez výběru, chybí rozbor, rozpočet nebo web; pak otevřené body z minulé schůzky a otázky z rozboru; nejvýš 8), `prep-email.ts`, `prep-send.ts` (`sendDuePrepEmails` v minutovém spouštěči, zábor `calendar_events.prep_sent_for`, vypínač `admin_settings.briefing.prep`). UI `components/admin/meetings/{prep-view,prep-section}.tsx`, akce `getMeetingPrep` v `app/meeting-actions.ts`, tisk `components/admin/print-button.tsx` a `print:` třídy v `admin-shell.tsx`.
 - **E-maily v historii:** obecný záznam odeslaných e-mailů kontaktu neexistuje (`email_deliveries` nese jen stav bez příjemce), podklady proto ukazují jen e-maily faktur se stavem doručení.
 
+## Reklamy (R-205, RK01)
+
+Sekce `/dashboard/reklamy` (menu Marketing) čte reklamy z Mety, **nic v Metě nemění** (D-R4). Plán `docs/admin/REKLAMY-PLAN.md`.
+
+- **Data:** migrace 188 — `ads_accounts` (vlastní / klient, `is_demo`), `ads_campaigns`, `ads_adsets`, `ads_ads` (`settings_hash`, `removed_at`), `ads_insights_daily` (jeden řádek na úroveň, položku a den; peníze v měně účtu), pro další sezení `ads_attributions`, `ads_changes`, `ads_learnings`, `ads_reviews`, `ads_recommendations`, `ads_alerts` a `admin_settings.ads_settings`. Jen `admin_app`.
+- **Zdroj dat:** rozhraní `AdsSource` (`lib/admin/ads/source.ts`); do RK05 jen `DemoAdsSource` (`demo-source.ts`, deterministická vymyšlená data, na Vercel Production se nenačte). Synchronizace `syncAdsAccount` (`sync.ts`) uloží celý snímek jednou transakcí, přepíše posledních 28 dní a chybu zdroje uloží bez tokenů.
+- **Výpočty** `lib/admin/ads/metrics.ts` (celek účtu jen z řádků kampaní, dosah a frekvence se přes dny nesčítají, dělení nulou = `null`), popisky a období `model.ts`, načítání obrazovek jedním požadavkem `load.ts`.
+- **Obrazovky** `components/admin/ads/`: Přehled (čísla se změnou, útrata po dnech, trychtýř zobrazení → prokliky → leady, kampaně v období) a Kampaně (strom kampaň → sada → reklama); detail v panelu přes `?polozka=campaign:<id>` s odkazem do Ads Manageru. Akce `app/ads-actions.ts`: načíst a smazat ukázková data, synchronizovat.
+- **Testy:** `lib/__tests__/ads-metrics.test.ts`, `lib/__tests__/ads-sync.test.ts` (PGlite s migrací 188).
+

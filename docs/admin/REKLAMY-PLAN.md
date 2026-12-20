@@ -333,13 +333,19 @@ reference a Vercelu. Do RK05 žádná nová env.
 
 | Sezení | Co přinese | Data | Stav |
 |---|---|---|---|
-| **RK01** | Migrace 188, `lib/admin/ads/` (zdroj, ukázkový zdroj, synchronizace, výpočty), menu Marketing › Reklamy, **Přehled** a **Kampaně** s panelem, prázdné stavy | ukázková | — |
+| **RK01** | Migrace 188, `lib/admin/ads/` (zdroj, ukázkový zdroj, synchronizace, výpočty), menu Marketing › Reklamy, **Přehled** a **Kampaně** s panelem, prázdné stavy | ukázková | **v kódu 2026-12-20** (migrace 188 neaplikovaná) |
 | **RK02** | **Reklamy** (galerie, únava), **Leady** a přiřazení (`ads_attributions`, ruční přiřazení), trychtýř až po klienty a tržby | ukázková | — |
 | **RK03** | **Deník** (rozdíly ze synchronizace, ruční záznam, vyhodnocení po 7 dnech), **Poznatky**, **upozornění**, odznak v menu, karta na Dnes | ukázková | — |
 | **RK04** | **Kontext pro AI**, **Rozbory** a doporučení, Vložit rozbor, vstupy pro cloudovou úlohu, skill `zakaziq-rozbor-reklam` | ukázková | — |
 | **RK05** | **Marketing API**: systémový uživatel, `MetaApiSource`, hodinová synchronizace, Nastavení › Účty, útrata do Nákladů | **skutečná** | — |
 | **RK06** | UTM v odkazech a formulářích webů, webhook **Lead Ads** → Hovory a Kontakty, výmaz a export kontaktu | skutečná | — |
 | **RK07** | **Klienti**: účty klientů u zakázky, měsíční zpráva o reklamách v klientském prostoru, Conversions API | skutečná | — |
+
+**RK01 (2026-12-20):** odchylky od plánu: dosah a frekvence se v součtech za období neukazují (přes dny se
+nesčítají; frekvence za období přijde s Marketing API v RK05 jako samostatné číslo z Mety). Pohledy Reklamy, Leady,
+Rozbory, Deník a Nastavení se zatím neukazují (R-043). Náhledy obrázků z Mety potřebují v RK05 `img-src` pro
+`*.fbcdn.net` (CSP-LOG). Vzhled ověřen na dočasné stránce s ukázkovými daty (390, 768 a 1280 px, bez přetečení,
+plochy ≥ 44 px, konzole čistá); za přihlášením neověřeno.
 
 Každé sezení: testy Vitestem (výpočty, synchronizace nad PGlite, deník), `tsc`, build, vzhled na dočasné
 stránce s vymyšlenými daty na 390 a 1280 px, zápis do paměti.

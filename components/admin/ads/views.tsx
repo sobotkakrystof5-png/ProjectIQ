@@ -1,0 +1,291 @@
+import { PageHeader, PageShell } from '@/components/ws/app/page-header'
+import { PillNav } from '@/components/ws/app/toolbar'
+import { EmptyState } from '@/components/ws/brand'
+import { Badge } from '@/components/ui/badge'
+import { ColdFilters } from '@/components/admin/cold/filters'
+import { AdsOverview } from '@/components/admin/ads/overview'
+import { AdsCampaignTree } from '@/components/admin/ads/campaign-tree'
+import { AdsEntityPanel } from '@/components/admin/ads/entity-panel'
+import { DeleteDemoAdsButton, LoadDemoAdsButton, SyncAdsButton } from '@/components/admin/ads/demo-controls'
+import { money } from '@/components/admin/ads/bits'
+import { demoAllowed } from '@/lib/admin/ads/demo-source'
+import {
+  ADS_DEFAULT_PERIOD,
+  ADS_PERIOD_LABELS,
+  ADS_PERIODS,
+  adsItemParam,
+  adsRanges,
+  parseAdsItem,
+  parseAdsPeriod,
+  type AdsLevel,
+  type AdsPeriod,
+} from '@/lib/admin/ads/model'
+import {
+  loadAdsCampaigns,
+  loadAdsEntity,
+  loadAdsOverview,
+  type AdsAccountRow,
+  type AdsEntityDetail,
+  type AdsStatusFilter,
+} from '@/lib/admin/ads/load'
+import type { AdsTreeCampaign } from '@/lib/admin/ads/metrics'
+import { tableHref } from '@/lib/admin-table'
+import { formatDateTime } from '@/lib/utils'
+
+/**
+ * Obrazovky Reklam (R-205, plán docs/admin/REKLAMY-PLAN.md). Pohledy v adrese
+ * (`?pohled=`): Přehled (výchozí) a Kampaně. Další pohledy (Reklamy, Leady,
+ * Rozbory, Deník) přibudou v RK02–RK04 a do té doby se neukazují (R-043).
+ * Přihlášení hlídá stránka `app/dashboard/reklamy/page.tsx`.
+ */
+
+const PATH = '/dashboard/reklamy'
+type View = 'prehled' | 'kampane'
+type Params = Record<string, string | string[] | undefined>
+
+const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const uuidOrNull = (v: string | undefined): string | null => (v && UUID.test(v) ? v : null)
+
+function queryOf(params: Params, drop: string[] = []): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(params ?? {})) {
+    const value = one(v)
+    if (value !== undefined && !drop.includes(k)) out[k] = value
+  }
+  return out
+}
+
+function viewNav(view: View, base: Record<string, string>) {
+  const items: { key: View; label: string }[] = [
+    { key: 'prehled', label: 'Přehled' },
+    { key: 'kampane', label: 'Kampaně' },
+  ]
+  return (
+    <PillNav
+      label="Pohledy reklam"
+      variant="segmented"
+      items={items.map((i) => ({
+        key: i.key,
+        label: i.label,
+        href: tableHref(PATH, base, { pohled: i.key === 'prehled' ? undefined : i.key, polozka: undefined }),
+        active: i.key === view,
+      }))}
+    />
+  )
+}
+
+function periodNav(period: AdsPeriod, base: Record<string, string>) {
+  return (
+    <PillNav
+      label="Období"
+      items={ADS_PERIODS.map((p) => ({
+        key: p,
+        label: ADS_PERIOD_LABELS[p],
+        href: tableHref(PATH, base, { obdobi: p === ADS_DEFAULT_PERIOD ? undefined : p }),
+        active: p === period,
+      }))}
+    />
+  )
+}
+
+const MISSING = (
+  <EmptyState
+    size="large"
+    title="Reklamy čekají na nastavení"
+    description="V databázi chybí tabulky reklam (migrace 188). Po jejím spuštění tu půjde připojit reklamní účet."
+  />
+)
+
+function NoAccount() {
+  const demo = demoAllowed()
+  return (
+    <EmptyState
+      size="large"
+      title="Zatím tu není žádný reklamní účet"
+      description={
+        demo
+          ? 'Až se připojí účet Meta, uvidíte tu útratu, výsledky a kolik stál každý lead. Do té doby si sekci vyzkoušejte na vymyšleném účtu.'
+          : 'Až se připojí účet Meta, uvidíte tu útratu, výsledky a kolik stál každý lead. Připojení účtu se teď připravuje.'
+      }
+      action={demo ? <LoadDemoAdsButton variant="inverse" /> : undefined}
+    />
+  )
+}
+
+const syncLabel = (a: AdsAccountRow): string | null =>
+  a.syncError ? 'Poslední synchronizace se nepovedla' : a.lastSyncedAt ? `Aktualizováno ${formatDateTime(a.lastSyncedAt)}` : null
+
+function DemoNotice() {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-chip border border-dashed border-navy-200 bg-navy-50 px-4 py-2">
+      <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
+        <Badge variant="outline">Ukázková data</Badge>
+        Vymyšlený účet na vyzkoušení. Čísla nejsou skutečná.
+      </p>
+      <DeleteDemoAdsButton />
+    </div>
+  )
+}
+
+function accountFilter(accounts: AdsAccountRow[], account: AdsAccountRow | null, base: Record<string, string>) {
+  if (accounts.length < 2) return null
+  return (
+    <ColdFilters
+      basePath={PATH}
+      query={base}
+      filters={[
+        {
+          param: 'ucet',
+          label: 'Účet',
+          all: accounts[0].name,
+          options: accounts.slice(1).map((a) => ({ value: a.id, label: a.isDemo ? `${a.name}` : a.name })),
+          value: account && account.id !== accounts[0].id ? account.id : null,
+        },
+      ]}
+    />
+  )
+}
+
+/** Adresy panelu pro všechny položky stromu (připraví server, klient je jen použije). */
+function treeHrefs(tree: AdsTreeCampaign[], base: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {}
+  const add = (level: AdsLevel, ext: string) => {
+    out[`${level}:${ext}`] = tableHref(PATH, base, { polozka: adsItemParam(level, ext) })
+  }
+  for (const c of tree) {
+    add('campaign', c.info.externalId)
+    for (const s of c.adsets) {
+      add('adset', s.info.externalId)
+      for (const a of s.ads) add('ad', a.info.externalId)
+    }
+  }
+  return out
+}
+
+function detailHrefs(detail: AdsEntityDetail, base: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {}
+  const add = (level: AdsLevel, ext: string) => {
+    out[`${level}:${ext}`] = tableHref(PATH, base, { polozka: adsItemParam(level, ext) })
+  }
+  if (detail.campaign) add('campaign', detail.campaign.externalId)
+  if (detail.adset) add('adset', detail.adset.externalId)
+  for (const c of detail.children) add(c.level, c.externalId)
+  return out
+}
+
+export async function AdsScreen({ params }: { params: Params }) {
+  const view: View = one(params.pohled) === 'kampane' ? 'kampane' : 'prehled'
+  const period = parseAdsPeriod(one(params.obdobi))
+  const accountId = uuidOrNull(one(params.ucet))
+  const item = parseAdsItem(one(params.polozka))
+  const filter: AdsStatusFilter = one(params.stav) === 'vse' ? 'all' : 'running'
+  const base = queryOf(params, ['polozka'])
+  const now = new Date()
+  const { today } = adsRanges(period, now)
+
+  const data = view === 'kampane' ? await loadAdsCampaigns(period, accountId, filter, now) : await loadAdsOverview(period, accountId, now)
+  const account = data.available ? data.account : null
+  const detail = account && item ? await loadAdsEntity(account.id, item.level, item.externalId, period, now) : null
+
+  const header = (
+    <PageHeader
+      title="Reklamy"
+      subtitle={
+        view === 'kampane'
+          ? 'Kampaně, sady reklam a reklamy s čísly za vybrané období. Změny děláte v Ads Manageru, tady je vidíte.'
+          : 'Kolik reklamy stojí, co přinášejí a jak se to vyvíjí.'
+      }
+      subtitleFont="sans"
+      action={account?.isDemo && demoAllowed() ? <SyncAdsButton lastSyncedLabel={syncLabel(account)} /> : undefined}
+    />
+  )
+
+  if (!data.available) {
+    return (
+      <PageShell width="table">
+        {header}
+        {MISSING}
+      </PageShell>
+    )
+  }
+  if (!account) {
+    return (
+      <PageShell width="table">
+        {header}
+        <NoAccount />
+      </PageShell>
+    )
+  }
+
+  const toolbar = (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      {periodNav(period, base)}
+      {accountFilter(data.accounts, account, base)}
+    </div>
+  )
+
+  return (
+    <PageShell width="table">
+      {header}
+      {viewNav(view, base)}
+      {account.isDemo && <DemoNotice />}
+      {account.syncError && !account.isDemo && (
+        <p role="alert" className="rounded-chip border border-danger/30 bg-danger/10 px-4 py-2 text-sm text-danger">
+          Poslední synchronizace se nepovedla, čísla můžou být starší. Zkusíme to znovu při další synchronizaci.
+        </p>
+      )}
+      {toolbar}
+
+      {view === 'prehled' && 'campaigns' in data ? (
+        !data.hasCampaigns ? (
+          <EmptyState title="V účtu zatím nic neběží" description="Jakmile v Ads Manageru spustíte první kampaň, objeví se tu její čísla po další synchronizaci." />
+        ) : (
+          <AdsOverview data={data} itemHref={(ext) => tableHref(PATH, base, { polozka: adsItemParam('campaign', ext) })} />
+        )
+      ) : 'tree' in data ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <PillNav
+              label="Které kampaně ukázat"
+              items={[
+                { key: 'bezici', label: 'Běžící a s útratou', href: tableHref(PATH, base, { stav: undefined }), active: filter === 'running' },
+                { key: 'vse', label: 'Všechny', href: tableHref(PATH, base, { stav: 'vse' }), active: filter === 'all' },
+              ]}
+            />
+            <p className="font-num text-sm text-quiet">
+              Celkem {money(data.totals.spend, account.currency)} za {ADS_PERIOD_LABELS[period].toLocaleLowerCase('cs')}
+            </p>
+          </div>
+          {data.tree.length === 0 ? (
+            <EmptyState
+              title={data.hidden > 0 ? 'Teď žádná kampaň neběží' : 'V účtu zatím nic neběží'}
+              description={
+                data.hidden > 0
+                  ? `Pozastavených nebo skončených kampaní je ${data.hidden}. Ukážete je přepnutím na Všechny.`
+                  : 'Jakmile v Ads Manageru spustíte první kampaň, objeví se tu.'
+              }
+            />
+          ) : (
+            <>
+              <AdsCampaignTree tree={data.tree} currency={account.currency} hrefs={treeHrefs(data.tree, base)} selected={item ? adsItemParam(item.level, item.externalId) : null} />
+              {data.hidden > 0 && filter === 'running' && (
+                <p className="text-sm text-quiet">Pozastavené kampaně bez útraty v období jsou schované ({data.hidden}).</p>
+              )}
+            </>
+          )}
+        </>
+      ) : null}
+
+      {detail && (
+        <AdsEntityPanel
+          key={`${detail.level}:${detail.externalId}`}
+          detail={detail}
+          today={today}
+          closeHref={tableHref(PATH, base, {})}
+          itemHref={detailHrefs(detail, base)}
+        />
+      )}
+    </PageShell>
+  )
+}

@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-20 — review: Reklamy RK01 (R-205)
+Spouštěč: nová sekce adminu před commitem (`web-security-review`)
+Rozsah: migrace 188 (tabulky `ads_*`), `lib/admin/ads/` (zdroj, ukázkový zdroj, synchronizace, výpočty, načítání), `app/ads-actions.ts`, `components/admin/ads/`, `app/dashboard/reklamy/`
+Výsledek: 0 chyb, 1 nález opravený. Stránka za `requireAdminPage`, akce za `requireAuth` a bez vstupu; parametry adresy jen ze seznamu povolených hodnot nebo regexem (`parseAdsItem`, UUID); SQL jen parametry (data ze zdroje jako jeden JSON parametr přes `jsonb_to_recordset`, poddotaz výběru účtu je konstantní text, zapsaný v REVIEWED sql-guard); žádné HTML z cizích dat, obrázek a odkaz kreativy jen přes `safeHttpsUrl`; tabulky jen pro `admin_app`. Ukázková data se na Vercel Production nenačtou (`demoAllowed`).
+Nálezy: chybová hláška zdroje se ukládá do `ads_accounts.sync_error` a píše do logu; u Marketing API (RK05) by mohla nést adresu s `access_token`.
+Opraveno: `redactSourceError` skryje `access_token`, `appsecret_proof`, `client_secret` a token Mety (`EAA…`) před uložením i logem, test v `ads-sync`.
+Zůstává: náhledy kreativ z Mety (`*.fbcdn.net`) CSP `img-src` zatím nepustí; řeší se v RK05 se zápisem do `CSP-LOG.md`. Po migraci 188 na produkci ověřit, že `ads_*` nevidí `anon` ani `authenticated`.
+
 ## 2026-12-17 — review: noční záloha databáze (R-201, DECISIONS #091)
 Spouštěč: nová role s BYPASSRLS a nový secret mimo Vercel
 Rozsah: `scripts/zaloha-create-role.mjs`, workflow `zaloha.yml` v soukromém repu `zakaziq-zalohy`, šifrování a obnova
