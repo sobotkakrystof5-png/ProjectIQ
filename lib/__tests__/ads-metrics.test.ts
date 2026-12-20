@@ -9,7 +9,7 @@ import {
   safeHttpsUrl,
   summarizeTargeting,
 } from '@/lib/admin/ads/model'
-import { buildTree, changePct, dailySeries, derive, formatChange, funnel, hideRemovedWithoutSpend, sumTotals, type AdsDailyRow } from '@/lib/admin/ads/metrics'
+import { buildTree, changePct, dailySeries, derive, formatChange, funnel, hideRemovedWithoutSpend, returnOnSpend, sumTotals, type AdsDailyRow } from '@/lib/admin/ads/metrics'
 import { DemoAdsSource } from '@/lib/admin/ads/demo-source'
 
 /**
@@ -136,12 +136,25 @@ describe('strom a řada po dnech', () => {
     expect(hideRemovedWithoutSpend(tree).map((c) => c.info.externalId)).toEqual(['c1'])
   })
 
-  it('trychtýř: podíl na předchozím kroku a cena za krok', () => {
-    const f = funnel(sumTotals([row({ spend: 100, impressions: 2000, linkClicks: 40, leads: 4 })]))
-    expect(f.map((s) => s.value)).toEqual([2000, 40, 4])
+  it('trychtýř: leady z CRM, podíl na předchozím kroku a cena za krok', () => {
+    const f = funnel(sumTotals([row({ spend: 100, impressions: 2000, linkClicks: 40, leads: 9 })]), { leads: 4, meetings: 2, clients: 1 })
+    expect(f.map((s) => s.value)).toEqual([2000, 40, 4, 2, 1])
     expect(f[1].rate).toBeCloseTo(0.02)
     expect(f[2].rate).toBeCloseTo(0.1)
     expect(f[2].cost).toBe(25)
+    expect(f[4].cost).toBe(100)
+    expect(f[4].rate).toBeCloseTo(0.5)
+  })
+
+  it('trychtýř bez leadů v CRM: nuly a pomlčky, ne nekonečno', () => {
+    const f = funnel(sumTotals([row({ spend: 100, impressions: 2000, linkClicks: 40 })]), { leads: 0, meetings: 0, clients: 0 })
+    expect(f.slice(2).map((s) => [s.value, s.cost, s.rate])).toEqual([[0, null, 0], [0, null, null], [0, null, null]])
+  })
+
+  it('návratnost jen v CZK a s útratou', () => {
+    expect(returnOnSpend(25000, 10000, 'CZK')).toBe(2.5)
+    expect(returnOnSpend(25000, 10000, 'EUR')).toBeNull()
+    expect(returnOnSpend(0, 0, 'CZK')).toBeNull()
   })
 })
 

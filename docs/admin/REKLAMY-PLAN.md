@@ -334,7 +334,7 @@ reference a Vercelu. Do RK05 žádná nová env.
 | Sezení | Co přinese | Data | Stav |
 |---|---|---|---|
 | **RK01** | Migrace 188, `lib/admin/ads/` (zdroj, ukázkový zdroj, synchronizace, výpočty), menu Marketing › Reklamy, **Přehled** a **Kampaně** s panelem, prázdné stavy | ukázková | **v kódu 2026-12-20** (migrace 188 na testovacím Neonu, produkce ne) |
-| **RK02** | **Reklamy** (galerie, únava), **Leady** a přiřazení (`ads_attributions`, ruční přiřazení), trychtýř až po klienty a tržby | ukázková | — |
+| **RK02** | **Reklamy** (galerie, únava), **Leady** a přiřazení (`ads_attributions`, ruční přiřazení), trychtýř až po klienty a tržby | ukázková | **v kódu 2026-12-20** |
 | **RK03** | **Deník** (rozdíly ze synchronizace, ruční záznam, vyhodnocení po 7 dnech), **Poznatky**, **upozornění**, odznak v menu, karta na Dnes | ukázková | — |
 | **RK04** | **Kontext pro AI**, **Rozbory** a doporučení, Vložit rozbor, vstupy pro cloudovou úlohu, skill `zakaziq-rozbor-reklam` | ukázková | — |
 | **RK05** | **Marketing API**: systémový uživatel, `MetaApiSource`, hodinová synchronizace, Nastavení › Účty, útrata do Nákladů | **skutečná** | — |
@@ -346,6 +346,15 @@ nesčítají; frekvence za období přijde s Marketing API v RK05 jako samostatn
 Rozbory, Deník a Nastavení se zatím neukazují (R-043). Náhledy obrázků z Mety potřebují v RK05 `img-src` pro
 `*.fbcdn.net` (CSP-LOG). Vzhled ověřen na dočasné stránce s ukázkovými daty (390, 768 a 1280 px, bez přetečení,
 plochy ≥ 44 px, konzole čistá); za přihlášením neověřeno.
+
+**RK02 (2026-12-20):** odchylky od plánu: značka **Unavená** stojí zatím jen na poklesu CTR o víc než 30 % za
+posledních 7 dní proti 7 dnům předtím (oba úseky aspoň 1 000 zobrazení); podmínku frekvence nad 3,5 doplní RK05,
+protože frekvence za 7 dní se z denních řádků spočítat nedá. Ručně se přiřazuje jen **kampaň** (sadu a reklamu ví
+formulář Mety a UTM, RK06) a jen v pohledu Leady; „Přišel z reklamy" u karty kontaktu přibude s RK06. Lead se počítá
+jednou za období podle poslední reklamy (kořen sloučených kontaktů), pravidlo „jeden člověk = jeden lead za 30 dní"
+se tím u období delších než 30 dní zjednodušuje. Sloupce leady, klienti a cena za klienta ve stromu Kampaní a v panelu
+zatím nejsou (čísla CRM jsou v Přehledu, Leadech a galerii); přijdou s upozorněními v RK03. Když starší databáze nemá
+sloupec, který čtou dotazy CRM (testovací Neon nemá migraci 184), ukážou se čísla reklam a vypne se jen ten dotaz.
 
 Každé sezení: testy Vitestem (výpočty, synchronizace nad PGlite, deník), `tsc`, build, vzhled na dočasné
 stránce s vymyšlenými daty na 390 a 1280 px, zápis do paměti.

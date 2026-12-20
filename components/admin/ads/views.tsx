@@ -6,6 +6,8 @@ import { ColdFilters } from '@/components/admin/cold/filters'
 import { AdsOverview } from '@/components/admin/ads/overview'
 import { AdsCampaignTree } from '@/components/admin/ads/campaign-tree'
 import { AdsEntityPanel } from '@/components/admin/ads/entity-panel'
+import { AdsCreativeGrid } from '@/components/admin/ads/creatives'
+import { AdsLeads } from '@/components/admin/ads/leads'
 import { DeleteDemoAdsButton, LoadDemoAdsButton, SyncAdsButton } from '@/components/admin/ads/demo-controls'
 import { money } from '@/components/admin/ads/bits'
 import { demoAllowed } from '@/lib/admin/ads/demo-source'
@@ -20,9 +22,12 @@ import {
   type AdsLevel,
   type AdsPeriod,
 } from '@/lib/admin/ads/model'
+import { CREATIVE_SORT_LABELS, CREATIVE_SORTS, parseCreativeSort } from '@/lib/admin/ads/creatives'
 import {
   loadAdsCampaigns,
+  loadAdsCreatives,
   loadAdsEntity,
+  loadAdsLeads,
   loadAdsOverview,
   type AdsAccountRow,
   type AdsEntityDetail,
@@ -34,13 +39,14 @@ import { formatDateTime } from '@/lib/utils'
 
 /**
  * Obrazovky Reklam (R-205, plán docs/admin/REKLAMY-PLAN.md). Pohledy v adrese
- * (`?pohled=`): Přehled (výchozí) a Kampaně. Další pohledy (Reklamy, Leady,
- * Rozbory, Deník) přibudou v RK02–RK04 a do té doby se neukazují (R-043).
+ * (`?pohled=`): Přehled (výchozí), Kampaně, Reklamy a Leady. Rozbory a Deník
+ * přibudou v RK03–RK04 a do té doby se neukazují (R-043).
  * Přihlášení hlídá stránka `app/dashboard/reklamy/page.tsx`.
  */
 
 const PATH = '/dashboard/reklamy'
-type View = 'prehled' | 'kampane'
+type View = 'prehled' | 'kampane' | 'reklamy' | 'leady'
+const VIEWS: readonly View[] = ['prehled', 'kampane', 'reklamy', 'leady']
 type Params = Record<string, string | string[] | undefined>
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
@@ -60,6 +66,8 @@ function viewNav(view: View, base: Record<string, string>) {
   const items: { key: View; label: string }[] = [
     { key: 'prehled', label: 'Přehled' },
     { key: 'kampane', label: 'Kampaně' },
+    { key: 'reklamy', label: 'Reklamy' },
+    { key: 'leady', label: 'Leady' },
   ]
   return (
     <PillNav
@@ -68,7 +76,7 @@ function viewNav(view: View, base: Record<string, string>) {
       items={items.map((i) => ({
         key: i.key,
         label: i.label,
-        href: tableHref(PATH, base, { pohled: i.key === 'prehled' ? undefined : i.key, polozka: undefined }),
+        href: tableHref(PATH, base, { pohled: i.key === 'prehled' ? undefined : i.key, polozka: undefined, stav: undefined, razeni: undefined }),
         active: i.key === view,
       }))}
     />
@@ -175,7 +183,9 @@ function detailHrefs(detail: AdsEntityDetail, base: Record<string, string>): Rec
 }
 
 export async function AdsScreen({ params }: { params: Params }) {
-  const view: View = one(params.pohled) === 'kampane' ? 'kampane' : 'prehled'
+  const rawView = one(params.pohled)
+  const view: View = (VIEWS as readonly string[]).includes(rawView ?? '') ? (rawView as View) : 'prehled'
+  const sort = parseCreativeSort(one(params.razeni))
   const period = parseAdsPeriod(one(params.obdobi))
   const accountId = uuidOrNull(one(params.ucet))
   const item = parseAdsItem(one(params.polozka))
@@ -184,7 +194,14 @@ export async function AdsScreen({ params }: { params: Params }) {
   const now = new Date()
   const { today } = adsRanges(period, now)
 
-  const data = view === 'kampane' ? await loadAdsCampaigns(period, accountId, filter, now) : await loadAdsOverview(period, accountId, now)
+  const data =
+    view === 'kampane'
+      ? await loadAdsCampaigns(period, accountId, filter, now)
+      : view === 'reklamy'
+        ? await loadAdsCreatives(period, accountId, sort, now)
+        : view === 'leady'
+          ? await loadAdsLeads(period, accountId, now)
+          : await loadAdsOverview(period, accountId, now)
   const account = data.available ? data.account : null
   const detail = account && item ? await loadAdsEntity(account.id, item.level, item.externalId, period, now) : null
 
@@ -194,7 +211,11 @@ export async function AdsScreen({ params }: { params: Params }) {
       subtitle={
         view === 'kampane'
           ? 'Kampaně, sady reklam a reklamy s čísly za vybrané období. Změny děláte v Ads Manageru, tady je vidíte.'
-          : 'Kolik reklamy stojí, co přinášejí a jak se to vyvíjí.'
+          : view === 'reklamy'
+            ? 'Které reklamy fungují a které už lidi přestaly zajímat.'
+            : view === 'leady'
+              ? 'Kdo přišel z reklam a kam došel: schůzka, zakázka, zaplaceno.'
+              : 'Kolik reklamy stojí, co přinášejí a jak se to vyvíjí.'
       }
       subtitleFont="sans"
       action={account?.isDemo && demoAllowed() ? <SyncAdsButton lastSyncedLabel={syncLabel(account)} /> : undefined}
@@ -237,12 +258,43 @@ export async function AdsScreen({ params }: { params: Params }) {
       )}
       {toolbar}
 
-      {view === 'prehled' && 'campaigns' in data ? (
+      {view === 'prehled' && 'hasCampaigns' in data ? (
         !data.hasCampaigns ? (
           <EmptyState title="V účtu zatím nic neběží" description="Jakmile v Ads Manageru spustíte první kampaň, objeví se tu její čísla po další synchronizaci." />
         ) : (
-          <AdsOverview data={data} itemHref={(ext) => tableHref(PATH, base, { polozka: adsItemParam('campaign', ext) })} />
+          <AdsOverview
+            data={data}
+            itemHref={(ext) => tableHref(PATH, base, { polozka: adsItemParam('campaign', ext) })}
+            leadsHref={tableHref(PATH, base, { pohled: 'leady' })}
+          />
         )
+      ) : view === 'reklamy' && 'cards' in data ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <PillNav
+              label="Řadit podle"
+              items={CREATIVE_SORTS.map((s) => ({
+                key: s,
+                label: CREATIVE_SORT_LABELS[s],
+                href: tableHref(PATH, base, { razeni: s === 'cena' ? undefined : s }),
+                active: s === sort,
+              }))}
+            />
+            {data.hidden > 0 && <p className="text-sm text-quiet">Reklamy bez útraty v období jsou schované ({data.hidden}).</p>}
+          </div>
+          {data.cards.length === 0 ? (
+            <EmptyState title="V tomhle období žádná reklama neběžela" description="Zkuste delší období, nebo spusťte reklamu v Ads Manageru." />
+          ) : (
+            <AdsCreativeGrid
+              cards={data.cards}
+              currency={account.currency}
+              hrefs={Object.fromEntries(data.cards.map((c) => [`ad:${c.externalId}`, tableHref(PATH, base, { polozka: adsItemParam('ad', c.externalId) })]))}
+              selected={item ? adsItemParam(item.level, item.externalId) : null}
+            />
+          )}
+        </>
+      ) : view === 'leady' && 'leads' in data ? (
+        <AdsLeads data={data} />
       ) : 'tree' in data ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">

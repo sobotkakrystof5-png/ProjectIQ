@@ -16,6 +16,12 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-20 — review: Reklamy RK02 (R-205)
+Spouštěč: rozšíření sekce před commitem (`web-security-review`)
+Rozsah: `lib/admin/ads/{crm,creatives,attributions,load}.ts`, nové akce v `app/ads-actions.ts`, `components/admin/ads/{creatives,leads,lead-controls,overview,views}.tsx`
+Výsledek: 0 nálezů. Akce přiřazení, Zpět, zrušení a vrácení za `requireAuth` se Zodem (UUID, ID kampaně regexem); kampaň musí patřit aktivnímu účtu; zrušit jde jen ruční přiřazení (formulář Mety a UTM ne); SQL jen parametry, nový text v dotazu je jen konstantní poddotaz účtu (REVIEWED v sql-guard); jména kontaktů jako text, odkaz na kontakt jen z UUID; přiřazení k ukázkovým kampaním se maže s ukázkovými daty. Při chybějícím sloupci CRM na starší databázi se vypne jen ten dotaz a do logu jde jen text chyby.
+Zůstává: kontext pro AI (RK04) nesmí nést jména a kontakty z Leadů (plán oddíl 13).
+
 ## 2026-12-20 — review: Reklamy RK01 (R-205)
 Spouštěč: nová sekce adminu před commitem (`web-security-review`)
 Rozsah: migrace 188 (tabulky `ads_*`), `lib/admin/ads/` (zdroj, ukázkový zdroj, synchronizace, výpočty, načítání), `app/ads-actions.ts`, `components/admin/ads/`, `app/dashboard/reklamy/`

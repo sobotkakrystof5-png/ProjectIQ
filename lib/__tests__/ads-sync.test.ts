@@ -8,6 +8,7 @@ import { redactSourceError, syncAdsAccount } from '@/lib/admin/ads/sync'
 import { loadAdsCampaigns, loadAdsEntity, loadAdsOverview } from '@/lib/admin/ads/load'
 import type { AdsSource, SourceStructure } from '@/lib/admin/ads/source'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
+import { ADS_CRM_BASE } from './helpers/ads-crm-schema'
 
 /**
  * Reklamy (R-205, RK01) proti skutečnému Postgresu se SQL z migrace 188.
@@ -20,11 +21,7 @@ import { pgliteAdminDriver } from './helpers/admin-pglite'
  */
 
 const ROOT = path.resolve(__dirname, '../..')
-const BASE = `
-CREATE TABLE contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
-CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
-CREATE TABLE admin_settings (id integer PRIMARY KEY DEFAULT 1);
-`
+const BASE = ADS_CRM_BASE
 const MIGRATION = fs.readFileSync(path.join(ROOT, 'migrations/188_reklamy.sql'), 'utf8')
 const NOW = new Date('2026-12-20T10:00:00Z')
 

@@ -121,6 +121,7 @@ const REVIEWED: Record<string, string[]> = {
   // LIKE přes `likeContains`), `params.orderBy` z `parseTableParams` (jen sloupce z COLD_FIRM_SORT),
   // `callsJson(n)` skládá jen kód a číslo, `Number(limit)` je číslo z konstanty v souboru.
   // Reklamy (R-205): poddotaz výběru účtu je konstantní text s vlastním $1, hodnota jde v params.
+  'lib/admin/ads/crm.ts': ['pick.text'],
   'lib/admin/ads/load.ts': ['pick.text'],
   'lib/admin/cold/firms.ts': ['where', 'params.orderBy', 'callsJson(DETAIL_CALLS)'],
   'lib/admin/cold/queue.ts': ['callsJson(CALLS_IN_QUEUE)', 'Number(limit)'],

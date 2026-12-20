@@ -338,7 +338,7 @@ export class DemoAdsSource implements AdsSource {
     const partial = daysAgo === 0 ? 0.55 : 1
     const spend = round2(budget * s.share * (1 / s.ads.length) * between(r, 0.85, 1.04) * weekend * partial)
     const impressions = Math.round((spend / between(r, 85, 140)) * 1000)
-    const fatigue = a.fatigueDays && daysAgo < a.fatigueDays ? 1 - 0.035 * (a.fatigueDays - daysAgo) : 1
+    const fatigue = a.fatigueDays && daysAgo < a.fatigueDays ? 1 - 0.05 * (a.fatigueDays - daysAgo) : 1
     const linkClicks = Math.round(impressions * a.ctr * fatigue * between(r, 0.75, 1.25))
     const leads = Math.floor(linkClicks * a.leadRate + r())
     const reach = Math.max(impressions > 0 ? 1 : 0, Math.round(impressions / between(r, 1.15, 1.6)))

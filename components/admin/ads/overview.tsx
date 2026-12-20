@@ -8,6 +8,9 @@ import type { AdsOverviewScreen } from '@/lib/admin/ads/load'
 
 type Data = Extract<AdsOverviewScreen, { available: true }>
 
+/** Návratnost jako násobek („2,5×"). */
+const formatRatio = (v: number): string => `${v.toLocaleString('cs-CZ', { maximumFractionDigits: 1 })}×`
+
 /** Den a měsíc („21. 11.") z YYYY-MM-DD. */
 const dayMonth = (iso: string): string => `${Number(iso.slice(8, 10))}. ${Number(iso.slice(5, 7))}.`
 
@@ -15,9 +18,9 @@ const dayMonth = (iso: string): string => `${Number(iso.slice(8, 10))}. ${Number
  * Přehled Reklam (R-205, plán 5.1): čísla za období se změnou, trychtýř,
  * útrata po dnech a kampaně s útratou. Klik na kampaň otevře její panel.
  */
-export function AdsOverview({ data, itemHref }: { data: Data; itemHref: (externalId: string) => string }) {
+export function AdsOverview({ data, itemHref, leadsHref }: { data: Data; itemHref: (externalId: string) => string; leadsHref: string }) {
   const currency = data.account?.currency ?? 'CZK'
-  const { totals: t, previousTotals: p, derived: d, previousDerived: pd } = data
+  const { totals: t, previousTotals: p, crm, previousCrm: pc } = data
 
   return (
     <div className="flex flex-col gap-5">
@@ -26,18 +29,39 @@ export function AdsOverview({ data, itemHref }: { data: Data; itemHref: (externa
       </p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <AdsStat label="Útrata" value={money(Math.round(t.spend), currency)} current={t.spend} previous={p.spend} />
-        <AdsStat label="Zobrazení" value={formatCount(t.impressions)} current={t.impressions} previous={p.impressions} />
         <AdsStat label="Prokliky na odkaz" value={formatCount(t.linkClicks)} current={t.linkClicks} previous={p.linkClicks} />
-        <AdsStat label="Míra prokliku (CTR)" value={formatPct(d.ctr, 2)} current={d.ctr} previous={pd.ctr} />
-        <AdsStat label="Cena za proklik" value={money(d.cpc, currency)} current={d.cpc} previous={pd.cpc} />
         <AdsStat
-          label="Leady z Mety"
-          value={formatCount(t.leads)}
-          current={t.leads}
-          previous={p.leads}
-          note={t.leads === 0 ? 'Žádná kampaň na leady' : undefined}
+          label="Leady z reklam"
+          value={formatCount(crm.leads)}
+          current={crm.leads}
+          previous={pc.leads}
+          note={`Meta hlásí ${formatCount(t.leads)}`}
+        />
+        <AdsStat label="Schůzky" value={formatCount(crm.meetings)} current={crm.meetings} previous={pc.meetings} />
+        <AdsStat
+          label="Klienti"
+          value={formatCount(crm.clients)}
+          current={crm.clients}
+          previous={pc.clients}
+          note={crm.clients > 0 ? `${money(t.spend / crm.clients, currency)} za klienta` : undefined}
+        />
+        <AdsStat
+          label="Tržby"
+          value={money(Math.round(crm.revenue), 'CZK')}
+          current={crm.revenue}
+          previous={pc.revenue}
+          note={data.returnOnSpend !== null && crm.revenue > 0 ? `návratnost ${formatRatio(data.returnOnSpend)}` : 'zaplacené faktury'}
         />
       </div>
+      {crm.leads === 0 && (
+        <p className="-mt-2 text-sm text-quiet">
+          Leady, schůzky a klienti se počítají z kontaktů přiřazených k reklamě. Přiřadit je jde v pohledu{' '}
+          <Link href={leadsHref} className="font-semibold text-ink underline underline-offset-2">
+            Leady
+          </Link>
+          .
+        </p>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card>
@@ -46,14 +70,14 @@ export function AdsOverview({ data, itemHref }: { data: Data; itemHref: (externa
         </Card>
 
         <Card>
-          <CardHead title="Od zobrazení k leadu" hint="Kolik lidí prošlo každým krokem a kolik vás krok stál." />
+          <CardHead title="Od zobrazení ke klientovi" hint="Kolik lidí prošlo každým krokem a kolik vás krok stál." />
           <ol className="flex flex-col">
             {data.funnel.map((step, i) => (
               <li key={step.key} className="flex flex-col">
                 {i > 0 && (
                   <p className="flex items-center gap-2 py-2 pl-3 font-num text-xs text-quiet">
                     <span className="h-4 w-px bg-navy-200" aria-hidden="true" />
-                    {step.rate !== null ? `${formatPct(step.rate, step.key === 'linkClicks' ? 2 : 1)} pokračuje dál` : 'bez předchozího kroku'}
+                    {step.rate !== null ? `${formatPct(step.rate, step.key === 'linkClicks' ? 2 : 1)} pokračuje dál` : 'zatím nic dál'}
                   </p>
                 )}
                 <div
@@ -65,9 +89,11 @@ export function AdsOverview({ data, itemHref }: { data: Data; itemHref: (externa
                 >
                   <span className="flex flex-col">
                     <span className={i === data.funnel.length - 1 ? 'text-sm font-semibold' : 'text-sm font-semibold text-ink'}>{step.label}</span>
-                    <span className={i === data.funnel.length - 1 ? 'font-num text-xs text-navy-100' : 'font-num text-xs text-quiet'}>
-                      {step.key === 'impressions' ? `${money(step.cost, currency)} za 1 000 zobrazení` : `${money(step.cost, currency)} za každý`}
-                    </span>
+                    {step.cost !== null && (
+                      <span className={i === data.funnel.length - 1 ? 'font-num text-xs text-navy-100' : 'font-num text-xs text-quiet'}>
+                        {step.key === 'impressions' ? `${money(step.cost, currency)} za 1 000 zobrazení` : `${money(step.cost, currency)} za každý`}
+                      </span>
+                    )}
                   </span>
                   <span className={i === data.funnel.length - 1 ? 'font-num text-xl font-semibold' : 'font-num text-xl font-semibold text-ink'}>
                     {formatCount(step.value)}
@@ -76,6 +102,13 @@ export function AdsOverview({ data, itemHref }: { data: Data; itemHref: (externa
               </li>
             ))}
           </ol>
+          <p className="mt-3 flex items-baseline justify-between gap-3 border-t border-navy-100 pt-3 text-sm">
+            <span className="text-quiet">Tržby ze zaplacených faktur</span>
+            <span className="font-num font-semibold text-ink">
+              {money(Math.round(crm.revenue), 'CZK')}
+              {data.returnOnSpend !== null && crm.revenue > 0 && <span className="font-normal text-quiet"> · {formatRatio(data.returnOnSpend)} útraty</span>}
+            </span>
+          </p>
         </Card>
       </div>
 

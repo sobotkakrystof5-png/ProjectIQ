@@ -6,6 +6,14 @@ import { adminDb } from '@/lib/admin/db'
 import { isMissingSchema } from '@/lib/admin/contact-sync'
 import { DEMO_ACCOUNT_EXT, DemoAdsSource, demoAllowed } from '@/lib/admin/ads/demo-source'
 import { syncAdsAccount } from '@/lib/admin/ads/sync'
+import {
+  assignLeadToCampaign,
+  removeManualAttribution,
+  restoreManualAttribution,
+  undoAssign,
+  type AttributionResult,
+  type RemoveResult,
+} from '@/lib/admin/ads/attributions'
 
 // Reklamy (R-205, RK01): ukázková data a ruční synchronizace. Aplikace v Metě nic nemění (D-R4).
 
@@ -28,7 +36,11 @@ export async function loadDemoAdsAction(): Promise<AdsActionResult> {
 export async function deleteDemoAdsAction(): Promise<AdsActionResult> {
   await requireAuth()
   try {
-    const rows = await adminDb`DELETE FROM ads_accounts WHERE is_demo RETURNING id`
+    // Přiřazení k ukázkovým kampaním jdou pryč s nimi (jinak by zůstala viset bez účtu).
+    const [, rows] = await adminDb.batch([
+      { text: `DELETE FROM ads_attributions WHERE account_id IN (SELECT id FROM ads_accounts WHERE is_demo)`, params: [] },
+      { text: `DELETE FROM ads_accounts WHERE is_demo RETURNING id`, params: [] },
+    ])
     revalidatePath(PATH)
     return { ok: true, message: rows.length ? 'Ukázková data jsou smazaná.' : 'Ukázková data už tu nejsou.' }
   } catch (err) {
@@ -57,4 +69,34 @@ export async function syncAdsNowAction(): Promise<AdsActionResult> {
   }
   revalidatePath(PATH)
   return { ok: true, message: 'Čísla jsou aktuální.' }
+}
+
+// ─── Ruční přiřazení leadu ke kampani (RK02) ─────────────────────────────────
+
+export async function assignLeadAction(input: unknown): Promise<AttributionResult> {
+  await requireAuth()
+  const r = await assignLeadToCampaign(input)
+  if (r.ok) revalidatePath(PATH)
+  return r
+}
+
+export async function undoAssignLeadAction(id: unknown): Promise<AttributionResult> {
+  await requireAuth()
+  const r = await undoAssign(id)
+  if (r.ok) revalidatePath(PATH)
+  return r
+}
+
+export async function removeAttributionAction(id: unknown): Promise<RemoveResult> {
+  await requireAuth()
+  const r = await removeManualAttribution(id)
+  if (r.ok) revalidatePath(PATH)
+  return r
+}
+
+export async function restoreAttributionAction(snapshot: unknown): Promise<AttributionResult> {
+  await requireAuth()
+  const r = await restoreManualAttribution(snapshot)
+  if (r.ok) revalidatePath(PATH)
+  return r
 }

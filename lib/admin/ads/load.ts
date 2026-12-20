@@ -9,6 +9,7 @@ import {
   derive,
   funnel,
   hideRemovedWithoutSpend,
+  returnOnSpend,
   sumTotals,
   type AdsAdInfo,
   type AdsAdsetInfo,
@@ -20,6 +21,17 @@ import {
   type AdsTotals,
   type AdsTreeCampaign,
 } from './metrics'
+import {
+  buildCreativeCards,
+  EMPTY_CRM,
+  FATIGUE_WINDOW_DAYS,
+  type AdsCrmCounts,
+  sortCreatives,
+  type AdsCreativeCard,
+  type AdsCreativeInput,
+  type AdsCreativeSort,
+} from './creatives'
+import { crmCountsBy, crmLeadsQuery, crmTotals, mapLeadRows, mapUnassigned, unassignedQuery, type AdsLeadRow, type AdsUnassignedLead } from './crm'
 
 /**
  * Načítání obrazovek Reklam (R-205). Každá obrazovka jedním požadavkem
@@ -86,6 +98,41 @@ function pickAccount(accounts: AdsAccountRow[], accountId: string | null): AdsAc
   return (accountId ? accounts.find((a) => a.id === accountId) : null) ?? accounts[0] ?? null
 }
 
+const NONE: AdminQuery = { text: 'SELECT NULL WHERE false', params: [] }
+
+/**
+ * Dávka obrazovky, ve které smí dotazy na CRM (pozice `crm`) selhat na
+ * chybějící tabulce nebo sloupci starší databáze (třeba bez migrace 184).
+ * Čísla reklam se pak ukážou dál a CRM je prázdné; chybějící tabulky reklam
+ * (migrace 188) dál vyhodí chybu a obrazovka řekne, že čeká na nastavení.
+ */
+async function adsBatch(queries: AdminQuery[], crm: number[]): Promise<AdminRow[][]> {
+  try {
+    return await adminDb.batch(queries)
+  } catch (err) {
+    if (!isMissingSchema(err) || crm.length === 0) throw err
+    // Jen při chybě: zjistit, který dotaz CRM selhává, a vypnout jen ten.
+    const broken = new Set<number>()
+    for (const i of crm) {
+      try {
+        await adminDb.batch([queries[i]])
+      } catch (e) {
+        if (!isMissingSchema(e)) throw e
+        broken.add(i)
+      }
+    }
+    if (broken.size === 0) throw err
+    let rows: AdminRow[][]
+    try {
+      rows = await adminDb.batch(queries.map((q, i) => (broken.has(i) ? NONE : q)))
+    } catch {
+      throw err
+    }
+    console.warn('[reklamy] část čísel z CRM nejde načíst, ukazuji zbytek', (err as { message?: string })?.message)
+    return rows
+  }
+}
+
 const ROW_COLUMNS = 'level, external_id, day::text AS day, spend, impressions, clicks, link_clicks, results, result_type, leads'
 
 function campaignInfo(r: AdminRow): AdsCampaignInfo {
@@ -140,6 +187,11 @@ export type AdsOverviewScreen =
       previousDerived: AdsDerived
       series: AdsDaySeries[]
       funnel: AdsFunnelStep[]
+      /** Leady z reklam v CRM a jejich schůzky, klienti a tržby (CZK). */
+      crm: AdsCrmCounts
+      previousCrm: AdsCrmCounts
+      /** Tržby / útrata, jen při účtu v CZK. */
+      returnOnSpend: number | null
       /** Kampaně s útratou v období nebo běžící, seřazené podle relevance (bez sad a reklam). */
       campaigns: AdsTreeCampaign[]
       /** Má účet vůbec nějakou kampaň (i bez útraty v období)? */
@@ -151,7 +203,7 @@ export async function loadAdsOverview(period: AdsPeriod, accountId: string | nul
   const pick = chosen(accountId)
   let rows: AdminRow[][]
   try {
-    rows = await adminDb.batch([
+    rows = await adsBatch([
       accountsQuery(),
       {
         text: `SELECT ${ROW_COLUMNS} FROM ads_insights_daily
@@ -163,13 +215,17 @@ export async function loadAdsOverview(period: AdsPeriod, accountId: string | nul
                FROM ads_campaigns WHERE account_id = (${pick.text})`,
         params: [...pick.params],
       },
-    ])
+      crmLeadsQuery(pick, { from: previous.from, to: current.to }),
+    ], [3])
   } catch (err) {
     if (isMissingSchema(err)) return { available: false }
     throw err
   }
   const accounts = rows[0].map(mapAccount)
   const account = pickAccount(accounts, accountId)
+  const leads = mapLeadRows(rows[3])
+  const crm = crmTotals(leads.filter((l) => l.capturedDay >= current.from))
+  const previousCrm = crmTotals(leads.filter((l) => l.capturedDay <= previous.to))
   const all = rows[1].map(mapRow)
   const cur = all.filter((r) => r.day >= current.from)
   const prev = all.filter((r) => r.day <= previous.to)
@@ -191,7 +247,10 @@ export async function loadAdsOverview(period: AdsPeriod, accountId: string | nul
     derived: derive(totals),
     previousDerived: derive(previousTotals),
     series: dailySeries(cur, current),
-    funnel: funnel(totals),
+    funnel: funnel(totals, crm),
+    crm,
+    previousCrm,
+    returnOnSpend: returnOnSpend(crm.revenue, totals.spend, account?.currency ?? 'CZK'),
     campaigns: tree,
     hasCampaigns: campaignRows.length > 0,
   }
@@ -416,5 +475,187 @@ export async function loadAdsEntity(
     series,
     children,
     current,
+  }
+}
+
+// ─── Reklamy (galerie kreativ, RK02) ────────────────────────────────────────
+
+export type AdsCreativesScreen =
+  | { available: false }
+  | {
+      available: true
+      accounts: AdsAccountRow[]
+      account: AdsAccountRow | null
+      current: AdsRange
+      cards: AdsCreativeCard[]
+      /** Kolik reklam bez útraty v období (pozastavené, smazané) se neukazuje. */
+      hidden: number
+    }
+
+/** Okno únavy: posledních 7 dní do dneška a 7 dní předtím (nezávisle na zvoleném období). */
+export function fatigueWindows(today: string): { recentFrom: string; earlierFrom: string; earlierTo: string } {
+  const shift = (days: number) => {
+    const d = new Date(`${today}T12:00:00Z`)
+    d.setUTCDate(d.getUTCDate() + days)
+    return d.toISOString().slice(0, 10)
+  }
+  return { recentFrom: shift(-(FATIGUE_WINDOW_DAYS - 1)), earlierFrom: shift(-(2 * FATIGUE_WINDOW_DAYS - 1)), earlierTo: shift(-FATIGUE_WINDOW_DAYS) }
+}
+
+export async function loadAdsCreatives(
+  period: AdsPeriod,
+  accountId: string | null,
+  sort: AdsCreativeSort,
+  now: Date = new Date(),
+): Promise<AdsCreativesScreen> {
+  const { current, today } = adsRanges(period, now)
+  const win = fatigueWindows(today)
+  const pick = chosen(accountId)
+  const from = win.earlierFrom < current.from ? win.earlierFrom : current.from
+  let rows: AdminRow[][]
+  try {
+    rows = await adsBatch([
+      accountsQuery(),
+      {
+        text: `SELECT a.external_id, a.name, a.effective_status, a.creative, a.removed_at,
+                      s.external_id AS adset_ext, s.name AS adset_name, c.external_id AS campaign_ext, c.name AS campaign_name
+               FROM ads_ads a JOIN ads_adsets s ON s.id = a.adset_id JOIN ads_campaigns c ON c.id = s.campaign_id
+               WHERE a.account_id = (${pick.text})`,
+        params: [...pick.params],
+      },
+      {
+        text: `SELECT ${ROW_COLUMNS} FROM ads_insights_daily
+               WHERE account_id = (${pick.text}) AND level = 'ad' AND day BETWEEN $2::date AND $3::date`,
+        params: [...pick.params, from, today > current.to ? today : current.to],
+      },
+      crmLeadsQuery(pick, current),
+    ], [3])
+  } catch (err) {
+    if (isMissingSchema(err)) return { available: false }
+    throw err
+  }
+  const accounts = rows[0].map(mapAccount)
+  const daily = rows[2].map(mapRow)
+  const crm = crmCountsBy(mapLeadRows(rows[3]), 'ad')
+  const window = (ext: string, fromDay: string, toDay: string) =>
+    daily
+      .filter((r) => r.externalId === ext && r.day >= fromDay && r.day <= toDay)
+      .reduce((acc, r) => ({ impressions: acc.impressions + r.impressions, linkClicks: acc.linkClicks + r.linkClicks }), { impressions: 0, linkClicks: 0 })
+  const inputs: AdsCreativeInput[] = rows[1].map((r) => {
+    const ext = String(r.external_id)
+    const totals = sumTotals(daily.filter((d) => d.externalId === ext && d.day >= current.from && d.day <= current.to))
+    return {
+      externalId: ext,
+      name: String(r.name),
+      effectiveStatus: str(r.effective_status),
+      removed: r.removed_at !== null && r.removed_at !== undefined,
+      campaign: { externalId: String(r.campaign_ext), name: String(r.campaign_name) },
+      adset: { externalId: String(r.adset_ext), name: String(r.adset_name) },
+      creative: (r.creative ?? {}) as AdsCreative,
+      totals,
+      crm: crm.get(ext) ?? { ...EMPTY_CRM },
+      recent: window(ext, win.recentFrom, today),
+      earlier: window(ext, win.earlierFrom, win.earlierTo),
+    }
+  })
+  const shown = inputs.filter((c) => c.totals.spend > 0 || c.effectiveStatus === 'ACTIVE')
+  return {
+    available: true,
+    accounts,
+    account: pickAccount(accounts, accountId),
+    current,
+    cards: sortCreatives(buildCreativeCards(shown), sort),
+    hidden: inputs.length - shown.length,
+  }
+}
+
+// ─── Leady (RK02) ───────────────────────────────────────────────────────────
+
+export interface AdsLeadView extends AdsLeadRow {
+  campaignName: string | null
+  adsetName: string | null
+  adName: string | null
+}
+
+export interface AdsCampaignOption {
+  externalId: string
+  name: string
+}
+
+export type AdsLeadsScreen =
+  | { available: false }
+  | {
+      available: true
+      accounts: AdsAccountRow[]
+      account: AdsAccountRow | null
+      current: AdsRange
+      leads: AdsLeadView[]
+      crm: AdsCrmCounts
+      /** Leady hlášené Metou za období (vedle CRM, rozdíl je vidět). */
+      metaLeads: number
+      spend: number
+      unassigned: AdsUnassignedLead[]
+      /** Kampaně účtu pro ruční přiřazení: běžící první, pak podle názvu. */
+      campaigns: AdsCampaignOption[]
+    }
+
+export async function loadAdsLeads(period: AdsPeriod, accountId: string | null, now: Date = new Date()): Promise<AdsLeadsScreen> {
+  const { current } = adsRanges(period, now)
+  const pick = chosen(accountId)
+  let rows: AdminRow[][]
+  try {
+    rows = await adsBatch([
+      accountsQuery(),
+      crmLeadsQuery(pick, current),
+      {
+        text: `SELECT c.external_id, c.name, c.effective_status, c.removed_at FROM ads_campaigns c WHERE c.account_id = (${pick.text})`,
+        params: [...pick.params],
+      },
+      {
+        text: `SELECT s.external_id, s.name FROM ads_adsets s WHERE s.account_id = (${pick.text})`,
+        params: [...pick.params],
+      },
+      {
+        text: `SELECT a.external_id, a.name FROM ads_ads a WHERE a.account_id = (${pick.text})`,
+        params: [...pick.params],
+      },
+      {
+        text: `SELECT coalesce(sum(leads), 0) AS leads, coalesce(sum(spend), 0) AS spend FROM ads_insights_daily
+               WHERE account_id = (${pick.text}) AND level = 'campaign' AND day BETWEEN $2::date AND $3::date`,
+        params: [...pick.params, current.from, current.to],
+      },
+      unassignedQuery(current),
+    ], [1, 6])
+  } catch (err) {
+    if (isMissingSchema(err)) return { available: false }
+    throw err
+  }
+  const accounts = rows[0].map(mapAccount)
+  const names = (rs: AdminRow[]) => new Map(rs.map((r) => [String(r.external_id), String(r.name)]))
+  const campaignNames = names(rows[2])
+  const adsetNames = names(rows[3])
+  const adNames = names(rows[4])
+  const leads = mapLeadRows(rows[1]).map((l) => ({
+    ...l,
+    campaignName: l.campaignExt ? (campaignNames.get(l.campaignExt) ?? null) : null,
+    adsetName: l.adsetExt ? (adsetNames.get(l.adsetExt) ?? null) : null,
+    adName: l.adExt ? (adNames.get(l.adExt) ?? null) : null,
+  }))
+  const campaigns = rows[2]
+    .filter((r) => r.removed_at === null || r.removed_at === undefined)
+    .map((r) => ({ externalId: String(r.external_id), name: String(r.name), running: r.effective_status === 'ACTIVE' }))
+    .sort((a, b) => Number(b.running) - Number(a.running) || a.name.localeCompare(b.name, 'cs'))
+    .map(({ externalId, name }) => ({ externalId, name }))
+  return {
+    available: true,
+    accounts,
+    account: pickAccount(accounts, accountId),
+    current,
+    leads,
+    crm: crmTotals(leads),
+    metaLeads: num(rows[5][0]?.leads),
+    spend: num(rows[5][0]?.spend),
+    unassigned: mapUnassigned(rows[6]),
+    campaigns,
   }
 }

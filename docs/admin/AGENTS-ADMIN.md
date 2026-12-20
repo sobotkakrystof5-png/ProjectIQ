@@ -2732,3 +2732,11 @@ Sekce `/dashboard/reklamy` (menu Marketing) čte reklamy z Mety, **nic v Metě n
 - **Obrazovky** `components/admin/ads/`: Přehled (čísla se změnou, útrata po dnech, trychtýř zobrazení → prokliky → leady, kampaně v období) a Kampaně (strom kampaň → sada → reklama); detail v panelu přes `?polozka=campaign:<id>` s odkazem do Ads Manageru. Akce `app/ads-actions.ts`: načíst a smazat ukázková data, synchronizovat.
 - **Testy:** `lib/__tests__/ads-metrics.test.ts`, `lib/__tests__/ads-sync.test.ts` (PGlite s migrací 188).
 
+### Reklamy — leady a galerie (RK02)
+
+- **Leady z reklam** `lib/admin/ads/crm.ts`: jeden řádek na lead z `ads_attributions` za období (pražský den), u víc přiřazení jednoho člověka (kořen `contacts.merged_into`) platí poslední. Schůzka = událost v kalendáři u kontaktu, hosta, řádku Hovorů nebo poptávky (ne blokace ani telefonát), klient = zakázka (ne osobní, ne nepotvrzená poptávka), tržby = zaplacené vystavené faktury bez storna v CZK do 12 měsíců. Stav: Nový, V Hovorech, Schůzka, Zakázka, Zaplaceno, Ztracený.
+- **Nepřiřazené poptávky** (`unassignedQuery`): poptávky z webů (`projects.source` ≠ manual, i potvrzené) a kontakty se zdrojem `web` z období bez přiřazení. Ruční přiřazení ke kampani `lib/admin/ads/attributions.ts` (čas leadu = vznik poptávky nebo kontaktu), Zpět, zrušení jen ručního se Zpět; akce v `app/ads-actions.ts`.
+- **Galerie** `lib/admin/ads/creatives.ts` + `components/admin/ads/creatives.tsx`: značky Nejlepší (cena za klienta při ≥ 3 klientech u dvou reklam, jinak cena za výsledek stejného typu při ≥ 5 výsledcích), Unavená (CTR −30 % za 7 dní), Málo dat; řazení `?razeni=cena|klient|utrata`.
+- **Přehled** má leady, schůzky, klienty a tržby z CRM se změnou, trychtýř až ke klientům a návratnost (jen CZK). Dávky obrazovek jdou přes `adsBatch`: chybí-li starší databázi sloupec CRM, vypne se jen ten dotaz.
+- **Testy:** `lib/__tests__/ads-leads.test.ts` (PGlite, minimální schéma CRM `lib/__tests__/helpers/ads-crm-schema.ts`), `ads-creatives.test.ts`.
+

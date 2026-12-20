@@ -212,7 +212,7 @@ export function hideRemovedWithoutSpend(tree: AdsTreeCampaign[]): AdsTreeCampaig
 // ─── Trychtýř (zatím jen čísla z Mety) ──────────────────────────────────────
 
 export interface AdsFunnelStep {
-  key: 'impressions' | 'linkClicks' | 'leads'
+  key: 'impressions' | 'linkClicks' | 'leads' | 'meetings' | 'clients'
   label: string
   value: number
   /** Podíl na předchozím kroku. */
@@ -221,12 +221,33 @@ export interface AdsFunnelStep {
   cost: number | null
 }
 
-export function funnel(t: AdsTotals): AdsFunnelStep[] {
+/** Čísla z CRM pro trychtýř (přiřazené leady, plán oddíl 6). */
+export interface AdsFunnelCrm {
+  leads: number
+  meetings: number
+  clients: number
+}
+
+/**
+ * Trychtýř zobrazení → prokliky → leady v CRM → schůzky → klienti. Leady jsou
+ * přiřazené k reklamě v CRM, ne hlášení Mety (to je vedle jako „Leady z Mety").
+ * Lead nemusí přijít přes proklik (formulář Mety, telefon), proto podíl leadů
+ * na proklicích může přesáhnout 100 %; ukazuje se, jak je.
+ */
+export function funnel(t: AdsTotals, crm: AdsFunnelCrm): AdsFunnelStep[] {
   return [
     { key: 'impressions', label: 'Zobrazení', value: t.impressions, rate: null, cost: t.impressions > 0 ? (t.spend / t.impressions) * 1000 : null },
     { key: 'linkClicks', label: 'Prokliky na odkaz', value: t.linkClicks, rate: ratio(t.linkClicks, t.impressions), cost: ratio(t.spend, t.linkClicks) },
-    { key: 'leads', label: 'Leady z Mety', value: t.leads, rate: ratio(t.leads, t.linkClicks), cost: ratio(t.spend, t.leads) },
+    { key: 'leads', label: 'Leady', value: crm.leads, rate: ratio(crm.leads, t.linkClicks), cost: ratio(t.spend, crm.leads) },
+    { key: 'meetings', label: 'Schůzky', value: crm.meetings, rate: ratio(crm.meetings, crm.leads), cost: ratio(t.spend, crm.meetings) },
+    { key: 'clients', label: 'Klienti', value: crm.clients, rate: ratio(crm.clients, crm.meetings), cost: ratio(t.spend, crm.clients) },
   ]
+}
+
+/** Návratnost = tržby / útrata; jen při útratě v CZK (tržby jsou jen CZK, R-049). */
+export function returnOnSpend(revenue: number, spend: number, currency: string): number | null {
+  if (currency !== 'CZK' || spend <= 0) return null
+  return Math.round((revenue / spend) * 100) / 100
 }
 
 // ─── Formát ─────────────────────────────────────────────────────────────────
