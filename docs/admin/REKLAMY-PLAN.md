@@ -336,7 +336,7 @@ reference a Vercelu. Do RK05 žádná nová env.
 | **RK01** | Migrace 188, `lib/admin/ads/` (zdroj, ukázkový zdroj, synchronizace, výpočty), menu Marketing › Reklamy, **Přehled** a **Kampaně** s panelem, prázdné stavy | ukázková | **v kódu 2026-12-20** (migrace 188 na testovacím Neonu, produkce ne) |
 | **RK02** | **Reklamy** (galerie, únava), **Leady** a přiřazení (`ads_attributions`, ruční přiřazení), trychtýř až po klienty a tržby | ukázková | **v kódu 2026-12-20** |
 | **RK03** | **Deník** (rozdíly ze synchronizace, ruční záznam, vyhodnocení po 7 dnech), **Poznatky**, **upozornění**, odznak v menu, karta na Dnes | ukázková | — |
-| **RK04** | **Kontext pro AI**, **Rozbory** a doporučení, Vložit rozbor, vstupy pro cloudovou úlohu, skill `zakaziq-rozbor-reklam` | ukázková | — |
+| **RK04** | **Kontext pro AI**, **Rozbory** a doporučení, Vložit rozbor, vstupy pro cloudovou úlohu, skill `zakaziq-rozbor-reklam` | ukázková | **v kódu 2026-12-20** (bez migrace; týdenní úloha čeká na klíč, oddíl 18) |
 | **RK05** | **Marketing API**: systémový uživatel, `MetaApiSource`, hodinová synchronizace, Nastavení › Účty, útrata do Nákladů | **skutečná** | **v kódu 2026-12-20** (bez migrace; čeká na token, oddíl 17) |
 | **RK06** | UTM v odkazech a formulářích webů, webhook **Lead Ads** → Hovory a Kontakty, výmaz a export kontaktu | skutečná | — |
 | **RK07** | **Klienti**: účty klientů u zakázky, měsíční zpráva o reklamách v klientském prostoru, Conversions API | skutečná | — |
@@ -366,6 +366,15 @@ Značka **Unavená** už bere i frekvenci za 7 dní od Mety (`ads_ads.raw.freque
 a Activity Log Mety zatím ne. Klienta (kontakt, zakázku) k účtu jde vybrat až v RK07, v Nastavení je zatím jen „Moje
 podnikání / Klient". Ostrý běh proti Metě neproběhl: token zatím neexistuje (oddíl 17); ověřeno testy proti podvržené
 Graph API ve tvaru skutečného účtu Vizeon (přečteného přes Meta MCP) a vzhled Nastavení na dočasné stránce (390 a 1280 px).
+
+**RK04 (2026-12-20):** odchylky od plánu: „Kontext podnikání pro AI" je v pohledu Rozbory (blok „Co o vás AI ví"
+vedle podkladů), ne v Nastavení, a není předvyplněný (`PRODUCT.md` popisuje Workspace, ne to, co Kryštof v reklamách prodává;
+vymyšlený text by AI svedl). Uloží se do `admin_settings.ads_settings.aiContext`, ostatní klíče zůstávají. Stav „provedeno" se
+nezapisuje při synchronizaci: přijaté doporučení s položkou se ukáže jako provedené, jakmile deník (RK03) zachytí změnu té položky
+po rozhodnutí (čtení, `REC_STATUS_SQL`); do sloučení RK03 jde jen ruční Hotovo. Doporučení k rozhodnutí na kartě Dnes a v odznaku
+menu doplní RK03 se svou kartou. Kontext nese období z přepínače (výchozí 30 dní), proti minulému stejně dlouhému a posledních
+7 dní proti týdnu předtím. Vzhled ověřen na dočasné stránce s vymyšlenými rozbory (390 a 1280 px, bez přetečení, plochy ≥ 44 px,
+konzole čistá); za přihlášením a se skutečnou odpovědí Claude neověřeno.
 
 Každé sezení: testy Vitestem (výpočty, synchronizace nad PGlite, deník), `tsc`, build, vzhled na dočasné
 stránce s vymyšlenými daty na 390 a 1280 px, zápis do paměti.
@@ -403,3 +412,17 @@ Bez nich sekce na produkci ukáže „Připojení k Metě čeká na nastavení".
 Únik tokenu: v Business Manageru token zneplatnit (Systémoví uživatelé › Odvolat tokeny), vytvořit nový, zapsat do Vercelu
 a do `.claude/security/AUDIT-LOG.md`.
 
+---
+
+## 18. Ruční kroky RK04 (Kryštof, jednou)
+
+Ruční cesta (Zkopírovat podklady → Claude Code → Vložit rozbor) funguje hned. Týdenní rozbor sám potřebuje:
+
+1. **Klíč:** vygenerovat náhodný řetězec aspoň 32 znaků (`openssl rand -hex 32`), uložit do Klíčenky (`zakaziq-ads-review-key`).
+2. **Vercel:** `ADS_REVIEW_API_KEY` do Production (sensitive), nové nasazení.
+3. **Cloudová úloha** na claude.ai/code/routines: repo ZakazIQ (větev `main`), plán **pondělí 6:00**, prostředí s přístupem k síti
+   na `www.zakaziq.cz` a network secretem `Authorization: Bearer <klíč>` pro tuto doménu (stejně jako rozbor firem, R-149).
+   Text spuštění: „Udělej týdenní rozbor reklam podle skillu zakaziq-rozbor-reklam." Volitelně připojit Meta MCP (jen ke čtení).
+4. **Zkouška:** spustit úlohu ručně → v Reklamy › Rozbory přibude „Týdenní rozbor" s doporučeními. Druhé spuštění týž den nic nezdvojí.
+
+Únik klíče: nový klíč ve Vercelu i v prostředí úlohy, záznam do `.claude/security/AUDIT-LOG.md`.

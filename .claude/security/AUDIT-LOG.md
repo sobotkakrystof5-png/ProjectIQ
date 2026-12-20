@@ -16,6 +16,12 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-20 — review: Reklamy RK04, rozbory od AI (R-205)
+Spouštěč: nové veřejné routy a vstup od AI před commitem (`web-security-review`)
+Rozsah: `lib/admin/ads/{analysis-format,analyses,context}.ts`, `app/ads-analysis-actions.ts`, `app/api/public/reklamy/{kontext,rozbory}/route.ts`, `components/admin/ads/{analyses,analyses-controls,views}.tsx`, `.claude/skills/zakaziq-rozbor-reklam/SKILL.md`
+Výsledek: 0 nálezů. Routy za `verifyBearerApiKey` (bez proměnné odmítnou, test), limit, strop těla, Zod `strict` (test s polem navíc); akce za `requireAuth` se Zodem; SQL jen parametry, poddotaz účtu přes pevný text (REVIEWED v `sql-guard`); kontext bez jmen z CRM (test), volný text přes `cleanForPrompt`; text od AI bez HTML, doporučení ořezaná a `tyka_se` ověřené proti účtu (test s neexistující položkou); Zpět u rozhodnutí i smazání. Bez nové závislosti a migrace; nové env `ADS_REVIEW_API_KEY`.
+Zůstává: klíč a cloudovou úlohu nastaví Kryštof (STATE, Otevřené položky).
+
 ## 2026-12-20 — review: Reklamy RK05, Marketing API (R-205)
 Spouštěč: napojení na externí službu před commitem (`web-security-review`)
 Rozsah: `lib/admin/ads/{meta-config,meta-source,meta-sync,accounts,preview,sync,creatives,load,model}.ts`, `app/ads-actions.ts`, `app/api/ads/nahled/[id]/route.ts`, `app/api/cron/meeting-reminders/route.ts`, `components/admin/ads/{settings,account-controls,views,creatives,entity-panel}.tsx`

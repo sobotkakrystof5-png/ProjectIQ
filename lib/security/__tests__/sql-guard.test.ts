@@ -123,6 +123,9 @@ const REVIEWED: Record<string, string[]> = {
   // Reklamy (R-205): poddotaz výběru účtu je konstantní text s vlastním $1, hodnota jde v params.
   'lib/admin/ads/crm.ts': ['pick.text'],
   'lib/admin/ads/load.ts': ['pick.text'],
+  // Poddotaz vybraného účtu: pevný text s $1, účet jde parametrem (`chosen()` z load.ts).
+  'lib/admin/ads/context.ts': ['pick.text'],
+  'lib/admin/ads/analyses.ts': ['pick.text'],
   'lib/admin/cold/firms.ts': ['where', 'params.orderBy', 'callsJson(DETAIL_CALLS)'],
   'lib/admin/cold/queue.ts': ['callsJson(CALLS_IN_QUEUE)', 'Number(limit)'],
   'lib/admin/cold/later.ts': ['callsJson(LATER_CALLS)'],

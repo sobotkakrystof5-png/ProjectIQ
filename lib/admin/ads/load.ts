@@ -55,7 +55,7 @@ const numOrNull = (v: unknown): number | null => (v === null || v === undefined 
 const str = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v))
 const iso = (v: unknown): string | null => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString() : String(v))
 
-function mapAccount(r: AdminRow): AdsAccountRow {
+export function mapAccount(r: AdminRow): AdsAccountRow {
   return {
     id: String(r.id),
     externalId: String(r.external_id),
@@ -68,7 +68,7 @@ function mapAccount(r: AdminRow): AdsAccountRow {
   }
 }
 
-function mapRow(r: AdminRow): AdsDailyRow {
+export function mapRow(r: AdminRow): AdsDailyRow {
   return {
     level: r.level as AdsLevel,
     externalId: String(r.external_id),
@@ -83,18 +83,18 @@ function mapRow(r: AdminRow): AdsDailyRow {
   }
 }
 
-const accountsQuery = (): AdminQuery =>
+export const accountsQuery = (): AdminQuery =>
   q`SELECT id::text, external_id, name, currency, owner, is_demo, last_synced_at, sync_error
     FROM ads_accounts WHERE active ORDER BY is_demo, created_at`
 
 /** Vybraný účet jako poddotaz: zvolené id, jinak první vlastní, ukázkový až nakonec. */
-const chosen = (accountId: string | null): AdminQuery => ({
+export const chosen = (accountId: string | null): AdminQuery => ({
   // Jediný parametr ($1), aby na něj dotazy mohly navázat svými $2, $3.
   text: `SELECT id FROM ads_accounts WHERE active AND id = coalesce($1::uuid, id) ORDER BY is_demo, created_at LIMIT 1`,
   params: [accountId],
 })
 
-function pickAccount(accounts: AdsAccountRow[], accountId: string | null): AdsAccountRow | null {
+export function pickAccount(accounts: AdsAccountRow[], accountId: string | null): AdsAccountRow | null {
   return (accountId ? accounts.find((a) => a.id === accountId) : null) ?? accounts[0] ?? null
 }
 
@@ -106,7 +106,7 @@ const NONE: AdminQuery = { text: 'SELECT NULL WHERE false', params: [] }
  * Čísla reklam se pak ukážou dál a CRM je prázdné; chybějící tabulky reklam
  * (migrace 188) dál vyhodí chybu a obrazovka řekne, že čeká na nastavení.
  */
-async function adsBatch(queries: AdminQuery[], crm: number[]): Promise<AdminRow[][]> {
+export async function adsBatch(queries: AdminQuery[], crm: number[]): Promise<AdminRow[][]> {
   try {
     return await adminDb.batch(queries)
   } catch (err) {
@@ -133,7 +133,7 @@ async function adsBatch(queries: AdminQuery[], crm: number[]): Promise<AdminRow[
   }
 }
 
-const ROW_COLUMNS = 'level, external_id, day::text AS day, spend, impressions, clicks, link_clicks, results, result_type, leads'
+export const ROW_COLUMNS = 'level, external_id, day::text AS day, spend, impressions, clicks, link_clicks, results, result_type, leads'
 
 function campaignInfo(r: AdminRow): AdsCampaignInfo {
   return {

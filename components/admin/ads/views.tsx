@@ -11,6 +11,9 @@ import { AdsLeads } from '@/components/admin/ads/leads'
 import { DeleteDemoAdsButton, LoadDemoAdsButton, SyncAdsButton } from '@/components/admin/ads/demo-controls'
 import { money } from '@/components/admin/ads/bits'
 import { AdsSettings } from '@/components/admin/ads/settings'
+import { AdsAnalyses } from '@/components/admin/ads/analyses'
+import { loadAdsAnalyses } from '@/lib/admin/ads/analyses'
+import { loadAdsContext } from '@/lib/admin/ads/context'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { demoAllowed } from '@/lib/admin/ads/demo-source'
@@ -45,13 +48,13 @@ import { formatDateTime } from '@/lib/utils'
 /**
  * Obrazovky Reklam (R-205, plán docs/admin/REKLAMY-PLAN.md). Pohledy v adrese
  * (`?pohled=`): Přehled (výchozí), Kampaně, Reklamy, Leady a Nastavení (účty
- * Mety, RK05). Rozbory a Deník přibudou v RK03–RK04 a do té doby se neukazují (R-043).
+ * Mety, RK05) a Rozbory od AI (RK04). Deník přibude v RK03 a do té doby se neukazuje (R-043).
  * Přihlášení hlídá stránka `app/dashboard/reklamy/page.tsx`.
  */
 
 const PATH = '/dashboard/reklamy'
-type View = 'prehled' | 'kampane' | 'reklamy' | 'leady' | 'nastaveni'
-const VIEWS: readonly View[] = ['prehled', 'kampane', 'reklamy', 'leady', 'nastaveni']
+type View = 'prehled' | 'kampane' | 'reklamy' | 'leady' | 'rozbory' | 'nastaveni'
+const VIEWS: readonly View[] = ['prehled', 'kampane', 'reklamy', 'leady', 'rozbory', 'nastaveni']
 type Params = Record<string, string | string[] | undefined>
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
@@ -73,6 +76,7 @@ function viewNav(view: View, base: Record<string, string>) {
     { key: 'kampane', label: 'Kampaně' },
     { key: 'reklamy', label: 'Reklamy' },
     { key: 'leady', label: 'Leady' },
+    { key: 'rozbory', label: 'Rozbory' },
     { key: 'nastaveni', label: 'Nastavení' },
   ]
   return (
@@ -226,6 +230,8 @@ export async function AdsScreen({ params }: { params: Params }) {
     )
   }
 
+  if (view === 'rozbory') return <AnalysesScreen params={params} period={period} accountId={accountId} now={now} />
+
   const data =
     view === 'kampane'
       ? await loadAdsCampaigns(period, accountId, filter, now)
@@ -373,6 +379,56 @@ export async function AdsScreen({ params }: { params: Params }) {
           itemHref={detailHrefs(detail, base)}
         />
       )}
+    </PageShell>
+  )
+}
+
+/** Pohled Rozbory (RK04): podklady pro Claude, vložení rozboru a doporučení. */
+async function AnalysesScreen({ params, period, accountId, now }: { params: Params; period: AdsPeriod; accountId: string | null; now: Date }) {
+  const base = queryOf(params, ['polozka'])
+  const [screen, ctx] = await Promise.all([loadAdsAnalyses(accountId), loadAdsContext(accountId, { period, now })])
+  const header = (
+    <PageHeader
+      title="Reklamy"
+      subtitle="Rozbory od AI a doporučení, co v reklamách změnit. Rozhodujete vy, změny děláte v Ads Manageru."
+      subtitleFont="sans"
+    />
+  )
+  if (!screen.available) {
+    return (
+      <PageShell width="table">
+        {header}
+        {MISSING}
+      </PageShell>
+    )
+  }
+  const account = screen.account
+  if (!account) {
+    return (
+      <PageShell width="table">
+        {header}
+        {viewNav('rozbory', base)}
+        <NoAccount settingsHref={tableHref(PATH, base, { pohled: 'nastaveni' })} />
+      </PageShell>
+    )
+  }
+  const context = ctx.available && ctx.account && ctx.account.id === account.id
+    ? { text: ctx.text, hash: ctx.hash, from: ctx.from, to: ctx.to, aiContext: ctx.settings.aiContext }
+    : null
+  const targetHref = (level: string, ext: string): string | null =>
+    level === 'campaign' || level === 'adset' || level === 'ad'
+      ? tableHref(PATH, base, { pohled: level === 'ad' ? 'reklamy' : 'kampane', polozka: adsItemParam(level, ext), stav: 'vse' })
+      : null
+  return (
+    <PageShell width="table">
+      {header}
+      {viewNav('rozbory', base)}
+      {account.isDemo && <DemoNotice />}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        {periodNav(period, base)}
+        {accountFilter(screen.accounts, account, base)}
+      </div>
+      <AdsAnalyses accountId={account.id} reviews={screen.reviews} context={context} targetHref={targetHref} />
     </PageShell>
   )
 }

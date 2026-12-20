@@ -44,7 +44,9 @@ doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryš
 (RK01–RK07). **RK01 a RK02 v kódu 2026-12-20**: Přehled s čísly z CRM, Kampaně, Reklamy (galerie se značkami) a Leady
 (přiřazení ke kampani) nad ukázkovým zdrojem, migrace 188 na testovacím Neonu (produkce ne). **RK05 v kódu 2026-12-20**
 (Marketing API, Nastavení › Účty, hodinová synchronizace, útrata do Nákladů, náhledy přes vlastní server, bez migrace);
-čeká na token systémového uživatele Mety (plán oddíl 17). RK03 a RK04 (deník, upozornění, rozbory) zatím ne.
+čeká na token systémového uživatele Mety (plán oddíl 17). **RK04 v kódu 2026-12-20** (Rozbory: podklady pro Claude, Vložit rozbor,
+doporučení se Zpět, routy a skill pro týdenní cloudovou úlohu, bez migrace; úloha čeká na klíč, plán oddíl 18). RK03 (deník, upozornění)
+rozpracované v souběžném sezení na `admin/reklamy-rk03` (worktree `.claude/worktrees/reklamy-rk03`), sloučit do `admin/reklamy`.
 
 **Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), v `main`
 od 2026-12-18. EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
@@ -439,6 +441,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   větev `admin/reklamy` nesloučená. Projít přihlášený
   `/dashboard/reklamy` (Přehled, Kampaně, Reklamy, Leady, Přiřadit a Zpět, Zrušit přiřazení a Zpět, panel, Synchronizovat teď, Smazat ukázková data)
   na 390 a 1280 px; na produkci se ukázkový účet nezapne (`VERCEL_ENV`), takže tam sekce do RK05 ukáže jen prázdný stav · od 2026-12-20
+- [ ] **Reklamy RK04 (R-205) — týdenní úloha a průchod:** kód v `admin/reklamy` 2026-12-20, bez migrace. Kryštof: `ADS_REVIEW_API_KEY`
+  do Vercel Production a cloudová úloha „Rozbor reklam" s network secretem (plán oddíl 18, STATE). Projít přihlášený Reklamy › Rozbory:
+  Zkopírovat podklady → Claude Code → Vložit rozbor (doporučení rozpoznaná, neznámá položka hláškou), Udělám to / Později / Zamítnout
+  s důvodem a Zpět, Smazat a Zpět, „Co o vás AI ví" (uložit, objeví se v podkladech); 390 a 1280 px. Po sloučení RK03 ověřit, že
+  přijaté doporučení přejde na Provedeno po změně v Ads Manageru. Vzhled ověřen jen na dočasné stránce · od 2026-12-20
 - [ ] **Reklamy RK05 (R-205) — token Mety a ostrý běh:** kód v `admin/reklamy` 2026-12-20, bez migrace. Kryštof: aplikace a systémový
   uživatel ve Vizeonu jen s `ads_read`, `META_SYSTEM_USER_TOKEN` a `META_APP_SECRET` do Vercel Production (plán oddíl 17, STATE).
   Pak: Nastavení › Připojit účet Vizeon → Přehled s útratou jako v Ads Manageru, náhled videa v galerii (`/api/ads/nahled`), první
@@ -1128,6 +1135,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ### 2026-12-20 (dokumentace: návrat na Neon už není)
 - **docs** Aktuální stav, `docs/SUPABASE-DB-PLAN.md`, `docs/workspace/SETUP.md` a `.claude/security/STATE.md` (+ `.agents/`) už neuvádějí Neon `Projectiq` jako zálohu a cestu zpět: má vyčerpaný limit výpočtu a do 2027-01-01 vrací 402, rollback na `1beb8d1` by způsobil výpadek. Jediný zdroj obnovy je noční záloha (R-201). Nález z `/code-review`.
 ### 2026-12-20 (plán sekce Reklamy, R-205)
+- **feat** RK04: pohled **Rozbory** (`?pohled=rozbory`): Zkopírovat podklady pro Claude (kontext za období bez jmen z CRM: cíle,
+  kontext podnikání, souhrn, kampaně → sady → reklamy s čísly a texty, CRM po položkách, deník, poznatky, dřívější a zamítnutá
+  doporučení, tvar odpovědi), Vložit rozbor (doporučení z bloku ```json), „Co o vás AI ví" (`ads_settings.aiContext`), doporučení
+  Udělám to / Později / Zamítnout s důvodem / Hotovo / Vrátit, vše se Zpět, Smazat rozbor se Zpět; Provedeno čtením z deníku.
+  Routy `GET /api/public/reklamy/kontext` a `POST /api/public/reklamy/rozbory` (`ADS_REVIEW_API_KEY`) a skill `zakaziq-rozbor-reklam`
+  pro týdenní cloudovou úlohu. Soubory: `lib/admin/ads/{analysis-format,analyses,context}.ts`, `app/ads-analysis-actions.ts`,
+  `app/api/public/reklamy/`, `components/admin/ads/{analyses,analyses-controls,views}.tsx`, `lib/admin/ads/load.ts` (exporty jako
+  v RK03). Bez migrace (tabulky z 188). DECISIONS #097, AUDIT-LOG, STATE. Test `ads-analyses` (14). Ověřeno: `tsc`, testy Reklam
+  a bezpečnosti, vzhled na dočasné stránce 390 a 1280 px. Za přihlášením a s cloudovou úlohou ne.
 - **feat** RK05: Marketing API Mety jen ke čtení (`lib/admin/ads/{meta-config,meta-source,meta-sync,accounts,preview}.ts`): token
   v hlavičce, `appsecret_proof`, stránkování bez tokenu v adrese, opakování při limitech, rozpočty z haléřů, výsledky a leady z `actions`,
   větší náhled kreativy, frekvence za 7 dní (Unavená ji teď bere). Nastavení › Účty (`?pohled=nastaveni`): Připojit jen účet, který Meta
