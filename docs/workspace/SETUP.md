@@ -160,7 +160,7 @@ Před spuštěním (S19) totéž v live módu: produkt a cena, omezený klíč, 
 
 ## Obnova ze zálohy
 
-Od 2026-12-17 je produkce v Supabase Free, které zálohy nemá. Platí noční šifrovaná záloha (R-201): obnova podle README v soukromém repu `sobotkakrystof5-png/zakaziq-zalohy`, klíč v Klíčence `zakaziq-zaloha-age-klic`. Postup níž platí jen pro Neon, který zůstal jako záloha jen pro čtení.
+Od 2026-12-17 je produkce v Supabase Free, které zálohy nemá. Platí noční šifrovaná záloha (R-201): obnova podle README v soukromém repu `sobotkakrystof5-png/zakaziq-zalohy`, klíč v Klíčence `zakaziq-zaloha-age-klic`. Neon `Projectiq` má vyčerpaný limit výpočtu a do 2027-01-01 nejde ani číst, takže noční záloha je jediný zdroj obnovy. Postup níž je jen historie z doby Neonu.
 
 ### Obnova z Neonu (historie, SP05)
 

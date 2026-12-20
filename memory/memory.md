@@ -145,7 +145,7 @@ takže se vykreslila jen kostra, ne obsah. Odchylky: **R-104**.
 
 **Landing R-068:** vrácena interaktivní mřížka v hero, zploštěny dekorativní rámečky, přichycené scény omezeny na široké obrazovky a animace respektují reduced motion. Typová kontrola a náhledy 390/768/1440 px hotové; testy/build neprovedeny.
 
-**Databáze (R-200, od 2026-12-17):** produkce běží v **Supabase** (projekt `zakaziq`, eu-central-1, Postgres 17), aplikace přes pooler 6543 rolemi `admin_app`, `ws_app`, `portal_app`, ovladač `pg` (`lib/pg/client.ts`). Migrace teď jen připojením `postgres` přes session pooler 5432 (`DATABASE_URL_OWNER`). Neon `Projectiq` zůstal jen pro čtení jako záloha. Noční šifrovaná záloha se zkušební obnovou v soukromém repu `zakaziq-zalohy` (R-201). Testovací Neon `ZakazIQ RD test` dál slouží `.env.local` (bez admin tabulek). Postup a návrat: `docs/SUPABASE-DB-PLAN.md`.
+**Databáze (R-200, od 2026-12-17):** produkce běží v **Supabase** (projekt `zakaziq`, eu-central-1, Postgres 17), aplikace přes pooler 6543 rolemi `admin_app`, `ws_app`, `portal_app`, ovladač `pg` (`lib/pg/client.ts`). Migrace teď jen připojením `postgres` přes session pooler 5432 (`DATABASE_URL_OWNER`). Neon `Projectiq` (jen pro čtení) má vyčerpaný limit výpočtu a do 2027-01-01 nejde ani číst, návrat na Neon proto není; jediný zdroj obnovy je noční záloha. Noční šifrovaná záloha se zkušební obnovou v soukromém repu `zakaziq-zalohy` (R-201). Testovací Neon `ZakazIQ RD test` dál slouží `.env.local` (bez admin tabulek). Postup přesunu: `docs/SUPABASE-DB-PLAN.md`.
 
 **Preview `ws/redesign-app`:** https://project-iq-git-ws-redesign-app-sobotkakrystof5-pngs-projects.vercel.app — testovací DB, vlastní `NEXT_PUBLIC_APP_URL`. Testovací účet `rdtest+clerk_test@example.com` (Clerk testovací kód), byznys `testovaci-salon` (kadeřnictví, ukázková data ze seedu, zapnuté Faktury, fiktivní dodavatel), předplatné `trialing` do 2026-11-14 ve Stripe sandboxu. Ověřeno s přihlášením 2026-10-31: Dnes, Kalendář, Poptávky, Zákazníci, Nastavení › Firma, vystavení faktury a PDF s QR (200, 1 strana), export ZIP, výmaz zákazníka; telefonní rozvržení (614 px). Vzhled PDF okem neověřen.
 
@@ -1107,6 +1107,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-20 (dokumentace: návrat na Neon už není)
+- **docs** Aktuální stav, `docs/SUPABASE-DB-PLAN.md`, `docs/workspace/SETUP.md` a `.claude/security/STATE.md` (+ `.agents/`) už neuvádějí Neon `Projectiq` jako zálohu a cestu zpět: má vyčerpaný limit výpočtu a do 2027-01-01 vrací 402, rollback na `1beb8d1` by způsobil výpadek. Jediný zdroj obnovy je noční záloha (R-201). Nález z `/code-review`.
+
 ### 2026-12-18 (efektivita do main, migrace 179, 182 a 183 v Supabase)
 - **chore** Větev `admin/voice-prepis-schuzky` (R-196: přepis schůzek `gpt-4o-transcribe` s nápovědou, nahrávka sama u schůzky, shrnutí
   klientovi z panelu schůzky) sloučená do `main` (souhlas Kryštofa „continue"). Bezpečnostní záznam přečíslovaný #091 → **#095** (#091 je noční

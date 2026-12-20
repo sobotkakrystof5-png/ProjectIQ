@@ -12,7 +12,7 @@ Hotovo, produkce běží v Supabase od 23:01 (Praha). Pořadí, které se osvěd
 4. `dump` → `obnova --ano` (3 min) → `zabezpeceni --ano` → `porovnani` (NOT NULL se v Postgres 18 počítá jako omezení, v 17 ne; porovnání ho vynechává).
 5. `*-create-role.js --rotate` s `DATABASE_URL_OWNER` na Supabase (jméno `role.<ref>`, port 6543), `vercel env update … --sensitive`, `vercel redeploy`.
 
-Návrat, dokud v Supabase nepřibydou nová data: Vercel Instant Rollback na nasazení `1beb8d1` (proměnné Neonu) a v Neonu `ALTER DATABASE neondb RESET default_transaction_read_only`.
+**Návrat na Neon už není.** Původně šel Vercel Instant Rollback na `1beb8d1` (proměnné Neonu) a `ALTER DATABASE neondb RESET default_transaction_read_only`, ale od 2026-12-18 je Neon zpátky na Free s vyčerpaným limitem výpočtu: do 2027-01-01 vrací na každý dotaz 402, takže rollback na `1beb8d1` by způsobil úplný výpadek. Navíc v Supabase od přepnutí přibývají data, která Neon nemá. Při potížích se Supabase se obnovuje jen z noční zálohy (R-201, oddíl Záloha níž). Na `1beb8d1` nevracet.
 
 ## Záloha (R-201, od 2026-12-17)
 
