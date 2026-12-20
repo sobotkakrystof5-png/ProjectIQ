@@ -57,7 +57,7 @@ export interface AdsLeadRow {
 
 type AccountPick = { text: string; params: readonly unknown[] }
 
-const FAMILY = `(SELECT f.id FROM contacts f WHERE f.id = l.root OR f.merged_into = l.root)`
+export const FAMILY = `(SELECT f.id FROM contacts f WHERE f.id = l.root OR f.merged_into = l.root)`
 
 /** Leady účtu za období (od–do včetně), nejnovější první. */
 export function crmLeadsQuery(pick: AccountPick, range: { from: string; to: string }): AdminQuery {

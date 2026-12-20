@@ -2740,3 +2740,11 @@ Sekce `/dashboard/reklamy` (menu Marketing) čte reklamy z Mety, **nic v Metě n
 - **Přehled** má leady, schůzky, klienty a tržby z CRM se změnou, trychtýř až ke klientům a návratnost (jen CZK). Dávky obrazovek jdou přes `adsBatch`: chybí-li starší databázi sloupec CRM, vypne se jen ten dotaz.
 - **Testy:** `lib/__tests__/ads-leads.test.ts` (PGlite, minimální schéma CRM `lib/__tests__/helpers/ads-crm-schema.ts`), `ads-creatives.test.ts`.
 
+### Reklamy — deník, poznatky, upozornění (RK03)
+
+- **Deník** `lib/admin/ads/journal.ts` (čistý rozdíl), `journal-store.ts` (snímek před synchronizací a zápis do stejné transakce, `review_due` +7 dní, spárování s přijatým doporučením → `done`), `review.ts` (návrh výsledku po týdnu). Ruční záznam, Proč a Co čekám, potvrzení výsledku se Zpět, poznatky a archiv: `lib/admin/ads/manage.ts`, akce v `app/ads-actions.ts`. Pohled `?pohled=denik`, `components/admin/ads/journal.tsx`.
+- **Upozornění** `lib/admin/ads/alerts.ts` (pravidla) a `alerts-store.ts`: `refreshAdsAlerts` po každé úspěšné synchronizaci (nová, obnova čísel, vyřešení, skryté se 7 dní neopakuje, posun vyhodnocení), `recordAdsSyncFailure` při chybě zdroje. Odznak v menu `adsAlerts` (`alerts-count.ts`, i účty přes 26 h bez synchronizace), karta na Přehledu a `AdsTodayCard` na Dnes (`journal-load.ts → loadAdsToday`, bez práce se nekreslí).
+- **Nastavení** `?pohled=nastaveni`: cíle a vypínače upozornění v `admin_settings.ads_settings` (`settings.ts`, ukládá se sloučením, ostatní klíče zůstanou).
+- **Kampaně a panel** mají leady, klienty a cenu za klienta z CRM; panel i změny z deníku k položce.
+- **Testy:** `ads-journal.test.ts` (PGlite: deník ze synchronizace, upozornění, obrazovky), `ads-journal-rules.test.ts` (pravidla).
+

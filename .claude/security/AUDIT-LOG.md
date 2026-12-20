@@ -16,6 +16,12 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-20 — review: Reklamy RK03 (R-205)
+Spouštěč: deník, poznatky, upozornění a Nastavení před commitem (`web-security-review`)
+Rozsah: `lib/admin/ads/{journal,journal-store,journal-entry,journal-load,review,alerts,alerts-store,alerts-count,settings,manage,sync,load}.ts`, nové akce v `app/ads-actions.ts`, `components/admin/ads/{journal,journal-controls,alerts-card,settings-form,entity-extras,today-card,views,campaign-tree,entity-panel}.tsx`, odznak `lib/admin-counts.ts`, karta na Dnes.
+Výsledek: 1 nález, opravený. Upozornění „Lead bez reakce" ukládalo jméno kontaktu do `ads_alerts.detail` a výmaz kontaktu na žádost by ho tam nechal; teď se jméno neukládá a čte se z kontaktu při zobrazení (test). Jinak: všechny akce za `requireAuth` se Zodem (UUID, délky textů 300/500/1000, výsledek a druh z výčtu, částky kladné a se stropem), položka ručního záznamu musí v účtu existovat (tabulka z pevného výběru, REVIEWED v sql-guard), SQL jen parametry, nový text v dotazech je jen konstantní poddotaz účtu; Nastavení ukládá jen známé klíče a ostatní obsah `ads_settings` slučuje (`||`); texty deníku a poznatků React vykresluje jako text. Chyba upozornění ani deníku synchronizaci neshodí, chyba zdroje jde do upozornění už skrytá (`redactSourceError`). Bez nové routy, migrace, závislosti, env ani `NEXT_PUBLIC_`; CSP beze změny.
+Zůstává: poznatky a Proč jsou volný text, kontext pro AI (RK04) je musí předat jako nedůvěryhodný (`lib/ai/untrusted.ts`).
+
 ## 2026-12-20 — review: Reklamy RK02 (R-205)
 Spouštěč: rozšíření sekce před commitem (`web-security-review`)
 Rozsah: `lib/admin/ads/{crm,creatives,attributions,load}.ts`, nové akce v `app/ads-actions.ts`, `components/admin/ads/{creatives,leads,lead-controls,overview,views}.tsx`

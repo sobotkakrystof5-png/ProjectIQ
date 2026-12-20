@@ -1,7 +1,9 @@
 import 'server-only'
 import { createHash } from 'crypto'
-import { adminDb, q } from '@/lib/admin/db'
+import { adminDb, q, type AdminQuery } from '@/lib/admin/db'
 import { addDays, pragueToday } from '@/lib/ws/time'
+import { journalChanges, journalInsertQuery, journalSnapshotQuery } from './journal-store'
+import { recordAdsSyncFailure, refreshAdsAlerts } from './alerts-store'
 import type { AdsSource, SourceAd, SourceAdset, SourceCampaign, SourceDailyRow } from './source'
 
 /**
@@ -57,6 +59,7 @@ export async function syncAdsAccount(
     const message = err instanceof Error ? redactSourceError(err.message) : 'Neznámá chyba zdroje'
     console.error('[reklamy] synchronizace selhala při čtení zdroje', source.kind, message)
     await adminDb`UPDATE ads_accounts SET sync_error = ${message} WHERE provider = ${provider} AND external_id = ${accountExternalId}`.catch(() => {})
+    await recordAdsSyncFailure(provider, accountExternalId, message, options.now).catch((e) => console.error('[reklamy] upozornění na chybu se nezapsalo', e))
     return { ok: false, error: 'Data se ze zdroje nepodařilo načíst. Zkuste to za chvíli znovu.' }
   }
 
@@ -119,6 +122,16 @@ export async function syncAdsAccount(
       frequency: r.frequency,
     })),
   )
+  // Deník změn (RK03): porovnat uložený stav se zdrojem; chyba deník jen přeskočí.
+  const journal: AdminQuery[] = []
+  try {
+    const [snapshot] = await adminDb.batch([journalSnapshotQuery(provider, accountExternalId)])
+    const changes = journalChanges(snapshot, structure)
+    if (changes.length > 0) journal.push(journalInsertQuery(provider, accountExternalId, changes, options.now ?? new Date()))
+  } catch (err) {
+    console.error('[reklamy] deník změn se nepodařilo porovnat', err)
+  }
+
   const campaignExts = structure.campaigns.map((c) => c.externalId)
   const adsetExts = structure.adsets.map((s) => s.externalId)
   const adExts = structure.ads.map((a) => a.externalId)
@@ -190,10 +203,13 @@ export async function syncAdsAccount(
           spend = EXCLUDED.spend, impressions = EXCLUDED.impressions, reach = EXCLUDED.reach, clicks = EXCLUDED.clicks,
           link_clicks = EXCLUDED.link_clicks, results = EXCLUDED.results, result_type = EXCLUDED.result_type,
           leads = EXCLUDED.leads, frequency = EXCLUDED.frequency, synced_at = now()`,
+      ...journal,
       q`UPDATE ads_accounts SET last_synced_at = now(), sync_error = NULL
         WHERE provider = ${provider} AND external_id = ${accountExternalId}`,
     ])
     const accountId = String((result[0][0] as { id: string }).id)
+    // Upozornění (RK03) až po uložení; jejich chyba synchronizaci neshodí.
+    await refreshAdsAlerts(accountId, options.now).catch((e) => console.error('[reklamy] upozornění se nepodařilo přepočítat', e))
     return { ok: true, accountId, campaigns: campaignExts.length, adsets: adsetExts.length, ads: adExts.length, rows: rows.length }
   } catch (err) {
     console.error('[reklamy] synchronizace selhala při zápisu', err)

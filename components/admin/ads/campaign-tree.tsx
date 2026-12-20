@@ -7,6 +7,7 @@ import { AdsStatusBadge, money } from '@/components/admin/ads/bits'
 import { cn } from '@/lib/utils'
 import { ADS_LEVEL_LABELS, adsObjectiveLabel, adsResultLabel, type AdsLevel } from '@/lib/admin/ads/model'
 import { formatCount, formatPct, type AdsTreeCampaign, type AdsTreeNode } from '@/lib/admin/ads/metrics'
+import { EMPTY_CRM, type AdsCrmCounts } from '@/lib/admin/ads/creatives'
 
 /**
  * Kampaně (R-205, plán 5.2): kampaň → sada → reklama v jedné tabulce.
@@ -18,9 +19,12 @@ export function AdsCampaignTree({
   currency,
   hrefs,
   selected,
+  crm = {},
 }: {
   tree: AdsTreeCampaign[]
   currency: string
+  /** Leady, schůzky a klienti z CRM po položkách (`level:externalId`). */
+  crm?: Record<string, AdsCrmCounts>
   /** Adresa panelu pro každou položku (`level:externalId` → href), připravená na serveru. */
   hrefs: Record<string, string>
   selected: string | null
@@ -47,6 +51,7 @@ export function AdsCampaignTree({
   const row = (n: AdsTreeNode, depth: 0 | 1 | 2, expandable: boolean, childCount: number) => {
     const key = `${n.level}:${n.info.externalId}`
     const isOpen = open.has(key)
+    const c = crm[key] ?? EMPTY_CRM
     const sub = n.level === 'campaign' ? adsObjectiveLabel((n.info as AdsTreeCampaign['info']).objective) : ADS_LEVEL_LABELS[n.level as AdsLevel]
     return (
       <tr key={key} className={cn('border-t border-navy-100 align-middle', selected === key && 'bg-navy-50')}>
@@ -86,8 +91,11 @@ export function AdsCampaignTree({
         <td className="hidden px-3 py-1.5 text-right font-num text-sm text-ink whitespace-nowrap sm:table-cell">{money(n.derived.costPerResult, currency)}</td>
         <td className="hidden px-3 py-1.5 text-right font-num text-sm text-ink lg:table-cell">{formatCount(n.totals.linkClicks)}</td>
         <td className="hidden px-3 py-1.5 text-right font-num text-sm text-ink lg:table-cell">{formatPct(n.derived.ctr, 2)}</td>
-        <td className="hidden px-3 py-1.5 text-right font-num text-sm text-ink xl:table-cell">{formatCount(n.totals.leads)}</td>
-        <td className="hidden py-1.5 pl-3 pr-4 text-right font-num text-sm text-ink xl:table-cell">{money(n.derived.cpl, currency)}</td>
+        <td className="hidden px-3 py-1.5 text-right font-num text-sm text-ink xl:table-cell">{formatCount(c.leads)}</td>
+        <td className="hidden px-3 py-1.5 text-right font-num text-sm text-ink xl:table-cell">{formatCount(c.clients)}</td>
+        <td className="hidden py-1.5 pl-3 pr-4 text-right font-num text-sm text-ink whitespace-nowrap 2xl:table-cell">
+          {c.clients > 0 ? money(Math.round(n.totals.spend / c.clients), currency) : '—'}
+        </td>
       </tr>
     )
   }
@@ -105,8 +113,9 @@ export function AdsCampaignTree({
             <th scope="col" className="hidden w-32 px-3 py-3 text-right font-medium sm:table-cell">Cena za výsledek</th>
             <th scope="col" className="hidden w-24 px-3 py-3 text-right font-medium lg:table-cell">Prokliky</th>
             <th scope="col" className="hidden w-20 px-3 py-3 text-right font-medium lg:table-cell">CTR</th>
-            <th scope="col" className="hidden w-20 px-3 py-3 text-right font-medium xl:table-cell">Leady</th>
-            <th scope="col" className="hidden w-32 py-3 pl-3 pr-4 text-right font-medium xl:table-cell">Cena za lead</th>
+            <th scope="col" className="hidden w-20 px-3 py-3 text-right font-medium xl:table-cell" title="Leady z reklam v CRM">Leady</th>
+            <th scope="col" className="hidden w-20 px-3 py-3 text-right font-medium xl:table-cell">Klienti</th>
+            <th scope="col" className="hidden w-32 py-3 pl-3 pr-4 text-right font-medium 2xl:table-cell">Cena za klienta</th>
           </tr>
         </thead>
         <tbody>

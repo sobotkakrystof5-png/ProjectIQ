@@ -57,5 +57,11 @@ CREATE TABLE invoices (
   paid_on date,
   cancelled_at timestamptz
 );
-CREATE TABLE admin_settings (id integer PRIMARY KEY DEFAULT 1);
+CREATE TABLE lead_notes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  lead_id uuid NOT NULL REFERENCES client_leads(id) ON DELETE CASCADE,
+  content text NOT NULL,
+  created_at timestamptz DEFAULT now()
+);
+CREATE TABLE admin_settings (id boolean PRIMARY KEY DEFAULT true CHECK (id));
 `

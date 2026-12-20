@@ -335,7 +335,7 @@ reference a Vercelu. Do RK05 žádná nová env.
 |---|---|---|---|
 | **RK01** | Migrace 188, `lib/admin/ads/` (zdroj, ukázkový zdroj, synchronizace, výpočty), menu Marketing › Reklamy, **Přehled** a **Kampaně** s panelem, prázdné stavy | ukázková | **v kódu 2026-12-20** (migrace 188 na testovacím Neonu, produkce ne) |
 | **RK02** | **Reklamy** (galerie, únava), **Leady** a přiřazení (`ads_attributions`, ruční přiřazení), trychtýř až po klienty a tržby | ukázková | **v kódu 2026-12-20** |
-| **RK03** | **Deník** (rozdíly ze synchronizace, ruční záznam, vyhodnocení po 7 dnech), **Poznatky**, **upozornění**, odznak v menu, karta na Dnes | ukázková | — |
+| **RK03** | **Deník** (rozdíly ze synchronizace, ruční záznam, vyhodnocení po 7 dnech), **Poznatky**, **upozornění**, odznak v menu, karta na Dnes | ukázková | **v kódu 2026-12-20** (bez migrace) |
 | **RK04** | **Kontext pro AI**, **Rozbory** a doporučení, Vložit rozbor, vstupy pro cloudovou úlohu, skill `zakaziq-rozbor-reklam` | ukázková | — |
 | **RK05** | **Marketing API**: systémový uživatel, `MetaApiSource`, hodinová synchronizace, Nastavení › Účty, útrata do Nákladů | **skutečná** | — |
 | **RK06** | UTM v odkazech a formulářích webů, webhook **Lead Ads** → Hovory a Kontakty, výmaz a export kontaktu | skutečná | — |
@@ -355,6 +355,19 @@ jednou za období podle poslední reklamy (kořen sloučených kontaktů), pravi
 se tím u období delších než 30 dní zjednodušuje. Sloupce leady, klienti a cena za klienta ve stromu Kampaní a v panelu
 zatím nejsou (čísla CRM jsou v Přehledu, Leadech a galerii); přijdou s upozorněními v RK03. Když starší databáze nemá
 sloupec, který čtou dotazy CRM (testovací Neon nemá migraci 184), ukážou se čísla reklam a vypne se jen ten dotaz.
+
+**RK03 (2026-12-20):** větev `admin/reklamy-rk03` (worktree `.claude/worktrees/reklamy-rk03`) z `1071093`, protože v původním
+worktree souběžně běží RK05; při sloučení se srazí `sync.ts` a `load.ts`. Odchylky od plánu: přidán pohled **Nastavení** jen
+s cíli a vypínači upozornění (bez cílů tři pravidla nemají s čím srovnávat); účty přijdou v RK05, kontext pro AI v RK04.
+Deník bere stav z nastaveného `status`, ne `effective_status` (ten se mění i sám); první synchronizace účtu se nezapisuje;
+nová nebo smazaná kampaň nezapíše zvlášť své sady a reklamy. Vyhodnocení po týdnu porovnává 7 dní před a dny po změně
+(až 28): cenu za výsledek při aspoň 5 výsledcích v obou úsecích, jinak CTR při aspoň 1 000 zobrazení, hranice ±15 %;
+bez dat posune termín o 7 dní, po 28 dnech „Nedá se říct". „Utrácí bez výsledku" hlídá jen kampaně s cílem na leady,
+„Unavená reklama" zatím jen pokles CTR (frekvence s RK05). Upozornění se přepočítají po každé synchronizaci; stará synchronizace
+(přes 26 h) se neukládá, počítá se při čtení (odznak, Přehled, Dnes). Jméno u „Lead bez reakce" se neukládá (GDPR výmaz),
+čte se z kontaktu. Přehled načte upozornění souběžně se svými čísly (dvě dávky naráz, ne po sobě). Ukázkový účet dostane tři
+záznamy deníku, ať je vidět vyhodnocení. Vzhled na dočasné stránce s vymyšlenými daty (390 a 1280 px, bez přetečení, konzole
+čistá); za přihlášením neověřeno.
 
 Každé sezení: testy Vitestem (výpočty, synchronizace nad PGlite, deník), `tsc`, build, vzhled na dočasné
 stránce s vymyšlenými daty na 390 a 1280 px, zápis do paměti.

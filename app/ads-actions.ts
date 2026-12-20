@@ -6,6 +6,8 @@ import { adminDb } from '@/lib/admin/db'
 import { isMissingSchema } from '@/lib/admin/contact-sync'
 import { DEMO_ACCOUNT_EXT, DemoAdsSource, demoAllowed } from '@/lib/admin/ads/demo-source'
 import { syncAdsAccount } from '@/lib/admin/ads/sync'
+import { demoJournalQuery } from '@/lib/admin/ads/journal-store'
+import { refreshAdsAlerts } from '@/lib/admin/ads/alerts-store'
 import {
   assignLeadToCampaign,
   removeManualAttribution,
@@ -14,6 +16,17 @@ import {
   type AttributionResult,
   type RemoveResult,
 } from '@/lib/admin/ads/attributions'
+import {
+  addManualChange,
+  confirmOutcome,
+  createLearning,
+  saveAdsSettings,
+  setAlertDismissed,
+  undoOutcome,
+  updateChangeNotes,
+  updateLearning,
+  type ManageResult,
+} from '@/lib/admin/ads/manage'
 
 // Reklamy (R-205, RK01): ukázková data a ruční synchronizace. Aplikace v Metě nic nemění (D-R4).
 
@@ -29,6 +42,11 @@ export async function loadDemoAdsAction(): Promise<AdsActionResult> {
   if (!demoAllowed()) return { ok: false, error: 'Ukázková data jdou načíst jen mimo ostrý provoz.' }
   const result = await syncAdsAccount(new DemoAdsSource(), DEMO_ACCOUNT_EXT, { days: DEMO_DAYS, isDemo: true })
   if (!result.ok) return result
+  // Ukázkový deník (RK03), ať je vidět vyhodnocení po týdnu; selhání ukázku nezastaví.
+  await adminDb
+    .batch([demoJournalQuery(result.accountId, new Date())])
+    .then(() => refreshAdsAlerts(result.accountId))
+    .catch((err) => console.error('[reklamy] ukázkový deník se nepodařilo založit', err))
   revalidatePath(PATH)
   return { ok: true, message: `Načteno: ${result.campaigns} kampaně, ${result.adsets} sad a ${result.ads} reklam.` }
 }
@@ -100,3 +118,25 @@ export async function restoreAttributionAction(snapshot: unknown): Promise<Attri
   if (r.ok) revalidatePath(PATH)
   return r
 }
+
+// ─── Deník, poznatky, upozornění a nastavení (RK03) ──────────────────────────
+
+async function run<T extends object>(fn: () => Promise<ManageResult<T>>): Promise<ManageResult<T>> {
+  await requireAuth()
+  const r = await fn()
+  if (r.ok) {
+    revalidatePath(PATH)
+    revalidatePath('/dashboard')
+  }
+  return r
+}
+
+export const addManualChangeAction = async (input: unknown) => run(() => addManualChange(input))
+export const updateChangeNotesAction = async (input: unknown) => run(() => updateChangeNotes(input))
+export const confirmOutcomeAction = async (input: unknown) => run(() => confirmOutcome(input))
+export const undoOutcomeAction = async (id: unknown) => run(() => undoOutcome(id))
+export const createLearningAction = async (input: unknown) => run(() => createLearning(input))
+export const updateLearningAction = async (input: unknown) => run(() => updateLearning(input))
+export const dismissAlertAction = async (id: unknown) => run(() => setAlertDismissed(id, true))
+export const restoreAlertAction = async (id: unknown) => run(() => setAlertDismissed(id, false))
+export const saveAdsSettingsAction = async (input: unknown) => run(() => saveAdsSettings(input))
