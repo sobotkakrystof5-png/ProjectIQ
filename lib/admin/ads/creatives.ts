@@ -9,9 +9,9 @@
  *   se stejným typem výsledku a aspoň `MIN_RESULTS` výsledky. Nejvýš jedna
  *   na typ, a jen když je s čím srovnat.
  * - **Unavená:** CTR za posledních 7 dní kleslo o víc než 30 % proti 7 dnům
- *   předtím a obě okna mají aspoň `FATIGUE_MIN_IMPRESSIONS` zobrazení.
- *   Frekvenci za 7 dní denní řádky neumí (přes dny se nesčítá); podmínku
- *   frekvence doplní Marketing API v RK05.
+ *   předtím, obě okna mají aspoň `FATIGUE_MIN_IMPRESSIONS` zobrazení a frekvence
+ *   za 7 dní je nad `FATIGUE_FREQUENCY`. Frekvenci vrací Meta zvlášť (přes dny
+ *   se nesčítá, RK05); kde ji zdroj nezná (ukázková data), stačí pokles CTR.
  */
 
 import type { AdsCreative } from './model'
@@ -22,6 +22,7 @@ export const MIN_CLIENTS = 3
 export const FATIGUE_CTR_DROP = 0.3
 export const FATIGUE_MIN_IMPRESSIONS = 1000
 export const FATIGUE_WINDOW_DAYS = 7
+export const FATIGUE_FREQUENCY = 3.5
 
 export type AdsCreativeBadge = 'best' | 'tired' | 'little_data'
 
@@ -49,6 +50,8 @@ export interface AdsWindow {
 }
 
 export interface AdsCreativeInput {
+  /** Id reklamy v databázi (náhled obrázku přes `/api/ads/nahled/<id>`). */
+  id?: string
   externalId: string
   name: string
   effectiveStatus: string | null
@@ -60,6 +63,8 @@ export interface AdsCreativeInput {
   crm: AdsCrmCounts
   recent: AdsWindow
   earlier: AdsWindow
+  /** Frekvence za posledních 7 dní od Mety; `null` = zdroj ji nezná. */
+  frequency7d?: number | null
 }
 
 export interface AdsCreativeCard extends AdsCreativeInput {
@@ -82,8 +87,9 @@ export function ctrDrop(recent: AdsWindow, earlier: AdsWindow): number | null {
   return Math.round((1 - now / before) * 1000) / 1000
 }
 
-export function isTired(recent: AdsWindow, earlier: AdsWindow): boolean {
+export function isTired(recent: AdsWindow, earlier: AdsWindow, frequency7d: number | null = null): boolean {
   if (recent.impressions < FATIGUE_MIN_IMPRESSIONS || earlier.impressions < FATIGUE_MIN_IMPRESSIONS) return false
+  if (frequency7d !== null && frequency7d <= FATIGUE_FREQUENCY) return false
   const drop = ctrDrop(recent, earlier)
   return drop !== null && drop > FATIGUE_CTR_DROP
 }
@@ -103,7 +109,7 @@ export function buildCreativeCards(inputs: readonly AdsCreativeInput[]): AdsCrea
 
   for (const card of cards) {
     if (hasLittleData(card)) card.badges.push('little_data')
-    if (isTired(card.recent, card.earlier)) card.badges.push('tired')
+    if (isTired(card.recent, card.earlier, card.frequency7d ?? null)) card.badges.push('tired')
   }
 
   // Nejlepší podle klientů, když je s čím srovnat; jinak podle výsledků z Mety po typech.

@@ -16,6 +16,12 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-20 — review: Reklamy RK05, Marketing API (R-205)
+Spouštěč: napojení na externí službu před commitem (`web-security-review`)
+Rozsah: `lib/admin/ads/{meta-config,meta-source,meta-sync,accounts,preview,sync,creatives,load,model}.ts`, `app/ads-actions.ts`, `app/api/ads/nahled/[id]/route.ts`, `app/api/cron/meeting-reminders/route.ts`, `components/admin/ads/{settings,account-controls,views,creatives,entity-panel}.tsx`
+Výsledek: 0 nálezů. Token a tajný klíč jen v env na serveru (`server-only`), token v hlavičce, `appsecret_proof`, token se odstraní i z adresy další stránky; chyby zakryté před uložením a logem (test s tokenem v textu chyby); jen GET (test); připojit jde jen účet z `/me/adaccounts`, ID přes Zod; akce za `requireAuth`; SQL jen parametry, bez skládání textu dotazu. Náhled obrázku: route za `getAdminSession`, stáhne jen adresu uloženou u reklamy z CDN Mety, bez přesměrování, typ a velikost hlídané (test s HTML odpovědí a cizím hostem), CSP `img-src` beze změny. Bez nové závislosti a migrace; nové env `META_SYSTEM_USER_TOKEN`, `META_APP_SECRET`.
+Zůstává: token nastaví Kryštof (STATE, Otevřené položky); token systémového uživatele bez expirace je přijaté riziko (DECISIONS #096).
+
 ## 2026-12-20 — review: Reklamy RK02 (R-205)
 Spouštěč: rozšíření sekce před commitem (`web-security-review`)
 Rozsah: `lib/admin/ads/{crm,creatives,attributions,load}.ts`, nové akce v `app/ads-actions.ts`, `components/admin/ads/{creatives,leads,lead-controls,overview,views}.tsx`

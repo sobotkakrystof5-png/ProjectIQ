@@ -16,6 +16,7 @@ import {
   adsObjectiveLabel,
   adsOptimizationLabel,
   adsResultLabel,
+  adsPreviewSrc,
   safeHttpsUrl,
 } from '@/lib/admin/ads/model'
 import { formatCount, formatPct } from '@/lib/admin/ads/metrics'
@@ -45,7 +46,7 @@ export function AdsEntityPanel({
   const [open, setOpen] = useState(true)
   const currency = detail.account.currency
   const { totals: t, previousTotals: p, derived: d, previousDerived: pd } = detail
-  const image = safeHttpsUrl(detail.creative?.imageUrl)
+  const image = adsPreviewSrc(detail.adId, detail.creative)
   const link = safeHttpsUrl(detail.creative?.linkUrl)
   const budget =
     detail.dailyBudget !== null
@@ -133,9 +134,9 @@ export function AdsEntityPanel({
             <h3 className={SECTION_LABEL}>Reklama</h3>
             <div className="mt-3 flex flex-col gap-3 rounded-chip border border-navy-100 p-4">
               {image && (
-                // Náhled z Mety; jen https, rozměry ohraničené.
+                // Náhled z Mety přes náš server, rozměry ohraničené (RK05).
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={image} alt="" className="max-h-64 w-full rounded-tiny object-cover" loading="lazy" referrerPolicy="no-referrer" />
+                <img src={image} alt="" className="max-h-64 w-full rounded-tiny object-cover" loading="lazy" />
               )}
               <p className="text-xs text-quiet">{FORMAT_LABELS[detail.creative.format ?? ''] ?? 'Reklama'}</p>
               {detail.creative.title && <p className="font-semibold text-ink">{detail.creative.title}</p>}

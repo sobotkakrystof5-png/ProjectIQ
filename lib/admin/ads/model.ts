@@ -212,6 +212,8 @@ export interface AdsCreative {
   callToAction?: string | null
   linkUrl?: string | null
   format?: 'image' | 'video' | 'carousel' | null
+  /** Parametry, které Meta přidá k odkazu reklamy (UTM, RK06). */
+  urlTags?: string | null
 }
 
 const CTA_LABELS: Record<string, string> = {
@@ -237,6 +239,26 @@ export const safeHttpsUrl = (v: unknown): string | null => {
   } catch {
     return null
   }
+}
+
+/**
+ * Hosty, ze kterých smí server stáhnout náhled kreativy (CDN Facebooku
+ * a Instagramu). Prohlížeč na ně nesahá: CSP povoluje obrázky jen z vlastní
+ * domény, náhled jde přes `/api/ads/nahled/<id>` (RK05, DECISIONS).
+ */
+export function isMetaImageUrl(v: unknown): boolean {
+  const url = safeHttpsUrl(v)
+  if (!url) return false
+  const host = new URL(url).hostname.toLowerCase()
+  return host.endsWith('.fbcdn.net') || host.endsWith('.cdninstagram.com')
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Adresa náhledu reklamy přes náš server; bez obrázku z Mety `null`. */
+export function adsPreviewSrc(adId: string | null | undefined, creative: AdsCreative | null | undefined): string | null {
+  if (!adId || !UUID_RE.test(adId) || !isMetaImageUrl(creative?.imageUrl)) return null
+  return `/api/ads/nahled/${adId}`
 }
 
 /** Přímý odkaz do Ads Manageru na položku (u ukázkových dat žádný). */

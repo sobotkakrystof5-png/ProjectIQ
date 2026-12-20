@@ -3,7 +3,7 @@ import { GalleryHorizontal, ImageIcon, Video } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { AdsStatusBadge, money } from '@/components/admin/ads/bits'
 import { cn } from '@/lib/utils'
-import { adsCtaLabel, adsResultLabel, safeHttpsUrl } from '@/lib/admin/ads/model'
+import { adsCtaLabel, adsPreviewSrc, adsResultLabel, safeHttpsUrl } from '@/lib/admin/ads/model'
 import { formatCount, formatPct } from '@/lib/admin/ads/metrics'
 import { BADGE_LABELS, type AdsCreativeBadge, type AdsCreativeCard } from '@/lib/admin/ads/creatives'
 
@@ -32,14 +32,14 @@ function hostOf(url: string | null): string | null {
 }
 
 function Preview({ card }: { card: AdsCreativeCard }) {
-  const image = safeHttpsUrl(card.creative.imageUrl)
+  const image = adsPreviewSrc(card.id, card.creative)
   const format = card.creative.format ?? 'image'
   const Icon = FORMAT_ICON[format]
   if (image) {
     return (
-      // Náhled z Mety (RK05) jen přes https; bez odesílání adresy stránky.
+      // Náhled z Mety přes náš server (CSP pouští obrázky jen z vlastní domény, RK05).
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={image} alt="" referrerPolicy="no-referrer" className="aspect-video w-full rounded-chip border border-navy-100 object-cover" />
+      <img src={image} alt="" loading="lazy" className="aspect-video w-full rounded-chip border border-navy-100 object-cover" />
     )
   }
   return (

@@ -42,8 +42,9 @@ doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryš
 
 **Reklamy z Mety (R-205, od 2026-12-20, větev `admin/reklamy`, worktree `.claude/worktrees/reklamy`):** plán `docs/admin/REKLAMY-PLAN.md`
 (RK01–RK07). **RK01 a RK02 v kódu 2026-12-20**: Přehled s čísly z CRM, Kampaně, Reklamy (galerie se značkami) a Leady
-(přiřazení ke kampani) nad ukázkovým zdrojem, migrace 188 na testovacím Neonu (produkce ne). Dál RK03 (deník, poznatky,
-upozornění); skutečná data z Marketing API až v RK05.
+(přiřazení ke kampani) nad ukázkovým zdrojem, migrace 188 na testovacím Neonu (produkce ne). **RK05 v kódu 2026-12-20**
+(Marketing API, Nastavení › Účty, hodinová synchronizace, útrata do Nákladů, náhledy přes vlastní server, bez migrace);
+čeká na token systémového uživatele Mety (plán oddíl 17). RK03 a RK04 (deník, upozornění, rozbory) zatím ne.
 
 **Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), v `main`
 od 2026-12-18. EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
@@ -438,6 +439,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   větev `admin/reklamy` nesloučená. Projít přihlášený
   `/dashboard/reklamy` (Přehled, Kampaně, Reklamy, Leady, Přiřadit a Zpět, Zrušit přiřazení a Zpět, panel, Synchronizovat teď, Smazat ukázková data)
   na 390 a 1280 px; na produkci se ukázkový účet nezapne (`VERCEL_ENV`), takže tam sekce do RK05 ukáže jen prázdný stav · od 2026-12-20
+- [ ] **Reklamy RK05 (R-205) — token Mety a ostrý běh:** kód v `admin/reklamy` 2026-12-20, bez migrace. Kryštof: aplikace a systémový
+  uživatel ve Vizeonu jen s `ads_read`, `META_SYSTEM_USER_TOKEN` a `META_APP_SECRET` do Vercel Production (plán oddíl 17, STATE).
+  Pak: Nastavení › Připojit účet Vizeon → Přehled s útratou jako v Ads Manageru, náhled videa v galerii (`/api/ads/nahled`), první
+  hodinová synchronizace v logu (`[cron] meeting-reminders: reklamy`), 3. 1. 2027 náklad „Reklama Meta — prosinec 2026"; odpojit
+  a Zpět; 390 a 1280 px. Ověřeno jen testy proti podvržené Graph API (tvar ze skutečného účtu přes Meta MCP) a vzhledem Nastavení
+  na dočasné stránce. Větší náhled (`?ids=` s `thumbnail_width`) a verze Graph API `v24.0` naostro neověřené · od 2026-12-20
 
 - [ ] **Po přesunu do Supabase (R-200) — dokončit:** databáze běží v Supabase od 2026-12-17 23:01 (viz changelog).
   Zbývá: ~~(1) vlastní denní záloha~~ (R-201, od 2026-12-17; soukromý klíč `age` je v Klíčence
@@ -1121,6 +1128,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ### 2026-12-20 (dokumentace: návrat na Neon už není)
 - **docs** Aktuální stav, `docs/SUPABASE-DB-PLAN.md`, `docs/workspace/SETUP.md` a `.claude/security/STATE.md` (+ `.agents/`) už neuvádějí Neon `Projectiq` jako zálohu a cestu zpět: má vyčerpaný limit výpočtu a do 2027-01-01 vrací 402, rollback na `1beb8d1` by způsobil výpadek. Jediný zdroj obnovy je noční záloha (R-201). Nález z `/code-review`.
 ### 2026-12-20 (plán sekce Reklamy, R-205)
+- **feat** RK05: Marketing API Mety jen ke čtení (`lib/admin/ads/{meta-config,meta-source,meta-sync,accounts,preview}.ts`): token
+  v hlavičce, `appsecret_proof`, stránkování bez tokenu v adrese, opakování při limitech, rozpočty z haléřů, výsledky a leady z `actions`,
+  větší náhled kreativy, frekvence za 7 dní (Unavená ji teď bere). Nastavení › Účty (`?pohled=nastaveni`): Připojit jen účet, který Meta
+  vrátí (stáhne 120 dní), Odpojit se Zpět, Čí je účet. Hodinová synchronizace v `after()` minutového spouštěče se záborem `cron_runs`
+  `ads-sync`, Synchronizovat teď i pro účty Mety. Útrata vlastních účtů za ukončený měsíc do Nákladů jednou (značka v
+  `admin_settings.ads_settings`). Náhledy přes `GET /api/ads/nahled/<uuid>` místo uvolnění CSP. Env `META_SYSTEM_USER_TOKEN`,
+  `META_APP_SECRET`. Bez migrace. DECISIONS #096, AUDIT-LOG. Testy `ads-meta-source` (12), `ads-meta-sync` (10, PGlite). Ověřeno:
+  `tsc`, celá sada 3334 prošlo (2 časové limity pod zátěží, samostatně 32/32), `npm run build:check`, Nastavení na dočasné stránce
+  390 a 1280 px. Naostro proti Metě ne (token zatím není).
 - **db** Migrace 184 (druh termínu v kalendáři) **aplikovaná na testovacím Neonu** 2026-12-20 na souhlas Kryštofa, aby lokálně
   fungovaly Leady v Reklamách; v `schema_migrations`, ověřeno čtením (sloupec `appointment_type`, oba hlídače kolizí napojené)
   a dotazem leadů v transakci vrácené zpět. Produkce ji má od 2026-12-13.

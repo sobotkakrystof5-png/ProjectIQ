@@ -54,10 +54,25 @@ export async function syncAdsAccount(
     structure = await source.fetchStructure(accountExternalId)
     rows = await source.fetchInsights(accountExternalId, from, today)
   } catch (err) {
-    const message = err instanceof Error ? redactSourceError(err.message) : 'Neznámá chyba zdroje'
+    const auth = (err as { auth?: unknown })?.auth === true
+    const detail = err instanceof Error ? redactSourceError(err.message) : 'Neznámá chyba zdroje'
+    const message = (auth ? `Přístup k Metě neplatí. ${detail}` : detail).slice(0, 400)
     console.error('[reklamy] synchronizace selhala při čtení zdroje', source.kind, message)
     await adminDb`UPDATE ads_accounts SET sync_error = ${message} WHERE provider = ${provider} AND external_id = ${accountExternalId}`.catch(() => {})
-    return { ok: false, error: 'Data se ze zdroje nepodařilo načíst. Zkuste to za chvíli znovu.' }
+    return {
+      ok: false,
+      error: auth
+        ? 'Přístup k Metě neplatí nebo vypršel. Je potřeba nový token (Reklamy › Nastavení).'
+        : 'Data se ze zdroje nepodařilo načíst. Zkuste to za chvíli znovu.',
+    }
+  }
+  // Frekvence za 7 dní (únava kreativy). Když se nenačte, čísla se uloží i tak.
+  let frequency: Record<string, number> | null = null
+  if (source.fetchRecentFrequency) {
+    frequency = await source.fetchRecentFrequency(accountExternalId).catch((err) => {
+      console.warn('[reklamy] frekvence za 7 dní se nenačetla', err instanceof Error ? redactSourceError(err.message) : 'chyba')
+      return null
+    })
   }
 
   const campaignJson = JSON.stringify(
@@ -190,6 +205,14 @@ export async function syncAdsAccount(
           spend = EXCLUDED.spend, impressions = EXCLUDED.impressions, reach = EXCLUDED.reach, clicks = EXCLUDED.clicks,
           link_clicks = EXCLUDED.link_clicks, results = EXCLUDED.results, result_type = EXCLUDED.result_type,
           leads = EXCLUDED.leads, frequency = EXCLUDED.frequency, synced_at = now()`,
+      ...(frequency
+        ? [
+            q`UPDATE ads_ads SET raw = CASE WHEN ${JSON.stringify(frequency)}::jsonb ? external_id
+                                            THEN jsonb_set(raw, '{frequency7d}', (${JSON.stringify(frequency)}::jsonb) -> external_id)
+                                            ELSE raw - 'frequency7d' END
+              WHERE account_id = (SELECT id FROM ads_accounts WHERE provider = ${provider} AND external_id = ${accountExternalId})`,
+          ]
+        : []),
       q`UPDATE ads_accounts SET last_synced_at = now(), sync_error = NULL
         WHERE provider = ${provider} AND external_id = ${accountExternalId}`,
     ])

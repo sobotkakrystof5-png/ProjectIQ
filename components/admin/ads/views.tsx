@@ -10,7 +10,12 @@ import { AdsCreativeGrid } from '@/components/admin/ads/creatives'
 import { AdsLeads } from '@/components/admin/ads/leads'
 import { DeleteDemoAdsButton, LoadDemoAdsButton, SyncAdsButton } from '@/components/admin/ads/demo-controls'
 import { money } from '@/components/admin/ads/bits'
+import { AdsSettings } from '@/components/admin/ads/settings'
+import Link from 'next/link'
+import { Button } from '@/components/ui/button'
 import { demoAllowed } from '@/lib/admin/ads/demo-source'
+import { metaConfigured } from '@/lib/admin/ads/meta-config'
+import { loadAdsSettings } from '@/lib/admin/ads/accounts'
 import {
   ADS_DEFAULT_PERIOD,
   ADS_PERIOD_LABELS,
@@ -39,14 +44,14 @@ import { formatDateTime } from '@/lib/utils'
 
 /**
  * Obrazovky Reklam (R-205, plán docs/admin/REKLAMY-PLAN.md). Pohledy v adrese
- * (`?pohled=`): Přehled (výchozí), Kampaně, Reklamy a Leady. Rozbory a Deník
- * přibudou v RK03–RK04 a do té doby se neukazují (R-043).
+ * (`?pohled=`): Přehled (výchozí), Kampaně, Reklamy, Leady a Nastavení (účty
+ * Mety, RK05). Rozbory a Deník přibudou v RK03–RK04 a do té doby se neukazují (R-043).
  * Přihlášení hlídá stránka `app/dashboard/reklamy/page.tsx`.
  */
 
 const PATH = '/dashboard/reklamy'
-type View = 'prehled' | 'kampane' | 'reklamy' | 'leady'
-const VIEWS: readonly View[] = ['prehled', 'kampane', 'reklamy', 'leady']
+type View = 'prehled' | 'kampane' | 'reklamy' | 'leady' | 'nastaveni'
+const VIEWS: readonly View[] = ['prehled', 'kampane', 'reklamy', 'leady', 'nastaveni']
 type Params = Record<string, string | string[] | undefined>
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
@@ -68,6 +73,7 @@ function viewNav(view: View, base: Record<string, string>) {
     { key: 'kampane', label: 'Kampaně' },
     { key: 'reklamy', label: 'Reklamy' },
     { key: 'leady', label: 'Leady' },
+    { key: 'nastaveni', label: 'Nastavení' },
   ]
   return (
     <PillNav
@@ -105,18 +111,29 @@ const MISSING = (
   />
 )
 
-function NoAccount() {
+function NoAccount({ settingsHref }: { settingsHref: string }) {
   const demo = demoAllowed()
+  const meta = metaConfigured()
   return (
     <EmptyState
       size="large"
       title="Zatím tu není žádný reklamní účet"
       description={
-        demo
-          ? 'Až se připojí účet Meta, uvidíte tu útratu, výsledky a kolik stál každý lead. Do té doby si sekci vyzkoušejte na vymyšleném účtu.'
-          : 'Až se připojí účet Meta, uvidíte tu útratu, výsledky a kolik stál každý lead. Připojení účtu se teď připravuje.'
+        meta
+          ? 'Po připojení účtu Meta tu uvidíte útratu, výsledky a kolik stál každý lead.'
+          : demo
+            ? 'Až se připojí účet Meta, uvidíte tu útratu, výsledky a kolik stál každý lead. Do té doby si sekci vyzkoušejte na vymyšleném účtu.'
+            : 'Až se připojí účet Meta, uvidíte tu útratu, výsledky a kolik stál každý lead. Připojení k Metě čeká na nastavení.'
       }
-      action={demo ? <LoadDemoAdsButton variant="inverse" /> : undefined}
+      action={
+        meta ? (
+          <Button asChild variant="inverse">
+            <Link href={settingsHref}>Připojit reklamní účet</Link>
+          </Button>
+        ) : demo ? (
+          <LoadDemoAdsButton variant="inverse" />
+        ) : undefined
+      }
     />
   )
 }
@@ -194,6 +211,21 @@ export async function AdsScreen({ params }: { params: Params }) {
   const now = new Date()
   const { today } = adsRanges(period, now)
 
+  if (view === 'nastaveni') {
+    const settings = await loadAdsSettings()
+    return (
+      <PageShell width="table">
+        <PageHeader
+          title="Reklamy"
+          subtitle="Které reklamní účty se načítají a čí jsou. Aplikace v Metě nic nemění, jen čte."
+          subtitleFont="sans"
+        />
+        {viewNav(view, base)}
+        {settings.available ? <AdsSettings data={settings} /> : MISSING}
+      </PageShell>
+    )
+  }
+
   const data =
     view === 'kampane'
       ? await loadAdsCampaigns(period, accountId, filter, now)
@@ -218,7 +250,9 @@ export async function AdsScreen({ params }: { params: Params }) {
               : 'Kolik reklamy stojí, co přinášejí a jak se to vyvíjí.'
       }
       subtitleFont="sans"
-      action={account?.isDemo && demoAllowed() ? <SyncAdsButton lastSyncedLabel={syncLabel(account)} /> : undefined}
+      action={
+        account && (account.isDemo ? demoAllowed() : metaConfigured()) ? <SyncAdsButton lastSyncedLabel={syncLabel(account)} /> : undefined
+      }
     />
   )
 
@@ -234,7 +268,8 @@ export async function AdsScreen({ params }: { params: Params }) {
     return (
       <PageShell width="table">
         {header}
-        <NoAccount />
+        {viewNav(view, base)}
+        <NoAccount settingsHref={tableHref(PATH, base, { pohled: 'nastaveni' })} />
       </PageShell>
     )
   }
@@ -253,7 +288,7 @@ export async function AdsScreen({ params }: { params: Params }) {
       {account.isDemo && <DemoNotice />}
       {account.syncError && !account.isDemo && (
         <p role="alert" className="rounded-chip border border-danger/30 bg-danger/10 px-4 py-2 text-sm text-danger">
-          Poslední synchronizace se nepovedla, čísla můžou být starší. Zkusíme to znovu při další synchronizaci.
+          Poslední synchronizace se nepovedla, čísla můžou být starší. Podrobnosti jsou v Nastavení.
         </p>
       )}
       {toolbar}

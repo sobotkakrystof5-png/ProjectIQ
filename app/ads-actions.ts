@@ -6,6 +6,8 @@ import { adminDb } from '@/lib/admin/db'
 import { isMissingSchema } from '@/lib/admin/contact-sync'
 import { DEMO_ACCOUNT_EXT, DemoAdsSource, demoAllowed } from '@/lib/admin/ads/demo-source'
 import { syncAdsAccount } from '@/lib/admin/ads/sync'
+import { syncMetaAccounts } from '@/lib/admin/ads/meta-sync'
+import { connectMetaAccount, setAdsAccountActive, setAdsAccountOwner, type AdsAccountResult } from '@/lib/admin/ads/accounts'
 import {
   assignLeadToCampaign,
   removeManualAttribution,
@@ -15,7 +17,7 @@ import {
   type RemoveResult,
 } from '@/lib/admin/ads/attributions'
 
-// Reklamy (R-205, RK01): ukázková data a ruční synchronizace. Aplikace v Metě nic nemění (D-R4).
+// Reklamy (R-205): ukázková data, synchronizace a účty Mety (RK05). Aplikace v Metě nic nemění (D-R4).
 
 export type AdsActionResult = { ok: true; message: string } | { ok: false; error: string }
 
@@ -50,7 +52,7 @@ export async function deleteDemoAdsAction(): Promise<AdsActionResult> {
   }
 }
 
-/** Synchronizovat teď: zatím jen ukázkový účet; účty Mety přibudou s Marketing API (RK05). */
+/** Synchronizovat teď: účty Mety (RK05) a mimo produkci i ukázkový účet. */
 export async function syncAdsNowAction(): Promise<AdsActionResult> {
   await requireAuth()
   let accounts: { external_id: string; is_demo: boolean }[]
@@ -60,15 +62,53 @@ export async function syncAdsNowAction(): Promise<AdsActionResult> {
     if (isMissingSchema(err)) return { ok: false, error: MISSING }
     throw err
   }
-  const demo = accounts.filter((a) => a.is_demo)
-  if (demo.length === 0) return { ok: false, error: 'Není co synchronizovat.' }
-  if (!demoAllowed()) return { ok: false, error: 'Ukázková data se v ostrém provozu nesynchronizují.' }
+  const demo = demoAllowed() ? accounts.filter((a) => a.is_demo) : []
+  const real = accounts.some((a) => !a.is_demo)
+  if (demo.length === 0 && !real) return { ok: false, error: 'Není co synchronizovat.' }
   for (const a of demo) {
     const result = await syncAdsAccount(new DemoAdsSource(), a.external_id, { isDemo: true })
     if (!result.ok) return result
   }
+  if (real) {
+    const summary = await syncMetaAccounts({ force: true })
+    revalidatePath(PATH)
+    if (summary.skipped === 'not_configured') return { ok: false, error: 'Připojení k Metě není nastavené (chybí token na serveru).' }
+    if (summary.skipped === 'busy') return { ok: true, message: 'Synchronizace právě proběhla. Čísla jsou aktuální.' }
+    if (summary.authError) return { ok: false, error: 'Přístup k Metě neplatí nebo vypršel. Je potřeba nový token (Reklamy › Nastavení).' }
+    if (summary.failed > 0) return { ok: false, error: 'Některý účet se nepodařilo načíst. Zkuste to za chvíli znovu.' }
+  }
   revalidatePath(PATH)
   return { ok: true, message: 'Čísla jsou aktuální.' }
+}
+
+// ─── Účty Mety (RK05) ────────────────────────────────────────────────────────
+
+export async function connectAdsAccountAction(input: unknown): Promise<AdsAccountResult> {
+  await requireAuth()
+  const r = await connectMetaAccount(input)
+  revalidatePath(PATH)
+  return r
+}
+
+export async function disconnectAdsAccountAction(id: unknown): Promise<AdsAccountResult> {
+  await requireAuth()
+  const r = await setAdsAccountActive(id, false)
+  if (r.ok) revalidatePath(PATH)
+  return r
+}
+
+export async function reconnectAdsAccountAction(id: unknown): Promise<AdsAccountResult> {
+  await requireAuth()
+  const r = await setAdsAccountActive(id, true)
+  if (r.ok) revalidatePath(PATH)
+  return r
+}
+
+export async function setAdsAccountOwnerAction(input: unknown): Promise<AdsAccountResult> {
+  await requireAuth()
+  const r = await setAdsAccountOwner(input)
+  if (r.ok) revalidatePath(PATH)
+  return r
 }
 
 // ─── Ruční přiřazení leadu ke kampani (RK02) ─────────────────────────────────

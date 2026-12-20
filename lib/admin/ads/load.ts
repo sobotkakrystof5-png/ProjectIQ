@@ -361,6 +361,8 @@ export interface AdsEntityDetail {
   stopAt: string | null
   targetingSummary: string | null
   creative: AdsCreative | null
+  /** Id reklamy v databázi (náhled přes `/api/ads/nahled/<id>`); u kampaně a sady `null`. */
+  adId: string | null
   totals: AdsTotals
   previousTotals: AdsTotals
   derived: AdsDerived
@@ -382,17 +384,17 @@ export async function loadAdsEntity(
   const entityQuery: AdminQuery =
     level === 'campaign'
       ? q`SELECT c.external_id, c.name, c.status, c.effective_status, c.removed_at, c.objective, NULL AS optimization_goal,
-                 c.bid_strategy, c.daily_budget, c.lifetime_budget, c.start_at, c.stop_at, NULL::jsonb AS targeting, NULL::jsonb AS creative,
+                 c.bid_strategy, c.daily_budget, c.lifetime_budget, c.start_at, c.stop_at, NULL::jsonb AS targeting, NULL::jsonb AS creative, NULL AS ad_id,
                  NULL AS campaign_ext, NULL AS campaign_name, NULL AS adset_ext, NULL AS adset_name
           FROM ads_campaigns c WHERE c.account_id = ${accountId}::uuid AND c.external_id = ${externalId}`
       : level === 'adset'
         ? q`SELECT s.external_id, s.name, s.status, s.effective_status, s.removed_at, c.objective, s.optimization_goal,
-                   c.bid_strategy, s.daily_budget, s.lifetime_budget, s.start_at, s.stop_at, s.targeting, NULL::jsonb AS creative,
+                   c.bid_strategy, s.daily_budget, s.lifetime_budget, s.start_at, s.stop_at, s.targeting, NULL::jsonb AS creative, NULL AS ad_id,
                    c.external_id AS campaign_ext, c.name AS campaign_name, NULL AS adset_ext, NULL AS adset_name
             FROM ads_adsets s JOIN ads_campaigns c ON c.id = s.campaign_id
             WHERE s.account_id = ${accountId}::uuid AND s.external_id = ${externalId}`
         : q`SELECT a.external_id, a.name, a.status, a.effective_status, a.removed_at, c.objective, s.optimization_goal,
-                   c.bid_strategy, NULL AS daily_budget, NULL AS lifetime_budget, NULL AS start_at, NULL AS stop_at, s.targeting, a.creative,
+                   c.bid_strategy, NULL AS daily_budget, NULL AS lifetime_budget, NULL AS start_at, NULL AS stop_at, s.targeting, a.creative, a.id::text AS ad_id,
                    c.external_id AS campaign_ext, c.name AS campaign_name, s.external_id AS adset_ext, s.name AS adset_name
             FROM ads_ads a JOIN ads_adsets s ON s.id = a.adset_id JOIN ads_campaigns c ON c.id = s.campaign_id
             WHERE a.account_id = ${accountId}::uuid AND a.external_id = ${externalId}`
@@ -468,6 +470,7 @@ export async function loadAdsEntity(
     stopAt: iso(e.stop_at),
     targetingSummary: targeting ? summarizeTargeting(targeting) : null,
     creative: e.creative && typeof e.creative === 'object' ? (e.creative as AdsCreative) : null,
+    adId: str(e.ad_id),
     totals,
     previousTotals,
     derived: derive(totals),
@@ -517,7 +520,8 @@ export async function loadAdsCreatives(
     rows = await adsBatch([
       accountsQuery(),
       {
-        text: `SELECT a.external_id, a.name, a.effective_status, a.creative, a.removed_at,
+        text: `SELECT a.id::text, a.external_id, a.name, a.effective_status, a.creative, a.removed_at,
+                      (a.raw ->> 'frequency7d')::float AS frequency7d,
                       s.external_id AS adset_ext, s.name AS adset_name, c.external_id AS campaign_ext, c.name AS campaign_name
                FROM ads_ads a JOIN ads_adsets s ON s.id = a.adset_id JOIN ads_campaigns c ON c.id = s.campaign_id
                WHERE a.account_id = (${pick.text})`,
@@ -545,10 +549,12 @@ export async function loadAdsCreatives(
     const ext = String(r.external_id)
     const totals = sumTotals(daily.filter((d) => d.externalId === ext && d.day >= current.from && d.day <= current.to))
     return {
+      id: String(r.id),
       externalId: ext,
       name: String(r.name),
       effectiveStatus: str(r.effective_status),
       removed: r.removed_at !== null && r.removed_at !== undefined,
+      frequency7d: typeof r.frequency7d === 'number' ? r.frequency7d : null,
       campaign: { externalId: String(r.campaign_ext), name: String(r.campaign_name) },
       adset: { externalId: String(r.adset_ext), name: String(r.adset_name) },
       creative: (r.creative ?? {}) as AdsCreative,

@@ -337,7 +337,7 @@ reference a Vercelu. Do RK05 žádná nová env.
 | **RK02** | **Reklamy** (galerie, únava), **Leady** a přiřazení (`ads_attributions`, ruční přiřazení), trychtýř až po klienty a tržby | ukázková | **v kódu 2026-12-20** |
 | **RK03** | **Deník** (rozdíly ze synchronizace, ruční záznam, vyhodnocení po 7 dnech), **Poznatky**, **upozornění**, odznak v menu, karta na Dnes | ukázková | — |
 | **RK04** | **Kontext pro AI**, **Rozbory** a doporučení, Vložit rozbor, vstupy pro cloudovou úlohu, skill `zakaziq-rozbor-reklam` | ukázková | — |
-| **RK05** | **Marketing API**: systémový uživatel, `MetaApiSource`, hodinová synchronizace, Nastavení › Účty, útrata do Nákladů | **skutečná** | — |
+| **RK05** | **Marketing API**: systémový uživatel, `MetaApiSource`, hodinová synchronizace, Nastavení › Účty, útrata do Nákladů | **skutečná** | **v kódu 2026-12-20** (bez migrace; čeká na token, oddíl 17) |
 | **RK06** | UTM v odkazech a formulářích webů, webhook **Lead Ads** → Hovory a Kontakty, výmaz a export kontaktu | skutečná | — |
 | **RK07** | **Klienti**: účty klientů u zakázky, měsíční zpráva o reklamách v klientském prostoru, Conversions API | skutečná | — |
 
@@ -356,6 +356,17 @@ se tím u období delších než 30 dní zjednodušuje. Sloupce leady, klienti a
 zatím nejsou (čísla CRM jsou v Přehledu, Leadech a galerii); přijdou s upozorněními v RK03. Když starší databáze nemá
 sloupec, který čtou dotazy CRM (testovací Neon nemá migraci 184), ukážou se čísla reklam a vypne se jen ten dotaz.
 
+**RK05 (2026-12-20):** odchylky od plánu: `META_APP_ID` není potřeba (`appsecret_proof` stačí tajný klíč), env jsou jen
+`META_SYSTEM_USER_TOKEN` a `META_APP_SECRET`. Útrata do Nákladů bez migrace: zapsaný měsíc si pamatuje
+`admin_settings.ads_settings.costs_recorded` ve stejném příkazu jako zápis (smazaný náklad se nevrátí); zapisuje se až
+**3. den** dalšího měsíce (Meta mezitím dopočítá poslední dny) a jen měsíce **od připojení účtu** (starší mohly být zapsané
+ručně), kategorie Obecné. Hodinová synchronizace jede v `after()` minutového spouštěče, nový pg_cron není potřeba.
+Náhledy kreativ místo `img-src *.fbcdn.net` přes vlastní `/api/ads/nahled/<id>` (CSP beze změny, DECISIONS #096).
+Značka **Unavená** už bere i frekvenci za 7 dní od Mety (`ads_ads.raw.frequency7d`). Frekvence za celé období v Přehledu
+a Activity Log Mety zatím ne. Klienta (kontakt, zakázku) k účtu jde vybrat až v RK07, v Nastavení je zatím jen „Moje
+podnikání / Klient". Ostrý běh proti Metě neproběhl: token zatím neexistuje (oddíl 17); ověřeno testy proti podvržené
+Graph API ve tvaru skutečného účtu Vizeon (přečteného přes Meta MCP) a vzhled Nastavení na dočasné stránce (390 a 1280 px).
+
 Každé sezení: testy Vitestem (výpočty, synchronizace nad PGlite, deník), `tsc`, build, vzhled na dočasné
 stránce s vymyšlenými daty na 390 a 1280 px, zápis do paměti.
 
@@ -369,3 +380,26 @@ stránce s vymyšlenými daty na 390 a 1280 px, zápis do paměti.
 - Srovnání nákladů na klienta: reklamy × cold calling × AI asistent v jednom přehledu (Profil?).
 - Zpráva o reklamách pro klienta: jak často, co v ní (RK07), a jestli se správa reklam stane službou
   v cenových pravidlech nabídek.
+
+---
+
+## 17. Ruční kroky RK05 (Kryštof, jednou)
+
+Bez nich sekce na produkci ukáže „Připojení k Metě čeká na nastavení". Nic z toho aplikace sama neudělá.
+
+1. **Aplikace Mety:** developers.facebook.com › My Apps › vytvořit aplikaci typu **Business** (název třeba „ZakazIQ Reklamy"),
+   přiřadit ji firmě Vizeon. Přidat produkt **Marketing API**. Stačí vývojová úroveň (Standard Access), jeden účet se do limitu vejde.
+2. **Tajný klíč:** v aplikaci Nastavení › Základní › Tajný klíč aplikace → `META_APP_SECRET`. V Nastavení › Upřesnit zapnout
+   **Vyžadovat app secret** (token pak bez klíče nikde jinde neprojde).
+3. **Systémový uživatel:** business.facebook.com › Nastavení firmy › Uživatelé › Systémoví uživatelé › Přidat (role Zaměstnanec,
+   název „ZakazIQ čtení"). **Přiřadit prostředky:** reklamní účet Vizeon `1072376125477100` s oprávněním jen **Zobrazit výkon**
+   (ne Spravovat). Přiřadit i aplikaci z kroku 1.
+4. **Token:** u systémového uživatele Vygenerovat nový token, aplikace z kroku 1, platnost **Nikdy**, oprávnění jen **`ads_read`**
+   → `META_SYSTEM_USER_TOKEN`. Token se ukáže jednou; uložit do Klíčenky (`zakaziq-meta-token`).
+5. **Vercel:** obě proměnné do Production (sensitive), nové nasazení. Lokálně do `.env.local`, chce-li se zkoušet proti skutečné Metě.
+6. **Admin:** Reklamy › Nastavení › u účtu Vizeon **Připojit** (stáhne 120 dní historie), pak smazat ukázková data, jsou-li tam.
+   Kontrola: Přehled ukazuje kampaň „Kuba otevírá zabouchnuté dveře…" s útratou, jakou ukazuje Ads Manager.
+
+Únik tokenu: v Business Manageru token zneplatnit (Systémoví uživatelé › Odvolat tokeny), vytvořit nový, zapsat do Vercelu
+a do `.claude/security/AUDIT-LOG.md`.
+

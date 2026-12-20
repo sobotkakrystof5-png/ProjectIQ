@@ -68,6 +68,13 @@ export interface SourceDailyRow {
   frequency: number | null
 }
 
+/** Účet, ke kterému má zdroj přístup (Nastavení › Účty, RK05). */
+export interface SourceAccountListing extends SourceAccount {
+  /** Stav účtu u Mety v lidské řeči nebo `null`, když je aktivní. */
+  problem: string | null
+  businessName: string | null
+}
+
 export interface SourceStructure {
   campaigns: SourceCampaign[]
   adsets: SourceAdset[]
@@ -81,4 +88,11 @@ export interface AdsSource {
   fetchStructure(accountExternalId: string): Promise<SourceStructure>
   /** Denní čísla všech tří úrovní za dny od–do (včetně). */
   fetchInsights(accountExternalId: string, from: string, to: string): Promise<SourceDailyRow[]>
+  /**
+   * Frekvence reklam za posledních 7 dní (únava kreativy, plán 5.3). Přes dny
+   * se sečíst nedá, proto ji zdroj vrací zvlášť. Ukázkový zdroj ji nezná.
+   */
+  fetchRecentFrequency?(accountExternalId: string): Promise<Record<string, number>>
+  /** Účty, ke kterým má zdroj přístup (jen Meta). */
+  listAccounts?(): Promise<SourceAccountListing[]>
 }
