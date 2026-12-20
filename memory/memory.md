@@ -423,6 +423,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-202** · Náklady z přijatých dokladů: AI přečte, člověk uloží (2026-12-10)
 - **R-203** · Rezervace 30minutového hovoru z vizeon.cz z Volna pro klienty (2026-12-11)
 - **R-204** · Rozbor schůzek ve Voice pravidly z přepisu, podrobný rozbor v Claude na předplatném (2026-12-12)
+- **R-205** · Reklamy: Meta jen ke čtení, měřítko je cena za klienta a tržby (2026-12-20)
 
 ---
 
@@ -1109,6 +1110,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 ### 2026-12-20 (dokumentace: návrat na Neon už není)
 - **docs** Aktuální stav, `docs/SUPABASE-DB-PLAN.md`, `docs/workspace/SETUP.md` a `.claude/security/STATE.md` (+ `.agents/`) už neuvádějí Neon `Projectiq` jako zálohu a cestu zpět: má vyčerpaný limit výpočtu a do 2027-01-01 vrací 402, rollback na `1beb8d1` by způsobil výpadek. Jediný zdroj obnovy je noční záloha (R-201). Nález z `/code-review`.
+### 2026-12-20 (plán sekce Reklamy, R-205)
+- **decision** R-205: sekce Reklamy čte Metu přes Marketing API, nic v ní nemění, měřítko je cena za klienta a tržby, rozbor v předplatném.
+- **docs** Plán `docs/admin/REKLAMY-PLAN.md` z brainstormingu (smyčka učení, sedm pohledů, výpočty, upozornění, přiřazení leadů,
+  deník ze synchronizace, kontext pro AI, datový model migrace 188, zdroj dat, sezení RK01–RK07). Větev `admin/reklamy`
+  (worktree `.claude/worktrees/reklamy`). Kód beze změny.
 
 ### 2026-12-18 (efektivita do main, migrace 179, 182 a 183 v Supabase)
 - **chore** Větev `admin/voice-prepis-schuzky` (R-196: přepis schůzek `gpt-4o-transcribe` s nápovědou, nahrávka sama u schůzky, shrnutí
