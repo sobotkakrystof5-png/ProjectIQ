@@ -40,6 +40,9 @@ na stránce a e-mailem hodinu předem. **Obojí na produkci od 2026-12-10 (`c93e
 worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kontrole, řádek na Dnes; **v `main` a migrace 179 na produkci od 2026-12-18**. Ostatní oblasti nezačaté;
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
+**Smlouvy (R-205, plán 2026-12-20):** `docs/admin/SMLOUVY-PLAN.md`, sezení SM01–SM07, větev `admin/smlouvy`. Nezačaté;
+SM01 začne dialogem o Pravidlech a vzory od Kryštofa.
+
 **Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), v `main`
 od 2026-12-18. EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
 zítřek), menu Osobní, karta na Dnes, migrace 175 (na produkci od 2026-12-10, testovací Neon ne). Dál EF02 (fotka a přepis cloudovou úlohou), EF03 (e-mail 7:00
@@ -423,6 +426,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-202** · Náklady z přijatých dokladů: AI přečte, člověk uloží (2026-12-10)
 - **R-203** · Rezervace 30minutového hovoru z vizeon.cz z Volna pro klienty (2026-12-11)
 - **R-204** · Rozbor schůzek ve Voice pravidly z přepisu, podrobný rozbor v Claude na předplatném (2026-12-12)
+- **R-205** · Smlouvy v adminu: generování podle Pravidel, AI chat, podpis SVG, archiv a povinnosti (2026-12-20)
 
 ---
 
@@ -1107,6 +1111,10 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-20 (plán Smluv, R-205)
+- **decision** R-205: sekce Smlouvy v adminu (D-SM1–D-SM14), dohodnuto s Kryštofem v dialogu.
+- **docs** Plán `docs/admin/SMLOUVY-PLAN.md`: rozhodnutí, Pravidla k nadiktování, datový model, podpis a jeho záznam, sezení SM01–SM07 se startovacími prompty. Kód beze změny.
+
 ### 2026-12-20 (dokumentace: návrat na Neon už není)
 - **docs** Aktuální stav, `docs/SUPABASE-DB-PLAN.md`, `docs/workspace/SETUP.md` a `.claude/security/STATE.md` (+ `.agents/`) už neuvádějí Neon `Projectiq` jako zálohu a cestu zpět: má vyčerpaný limit výpočtu a do 2027-01-01 vrací 402, rollback na `1beb8d1` by způsobil výpadek. Jediný zdroj obnovy je noční záloha (R-201). Nález z `/code-review`.
 
