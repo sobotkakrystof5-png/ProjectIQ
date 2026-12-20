@@ -7,6 +7,7 @@ import { metaConfig } from './meta-config'
 import { MetaApiSource } from './meta-source'
 import type { AdsSource } from './source'
 import { syncAdsAccount } from './sync'
+import { pullRecentMetaLeads } from './lead-ads'
 
 /**
  * Synchronizace skutečných účtů Mety (R-205, RK05, plán oddíl 12).
@@ -55,6 +56,8 @@ export interface MetaSyncSummary {
   /** Chyba přístupu (token) u některého účtu. */
   authError: boolean
   costs: number
+  /** Nové leady z formulářů Mety dotažené při synchronizaci (RK06). */
+  leads: number
 }
 
 export interface MetaSyncOptions {
@@ -68,7 +71,7 @@ export interface MetaSyncOptions {
 }
 
 export async function syncMetaAccounts(options: MetaSyncOptions = {}): Promise<MetaSyncSummary> {
-  const empty: MetaSyncSummary = { ran: false, accounts: 0, failed: 0, authError: false, costs: 0 }
+  const empty: MetaSyncSummary = { ran: false, accounts: 0, failed: 0, authError: false, costs: 0, leads: 0 }
   const config = metaConfig()
   const source = options.source ?? (config ? new MetaApiSource(config) : null)
   if (!source) return { ...empty, skipped: 'not_configured' }
@@ -86,7 +89,7 @@ export async function syncMetaAccounts(options: MetaSyncOptions = {}): Promise<M
   if (!(await claimAdsSync(options.force ? 1 : ADS_SYNC_EVERY_MINUTES))) return { ...empty, skipped: 'busy' }
 
   const started = Date.now()
-  const summary: MetaSyncSummary = { ran: true, accounts: 0, failed: 0, authError: false, costs: 0 }
+  const summary: MetaSyncSummary = { ran: true, accounts: 0, failed: 0, authError: false, costs: 0, leads: 0 }
   for (const a of accounts) {
     if (options.budgetMs !== undefined && Date.now() - started > options.budgetMs) break
     const result = await syncAdsAccount(source, a.external_id, { now: options.now, days: a.synced ? undefined : ADS_BACKFILL_DAYS })
@@ -94,7 +97,15 @@ export async function syncMetaAccounts(options: MetaSyncOptions = {}): Promise<M
     if (!result.ok) {
       summary.failed++
       if (result.error.startsWith('Přístup k Metě')) summary.authError = true
+      continue
     }
+    // Leady z formulářů, které webhook nedoručil (RK06). Chyba synchronizaci neshodí.
+    const pulled = await pullRecentMetaLeads(source, result.accountId, options.now).catch((err) => ({
+      created: 0,
+      error: err instanceof Error ? err.message.slice(0, 200) : 'chyba',
+    }))
+    summary.leads += pulled.created
+    if (pulled.error) console.warn('[reklamy] leady z formulářů se nedotáhly', pulled.error)
   }
   summary.costs = await recordAdsMonthlyCosts(options.now).catch((err) => {
     console.error('[reklamy] zápis útraty do Nákladů selhal', err instanceof Error ? err.message : 'chyba')

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { SECTION_LABEL } from '@/components/admin/card'
 import { AdsDailyChart, AdsStat, AdsStatusBadge, money } from '@/components/admin/ads/bits'
 import { AdsEntityChanges, AdsEntityCrm } from '@/components/admin/ads/entity-extras'
+import { urlTagsState } from '@/lib/admin/ads/tracking'
 import {
   ADS_LEVEL_LABELS,
   adsBidLabel,
@@ -158,6 +159,16 @@ export function AdsEntityPanel({
                   <>
                     <dt className="text-quiet">Odkaz</dt>
                     <dd className="truncate text-ink">{link}</dd>
+                  </>
+                )}
+                {link && (
+                  <>
+                    <dt className="text-quiet">Značky</dt>
+                    {urlTagsState(detail.creative.urlTags) === 'ok' ? (
+                      <dd className="text-ink">Ano, poptávka z webu se k reklamě přiřadí</dd>
+                    ) : (
+                      <dd className="text-danger">Chybí, poptávka z webu se k reklamě nepřiřadí. Značky najdete v Nastavení.</dd>
+                    )}
                   </>
                 )}
               </dl>

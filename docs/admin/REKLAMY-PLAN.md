@@ -338,7 +338,7 @@ reference a Vercelu. Do RK05 žádná nová env.
 | **RK03** | **Deník** (rozdíly ze synchronizace, ruční záznam, vyhodnocení po 7 dnech), **Poznatky**, **upozornění**, odznak v menu, karta na Dnes | ukázková | **v kódu 2026-12-20** (bez migrace) |
 | **RK04** | **Kontext pro AI**, **Rozbory** a doporučení, Vložit rozbor, vstupy pro cloudovou úlohu, skill `zakaziq-rozbor-reklam` | ukázková | **v kódu 2026-12-20** (bez migrace; týdenní úloha čeká na klíč, oddíl 18) |
 | **RK05** | **Marketing API**: systémový uživatel, `MetaApiSource`, hodinová synchronizace, Nastavení › Účty, útrata do Nákladů | **skutečná** | **v kódu 2026-12-20** (bez migrace; čeká na token, oddíl 17) |
-| **RK06** | UTM v odkazech a formulářích webů, webhook **Lead Ads** → Hovory a Kontakty, výmaz a export kontaktu | skutečná | — |
+| **RK06** | UTM v odkazech a formulářích webů, webhook **Lead Ads** → Hovory a Kontakty, výmaz a export kontaktu | skutečná | **rozpracované 2026-12-20** (kód UTM, webhook Lead Ads, pojistka v synchronizaci, karta kontaktu, výmaz a export; chybí testy, bezpečnostní záznam, oddíl 19 a vzhled) |
 | **RK07** | **Klienti**: účty klientů u zakázky, měsíční zpráva o reklamách v klientském prostoru, Conversions API | skutečná | — |
 
 **RK01 (2026-12-20):** odchylky od plánu: dosah a frekvence se v součtech za období neukazují (přes dny se

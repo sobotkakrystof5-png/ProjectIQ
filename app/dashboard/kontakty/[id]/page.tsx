@@ -22,6 +22,8 @@ import { ProposalSection } from '@/components/admin/offers/proposal-section'
 import { loadContactDetail, type ContactOccurrence } from '@/lib/admin/contacts'
 import { loadContactAddresses } from '@/lib/admin/contact-network'
 import { ContactAddresses } from '@/components/admin/contacts/contact-addresses'
+import { ContactAdCard } from '@/components/admin/ads/contact-ad'
+import { loadContactAd } from '@/lib/admin/ads/contact-ad'
 import { formatDate } from '@/lib/utils'
 import { nameKey } from '@/lib/contacts/normalize'
 
@@ -67,7 +69,7 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
   if (!UUID.test(id)) notFound()
 
   const now = Date.now()
-  const [detail, readiness, meetings, vat, addresses] = await Promise.all([
+  const [detail, readiness, meetings, vat, addresses, adInfo] = await Promise.all([
     loadContactDetail(id),
     loadMailReadiness(),
     // Schůzky kontaktu (R-177, SC03): hlavní kontakt i host, dva roky zpět a rok dopředu.
@@ -80,6 +82,8 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
     loadContactVat(id),
     // Síť kontaktů (R-199): všechny e-maily a telefony; bez migrace 185 prázdné.
     loadContactAddresses(id),
+    // Z které reklamy přišel (R-205, RK06); bez migrace 188 `null` a karta se neukáže.
+    loadContactAd(id),
   ])
   if (detail === null) notFound()
   const upcomingMeetings = meetings.filter((m) => new Date(m.endsAt).getTime() > now)
@@ -343,6 +347,8 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
               </ul>
             </Section>
           )}
+
+          {adInfo && <ContactAdCard contactId={contact.id} name={contact.display_name} data={adInfo} />}
 
           {/* GDPR (plán Z3): sloučený kontakt patří kořeni, výmaz i export jdou přes něj. */}
           {contact.merged_into === null && <GdprCard contactId={contact.id} name={contact.display_name} />}

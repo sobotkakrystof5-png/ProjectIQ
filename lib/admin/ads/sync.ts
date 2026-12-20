@@ -4,6 +4,7 @@ import { adminDb, q, type AdminQuery } from '@/lib/admin/db'
 import { addDays, pragueToday } from '@/lib/ws/time'
 import { journalChanges, journalInsertQuery, journalSnapshotQuery } from './journal-store'
 import { recordAdsSyncFailure, refreshAdsAlerts } from './alerts-store'
+import { attributionBackfillQueries } from './lead-intake'
 import type { AdsSource, SourceAd, SourceAdset, SourceCampaign, SourceDailyRow } from './source'
 
 /**
@@ -227,6 +228,8 @@ export async function syncAdsAccount(
           ]
         : []),
       ...journal,
+      // Poptávky z webu s ID reklamy, která tehdy ještě nebyla synchronizovaná (RK06).
+      ...attributionBackfillQueries(provider, accountExternalId),
       q`UPDATE ads_accounts SET last_synced_at = now(), sync_error = NULL
         WHERE provider = ${provider} AND external_id = ${accountExternalId}`,
     ])

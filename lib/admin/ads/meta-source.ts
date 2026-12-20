@@ -189,6 +189,49 @@ const ACCOUNT_PROBLEMS: Record<number, string> = {
   101: 'Účet je uzavřený',
 }
 
+// ─── Leady z formulářů (Lead Ads, RK06) ─────────────────────────────────────
+
+/** Lead z formuláře Mety. Odpovědi jsou nedůvěryhodný text, `fields` jsou ořezané. */
+export interface MetaLead {
+  id: string
+  createdTime: string | null
+  adId: string | null
+  adsetId: string | null
+  campaignId: string | null
+  formId: string | null
+  isOrganic: boolean
+  /** Odpovědi: název pole → hodnota (víc hodnot spojených čárkou). */
+  fields: Record<string, string>
+}
+
+const LEAD_FIELDS = 'id,created_time,ad_id,adset_id,campaign_id,form_id,is_organic,field_data'
+const MAX_LEAD_FIELDS = 30
+
+export function mapMetaLead(raw: Json): MetaLead | null {
+  const id = str(raw.id)
+  if (!id || !/^\d{1,32}$/.test(id)) return null
+  const fields: Record<string, string> = {}
+  for (const f of arr(raw.field_data).map(obj).slice(0, MAX_LEAD_FIELDS)) {
+    const name = str(f.name)?.slice(0, 80)
+    const values = arr(f.values).filter((v): v is string => typeof v === 'string')
+    if (name && values.length > 0) fields[name] = values.join(', ').slice(0, 1000)
+  }
+  const idOf = (v: unknown): string | null => {
+    const s = typeof v === 'number' ? String(v) : str(v)
+    return s && /^\d{1,32}$/.test(s) ? s : null
+  }
+  return {
+    id,
+    createdTime: str(raw.created_time),
+    adId: idOf(raw.ad_id),
+    adsetId: idOf(raw.adset_id),
+    campaignId: idOf(raw.campaign_id),
+    formId: idOf(raw.form_id),
+    isOrganic: raw.is_organic === true,
+    fields,
+  }
+}
+
 // ─── Zdroj ──────────────────────────────────────────────────────────────────
 
 export class MetaApiSource implements AdsSource {
@@ -436,5 +479,21 @@ export class MetaApiSource implements AdsSource {
       if (ad && f > 0) out[ad] = Math.round(f * 1000) / 1000
     }
     return out
+  }
+
+  /** Jeden lead z formuláře podle `leadgen_id` (webhook). Potřebuje oprávnění `leads_retrieval`. */
+  async fetchLead(leadgenId: string): Promise<MetaLead | null> {
+    if (!/^\d{1,32}$/.test(leadgenId)) return null
+    return mapMetaLead(await this.get(leadgenId, { fields: LEAD_FIELDS }))
+  }
+
+  /** Leady reklamy od času `sinceUnix` (pojistka, kdyby webhook nedorazil). */
+  async fetchAdLeads(adId: string, sinceUnix: number): Promise<MetaLead[]> {
+    if (!/^\d{1,32}$/.test(adId)) return []
+    const rows = await this.getAll(`${adId}/leads`, {
+      fields: LEAD_FIELDS,
+      filtering: JSON.stringify([{ field: 'time_created', operator: 'GREATER_THAN', value: Math.floor(sinceUnix) }]),
+    })
+    return rows.map(mapMetaLead).filter((l): l is MetaLead => l !== null)
   }
 }

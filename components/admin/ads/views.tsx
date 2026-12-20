@@ -11,6 +11,8 @@ import { AdsLeads } from '@/components/admin/ads/leads'
 import { AdsAlertsCard } from '@/components/admin/ads/alerts-card'
 import { AdsJournal } from '@/components/admin/ads/journal'
 import { AdsSettingsForm } from '@/components/admin/ads/settings-form'
+import { AdsLeadSourcesPanel } from '@/components/admin/ads/lead-sources'
+import { loadAdsLeadSources } from '@/lib/admin/ads/lead-sources'
 import { DeleteDemoAdsButton, LoadDemoAdsButton, SyncAdsButton } from '@/components/admin/ads/demo-controls'
 import { money } from '@/components/admin/ads/bits'
 import { AdsSettings } from '@/components/admin/ads/settings'
@@ -221,17 +223,18 @@ export async function AdsScreen({ params }: { params: Params }) {
   const { today } = adsRanges(period, now)
 
   if (view === 'nastaveni') {
-    const [settings, goals] = await Promise.all([loadAdsSettings(), loadAdsSettingsScreen(accountId)])
+    const [settings, goals, sources] = await Promise.all([loadAdsSettings(), loadAdsSettingsScreen(accountId), loadAdsLeadSources(accountId)])
     return (
       <PageShell width="table">
         <PageHeader
           title="Reklamy"
-          subtitle="Které reklamní účty se načítají, čí jsou a podle jakých cílů se reklamy hlídají. Aplikace v Metě nic nemění, jen čte."
+          subtitle="Které reklamní účty se načítají, podle jakých cílů se reklamy hlídají a odkud se berou leady. Aplikace v Metě nic nemění, jen čte."
           subtitleFont="sans"
         />
         {viewNav(view, base)}
         {settings.available ? <AdsSettings data={settings} /> : MISSING}
         {goals.available && goals.account && <AdsSettingsForm settings={goals.settings} currency={goals.account.currency} />}
+        {sources.available && <AdsLeadSourcesPanel data={sources} />}
       </PageShell>
     )
   }

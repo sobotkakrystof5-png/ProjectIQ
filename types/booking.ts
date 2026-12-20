@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { adsTrackingFields } from './ads-tracking'
 
 // Poptávka s termínem z webu klienta. Tvar je pro všechny weby stejný, liší se
 // jen `source` — a ten musí zůstat přesně takový, jaký web posílá: formuláře
@@ -14,6 +15,8 @@ const bookingFields = {
   projectType: z.string().min(1, 'Typ projektu je povinný').max(200),
   clientPhone: z.string().max(30).optional(),
   message: z.string().max(1000).optional(),
+  // Značky z odkazu reklamy (RK06), nepovinné; starší formuláře je neposílají.
+  ...adsTrackingFields,
 }
 
 /** Schéma objednávky pro jeden zdroj — `source` je jeho pevná hodnota. */

@@ -93,6 +93,8 @@ export interface AdsSource {
    * se sečíst nedá, proto ji zdroj vrací zvlášť. Ukázkový zdroj ji nezná.
    */
   fetchRecentFrequency?(accountExternalId: string): Promise<Record<string, number>>
+  /** Leady reklamy z formulářů Mety od času (jen Meta, RK06; potřebuje `leads_retrieval`). */
+  fetchAdLeads?(adId: string, sinceUnix: number): Promise<import('./meta-source').MetaLead[]>
   /** Účty, ke kterým má zdroj přístup (jen Meta). */
   listAccounts?(): Promise<SourceAccountListing[]>
 }
