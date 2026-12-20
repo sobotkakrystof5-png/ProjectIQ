@@ -45,7 +45,7 @@ beforeAll(async () => {
   await db.exec(ADS_CRM_BASE)
   await db.exec(EXTRA)
   await db.exec(MIGRATION)
-  await db.exec('INSERT INTO admin_settings (id) VALUES (1)')
+  await db.exec('INSERT INTO admin_settings (id) VALUES (true)')
   setAdminDbForTests(pgliteAdminDriver(db, { transactional: true }))
 }, 60_000)
 

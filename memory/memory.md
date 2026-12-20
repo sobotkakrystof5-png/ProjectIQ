@@ -42,11 +42,11 @@ doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryš
 
 **Reklamy z Mety (R-205, od 2026-12-20, větev `admin/reklamy`, worktree `.claude/worktrees/reklamy`):** plán `docs/admin/REKLAMY-PLAN.md`
 (RK01–RK07). **RK01 a RK02 v kódu 2026-12-20**: Přehled s čísly z CRM, Kampaně, Reklamy (galerie se značkami) a Leady
-(přiřazení ke kampani) nad ukázkovým zdrojem, migrace 188 na testovacím Neonu (produkce ne). **RK05 v kódu 2026-12-20**
-(Marketing API, Nastavení › Účty, hodinová synchronizace, útrata do Nákladů, náhledy přes vlastní server, bez migrace);
-čeká na token systémového uživatele Mety (plán oddíl 17). **RK04 v kódu 2026-12-20** (Rozbory: podklady pro Claude, Vložit rozbor,
-doporučení se Zpět, routy a skill pro týdenní cloudovou úlohu, bez migrace; úloha čeká na klíč, plán oddíl 18). RK03 (deník, upozornění)
-rozpracované v souběžném sezení na `admin/reklamy-rk03` (worktree `.claude/worktrees/reklamy-rk03`), sloučit do `admin/reklamy`.
+(přiřazení ke kampani) nad ukázkovým zdrojem, migrace 188 na testovacím Neonu (produkce ne). **RK03 v kódu 2026-12-20**
+(Deník, poznatky, upozornění, cíle v Nastavení, odznak a karta na Dnes; větev `admin/reklamy-rk03` sloučená 2026-12-20 v RK06).
+**RK05 v kódu 2026-12-20** (Marketing API, Nastavení › Účty, hodinová synchronizace, útrata do Nákladů, náhledy přes vlastní server,
+bez migrace); čeká na token systémového uživatele Mety (plán oddíl 17). **RK04 v kódu 2026-12-20** (Rozbory: podklady pro Claude,
+Vložit rozbor, doporučení se Zpět, routy a skill pro týdenní cloudovou úlohu, bez migrace; úloha čeká na klíč, plán oddíl 18).
 
 **Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), v `main`
 od 2026-12-18. EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
@@ -452,6 +452,10 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   hodinová synchronizace v logu (`[cron] meeting-reminders: reklamy`), 3. 1. 2027 náklad „Reklama Meta — prosinec 2026"; odpojit
   a Zpět; 390 a 1280 px. Ověřeno jen testy proti podvržené Graph API (tvar ze skutečného účtu přes Meta MCP) a vzhledem Nastavení
   na dočasné stránce. Větší náhled (`?ids=` s `thumbnail_width`) a verze Graph API `v24.0` naostro neověřené · od 2026-12-20
+- [ ] **Reklamy RK03 (R-205) — projít:** sloučeno do `admin/reklamy` 2026-12-20. Projít přihlášený: Načíst ukázková data → Deník (Ke kontrole › Potvrdit návrh a Zpět, Doplnit
+  proč, Zapsat změnu, Zapsat poznatek, Potvrdilo se znovu, Archivovat a Zpět), Nastavení (nejvyšší cena za lead 1 Kč → Synchronizovat
+  teď → upozornění Drahý lead na Přehledu, odznak v menu, karta na Dnes, Skrýt a Zpět), Kampaně se sloupci Leady a Klienti, panel se
+  změnami; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-20
 
 - [ ] **Po přesunu do Supabase (R-200) — dokončit:** databáze běží v Supabase od 2026-12-17 23:01 (viz changelog).
   Zbývá: ~~(1) vlastní denní záloha~~ (R-201, od 2026-12-17; soukromý klíč `age` je v Klíčence
@@ -1153,6 +1157,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   `META_APP_SECRET`. Bez migrace. DECISIONS #096, AUDIT-LOG. Testy `ads-meta-source` (12), `ads-meta-sync` (10, PGlite). Ověřeno:
   `tsc`, celá sada 3334 prošlo (2 časové limity pod zátěží, samostatně 32/32), `npm run build:check`, Nastavení na dočasné stránce
   390 a 1280 px. Naostro proti Metě ne (token zatím není).
+- **feat** RK03: **Deník** (změny ze synchronizace jednou za položku, ruční záznam, Proč a Co čekám, po týdnu návrh výsledku z čísel
+  a potvrzení se Zpět, spárování s přijatým doporučením), **Poznatky** (jistota, archiv se Zpět), **upozornění** po každé synchronizaci
+  (lead bez reakce 24 h, drahý lead, utrácí bez výsledku, neutrácí, unavená a zamítnutá reklama, rozpočet 90/100 %, synchronizace;
+  skryté se 7 dní neopakuje, co neplatí, se vyřeší), **Nastavení** s cíli a vypínači, odznak v menu, karta na Dnes, ve stromu Kampaní
+  a v panelu leady, klienti a cena za klienta z CRM, v panelu změny z deníku. Bez migrace (tabulky z 188). Soubory: `lib/admin/ads/{journal,
+  journal-store,journal-entry,journal-load,review,alerts,alerts-store,alerts-count,settings,manage}.ts`, `sync.ts`, `load.ts`,
+  `components/admin/ads/{journal,journal-controls,alerts-card,settings-form,entity-extras,today-card}.tsx`, `app/ads-actions.ts`,
+  `app/dashboard/page.tsx`, `lib/admin-{nav,counts}.ts`, testy `ads-journal` (11), `ads-journal-rules` (15), `admin-db-rounds` (6 dotazů
+  odznaků). Ověřeno: `tsc`, celá sada 3340 prošlo, `npm run build`, vzhled na dočasné stránce 390 a 1280 px. Za přihlášením neověřeno.
 - **db** Migrace 184 (druh termínu v kalendáři) **aplikovaná na testovacím Neonu** 2026-12-20 na souhlas Kryštofa, aby lokálně
   fungovaly Leady v Reklamách; v `schema_migrations`, ověřeno čtením (sloupec `appointment_type`, oba hlídače kolizí napojené)
   a dotazem leadů v transakci vrácené zpět. Produkce ji má od 2026-12-13.

@@ -11,7 +11,7 @@ export type NavIcon =
   | 'calendar' | 'calls' | 'contacts' | 'invoices' | 'costs' | 'finance' | 'clients' | 'news'
   | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings' | 'coldCalling' | 'diary' | 'ads'
 
-export type CountKey = 'requests' | 'leads' | 'notifications' | 'drafts' | 'messages' | 'coldCallbacks'
+export type CountKey = 'requests' | 'leads' | 'notifications' | 'drafts' | 'messages' | 'coldCallbacks' | 'adsAlerts'
 
 export interface NavItem {
   href: string
@@ -67,7 +67,7 @@ export const ADMIN_NAV: NavGroup[] = [
   {
     // Reklamy z Mety jen ke čtení, trychtýř až po klienta (R-205).
     label: 'Marketing',
-    items: [{ href: '/dashboard/reklamy', label: 'Reklamy', icon: 'ads' }],
+    items: [{ href: '/dashboard/reklamy', label: 'Reklamy', icon: 'ads', count: 'adsAlerts' }],
   },
   {
     label: 'Peníze',
@@ -139,4 +139,4 @@ export function activeHref(pathname: string): string | null {
 export const formatBadge = (n: number): string => (n > 99 ? '99+' : String(n))
 
 export type AdminCounts = Record<CountKey, number>
-export const EMPTY_COUNTS: AdminCounts = { requests: 0, leads: 0, notifications: 0, drafts: 0, messages: 0, coldCallbacks: 0 }
+export const EMPTY_COUNTS: AdminCounts = { requests: 0, leads: 0, notifications: 0, drafts: 0, messages: 0, coldCallbacks: 0, adsAlerts: 0 }

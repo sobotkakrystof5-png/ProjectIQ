@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Button } from '@/components/ui/button'
 import { SECTION_LABEL } from '@/components/admin/card'
 import { AdsDailyChart, AdsStat, AdsStatusBadge, money } from '@/components/admin/ads/bits'
+import { AdsEntityChanges, AdsEntityCrm } from '@/components/admin/ads/entity-extras'
 import {
   ADS_LEVEL_LABELS,
   adsBidLabel,
@@ -35,10 +36,13 @@ export function AdsEntityPanel({
   today,
   closeHref,
   itemHref,
+  journalHref,
 }: {
   detail: AdsEntityDetail
   today: string
   closeHref: string
+  /** Adresa Deníku (RK03). */
+  journalHref: string
   /** Adresa panelu jiné položky (nadřazené nebo podřízené). */
   itemHref: Record<string, string>
 }) {
@@ -122,6 +126,8 @@ export function AdsEntityPanel({
           <AdsStat label="Leady z Mety" value={formatCount(t.leads)} note={t.leads > 0 ? `${money(d.cpl, currency)} za lead` : undefined} />
         </div>
 
+        <AdsEntityCrm detail={detail} />
+
         <section className="mt-6">
           <h3 className={SECTION_LABEL}>Útrata po dnech</h3>
           <div className="mt-3">
@@ -172,6 +178,8 @@ export function AdsEntityPanel({
               ))}
           </dl>
         </section>
+
+        <AdsEntityChanges detail={detail} journalHref={journalHref} />
 
         {detail.children.length > 0 && (
           <section className="mt-6">

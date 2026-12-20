@@ -335,7 +335,7 @@ reference a Vercelu. Do RK05 žádná nová env.
 |---|---|---|---|
 | **RK01** | Migrace 188, `lib/admin/ads/` (zdroj, ukázkový zdroj, synchronizace, výpočty), menu Marketing › Reklamy, **Přehled** a **Kampaně** s panelem, prázdné stavy | ukázková | **v kódu 2026-12-20** (migrace 188 na testovacím Neonu, produkce ne) |
 | **RK02** | **Reklamy** (galerie, únava), **Leady** a přiřazení (`ads_attributions`, ruční přiřazení), trychtýř až po klienty a tržby | ukázková | **v kódu 2026-12-20** |
-| **RK03** | **Deník** (rozdíly ze synchronizace, ruční záznam, vyhodnocení po 7 dnech), **Poznatky**, **upozornění**, odznak v menu, karta na Dnes | ukázková | — |
+| **RK03** | **Deník** (rozdíly ze synchronizace, ruční záznam, vyhodnocení po 7 dnech), **Poznatky**, **upozornění**, odznak v menu, karta na Dnes | ukázková | **v kódu 2026-12-20** (bez migrace) |
 | **RK04** | **Kontext pro AI**, **Rozbory** a doporučení, Vložit rozbor, vstupy pro cloudovou úlohu, skill `zakaziq-rozbor-reklam` | ukázková | **v kódu 2026-12-20** (bez migrace; týdenní úloha čeká na klíč, oddíl 18) |
 | **RK05** | **Marketing API**: systémový uživatel, `MetaApiSource`, hodinová synchronizace, Nastavení › Účty, útrata do Nákladů | **skutečná** | **v kódu 2026-12-20** (bez migrace; čeká na token, oddíl 17) |
 | **RK06** | UTM v odkazech a formulářích webů, webhook **Lead Ads** → Hovory a Kontakty, výmaz a export kontaktu | skutečná | — |
@@ -375,6 +375,18 @@ po rozhodnutí (čtení, `REC_STATUS_SQL`); do sloučení RK03 jde jen ruční H
 menu doplní RK03 se svou kartou. Kontext nese období z přepínače (výchozí 30 dní), proti minulému stejně dlouhému a posledních
 7 dní proti týdnu předtím. Vzhled ověřen na dočasné stránce s vymyšlenými rozbory (390 a 1280 px, bez přetečení, plochy ≥ 44 px,
 konzole čistá); za přihlášením a se skutečnou odpovědí Claude neověřeno.
+**RK03 (2026-12-20):** větev `admin/reklamy-rk03` (worktree `.claude/worktrees/reklamy-rk03`) z `1071093`, protože v původním
+worktree souběžně běží RK05; sloučená do `admin/reklamy` v sezení RK06 (spojené Nastavení: účty z RK05 nahoře, cíle a upozornění z RK03 pod nimi). Odchylky od plánu: přidán pohled **Nastavení** jen
+s cíli a vypínači upozornění (bez cílů tři pravidla nemají s čím srovnávat); účty přijdou v RK05, kontext pro AI v RK04.
+Deník bere stav z nastaveného `status`, ne `effective_status` (ten se mění i sám); první synchronizace účtu se nezapisuje;
+nová nebo smazaná kampaň nezapíše zvlášť své sady a reklamy. Vyhodnocení po týdnu porovnává 7 dní před a dny po změně
+(až 28): cenu za výsledek při aspoň 5 výsledcích v obou úsecích, jinak CTR při aspoň 1 000 zobrazení, hranice ±15 %;
+bez dat posune termín o 7 dní, po 28 dnech „Nedá se říct". „Utrácí bez výsledku" hlídá jen kampaně s cílem na leady,
+„Unavená reklama" pokles CTR (frekvenci za 7 dní z RK05 bere značka v galerii). Upozornění se přepočítají po každé synchronizaci; stará synchronizace
+(přes 26 h) se neukládá, počítá se při čtení (odznak, Přehled, Dnes). Jméno u „Lead bez reakce" se neukládá (GDPR výmaz),
+čte se z kontaktu. Přehled načte upozornění souběžně se svými čísly (dvě dávky naráz, ne po sobě). Ukázkový účet dostane tři
+záznamy deníku, ať je vidět vyhodnocení. Vzhled na dočasné stránce s vymyšlenými daty (390 a 1280 px, bez přetečení, konzole
+čistá); za přihlášením neověřeno.
 
 Každé sezení: testy Vitestem (výpočty, synchronizace nad PGlite, deník), `tsc`, build, vzhled na dočasné
 stránce s vymyšlenými daty na 390 a 1280 px, zápis do paměti.

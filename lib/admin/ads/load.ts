@@ -31,6 +31,7 @@ import {
   type AdsCreativeInput,
   type AdsCreativeSort,
 } from './creatives'
+import { JOURNAL_SELECT, mapJournalEntry, type AdsJournalEntry } from './journal-entry'
 import { crmCountsBy, crmLeadsQuery, crmTotals, mapLeadRows, mapUnassigned, unassignedQuery, type AdsLeadRow, type AdsUnassignedLead } from './crm'
 
 /**
@@ -273,6 +274,8 @@ export type AdsCampaignsScreen =
       /** Kolik kampaní filtr schoval. */
       hidden: number
       totals: AdsTotals
+      /** Leady z CRM po položkách (`level:externalId`) za období (RK03). */
+      crm: Record<string, AdsCrmCounts>
     }
 
 const isRunningTree = (c: AdsTreeCampaign): boolean =>
@@ -288,7 +291,7 @@ export async function loadAdsCampaigns(
   const pick = chosen(accountId)
   let rows: AdminRow[][]
   try {
-    rows = await adminDb.batch([
+    rows = await adsBatch([
       accountsQuery(),
       {
         text: `SELECT external_id, name, objective, effective_status, daily_budget, lifetime_budget, removed_at
@@ -310,13 +313,19 @@ export async function loadAdsCampaigns(
                WHERE account_id = (${pick.text}) AND day BETWEEN $2::date AND $3::date`,
         params: [...pick.params, current.from, current.to],
       },
-    ])
+      crmLeadsQuery(pick, current),
+    ], [5])
   } catch (err) {
     if (isMissingSchema(err)) return { available: false }
     throw err
   }
   const accounts = rows[0].map(mapAccount)
   const dailyRows = rows[4].map(mapRow)
+  const leads = mapLeadRows(rows[5])
+  const crm: Record<string, AdsCrmCounts> = {}
+  for (const level of ['campaign', 'adset', 'ad'] as const) {
+    for (const [ext, counts] of crmCountsBy(leads, level)) crm[`${level}:${ext}`] = counts
+  }
   const full = hideRemovedWithoutSpend(buildTree(rows[1].map(campaignInfo), rows[2].map(adsetInfo), rows[3].map(adInfo), dailyRows))
   const tree = filter === 'running' ? full.filter((c) => isRunningTree(c) || c.totals.spend > 0) : full
   return {
@@ -327,6 +336,7 @@ export async function loadAdsCampaigns(
     tree,
     hidden: full.length - tree.length,
     totals: sumTotals(dailyRows.filter((r) => r.level === 'campaign')),
+    crm,
   }
 }
 
@@ -370,6 +380,10 @@ export interface AdsEntityDetail {
   series: AdsDaySeries[]
   children: AdsEntityChild[]
   current: AdsRange
+  /** Leady z CRM přiřazené k položce za období (RK03). */
+  crm: AdsCrmCounts
+  /** Posledních 10 záznamů deníku k položce (RK03). */
+  changes: AdsJournalEntry[]
 }
 
 export async function loadAdsEntity(
@@ -409,7 +423,7 @@ export async function loadAdsEntity(
 
   let rows: AdminRow[][]
   try {
-    rows = await adminDb.batch([
+    rows = await adsBatch([
       q`SELECT id::text, external_id, name, currency, owner, is_demo, last_synced_at, sync_error FROM ads_accounts WHERE id = ${accountId}::uuid`,
       entityQuery,
       {
@@ -423,7 +437,12 @@ export async function loadAdsEntity(
                WHERE account_id = $1::uuid AND level = $2 AND day BETWEEN $3::date AND $4::date`,
         params: [accountId, childLevel ?? 'none', current.from, current.to],
       },
-    ])
+      crmLeadsQuery({ text: 'SELECT $1::uuid', params: [accountId] }, current),
+      {
+        text: `${JOURNAL_SELECT} WHERE ch.account_id = $1::uuid AND ch.level = $2 AND ch.external_id = $3 ORDER BY ch.detected_at DESC LIMIT 10`,
+        params: [accountId, level, externalId],
+      },
+    ], [5])
   } catch (err) {
     if (isMissingSchema(err)) return null
     throw err
@@ -478,6 +497,8 @@ export async function loadAdsEntity(
     series,
     children,
     current,
+    crm: crmCountsBy(mapLeadRows(rows[5]), level).get(externalId) ?? { ...EMPTY_CRM },
+    changes: rows[6].map(mapJournalEntry),
   }
 }
 

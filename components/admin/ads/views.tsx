@@ -8,6 +8,9 @@ import { AdsCampaignTree } from '@/components/admin/ads/campaign-tree'
 import { AdsEntityPanel } from '@/components/admin/ads/entity-panel'
 import { AdsCreativeGrid } from '@/components/admin/ads/creatives'
 import { AdsLeads } from '@/components/admin/ads/leads'
+import { AdsAlertsCard } from '@/components/admin/ads/alerts-card'
+import { AdsJournal } from '@/components/admin/ads/journal'
+import { AdsSettingsForm } from '@/components/admin/ads/settings-form'
 import { DeleteDemoAdsButton, LoadDemoAdsButton, SyncAdsButton } from '@/components/admin/ads/demo-controls'
 import { money } from '@/components/admin/ads/bits'
 import { AdsSettings } from '@/components/admin/ads/settings'
@@ -42,19 +45,20 @@ import {
   type AdsStatusFilter,
 } from '@/lib/admin/ads/load'
 import type { AdsTreeCampaign } from '@/lib/admin/ads/metrics'
+import { loadAdsAlerts, loadAdsJournal, loadAdsSettingsScreen, type AdsAlertView } from '@/lib/admin/ads/journal-load'
 import { tableHref } from '@/lib/admin-table'
 import { formatDateTime } from '@/lib/utils'
 
 /**
  * Obrazovky Reklam (R-205, plán docs/admin/REKLAMY-PLAN.md). Pohledy v adrese
- * (`?pohled=`): Přehled (výchozí), Kampaně, Reklamy, Leady a Nastavení (účty
- * Mety, RK05) a Rozbory od AI (RK04). Deník přibude v RK03 a do té doby se neukazuje (R-043).
+ * (`?pohled=`): Přehled (výchozí), Kampaně, Reklamy, Leady, Rozbory od AI (RK04),
+ * Deník a poznatky (RK03) a Nastavení (účty Mety z RK05, cíle a upozornění z RK03).
  * Přihlášení hlídá stránka `app/dashboard/reklamy/page.tsx`.
  */
 
 const PATH = '/dashboard/reklamy'
-type View = 'prehled' | 'kampane' | 'reklamy' | 'leady' | 'rozbory' | 'nastaveni'
-const VIEWS: readonly View[] = ['prehled', 'kampane', 'reklamy', 'leady', 'rozbory', 'nastaveni']
+type View = 'prehled' | 'kampane' | 'reklamy' | 'leady' | 'rozbory' | 'denik' | 'nastaveni'
+const VIEWS: readonly View[] = ['prehled', 'kampane', 'reklamy', 'leady', 'rozbory', 'denik', 'nastaveni']
 type Params = Record<string, string | string[] | undefined>
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
@@ -77,6 +81,7 @@ function viewNav(view: View, base: Record<string, string>) {
     { key: 'reklamy', label: 'Reklamy' },
     { key: 'leady', label: 'Leady' },
     { key: 'rozbory', label: 'Rozbory' },
+    { key: 'denik', label: 'Deník' },
     { key: 'nastaveni', label: 'Nastavení' },
   ]
   return (
@@ -216,30 +221,36 @@ export async function AdsScreen({ params }: { params: Params }) {
   const { today } = adsRanges(period, now)
 
   if (view === 'nastaveni') {
-    const settings = await loadAdsSettings()
+    const [settings, goals] = await Promise.all([loadAdsSettings(), loadAdsSettingsScreen(accountId)])
     return (
       <PageShell width="table">
         <PageHeader
           title="Reklamy"
-          subtitle="Které reklamní účty se načítají a čí jsou. Aplikace v Metě nic nemění, jen čte."
+          subtitle="Které reklamní účty se načítají, čí jsou a podle jakých cílů se reklamy hlídají. Aplikace v Metě nic nemění, jen čte."
           subtitleFont="sans"
         />
         {viewNav(view, base)}
         {settings.available ? <AdsSettings data={settings} /> : MISSING}
+        {goals.available && goals.account && <AdsSettingsForm settings={goals.settings} currency={goals.account.currency} />}
       </PageShell>
     )
   }
 
   if (view === 'rozbory') return <AnalysesScreen params={params} period={period} accountId={accountId} now={now} />
 
-  const data =
+  // Přehled si upozornění načte souběžně se svými čísly (jedno kolo navíc, ne po sobě).
+  const [data, alerts] = await Promise.all([
     view === 'kampane'
-      ? await loadAdsCampaigns(period, accountId, filter, now)
+      ? loadAdsCampaigns(period, accountId, filter, now)
       : view === 'reklamy'
-        ? await loadAdsCreatives(period, accountId, sort, now)
+        ? loadAdsCreatives(period, accountId, sort, now)
         : view === 'leady'
-          ? await loadAdsLeads(period, accountId, now)
-          : await loadAdsOverview(period, accountId, now)
+          ? loadAdsLeads(period, accountId, now)
+          : view === 'denik'
+            ? loadAdsJournal(accountId, now)
+            : loadAdsOverview(period, accountId, now),
+    view === 'prehled' ? loadAdsAlerts(accountId, now) : Promise.resolve([] as AdsAlertView[]),
+  ])
   const account = data.available ? data.account : null
   const detail = account && item ? await loadAdsEntity(account.id, item.level, item.externalId, period, now) : null
 
@@ -253,7 +264,9 @@ export async function AdsScreen({ params }: { params: Params }) {
             ? 'Které reklamy fungují a které už lidi přestaly zajímat.'
             : view === 'leady'
               ? 'Kdo přišel z reklam a kam došel: schůzka, zakázka, zaplaceno.'
-              : 'Kolik reklamy stojí, co přinášejí a jak se to vyvíjí.'
+              : view === 'denik'
+                ? 'Co se v reklamách změnilo, proč a jak to dopadlo.'
+                : 'Kolik reklamy stojí, co přinášejí a jak se to vyvíjí.'
       }
       subtitleFont="sans"
       action={
@@ -280,12 +293,24 @@ export async function AdsScreen({ params }: { params: Params }) {
     )
   }
 
-  const toolbar = (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      {periodNav(period, base)}
-      {accountFilter(data.accounts, account, base)}
-    </div>
-  )
+  const withPeriod = view !== 'denik'
+  const accountPicker = accountFilter(data.accounts, account, base)
+  const toolbar =
+    withPeriod || accountPicker ? (
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        {withPeriod ? periodNav(period, base) : <span />}
+        {accountPicker}
+      </div>
+    ) : null
+  const panelHref = (level: AdsLevel, ext: string) => tableHref(PATH, base, { polozka: adsItemParam(level, ext) })
+  const alertHref = (a: AdsAlertView): string | null =>
+    a.level === 'lead'
+      ? tableHref(PATH, base, { pohled: 'leady', polozka: undefined })
+      : a.level === 'account'
+        ? a.rule.startsWith('budget')
+          ? tableHref(PATH, base, { pohled: 'nastaveni', polozka: undefined })
+          : null
+        : panelHref(a.level, a.externalId)
 
   return (
     <PageShell width="table">
@@ -299,7 +324,11 @@ export async function AdsScreen({ params }: { params: Params }) {
       )}
       {toolbar}
 
-      {view === 'prehled' && 'hasCampaigns' in data ? (
+      {view === 'prehled' && <AdsAlertsCard alerts={alerts} currency={account.currency} hrefFor={alertHref} />}
+
+      {view === 'denik' && 'entries' in data ? (
+        <AdsJournal data={data} itemHref={(e) => (e.level !== 'account' && e.name ? panelHref(e.level, e.externalId) : null)} />
+      ) : view === 'prehled' && 'hasCampaigns' in data ? (
         !data.hasCampaigns ? (
           <EmptyState title="V účtu zatím nic neběží" description="Jakmile v Ads Manageru spustíte první kampaň, objeví se tu její čísla po další synchronizaci." />
         ) : (
@@ -361,7 +390,7 @@ export async function AdsScreen({ params }: { params: Params }) {
             />
           ) : (
             <>
-              <AdsCampaignTree tree={data.tree} currency={account.currency} hrefs={treeHrefs(data.tree, base)} selected={item ? adsItemParam(item.level, item.externalId) : null} />
+              <AdsCampaignTree tree={data.tree} crm={data.crm} currency={account.currency} hrefs={treeHrefs(data.tree, base)} selected={item ? adsItemParam(item.level, item.externalId) : null} />
               {data.hidden > 0 && filter === 'running' && (
                 <p className="text-sm text-quiet">Pozastavené kampaně bez útraty v období jsou schované ({data.hidden}).</p>
               )}
@@ -377,6 +406,7 @@ export async function AdsScreen({ params }: { params: Params }) {
           today={today}
           closeHref={tableHref(PATH, base, {})}
           itemHref={detailHrefs(detail, base)}
+          journalHref={tableHref(PATH, base, { pohled: 'denik', polozka: undefined })}
         />
       )}
     </PageShell>
