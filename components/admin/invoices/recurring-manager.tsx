@@ -11,7 +11,7 @@ import { toast } from '@/components/ui/toast'
 import { Card } from '@/components/admin/card'
 import { DEFAULT_DUE_DAYS } from '@/lib/admin/invoice-issue-schema'
 import { saveRecurringInvoice, toggleRecurringInvoice } from '@/app/dashboard/faktury/koncepty-actions'
-import { periodLabel } from '@/lib/admin/invoice-draft-schema'
+import { monthName, periodLabel } from '@/lib/admin/invoice-draft-schema'
 import type { RecurringInvoice } from '@/lib/admin/invoice-drafts'
 import type { InvoiceProjectOption } from '@/lib/admin/invoice-queries'
 import { INVOICE_CURRENCIES } from '@/lib/invoice-constants'
@@ -166,7 +166,10 @@ function RecurringRow({ item, onEdit }: { item: RecurringInvoice; onEdit: () => 
           {!item.active && <Badge variant="outline">Pozastaveno</Badge>}
         </div>
         <p className="mt-0.5 text-sm text-quiet">
-          {item.counterparty.name} · každý měsíc od {item.dayOfMonth}. dne
+          {item.counterparty.name} ·{' '}
+          {item.everyMonths === 12 && item.monthOfYear
+            ? `jednou za rok, ${monthName(item.monthOfYear)} od ${item.dayOfMonth}. dne`
+            : `každý měsíc od ${item.dayOfMonth}. dne`}
           {item.lastPeriod ? ` · naposledy ${periodLabel(item.lastPeriod)}` : ''}
         </p>
         {!item.email && <p className="mt-1 text-sm text-ink">Chybí e-mail — doplníte ho u konceptu, nebo tady.</p>}

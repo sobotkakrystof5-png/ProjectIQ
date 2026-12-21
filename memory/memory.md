@@ -37,8 +37,9 @@ Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA 
 (R-188, větev `admin/nabidka-zakazka` sloučená do `main`), **na produkci od 2026-12-09 (`da5a388`, migrace 174)**; zbývá ostrý průchod (Otevřené problémy). **RP01 v kódu 2026-12-10** (R-190,
 větev `admin/ranni-prehled`, worktree `.claude/worktrees/ranni-prehled`): ranní e-mail a blok na Dnes; migrace 176 na produkci od 2026-12-10. **RP02 v kódu 2026-12-10** (R-191): podklady ke schůzce v panelu,
 na stránce a e-mailem hodinu předem. **Obojí na produkci od 2026-12-10 (`c93e696`, migrace 176 a 177)**; chybí jen pg_cron v Supabase (Otevřené problémy). **NA01 v kódu 2026-12-10** (R-202, větev `admin/naklady-ai`,
-worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kontrole, řádek na Dnes; **v `main` a migrace 179 na produkci od 2026-12-18**. Ostatní oblasti nezačaté;
-doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
+worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kontrole, řádek na Dnes; **v `main` a migrace 179 na produkci od 2026-12-18**. **SW01 v kódu 2026-12-21** (R-208, větev `admin/sprava-webu`, worktree `.claude/worktrees/sprava-webu`): Správa v menu, výpis, detail, deník prací, roční
+nebo měsíční pravidelná faktura, web z nabídky se správou; migrace 191 neaplikovaná, za přihlášením neověřené. Dál SW02–SW04 na téže větvi, SW05 (nasazení) se souhlasem.
+PV nezačaté; rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Smlouvy (R-205, plán 2026-12-20):** `docs/admin/SMLOUVY-PLAN.md`, sezení SM01–SM07, větev `admin/smlouvy` (worktree `.claude/worktrees/smlouvy`).
 SM01: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`), Pravidla nadiktovaná 2026-12-21 a úplná (chybí jen vzorové smlouvy). SM02–SM07 v kódu 2026-12-21 (stav v plánu, oddíl 9), za přihlášením nic neověřené; čeká ostrý průchod. Migrace 190 na produkci 2026-12-21 v aktuální verzi (`9424765a`, se SM07 a REVOKE), kód na produkci od `09b48d9`.
@@ -443,11 +444,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-205** · Smlouvy v adminu: generování podle Pravidel, AI chat, podpis SVG, archiv a povinnosti (2026-12-20)
 - **R-206** · Reklamy: Meta jen ke čtení, měřítko je cena za klienta a tržby (2026-12-20)
 - **R-207** · Nabídky a faktury podle Pravidel smluv: záloha 50 %, splatnost 7 dní, správa s hodinou úprav (2026-12-21)
+- **R-208** · Správa webů: vlastní záznam webu, tarif hodina úprav a 4 články, platba měsíčně nebo ročně (2026-12-21)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Správa webů SW01 (R-208) — průchod a nasazení:** kód na větvi `admin/sprava-webu` 2026-12-21, migrace 191 nikde neaplikovaná (ověřená nad PGlite).
+  Nasazení až se SW05 a souhlasem Kryštofa (migrace 191 před kódem: bez ní Pravidelné faktury jedou postaru, Správa ukáže „čeká na nastavení“).
+  Projít přihlášený: zakázka s adresou › Převést do správy (předvyplnění, Převzít do správy) → detail; Deník prací (úprava, článek, skrýt před klientem, Smazat a Zpět);
+  Pozastavit a Zpět, Ukončit; Platby › Připravit pravidelnou fakturu, roční správa (koncept v měsíci začátku); karta na kontaktu; přijatá nabídka se správou → Čeká na spuštění;
+  390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-21
 - [ ] **Postavit a poslat znovu (R-193) — nasadit a projít:** kód na produkci od 2026-12-21 (`59b2cef`) (sloučená `admin/ukazka-postavit-znovu`, bez migrace a nové env).
   Zbývá push autopilota `claude/zakaziq-postavit-znovu` na `main` (= nasazení Pages, Kryštof), pak push ZakazIQ. Projít u firmy se souhlasem
   bez e-mailu: karta Ukázka → Postavit a poslat znovu → e-mail → „Ukázka se připravuje", do ~10 min ukázka a e-mail klientovi; 390 a 1280 px.
@@ -1155,6 +1162,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (Správa webů SW01, R-208)
+- **decision** R-208: Správa webů podle plánu, tarif hodina úprav a 4 články (R-207), platba u webu měsíčně nebo ročně předem, SW01–SW04 v kódu a nasazení zvlášť.
+- **feat** Práce › Správa (`/dashboard/sprava`): výpis s pohledy a hledáním, detail se záložkami Přehled (práce v měsíci proti tarifu, údaje, Upravit), Deník prací
+  (zápis, skrýt před klientem, Smazat a Zpět) a Platby (pravidelná faktura a koncepty), nový web ručně, z karty kontaktu i ze zakázky (Převést do správy s předvyplněním),
+  karta Weby ve správě na kontaktu a u zakázky. Stav webu se Zpět, pravidelná faktura běží jen u webu ve správě. Přijatá nabídka se správou založí web „Čeká na spuštění“.
+  Pravidelné faktury umí jednou za rok (`every_months`, `month_of_year`), formulář Pravidelných faktur interval nemění. Výmaz kontaktu smaže weby, deník
+  i pravidelnou fakturu webu, export je obsahuje. Soubory: `lib/admin/sites/{model,queries,service}.ts`, `app/sites-actions.ts`, `app/dashboard/sprava/`,
+  `components/admin/sites/`, `lib/admin/{invoice-drafts,invoice-draft-schema,contact-gdpr}.ts`, `lib/admin/offers/accept.ts`, `lib/admin-nav.ts`,
+  migrace 191 (aplikována: ne), testy `sprava-webu` (16), `admin-gdpr-kontakt` (+1). AUDIT-LOG 2026-12-21.
 ### 2026-12-21 (úklid a drobné opravy z otevřených problémů)
 - **chore** **Na produkci** 2026-12-21 (`59b2cef`, `dpl_6d2t…` Ready, souhlas Kryštofa): `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200,
   `/dashboard` 307, `/api/cron/ranni-prehled` bez klíče 401, 15 min bez běhových chyb. Za přihlášením neověřeno.

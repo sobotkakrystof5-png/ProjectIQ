@@ -97,6 +97,16 @@ export const recurringFieldsSchema = z.object({
   currency: z.enum(INVOICE_CURRENCIES),
   dueDays: z.number().int().min(0).max(90),
   dayOfMonth: z.number().int().min(1, 'Den v měsíci je 1 až 28.').max(28, 'Den v měsíci je 1 až 28.'),
+  /**
+   * Jednou za měsíc, nebo jednou za rok (správa webu placená předem, migrace 191).
+   * Bez hodnoty se u uložené šablony interval nemění a nová je měsíční.
+   */
+  everyMonths: z.union([z.literal(1), z.literal(12)]).optional(),
+  /** Měsíc roční faktury (1–12). U měsíční se nevyplňuje. */
+  monthOfYear: z.number().int().min(1).max(12).nullable().optional(),
+}).refine(v => v.everyMonths !== 12 || (v.monthOfYear ?? null) !== null, {
+  message: 'U roční faktury vyberte měsíc.',
+  path: ['monthOfYear'],
 })
 
 export type RecurringFields = z.infer<typeof recurringFieldsSchema>
@@ -105,6 +115,11 @@ const MONTHS = [
   'leden', 'únor', 'březen', 'duben', 'květen', 'červen',
   'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec',
 ]
+
+/** 3 → 'březen'. */
+export function monthName(month: number): string {
+  return MONTHS[month - 1] ?? ''
+}
 
 /** '2026-11' → 'listopad 2026'. */
 export function periodLabel(period: string): string {

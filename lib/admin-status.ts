@@ -186,5 +186,24 @@ export const CONTRACT_STATUS_TONE = {
   replaced: 'neutral',
 } as const satisfies Record<'draft' | 'signed' | 'active' | 'ended' | 'terminated' | 'replaced', AdminTone>
 
+/**
+ * Web ve správě (R-208): čekající na spuštění chce vaši akci, běžící je v pořádku,
+ * pozastavený a ukončený nic nechce. Výpadek (SW02) bude `danger`.
+ */
+export const SITE_STATUS_TONE = {
+  pending: 'signal',
+  active: 'success',
+  paused: 'neutral',
+  ended: 'neutral',
+} as const satisfies Record<'pending' | 'active' | 'paused' | 'ended', AdminTone>
+
+/** Faktura správy: koncept čeká na schválení, vystavená na platbu, zaplacená je hotová. */
+export const SITE_INVOICE_TONE = {
+  draft: 'signal',
+  issued: 'info',
+  paid: 'success',
+  dismissed: 'neutral',
+} as const satisfies Record<'draft' | 'issued' | 'paid' | 'dismissed', AdminTone>
+
 /** Návrh úpravy cenových pravidel čeká na vás. */
 export const OFFER_SUGGESTION_TONE: AdminTone = 'signal'

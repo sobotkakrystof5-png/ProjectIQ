@@ -36,6 +36,7 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   let raw: Record<string, unknown>
   let coldLeads = 0
   let adsAttributions = 0
+  let managedSites = 0
   let contracts = { drafts: 0, kept: 0 }
   try {
     contracts = await eraseContactContracts(contactId)
@@ -46,15 +47,23 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   try {
     // Reklamy (R-206, RK06): přiřazení k reklamě nese `fbclid` a ID leadu z formuláře Mety.
     // Tabulka je až od migrace 188; bez ní se krok vynechá, ať výmaz funguje dál.
-    const [hasAds] = await adminDb.batch([q`SELECT to_regclass('public.ads_attributions') IS NOT NULL AS ok`])
+    const [hasAds, hasSites] = await adminDb.batch([
+      q`SELECT to_regclass('public.ads_attributions') IS NOT NULL AS ok`,
+      q`SELECT to_regclass('public.managed_sites') IS NOT NULL AS ok`,
+    ])
     const adsStep = hasAds[0]?.ok === true ? [adsAttributionsEraseQuery(contactId)] : []
+    // Správa webů (R-208, migrace 191): weby a deník odejdou s kontaktem kaskádou,
+    // pravidelnou fakturu webu a její neodeslané koncepty (nesou jméno a adresu) smaže tenhle krok.
+    const sitesStep = hasSites[0]?.ok === true ? sitesEraseQueries(contactId) : []
     const results = await adminDb.batch([
       ...adsStep,
+      ...sitesStep,
       q`SELECT admin_erase_cold_for_contact(${contactId}::uuid) AS n`,
       q`SELECT admin_erase_contact(${contactId}::uuid) AS r`,
     ])
-    const [cold, erased] = results.slice(adsStep.length)
+    const [cold, erased] = results.slice(adsStep.length + sitesStep.length)
     if (adsStep.length > 0) adsAttributions = results[0].length
+    if (sitesStep.length > 0) managedSites = Number(results[adsStep.length][0]?.n ?? 0)
     coldLeads = Number(cold[0]?.n ?? 0)
     raw = (erased[0]?.r as Record<string, unknown> | undefined) ?? {}
   } catch (err) {
@@ -81,6 +90,7 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   counts.google_events = google.length - googleFailed
   counts.cold_leads = coldLeads
   counts.ads_attributions = adsAttributions
+  counts.managed_sites = managedSites
   counts.contract_drafts = contracts.drafts
   counts.contracts_kept = contracts.kept
   return { ok: true, counts, googleFailed }
@@ -109,6 +119,26 @@ function adsAttributionsEraseQuery(contactId: string) {
                                  OR lower(p.client_email) IN (SELECT email FROM fam WHERE email IS NOT NULL)
                                  OR p.client_phone IN (SELECT phone FROM fam WHERE phone IS NOT NULL))
     RETURNING a.id`
+}
+
+/**
+ * Weby ve správě (R-208): počet pro souhrn, pak neodeslané koncepty a pravidelná
+ * faktura webů kontaktu a jeho sloučených. Weby samy a deník smaže kaskáda s řádkem kontaktu.
+ */
+function sitesEraseQueries(contactId: string) {
+  return [
+    q`SELECT count(*)::int AS n FROM managed_sites
+       WHERE contact_id IN (SELECT f.id FROM contacts f
+               WHERE f.id = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid)
+                  OR f.merged_into = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid))`,
+    q`WITH fam AS (SELECT f.id FROM contacts f
+                    WHERE f.id = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid)
+                       OR f.merged_into = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid)),
+           rec AS (SELECT invoice_recurring_id AS id FROM managed_sites
+                    WHERE invoice_recurring_id IS NOT NULL AND contact_id IN (SELECT id FROM fam)),
+           drafts AS (DELETE FROM invoice_drafts WHERE recurring_id IN (SELECT id FROM rec) AND status <> 'issued' RETURNING 1)
+      DELETE FROM invoice_recurring WHERE id IN (SELECT id FROM rec) RETURNING id`,
+  ]
 }
 
 export type ContactExport = {
@@ -153,7 +183,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     'pozadavky', 'zpravy_o_praci', 'faktury', 'od_ai_asistenta', 'hovory_ai_asistenta',
     'ai_leady', 'schuzky_voice', 'rozbory_firmy', 'nabidky', 'pamet',
     'cold_calling_firmy', 'cold_calling_hovory', 'ukazka_poslana_znovu', 'reklamy',
-    'smlouvy', 'povinnosti_ze_smluv',
+    'smlouvy', 'povinnosti_ze_smluv', 'weby_ve_sprave', 'denik_spravy',
   ] as const
   const results = await batchTolerant([
     q`SELECT to_jsonb(l) AS row FROM client_leads l
@@ -247,6 +277,14 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
           OR lower(c.counterparty->>'email') = ANY(${emails}::text[])
           OR c.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[])))
        ORDER BY o.due_on NULLS LAST`,
+    // Správa webů (R-208, migrace 191): weby a co se na nich dělalo.
+    q`SELECT jsonb_build_object('name', s.name, 'url', s.url, 'status', s.status, 'monthly_price', s.monthly_price,
+            'billing', s.billing, 'started_on', s.started_on, 'ended_on', s.ended_on, 'note', s.note,
+            'report_email', s.report_email) AS row
+        FROM managed_sites s WHERE s.contact_id = ANY(${ids}::uuid[]) ORDER BY s.created_at`,
+    q`SELECT jsonb_build_object('web', s.name, 'done_on', w.done_on, 'kind', w.kind, 'text', w.text, 'minutes', w.minutes) AS row
+        FROM site_work_log w JOIN managed_sites s ON s.id = w.site_id
+       WHERE s.contact_id = ANY(${ids}::uuid[]) ORDER BY w.done_on`,
   ])
 
   const sections: Record<string, AdminRow[]> = { vsechny_adresy: (addressRows ?? []).map((r) => r.row as AdminRow) }

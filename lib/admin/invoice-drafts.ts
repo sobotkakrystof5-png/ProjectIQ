@@ -51,6 +51,19 @@ export async function isDraftsReady(): Promise<boolean> {
 /** Jen pro testy. */
 export function resetDraftsReadyForTests(): void {
   draftsReady = null
+  yearlyReady = null
+}
+
+let yearlyReady: boolean | null = null
+
+/** Umí databáze roční pravidelné faktury (migrace 191)? Bez ní platí jen měsíční. */
+async function isYearlyReady(): Promise<boolean> {
+  if (yearlyReady) return true
+  const rows = await adminDb`
+    SELECT EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'invoice_recurring' AND column_name = 'every_months') AS ok`
+  yearlyReady = (rows[0] as { ok: boolean } | undefined)?.ok === true
+  return yearlyReady
 }
 
 // ─── Čtení ───────────────────────────────────────────────────────────────────
@@ -398,32 +411,43 @@ function projectDescription(label: string | null): string {
  * Jednou denně (cron `send-reminders`): každá aktivní pravidelná faktura,
  * jejíž den v měsíci už nastal, dostane koncept za tento měsíc. Nejvýš
  * jeden za měsíc — hlídá to unikátní index, takže opakovaný běh nic nezdvojí.
+ * Roční (migrace 191) jen ve svém měsíci, tedy jednou za rok.
  *
- * Šablona založená až po svém dni v měsíci začne příštím měsícem — jinak by
- * vznikl koncept za měsíc, který už skoro skončil.
+ * Šablona založená až po svém dni v měsíci začne příštím měsícem (roční
+ * příštím rokem) — jinak by vznikl koncept za období, které už skoro skončilo.
  */
 export async function prepareRecurringDrafts(today = getPragueTodayISO()): Promise<number> {
   if (!(await isDraftsReady())) return 0
   const period = today.slice(0, 7)
+  const month = Number(today.slice(5, 7))
   const day = Number(today.slice(8, 10))
   const note = `Za období ${periodLabel(period)}.`
-  const rows = await adminDb`
-    INSERT INTO invoice_drafts
-      (source, project_id, recurring_id, period, counterparty, client_email, items, currency, due_days, note)
-    SELECT 'recurring', r.project_id, r.id, ${period}, r.counterparty, r.client_email, r.items,
-           r.currency, r.due_days, ${note}
-    FROM invoice_recurring r
-    WHERE r.active
-      AND r.day_of_month <= ${day}
-      AND (to_char(r.created_at AT TIME ZONE 'Europe/Prague', 'YYYY-MM') < ${period}
-           OR extract(day FROM r.created_at AT TIME ZONE 'Europe/Prague') <= r.day_of_month)
-    ON CONFLICT (recurring_id, period) WHERE recurring_id IS NOT NULL DO NOTHING
-    RETURNING id
-  `
+  const yearly = await isYearlyReady()
+  const [rows] = await adminDb.batch([
+    {
+      text: `
+        INSERT INTO invoice_drafts
+          (source, project_id, recurring_id, period, counterparty, client_email, items, currency, due_days, note)
+        SELECT 'recurring', r.project_id, r.id, $1, r.counterparty, r.client_email, r.items,
+               r.currency, r.due_days, ${yearly ? 'CASE WHEN r.every_months = 12 THEN $4 ELSE $2 END' : '$2'}
+        FROM invoice_recurring r
+        WHERE r.active
+          AND r.day_of_month <= $3
+          ${yearly ? 'AND (r.every_months = 1 OR r.month_of_year = $5)' : ''}
+          AND (to_char(r.created_at AT TIME ZONE 'Europe/Prague', 'YYYY-MM') < $1
+               OR extract(day FROM r.created_at AT TIME ZONE 'Europe/Prague') <= r.day_of_month)
+        ON CONFLICT (recurring_id, period) WHERE recurring_id IS NOT NULL DO NOTHING
+        RETURNING id
+      `,
+      params: yearly ? [period, note, day, `Za rok od ${periodLabel(period)}.`, month] : [period, note, day],
+    },
+  ])
   return rows.length
 }
 
-export type RecurringInvoice = RecurringFields & {
+export type RecurringInvoice = Omit<RecurringFields, 'everyMonths' | 'monthOfYear'> & {
+  everyMonths: 1 | 12
+  monthOfYear: number | null
   id: string
   active: boolean
   total: number
@@ -433,7 +457,23 @@ export type RecurringInvoice = RecurringFields & {
 
 export async function listRecurring(): Promise<RecurringInvoice[]> {
   if (!(await isDraftsReady())) return []
-  const rows = await adminDb<{
+  const yearly = await isYearlyReady()
+  const [result] = await adminDb.batch([
+    {
+      text: `
+        SELECT r.id::text, r.label, r.project_id::text, r.counterparty, r.client_email, r.items,
+               r.currency, r.due_days, r.day_of_month, r.active,
+               ${yearly ? 'r.every_months, r.month_of_year' : '1 AS every_months, NULL::smallint AS month_of_year'},
+               CASE WHEN p.id IS NULL THEN NULL ELSE p.client_name END AS project_label,
+               (SELECT max(d.period) FROM invoice_drafts d WHERE d.recurring_id = r.id) AS last_period
+        FROM invoice_recurring r
+        LEFT JOIN projects p ON p.id = r.project_id
+        ORDER BY r.active DESC, r.label
+      `,
+      params: [],
+    },
+  ])
+  const rows = result as {
     id: string
     label: string
     project_id: string | null
@@ -444,17 +484,11 @@ export async function listRecurring(): Promise<RecurringInvoice[]> {
     currency: string
     due_days: number
     day_of_month: number
+    every_months: number
+    month_of_year: number | null
     active: boolean
     last_period: string | null
-  }>`
-    SELECT r.id::text, r.label, r.project_id::text, r.counterparty, r.client_email, r.items,
-           r.currency, r.due_days, r.day_of_month, r.active,
-           CASE WHEN p.id IS NULL THEN NULL ELSE p.client_name END AS project_label,
-           (SELECT max(d.period) FROM invoice_drafts d WHERE d.recurring_id = r.id) AS last_period
-    FROM invoice_recurring r
-    LEFT JOIN projects p ON p.id = r.project_id
-    ORDER BY r.active DESC, r.label
-  `
+  }[]
   return rows.map(row => {
     let total = 0
     try {
@@ -473,6 +507,8 @@ export async function listRecurring(): Promise<RecurringInvoice[]> {
       currency: row.currency === 'EUR' ? 'EUR' : 'CZK',
       dueDays: row.due_days,
       dayOfMonth: row.day_of_month,
+      everyMonths: Number(row.every_months) === 12 ? 12 : 1,
+      monthOfYear: row.month_of_year === null ? null : Number(row.month_of_year),
       active: row.active,
       total,
       lastPeriod: row.last_period,
@@ -481,7 +517,7 @@ export async function listRecurring(): Promise<RecurringInvoice[]> {
 }
 
 export async function saveRecurring(id: string | null, fields: RecurringFields): Promise<string> {
-  const params = [
+  const params: unknown[] = [
     fields.label,
     fields.projectId,
     JSON.stringify(fields.counterparty),
@@ -491,26 +527,40 @@ export async function saveRecurring(id: string | null, fields: RecurringFields):
     fields.dueDays,
     fields.dayOfMonth,
   ]
+  // Interval jen s migrací 191. Bez hodnoty se u uložené šablony nemění (formulář
+  // Pravidelných faktur ho neposílá, takže roční správa webu zůstane roční).
+  const yearly = await isYearlyReady()
+  const every = fields.everyMonths ?? null
+  const monthOfYear = every === 12 ? (fields.monthOfYear ?? null) : null
   const [rows] = await adminDb.batch([
     id === null
       ? {
-          text: `
+          text: yearly
+            ? `
+            INSERT INTO invoice_recurring
+              (label, project_id, counterparty, client_email, items, currency, due_days, day_of_month, every_months, month_of_year)
+            VALUES ($1, $2, $3::jsonb, $4, $5::jsonb, $6, $7, $8, coalesce($9::smallint, 1), $10::smallint)
+            RETURNING id::text
+          `
+            : `
             INSERT INTO invoice_recurring
               (label, project_id, counterparty, client_email, items, currency, due_days, day_of_month)
             VALUES ($1, $2, $3::jsonb, $4, $5::jsonb, $6, $7, $8)
             RETURNING id::text
           `,
-          params,
+          params: yearly ? [...params, every, monthOfYear] : params,
         }
       : {
           text: `
             UPDATE invoice_recurring SET
               label = $1, project_id = $2, counterparty = $3::jsonb, client_email = $4, items = $5::jsonb,
-              currency = $6, due_days = $7, day_of_month = $8, updated_at = now()
+              currency = $6, due_days = $7, day_of_month = $8,
+              ${yearly ? 'every_months = coalesce($10::smallint, every_months), month_of_year = CASE WHEN $10::smallint IS NULL THEN month_of_year ELSE $11::smallint END,' : ''}
+              updated_at = now()
             WHERE id = $9
             RETURNING id::text
           `,
-          params: [...params, id],
+          params: yearly ? [...params, id, every, monthOfYear] : [...params, id],
         },
   ])
   const saved = (rows[0] as { id: string } | undefined)?.id

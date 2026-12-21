@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-21 — review: Správa webů SW01 (R-208)
+Spouštěč: nové tabulky s osobními údaji a nové server actions před commitem (`web-security-review`)
+Rozsah: `migrations/191_sprava_webu.sql`, `lib/admin/sites/{model,queries,service}.ts`, `app/sites-actions.ts`, `app/dashboard/sprava/`, `components/admin/sites/`, `lib/admin/contact-gdpr.ts`, `lib/admin/invoice-drafts.ts`
+Výsledek: 0 nálezů. Akce jen po `requireAuth`, stránky po `requireAdminPage`, vstupy přes Zod s délkami, SQL jen parametry (hledání přes `likeContains`, do textu dotazu jdou jen pevné kusy), adresa webu jen veřejné https (kód odmítne IP, localhost, port a přihlašovací údaje, DB `CHECK url ~ '^https://'`), odkaz na web s `rel="noopener noreferrer"`, texty deníku vykresluje React jako text
+Nálezy: žádné
+Opraveno: —
+Zůstává: tabulky dostanou práva pro `admin_app`, `anon` a `authenticated` výslovně nic (migrace 191, REVOKE kvůli výchozím právům z R-200). Výmaz kontaktu smaže weby, deník i pravidelnou fakturu webu, export je obsahuje (test `admin-gdpr-kontakt`). Odchozí kontroly cizích adres přijdou až v SW02 a dostanou vlastní záznam
+
 ## 2026-12-21 — audit: práva po migracích 188–190 na produkci (Supabase)
 Spouštěč: migrace Reklam a Smluv na produkci (souhlas Kryštofa), přes konektor Supabase jako `postgres`, protože připojení vlastníka lokálně není
 Rozsah: 25 nových tabulek `ads_*`, `contract*`, `signature_assets`, funkce `portal.ads_reports`, omezení `admin_deferred_kind_check`

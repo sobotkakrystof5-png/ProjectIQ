@@ -68,6 +68,16 @@ const COLD = ['165_cold_calling.sql', '167_cold_retence.sql'].map((f) => fs.read
 const NETWORK = fs.readFileSync(path.join(ROOT, 'migrations', '185_kontakty_sit.sql'), 'utf8')
 // Reklamy (R-206, RK06): přiřazení k reklamě nese fbclid a ID leadu z formuláře Mety.
 const ADS = fs.readFileSync(path.join(ROOT, 'migrations', '188_reklamy.sql'), 'utf8')
+// Správa webů (R-208): weby a deník kontaktu, pravidelná faktura webu (117 zjednodušeně).
+const SITES = fs.readFileSync(path.join(ROOT, 'migrations', '191_sprava_webu.sql'), 'utf8')
+const RECURRING = `
+CREATE TABLE invoice_recurring (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), label text NOT NULL,
+  project_id uuid REFERENCES projects(id) ON DELETE SET NULL, counterparty jsonb NOT NULL, client_email text NOT NULL DEFAULT '',
+  items jsonb NOT NULL DEFAULT '[]', day_of_month integer NOT NULL DEFAULT 1, active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE invoice_drafts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), recurring_id uuid REFERENCES invoice_recurring(id) ON DELETE SET NULL,
+  project_id uuid REFERENCES projects(id) ON DELETE CASCADE, counterparty jsonb NOT NULL, status text NOT NULL DEFAULT 'draft');
+`
 
 async function one<T>(sql: string, params: unknown[] = []): Promise<T> {
   return (await db.query<T>(sql, params)).rows[0]
@@ -138,6 +148,8 @@ beforeAll(async () => {
   await db.exec(NETWORK)
   await db.exec(`CREATE TABLE IF NOT EXISTS admin_settings (id boolean PRIMARY KEY DEFAULT true CHECK (id))`)
   await db.exec(ADS)
+  await db.exec(RECURRING)
+  await db.exec(SITES)
   setAdminDbForTests(pgliteAdminDriver(db))
 })
 afterAll(async () => {
@@ -221,6 +233,26 @@ describe('Výmaz kontaktu na žádost (Z3)', () => {
     const result = await eraseContact(A, { deleteGoogle: async () => {} })
     expect(result).toMatchObject({ ok: true, counts: { ads_attributions: 1 } })
     expect((await db.query(`SELECT fbclid FROM ads_attributions`)).rows).toEqual([{ fbclid: 'IwAR-petr' }])
+  })
+
+  it('správa webů: web sloučeného kontaktu, deník, pravidelná faktura a koncept pryč, cizí web zůstane (R-208)', async () => {
+    const rec = (await one<{ id: string }>(`INSERT INTO invoice_recurring (label, counterparty) VALUES ('Správa webu jana.cz', '{"name":"Jana Smazaná"}') RETURNING id`)).id
+    await db.query(`INSERT INTO invoice_drafts (recurring_id, counterparty, status) VALUES ($1, '{"name":"Jana Smazaná"}', 'draft')`, [rec])
+    const site = (await one<{ id: string }>(`INSERT INTO managed_sites (contact_id, name, url, domain, invoice_recurring_id)
+      VALUES ($1, 'Web Jany', 'https://jana.cz', 'jana.cz', $2) RETURNING id`, [A2, rec])).id
+    await db.query(`INSERT INTO site_work_log (site_id, kind, text, minutes) VALUES ($1, 'edit', 'Jana chtěla nový telefon v patičce', 15)`, [site])
+    await db.query(`INSERT INTO managed_sites (contact_id, name, url, domain) VALUES ($1, 'Web Petra', 'https://petr.cz', 'petr.cz')`, [B])
+
+    const exported = await exportContactData(A)
+    expect(exported?.sections.weby_ve_sprave).toHaveLength(1)
+    expect(exported?.sections.denik_spravy).toEqual([expect.objectContaining({ web: 'Web Jany', kind: 'edit', minutes: 15 })])
+
+    const result = await eraseContact(A, { deleteGoogle: async () => {} })
+    expect(result).toMatchObject({ ok: true, counts: { managed_sites: 1 } })
+    expect((await db.query(`SELECT name FROM managed_sites`)).rows).toEqual([{ name: 'Web Petra' }])
+    expect((await db.query(`SELECT count(*)::int AS n FROM site_work_log`)).rows[0]).toEqual({ n: 0 })
+    expect((await db.query(`SELECT count(*)::int AS n FROM invoice_recurring`)).rows[0]).toEqual({ n: 0 })
+    expect((await db.query(`SELECT count(*)::int AS n FROM invoice_drafts`)).rows[0]).toEqual({ n: 0 })
   })
 
   it('neexistující kontakt a chyba Googlu výmaz neshodí', async () => {

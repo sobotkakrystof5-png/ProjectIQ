@@ -1,0 +1,345 @@
+import 'server-only'
+import { adminDb, type AdminQuery } from '@/lib/admin/db'
+import { likeContains } from '@/lib/security/sql'
+import { getPragueTodayISO } from '@/lib/prague-time'
+import {
+  SITE_VIEWS,
+  SITE_VIEW_STATUSES,
+  isSiteStatus,
+  type SiteBilling,
+  type SiteStatus,
+  type SiteView,
+  type WorkKind,
+} from './model'
+
+/**
+ * Čtení Správy webů (R-208, SW01). Výpis i detail jsou jedna dávka (R-092).
+ * Bez migrace 191 se sekce ukáže jako „čeká na nastavení" a karty u kontaktu
+ * a zakázky se nekreslí.
+ */
+
+let sitesReady: boolean | null = null
+
+export async function isSitesReady(): Promise<boolean> {
+  if (sitesReady) return true
+  const rows = await adminDb`SELECT to_regclass('public.managed_sites') IS NOT NULL AS ok`
+  sitesReady = (rows[0] as { ok: boolean } | undefined)?.ok === true
+  return sitesReady
+}
+
+/** Jen pro testy. */
+export function resetSitesReadyForTests(): void {
+  sitesReady = null
+}
+
+export type InvoiceState = 'draft' | 'issued' | 'paid' | 'dismissed'
+
+export type SiteSummary = {
+  id: string
+  name: string
+  /** Chybí jen u webu, který čeká na spuštění. */
+  url: string | null
+  domain: string | null
+  status: SiteStatus
+  contactId: string
+  contactName: string
+  projectId: string | null
+  projectLabel: string | null
+  monthlyPrice: number
+  billing: SiteBilling
+  includedMinutes: number
+  includedArticles: number
+  startedOn: string | null
+  endedOn: string | null
+  /** Práce v aktuálním měsíci (Praha). */
+  monthMinutes: number
+  monthArticles: number
+  recurringId: string | null
+  recurringActive: boolean | null
+  /** Poslední faktura správy: období a stav. */
+  lastInvoice: { period: string; state: InvoiceState } | null
+}
+
+const SUMMARY_SELECT = `
+  SELECT s.id::text, s.name, s.url, s.domain, s.status, s.contact_id::text,
+         coalesce(nullif(c.company, ''), c.display_name) AS contact_name,
+         s.project_id::text,
+         CASE WHEN p.id IS NULL THEN NULL
+              ELSE p.client_name || coalesce(' — ' || nullif(p.description, ''), '') END AS project_label,
+         s.monthly_price::float AS monthly_price, s.billing, s.included_minutes, s.included_articles,
+         to_char(s.started_on, 'YYYY-MM-DD') AS started_on, to_char(s.ended_on, 'YYYY-MM-DD') AS ended_on,
+         coalesce((SELECT sum(w.minutes) FROM site_work_log w
+                    WHERE w.site_id = s.id AND w.kind <> 'article' AND to_char(w.done_on, 'YYYY-MM') = $1), 0)::int AS month_minutes,
+         (SELECT count(*) FROM site_work_log w
+           WHERE w.site_id = s.id AND w.kind = 'article' AND to_char(w.done_on, 'YYYY-MM') = $1)::int AS month_articles,
+         s.invoice_recurring_id::text AS recurring_id, r.active AS recurring_active,
+         last.period AS last_period, last.state AS last_state
+    FROM managed_sites s
+    JOIN contacts c ON c.id = s.contact_id
+    LEFT JOIN projects p ON p.id = s.project_id
+    LEFT JOIN invoice_recurring r ON r.id = s.invoice_recurring_id
+    LEFT JOIN LATERAL (
+      SELECT d.period,
+             CASE WHEN d.status = 'dismissed' THEN 'dismissed'
+                  WHEN i.paid_on IS NOT NULL THEN 'paid'
+                  WHEN d.status = 'issued' THEN 'issued'
+                  ELSE 'draft' END AS state
+        FROM invoice_drafts d
+        LEFT JOIN invoices i ON i.id = d.invoice_id
+       WHERE s.invoice_recurring_id IS NOT NULL AND d.recurring_id = s.invoice_recurring_id
+       ORDER BY d.period DESC NULLS LAST, d.created_at DESC
+       LIMIT 1
+    ) last ON true`
+
+type SummaryRow = {
+  id: string
+  name: string
+  url: string | null
+  domain: string | null
+  status: string
+  contact_id: string
+  contact_name: string
+  project_id: string | null
+  project_label: string | null
+  monthly_price: number
+  billing: string
+  included_minutes: number
+  included_articles: number
+  started_on: string | null
+  ended_on: string | null
+  month_minutes: number
+  month_articles: number
+  recurring_id: string | null
+  recurring_active: boolean | null
+  last_period: string | null
+  last_state: InvoiceState | null
+}
+
+function toSummary(row: SummaryRow): SiteSummary {
+  return {
+    id: row.id,
+    name: row.name,
+    url: row.url,
+    domain: row.domain,
+    status: isSiteStatus(row.status) ? row.status : 'active',
+    contactId: row.contact_id,
+    contactName: row.contact_name,
+    projectId: row.project_id,
+    projectLabel: row.project_label,
+    monthlyPrice: Number(row.monthly_price),
+    billing: row.billing === 'yearly' ? 'yearly' : 'monthly',
+    includedMinutes: Number(row.included_minutes),
+    includedArticles: Number(row.included_articles),
+    startedOn: row.started_on,
+    endedOn: row.ended_on,
+    monthMinutes: Number(row.month_minutes),
+    monthArticles: Number(row.month_articles),
+    recurringId: row.recurring_id,
+    recurringActive: row.recurring_active,
+    lastInvoice: row.last_period && row.last_state ? { period: row.last_period, state: row.last_state } : null,
+  }
+}
+
+export type SitesScreen = {
+  available: boolean
+  items: SiteSummary[]
+  counts: Record<SiteView, number>
+}
+
+const EMPTY_COUNTS: Record<SiteView, number> = { vse: 0, ceka: 0, pozastavene: 0, ukoncene: 0 }
+
+/** Výpis Správy: weby v pohledu, hledání podle webu nebo klienta, počty pohledů. Jedno kolo. */
+export async function listSites(opts: { view: SiteView; query?: string; month?: string }): Promise<SitesScreen> {
+  if (!(await isSitesReady())) return { available: false, items: [], counts: { ...EMPTY_COUNTS } }
+  const month = opts.month ?? getPragueTodayISO().slice(0, 7)
+  const query = (opts.query ?? '').trim()
+  const like = query ? likeContains(query.toLowerCase()) : null
+  const [items, counts] = await adminDb.batch([
+    {
+      text: `${SUMMARY_SELECT}
+       WHERE s.status = ANY($2::text[])
+         AND ($3::text IS NULL OR lower(s.name) LIKE $3 OR s.domain LIKE $3
+              OR lower(c.display_name) LIKE $3 OR lower(coalesce(c.company, '')) LIKE $3)
+       ORDER BY CASE s.status WHEN 'pending' THEN 0 WHEN 'active' THEN 1 WHEN 'paused' THEN 2 ELSE 3 END,
+                lower(s.name)
+       LIMIT 300`,
+      params: [month, SITE_VIEW_STATUSES[opts.view], like],
+    },
+    {
+      text: `SELECT status, count(*)::int AS n FROM managed_sites GROUP BY status`,
+      params: [],
+    },
+  ])
+  const byStatus = new Map((counts as { status: string; n: number }[]).map((r) => [r.status, Number(r.n)]))
+  const viewCounts = { ...EMPTY_COUNTS }
+  for (const view of SITE_VIEWS) {
+    viewCounts[view] = SITE_VIEW_STATUSES[view].reduce((sum, st) => sum + (byStatus.get(st) ?? 0), 0)
+  }
+  return { available: true, items: (items as SummaryRow[]).map(toSummary), counts: viewCounts }
+}
+
+export type WorkEntry = {
+  id: string
+  doneOn: string
+  kind: WorkKind
+  text: string
+  minutes: number
+  visibleToClient: boolean
+}
+
+export type SiteInvoice = {
+  draftId: string
+  period: string | null
+  state: InvoiceState
+  invoiceId: string | null
+  invoiceNumber: string | null
+  amount: number | null
+}
+
+export type SiteDetail = SiteSummary & {
+  note: string
+  reportEmail: string | null
+  contactEmail: string | null
+  contactPhone: string | null
+  projectUrl: string | null
+  recurring: { id: string; active: boolean; dayOfMonth: number; email: string; label: string } | null
+  work: WorkEntry[]
+  invoices: SiteInvoice[]
+}
+
+/** Detail webu: údaje, deník (posledních 13 měsíců) a faktury správy. Jedno kolo. */
+export async function getSite(id: string, month = getPragueTodayISO().slice(0, 7)): Promise<SiteDetail | null> {
+  if (!(await isSitesReady())) return null
+  const [base, extra, work, invoices] = await adminDb.batch([
+    { text: `${SUMMARY_SELECT} WHERE s.id = $2::uuid`, params: [month, id] },
+    {
+      text: `SELECT coalesce(s.note, '') AS note, s.report_email, c.email AS contact_email, c.phone AS contact_phone,
+                    p.project_url, r.id::text AS r_id, r.active AS r_active, r.day_of_month AS r_day,
+                    r.client_email AS r_email, r.label AS r_label
+               FROM managed_sites s
+               JOIN contacts c ON c.id = s.contact_id
+               LEFT JOIN projects p ON p.id = s.project_id
+               LEFT JOIN invoice_recurring r ON r.id = s.invoice_recurring_id
+              WHERE s.id = $1::uuid`,
+      params: [id],
+    },
+    {
+      text: `SELECT w.id::text, to_char(w.done_on, 'YYYY-MM-DD') AS done_on, w.kind, w.text, w.minutes, w.visible_to_client
+               FROM site_work_log w
+              WHERE w.site_id = $1::uuid AND w.done_on >= (current_date - interval '13 months')
+              ORDER BY w.done_on DESC, w.created_at DESC
+              LIMIT 500`,
+      params: [id],
+    },
+    {
+      text: `SELECT d.id::text AS draft_id, d.period, d.status, i.id::text AS invoice_id, i.invoice_number,
+                    i.amount::float AS amount, i.paid_on IS NOT NULL AS paid
+               FROM managed_sites s
+               JOIN invoice_drafts d ON d.recurring_id = s.invoice_recurring_id
+               LEFT JOIN invoices i ON i.id = d.invoice_id
+              WHERE s.id = $1::uuid
+              ORDER BY d.period DESC NULLS LAST, d.created_at DESC
+              LIMIT 24`,
+      params: [id],
+    },
+  ])
+  const row = base[0] as SummaryRow | undefined
+  if (!row) return null
+  const x = extra[0] as Record<string, unknown>
+  return {
+    ...toSummary(row),
+    note: String(x.note ?? ''),
+    reportEmail: (x.report_email as string | null) ?? null,
+    contactEmail: (x.contact_email as string | null) ?? null,
+    contactPhone: (x.contact_phone as string | null) ?? null,
+    projectUrl: (x.project_url as string | null) ?? null,
+    recurring: x.r_id
+      ? {
+          id: String(x.r_id),
+          active: x.r_active === true,
+          dayOfMonth: Number(x.r_day),
+          email: String(x.r_email ?? ''),
+          label: String(x.r_label ?? ''),
+        }
+      : null,
+    work: (work as Record<string, unknown>[]).map((w) => ({
+      id: String(w.id),
+      doneOn: String(w.done_on),
+      kind: w.kind as WorkKind,
+      text: String(w.text),
+      minutes: Number(w.minutes),
+      visibleToClient: w.visible_to_client === true,
+    })),
+    invoices: (invoices as Record<string, unknown>[]).map((d) => ({
+      draftId: String(d.draft_id),
+      period: (d.period as string | null) ?? null,
+      state:
+        d.status === 'dismissed' ? 'dismissed' : d.paid === true ? 'paid' : d.status === 'issued' ? 'issued' : 'draft',
+      invoiceId: (d.invoice_id as string | null) ?? null,
+      invoiceNumber: (d.invoice_number as string | null) ?? null,
+      amount: d.amount === null || d.amount === undefined ? null : Number(d.amount),
+    })),
+  }
+}
+
+/** Weby kontaktu (i jeho sloučených) nebo zakázky — pro karty na kontaktu a zakázce. */
+export async function sitesFor(target: { contactId?: string; projectId?: string }): Promise<SiteSummary[]> {
+  if (!(await isSitesReady())) return []
+  const month = getPragueTodayISO().slice(0, 7)
+  const where: AdminQuery = target.projectId
+    ? { text: `${SUMMARY_SELECT} WHERE s.project_id = $2::uuid ORDER BY s.status = 'ended', lower(s.name)`, params: [month, target.projectId] }
+    : {
+        text: `${SUMMARY_SELECT}
+          WHERE s.contact_id IN (
+            SELECT f.id FROM contacts f
+             WHERE f.id = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = $2::uuid)
+                OR f.merged_into = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = $2::uuid))
+          ORDER BY s.status = 'ended', lower(s.name)`,
+        params: [month, target.contactId ?? null],
+      }
+  const [rows] = await adminDb.batch([where])
+  return (rows as SummaryRow[]).map(toSummary)
+}
+
+/** Předvyplnění nového webu ze zakázky („Převést do správy"). */
+export type SitePrefill = {
+  projectId: string
+  projectLabel: string
+  name: string
+  url: string
+  contactId: string | null
+  contactName: string
+  contactEmail: string
+  contactPhone: string
+  existingSiteId: string | null
+}
+
+export async function loadSitePrefill(projectId: string): Promise<SitePrefill | null> {
+  const ready = await isSitesReady()
+  const [rows] = await adminDb.batch([
+    {
+      text: `SELECT p.id::text, p.client_name, coalesce(p.description, '') AS description, coalesce(p.project_url, '') AS project_url,
+                    coalesce(p.client_email, '') AS client_email, coalesce(p.client_phone, '') AS client_phone,
+                    c.id::text AS contact_id, coalesce(nullif(c.company, ''), c.display_name) AS contact_name,
+                    ${ready ? `(SELECT s.id::text FROM managed_sites s WHERE s.project_id = p.id AND s.status <> 'ended' LIMIT 1)` : 'NULL::text'} AS site_id
+               FROM projects p
+               LEFT JOIN contacts c ON c.id = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = p.contact_id)
+              WHERE p.id = $1::uuid`,
+      params: [projectId],
+    },
+  ])
+  const row = rows[0] as Record<string, string | null> | undefined
+  if (!row) return null
+  const clientName = String(row.client_name ?? '')
+  return {
+    projectId: String(row.id),
+    projectLabel: row.description ? `${clientName} — ${row.description}` : clientName,
+    name: clientName,
+    url: String(row.project_url ?? ''),
+    contactId: row.contact_id ?? null,
+    contactName: row.contact_name ?? clientName,
+    contactEmail: String(row.client_email ?? ''),
+    contactPhone: String(row.client_phone ?? ''),
+    existingSiteId: row.site_id ?? null,
+  }
+}

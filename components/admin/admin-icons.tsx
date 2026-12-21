@@ -1,6 +1,6 @@
 import {
   Bell, BookCheck, Bot, Building2, CalendarDays, CircleCheck, FileSignature, FileText, Inbox, Layers, ListChecks, Megaphone,
-  MessageSquarePlus, MessagesSquare, Mic, Video, PhoneCall, PhoneOutgoing, Timer, Receipt, Rocket, Sun, Tag, Target, UserCircle, Users, Wallet, FolderOpen,
+  MessageSquarePlus, MessagesSquare, Mic, Video, PhoneCall, PhoneOutgoing, Timer, Receipt, Rocket, Sun, Tag, Target, Globe, UserCircle, Users, Wallet, FolderOpen,
   type LucideIcon,
 } from 'lucide-react'
 import type { NavIcon } from '@/lib/admin-nav'
@@ -34,6 +34,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   coldCalling: PhoneOutgoing,
   contracts: FileSignature,
   ads: Target,
+  sites: Globe,
 }
 
 export function NavGlyph({ name, size = 18 }: { name: NavIcon; size?: number }) {

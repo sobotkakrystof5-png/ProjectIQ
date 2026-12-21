@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { ContractsCard } from '@/components/admin/contracts/contracts-card'
+import { SitesCard } from '@/components/admin/sites/sites-card'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { batchTolerant, q, type AdminQuery, type AdminRow } from '@/lib/admin/db'
@@ -390,6 +391,10 @@ async function OverviewTab({ project, contactId }: { project: Project; contactId
 
       <Suspense fallback={null}>
         <ContractsCard projectId={project.id} />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <SitesCard projectId={project.id} />
       </Suspense>
 
       <Card>

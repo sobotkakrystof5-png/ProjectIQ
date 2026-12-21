@@ -21,7 +21,7 @@ od rozpracovaných i dokončených zakázek:
 
 Správa tak ukazuje, za co klient platí, a podporuje prodej tarifu 999 Kč (NABIDKY-PLAN.md:125).
 
-## 2. Rozhodnutí (návrh, potvrdí Kryštof na začátku SW01 → R-xxx)
+## 2. Rozhodnutí (potvrzeno 2026-12-21 → R-208)
 
 | # | Návrh | Proč |
 |---|---|---|
@@ -29,12 +29,12 @@ Správa tak ukazuje, za co klient platí, a podporuje prodej tarifu 999 Kč (NAB
 | D-SW2 | Položka menu **Správa** v Zakázkách mezi Zakázky a Dokončené; na kontaktu sekce Weby ve správě | Přesně podle zadání |
 | D-SW3 | Web do správy přijde: (a) tlačítkem **Převést do správy** u zakázky (předvyplní adresu `project_url`, kontakt, cenu), (b) ručně, (c) z nabídky se správou (NZ, stav „čeká na spuštění“) | Tři cesty, žádná se nepíše dvakrát |
 | D-SW4 | Stavy webu: `pending` (čeká na spuštění), `active`, `paused`, `ended`. Hlídání a zprávy jen u `active` | Jednoduché a čitelné |
-| D-SW5 | Platba: web ve správě má vazbu na `invoice_recurring` (999 Kč, den v měsíci). Převod do správy ji nabídne vytvořit | Opakované faktury už jsou (R-117), koncepty ke schválení |
+| D-SW5 | Platba: web ve správě má vazbu na `invoice_recurring` (999 Kč, den v měsíci). Převod do správy ji nabídne vytvořit. U webu volba **měsíčně, nebo ročně předem** (roční = jednou za rok 12 × cena, v měsíci začátku správy; migrace 191 přidala `every_months`, `month_of_year`) | Opakované faktury už jsou (R-117), koncepty ke schválení |
 | D-SW6 | Hlídání dostupnosti každých **15 min** přes `pg_cron` (Hobby cron jen 1× denně), upozornění po **2 neúspěších po sobě**, SMS max **1 na web za den**, zpráva o obnovení | Méně falešných poplachů, nízká cena SMS |
 | D-SW7 | SSL přes TLS spojení, doména přes **RDAP** (`.cz` z rdap.nic.cz, ostatní přes IANA bootstrap), denně | Zdarma, bez nové služby |
 | D-SW8 | PageSpeed jednou týdně mobil + počítač, klíč `PAGESPEED_API_KEY` (D-Z7 z `plans/zbyvajici-funkce.md`) | Navazuje na plánované Z8 |
 | D-SW9 | Měsíční zpráva = **koncept**, nic neodchází samo (R-169). Odeslání e-mailem s odkazem; klient s prostorem ji vidí v `/klient/sprava`, bez prostoru přes odkaz s tokenem `/zprava/<token>` (noindex) | Nic klientovi samo; funguje i bez prostoru |
-| D-SW10 | Deník prací: typ (úprava, článek, aktualizace, záloha, jiné), věta, minuty, datum, viditelné klientovi ano/ne. Tarif určuje „v ceně“ počty (výchozí 2 články) | Zpráva má „co jsme udělali“ a hlídá se rozsah tarifu |
+| D-SW10 | Deník prací: typ (úprava, článek, aktualizace, záloha, jiné), věta, minuty, datum, viditelné klientovi ano/ne. Tarif podle R-207: **hodina úprav** (minuty všeho kromě článků) a **až 4 články** měsíčně, obojí jde u webu změnit | Zpráva má „co jsme udělali“ a hlídá se rozsah tarifu |
 | D-SW11 | SW pokrývá admin část Z8/KP25 (dostupnost a PageSpeed). Karta „Web běží“ v klientském prostoru jde v SW04. Web push z Z8 zůstává mimo | Jedna věc se nestaví dvakrát |
 | D-SW12 | Retence: výsledky kontrol 13 měsíců (kvůli ročnímu srovnání), zprávy a deník jako zakázka (R-076) | Data o dostupnosti nejsou osobní, ale nemají růst donekonečna |
 
@@ -62,7 +62,7 @@ Správa tak ukazuje, za co klient platí, a podporuje prodej tarifu 999 Kč (NAB
 
 **SW01**
 - `managed_sites`: `id`, `contact_id` (NOT NULL, FK `contacts`), `project_id` NULL (FK `projects` ON DELETE SET NULL), `name`, `url` (https),
-  `domain` (odvozená, uložená), `status` (D-SW4), `monthly_price numeric(12,2)` (výchozí 999), `included_articles int` (výchozí 2),
+  `domain` (odvozená, uložená), `status` (D-SW4), `monthly_price numeric(12,2)` (výchozí 999), `billing` (`monthly`|`yearly`), `included_minutes int` (výchozí 60), `included_articles int` (výchozí 4),
   `started_on`, `ended_on`, `invoice_recurring_id` NULL, `offer_proposal_id` NULL, `note`, `report_email` NULL (jinak e-mail kontaktu), `created_at`, `updated_at`.
   UNIQUE (`domain`) kde `status <> 'ended'`.
 - `site_work_log`: `id`, `site_id`, `done_on`, `kind` (D-SW10), `text`, `minutes`, `visible_to_client bool`, `created_at`.
@@ -161,7 +161,7 @@ a `/klient/sprava`; 390 a 1280 px.
 | # | Stav | Datum | Poznámka |
 |---|---|---|---|
 | plán | hotovo | 2026-12-09 | tento dokument |
-| SW01 | nezačato | | |
+| SW01 | v kódu | 2026-12-21 | migrace 191 (neaplikovaná), Správa v menu, výpis, detail (Přehled, Deník prací, Platby), nový web a Převést do správy, karty u kontaktu a zakázky, roční pravidelná faktura, web z nabídky se správou (NZ) čeká na spuštění, GDPR; testy `sprava-webu` (16) a `admin-gdpr-kontakt` (+1), vzhled na dočasné stránce 390–1440 px. Adresa může chybět jen u čekajícího webu. Za přihlášením neověřeno |
 | SW02 | nezačato | | |
 | SW03 | nezačato | | |
 | SW04 | nezačato | | |

@@ -5,6 +5,7 @@ import { amountForPercent } from '@/lib/admin/invoice-kinds'
 import { draftsFromTemplate } from '@/lib/admin/phase-model'
 import { initProjectPhases, loadServices } from '@/lib/admin/phases'
 import { DEFAULT_LEAD_ORIGIN } from '@/lib/lead-origins'
+import { ensurePendingSiteFromOffer } from '@/lib/admin/sites/service'
 import { createNotification } from '@/lib/notifications'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { VARIANT_NAMES, type VariantKey } from './pricing'
@@ -182,6 +183,23 @@ export async function acceptOfferToProject(proposalId: string): Promise<AcceptRe
     console.error('[nabídka → zakázka] koncept zálohy se nepodařilo připravit:', err instanceof Error ? err.name : 'unknown')
   }
 
+  // 3. Správa webu (R-208): web čeká na spuštění u stejného kontaktu a zakázky.
+  let siteReady = false
+  if (offer.chosen_management) {
+    try {
+      siteReady =
+        (await ensurePendingSiteFromOffer({
+          id: offer.id,
+          contactId: offer.contact_id,
+          projectId,
+          company: offer.company,
+          monthly: offer.management_monthly,
+        })) !== null
+    } catch (err) {
+      console.error('[nabídka → zakázka] web do Správy se nepodařilo připravit:', err instanceof Error ? err.name : 'unknown')
+    }
+  }
+
   const price = `${variant.price.toLocaleString('cs-CZ')} Kč`
   await createNotification({
     type: 'offer_accepted_project',
@@ -191,7 +209,7 @@ export async function acceptOfferToProject(proposalId: string): Promise<AcceptRe
         : `Klient změnil variantu: ${offer.company.slice(0, 100)}`,
     body: [
       `${VARIANT_NAMES[variant.key]}, ${price}`,
-      offer.chosen_management ? 'se správou webu' : null,
+      offer.chosen_management ? (siteReady ? 'se správou webu (čeká ve Správě)' : 'se správou webu') : null,
       depositReady ? `záloha ${offer.deposit_percent} % je připravená k odeslání` : 'zálohu připravte ručně',
     ]
       .filter(Boolean)

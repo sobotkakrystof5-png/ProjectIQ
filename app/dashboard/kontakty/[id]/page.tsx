@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import { ContractsCard } from '@/components/admin/contracts/contracts-card'
+import { SitesCard } from '@/components/admin/sites/sites-card'
 import { requireAdminPage } from '@/lib/auth'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -231,6 +232,10 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
 
           <Suspense fallback={null}>
             <ContractsCard contactId={contact.id} />
+          </Suspense>
+
+          <Suspense fallback={null}>
+            <SitesCard contactId={contact.id} />
           </Suspense>
 
           <Section
