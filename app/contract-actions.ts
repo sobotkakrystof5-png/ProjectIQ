@@ -36,6 +36,7 @@ import {
 import { buildPrefill } from '@/lib/admin/contracts/prefill-model'
 import { loadPrefillData, resolveIds } from '@/lib/admin/contracts/prefill'
 import { learnFromEdit } from '@/lib/admin/contracts/ai'
+import { syncDeadlineObligations } from '@/lib/admin/contracts/obligations'
 
 // Smlouvy (R-205). Logika a SQL jsou v lib/admin/contracts/, tady jen přihlášení,
 // Zod a obnovení stránek. Každá změna vrací, co potřebuje Zpět.
@@ -245,7 +246,11 @@ export async function saveContractMetaAction(contractId: unknown, raw: unknown):
   const parsed = metaSchema.safeParse(raw)
   if (!parsed.success) return fail(firstIssue(parsed.error))
   const res = await saveContractMeta(id.data, parsed.data as ContractMeta)
-  if (res.ok) refresh(id.data)
+  if (res.ok) {
+    // Konec platnosti a výpovědní lhůta jsou povinnosti; po změně platnosti se srovnají (SM06).
+    await syncDeadlineObligations(id.data).catch(() => {})
+    refresh(id.data)
+  }
   return res
 }
 

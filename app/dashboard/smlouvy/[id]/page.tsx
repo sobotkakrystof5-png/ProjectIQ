@@ -12,6 +12,9 @@ import { loadSignatureRecord, signBlockers } from '@/lib/admin/contracts/sign'
 import { loadContractChat } from '@/lib/admin/contracts/ai'
 import { loadContractFiles } from '@/lib/admin/contracts/import'
 import { ContractFilesCard } from '@/components/admin/contracts/contract-files-card'
+import { ObligationsCard } from '@/components/admin/contracts/obligations-card'
+import { loadObligations } from '@/lib/admin/contracts/obligations'
+import { pragueToday } from '@/lib/ws/time'
 import { isAiConfigured } from '@/lib/ai/models'
 import { KIND_LABELS, STATUS_LABELS, formatCzDate, isTemplateKind } from '@/lib/admin/contracts/model'
 import { CONTRACT_STATUS_TONE, toneVariant } from '@/lib/admin-status'
@@ -34,12 +37,13 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   if (!contract) notFound()
 
   const isDraft = contract.status === 'draft'
-  const [blockers, record, chat, files, replacement] = await Promise.all([
+  const [blockers, record, chat, files, replacement, obligations] = await Promise.all([
     isDraft ? signBlockers(contract.id) : Promise.resolve([] as string[]),
     isDraft ? Promise.resolve(null) : loadSignatureRecord(contract.id),
     isDraft ? loadContractChat(contract.id) : Promise.resolve([]),
     isDraft ? Promise.resolve([]) : loadContractFiles(contract.id),
     contract.replacedById ? loadContract(contract.replacedById) : Promise.resolve(null),
+    isDraft ? Promise.resolve([]) : loadObligations(contract.id),
   ])
 
   const subtitle = [
@@ -107,7 +111,14 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       />
 
       {!isDraft && (
-        <div className="max-w-2xl">
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <ObligationsCard
+            contractId={contract.id}
+            obligations={obligations}
+            today={pragueToday()}
+            clientReminders={contract.clientReminders}
+            hasClientEmail={Boolean(contract.sentTo || contract.counterparty.email)}
+          />
           <ContractFilesCard
             contractId={contract.id}
             status={contract.status}

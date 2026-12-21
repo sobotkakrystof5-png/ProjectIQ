@@ -4,7 +4,7 @@ import { z } from 'zod'
  * Druh faktury a rozpis ceny zakázky (R-143).
  *
  * Před každou fakturou se rozhoduje, o jakou jde: za celé dílo najednou,
- * zálohová (obvykle 30 % předem), částečná (další část ceny, třeba
+ * zálohová (obvykle 50 % předem), částečná (další část ceny, třeba
  * 30 / 30 / 40) nebo finální (všechno, co zbývá). Procento se počítá z ceny
  * zakázky a nikdy nesmí přesáhnout to, co ještě nikdo nevyfakturoval.
  *
@@ -30,7 +30,7 @@ export const KIND_LABELS: Record<InvoiceKind, string> = {
 
 export const KIND_HINTS: Record<InvoiceKind, string> = {
   single: 'Celá cena jednou fakturou.',
-  deposit: 'Předem, než začnete. Obvykle 30 %.',
+  deposit: 'Předem, než začnete. Obvykle 50 %.',
   partial: 'Další část ceny, třeba po odevzdání návrhu.',
   final: 'Doplatek všeho, co zbývá. Zálohy a předchozí faktury se odečtou.',
 }
@@ -43,7 +43,8 @@ export const KIND_TITLES: Record<InvoiceKind, string> = {
   final: 'Konečná faktura',
 }
 
-export const DEFAULT_DEPOSIT_PERCENT = 30
+/** Pravidla smluv (R-207): záloha 50 % předem. */
+export const DEFAULT_DEPOSIT_PERCENT = 50
 
 /** Co přijde z formuláře navíc k faktuře. Druh je povinný — rozhodnout se musí vždy. */
 export const issueKindSchema = z.object({

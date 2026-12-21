@@ -121,11 +121,11 @@ upravuje je Kryštof v adminu; agent smí navrhnout změnu, kterou Kryštof potv
 | Referenční cena | Zakázka za nižší cenu kvůli referenci se označí a navrhovač se z ní neučí |
 | Neznámá hodnota zakázky klienta | Odhad z konkurence, nízká jistota, otázka do „zjistit od klienta" |
 | Co je v ceně vždy | Všechno včetně textů a SEO optimalizace; fotky od klienta nebo z fotobanky |
-| Úpravy do spuštění | Neomezeně do maximální spokojenosti v rámci schváleného rozsahu, do spuštění a 14 dní po něm; nová stránka nebo funkce mimo nabídku se nabízí zvlášť |
-| Měsíční správa | 999 Kč měsíčně: web běží na hostingu VIZEONu, drobné úpravy průběžně, 2 články měsíčně po dohodě s klientem, aktualizace, bezpečnost, zálohy; nová stránka nebo funkce přes nabídku. V nabídce u všech variant, u Doporučené předvybraná, s větou „Bez správy je web od začátku váš, se správou se o něj starám já a kdykoli vám ho předám." |
+| Úpravy do spuštění | 3 kola připomínek v ceně, další individuálně; opravy chyb zdarma 14 dní po spuštění; nová stránka nebo funkce mimo nabídku se nabízí zvlášť (R-207, dřív „neomezeně do spokojenosti“) |
+| Měsíční správa | 999 Kč měsíčně: web běží na hostingu VIZEONu, 1 hodina úprav měsíčně (nepřevádí se), až 4 články měsíčně po dohodě s klientem (R-207), aktualizace, bezpečnost, zálohy; nová stránka nebo funkce přes nabídku. V nabídce u všech variant, u Doporučené předvybraná, s větou „Bez správy je web od začátku váš, se správou se o něj starám já a kdykoli vám ho předám." |
 | Zrušení správy | Převod webu na hosting klienta zdarma, výpověď s měsíční lhůtou |
 | Focení na místě | Bez zvláštního příplatku. Většinou se nedělá; když ano, je součástí zakázky |
-| Vlastnictví | Bez správy patří web klientovi od začátku. Se správou běží na hostingu VIZEONu; když klient správu zruší, web se přesune na jeho hosting, předá se kód a vše je jeho |
+| Vlastnictví | Bez správy patří web klientovi po dokončení; práva k designu zůstávají VIZEONu, klient ho smí užívat na svém webu (R-207). Se správou běží na hostingu VIZEONu; když klient správu zruší, web se přesune na jeho hosting, předá se kód a vše je jeho |
 | Úpravy po spuštění bez správy | Individuální poplatek za práci (ne hodinová sazba) |
 | Expres | Příplatek +50 % k ceně úpravy, jen když ji klient chce hotovou do 48 hodin |
 | Zpětná vazba | Výběr varianty na stránce nabídky = „přijal" s variantou samo; zakázka z kontaktu s návrhem = „přijal" s výslednou cenou samo; 14 dní bez odpovědi = „neodpověděl" samo; Kryštof kliká jen „odmítl" a „smlouval" |
@@ -141,7 +141,7 @@ upravuje je Kryštof v adminu; agent smí navrhnout změnu, kterou Kryštof potv
 | Firmy z Growth OS s ukázkou zdarma | Stejná pásma, ukázka cenu nesnižuje |
 | Rešerše a posun v pásmu | Vše veřejné o firmě (web, recenze i jejich text, sítě, ARES a rejstřík, u s.r.o. účetní závěrky, inzeráty na práci, dotace, veřejné zakázky, média, insolvence jako varování); soukromí majitele ne. Výsledek: dolní / střední / horní třetina pásma s jednou větou proč |
 | Co vidí klient | Jen co dostane, cenu a větu o návratnosti; obrázek o firmě je jen pro Kryštofa |
-| Záloha | 30 % předem, 70 % po předání (podmínky vizeon.cz čl. 4, R-143) |
+| Záloha | 50 % předem, 50 % po spuštění; splatnost faktur 7 dní (R-207, dřív 30/70 a 14 dní) |
 
 **14 dosavadních zakázek nejsou vzor ceny.** Byly to úvodní ceny kvůli prvním referencím (jednoduchý
 web 10 000, vícestránkový 15 000 Kč). Navrhovač je smí brát jako vzor rozsahu a oboru, ne ceny

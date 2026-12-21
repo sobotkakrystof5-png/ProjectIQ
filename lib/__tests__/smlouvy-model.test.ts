@@ -17,9 +17,10 @@ import {
   type ContractFieldDef,
 } from '@/lib/admin/contracts/model'
 import { DEFAULT_TEMPLATES, EMPTY_TEMPLATE_FIELDS } from '@/lib/admin/contracts/templates'
-import { RULES_TOPICS, defaultRulesBody, rulesProgress } from '@/lib/admin/contracts/rules-text'
+import { RULES_TOPICS, defaultRulesBody, emptyRulesBody, rulesProgress } from '@/lib/admin/contracts/rules-text'
 import { buildPrefill, counterpartyFrom, ourPartyFrom, type PrefillData } from '@/lib/admin/contracts/prefill-model'
 import { sanitizeSignature } from '@/lib/admin/contracts/signature'
+import { cleanSuggestions, contractDeadlines, dueText, nextDue, nextMonthly, phaseObligations, shouldRemind } from '@/lib/admin/contracts/obligations-model'
 import { cleanImport, sniffImport, textToArticles, titleFromFilename } from '@/lib/admin/contracts/import-model'
 import { buildContractDoc, exportFilename, toHtmlBody, toMarkdown, toPlainText } from '@/lib/admin/contracts/document'
 
@@ -134,13 +135,22 @@ describe('smlouvy — vzory a Pravidla bez vymyšlených hodnot', () => {
     expect(EMPTY_TEMPLATE_FIELDS.every((f) => f.optional)).toBe(true)
   })
 
-  it('výchozí Pravidla mají všechna témata a v každém [DOPLNIT]', () => {
-    const body = defaultRulesBody()
+  it('prázdná Pravidla mají všechna témata a v každém [DOPLNIT]', () => {
+    const body = emptyRulesBody()
     for (const t of RULES_TOPICS) expect(body).toContain(t.title)
     const p = rulesProgress(body)
     expect(p.filled).toBe(0)
     expect(p.missing).toHaveLength(RULES_TOPICS.length)
     expect(p.total).toBe(RULES_TOPICS.length)
+  })
+
+  it('výchozí Pravidla z dialogu SM01: všechna témata vyplněná, bez [DOPLNIT]', () => {
+    const body = defaultRulesBody()
+    expect(rulesProgress(body)).toMatchObject({ filled: RULES_TOPICS.length, missing: [] })
+    expect(body).toContain('Záloha 50 %')
+    expect(body).toContain('Splatnost faktur je 7 dní')
+    expect(body).toContain('zákonný úrok z prodlení')
+    expect(body.replace(/[^\n]*\[DOPLNIT\][^\n]*nedoplní[^\n]*/, '')).not.toContain('[DOPLNIT]')
   })
 })
 
@@ -269,5 +279,54 @@ describe('smlouvy — import souboru', () => {
     expect(c).toMatchObject({ title: 'smlouva salon', kind: 'ostatni', signedOn: null, validFrom: '2027-01-01', validTo: null, noticeDays: null, autoRenew: true })
     expect(c.counterparty).toMatchObject({ name: 'Salon', ico: '12345678' })
     expect(titleFromFilename('Smlouva_o_dilo-2025.pdf')).toBe('Smlouva o dilo 2025')
+  })
+})
+
+describe('smlouvy — povinnosti (čistá část)', () => {
+  it('měsíční termín se zkrátí na konec měsíce a přeskočí rok', () => {
+    expect(nextMonthly('2027-01-31', 31)).toBe('2027-02-28')
+    expect(nextMonthly('2027-02-28', 31)).toBe('2027-03-31')
+    expect(nextMonthly('2027-12-15', 15)).toBe('2028-01-15')
+    expect(nextDue({ dueOn: '2027-03-10', recurrence: null, recurrenceDay: null })).toBeNull()
+    expect(nextDue({ dueOn: '2028-02-29', recurrence: 'yearly', recurrenceDay: null })).toBe('2029-02-28')
+  })
+
+  it('připomíná týden a den předem, jednou za den', () => {
+    const o = { status: 'active' as const, dueOn: '2027-01-15', remindDays: [7, 1], lastRemindedFor: null }
+    expect(shouldRemind(o, '2027-01-08')).toBe(true)
+    expect(shouldRemind(o, '2027-01-09')).toBe(false)
+    expect(shouldRemind(o, '2027-01-14')).toBe(true)
+    expect(shouldRemind({ ...o, lastRemindedFor: '2027-01-14' }, '2027-01-14')).toBe(false)
+    expect(shouldRemind({ ...o, status: 'suggested' }, '2027-01-14')).toBe(false)
+    expect(dueText('2027-01-15', '2027-01-14')).toBe('zítra')
+    expect(dueText('2027-01-15', '2027-01-17')).toBe('po termínu 2 dny')
+  })
+
+  it('termíny ze smlouvy: konec a výpověď, u prodlužované jen výpověď', () => {
+    expect(contractDeadlines({ validTo: '2027-12-31', noticeDays: 30, autoRenew: false }).map((d) => d.dueOn)).toEqual(['2027-12-31', '2027-12-01'])
+    const renew = contractDeadlines({ validTo: '2027-12-31', noticeDays: 60, autoRenew: true })
+    expect(renew).toHaveLength(1)
+    expect(renew[0].title).toMatch(/prodlouží/)
+    expect(contractDeadlines({ validTo: null, noticeDays: 30, autoRenew: false })).toEqual([])
+  })
+
+  it('návrhy od AI: bez termínu nic, měsíční dostane první termín od dneška, cizí článek zahodí', () => {
+    const out = cleanSuggestions(
+      {
+        obligations: [
+          { party: 'us', title: 'Měsíční report', detail: '', dueOn: '', monthlyDay: 5, articleKey: 'sluzby' },
+          { party: 'client', title: 'Dodat texty', detail: 'do 10 dnů', dueOn: '2027-02-01', monthlyDay: null, articleKey: 'neni' },
+          { party: 'us', title: 'Obecně spolupracovat', detail: '', dueOn: '', monthlyDay: null, articleKey: '' },
+        ],
+      },
+      ['sluzby'],
+      '2027-01-20',
+    )
+    expect(out).toHaveLength(2)
+    expect(out[0]).toMatchObject({ dueOn: '2027-02-05', recurrence: 'monthly', recurrenceDay: 5, articleKey: 'sluzby' })
+    expect(out[1]).toMatchObject({ party: 'client', dueOn: '2027-02-01', articleKey: null })
+    expect(phaseObligations([{ name: 'Návrh', dueDate: '2027-01-10' }, { name: 'Spuštění', dueDate: '2027-03-01' }], '2027-01-20')).toEqual([
+      { title: 'Dodat etapu: Spuštění', dueOn: '2027-03-01' },
+    ])
   })
 })

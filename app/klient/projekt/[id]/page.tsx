@@ -25,6 +25,8 @@ import { loadClientMoney } from '@/lib/portal/money'
 import { ProjectConsultations } from '@/components/portal/consultations'
 import { loadClientConsultations } from '@/lib/portal/consultations'
 import { getPragueTodayISO } from '@/lib/prague-time'
+import { ProjectContracts } from '@/components/portal/contracts'
+import { loadClientContracts } from '@/lib/portal/contracts'
 import { ClientShell } from '@/components/portal/client-shell'
 import { ACTIVITY_KIND_LABELS } from '@/lib/project-activity'
 import { formatDate } from '@/lib/utils'
@@ -39,7 +41,7 @@ export default async function KlientProjektPage({ params }: { params: Promise<{ 
   const data = await loadClientProject(ctx.clientId, id)
   if (!data) notFoundOrOtherSpace(ctx, id, `/klient/projekt/${id}`)
   const { project, activity } = data
-  const [survey, phases, { money, invoices }, consultations, webLeads, media, documents, extras, pins, adsReports] = await Promise.all([
+  const [survey, phases, { money, invoices }, consultations, webLeads, media, documents, extras, pins, adsReports, contracts] = await Promise.all([
     loadClientSurvey(ctx.clientId, ctx.memberId, id),
     loadClientPhases(ctx.clientId, id),
     loadClientMoney(ctx.clientId, id),
@@ -52,6 +54,8 @@ export default async function KlientProjektPage({ params }: { params: Promise<{ 
     loadClientPins(ctx.clientId, id),
     // Měsíční zprávy o reklamách (RK07, migrace 189).
     loadProjectAdsReports(ctx.clientId, ctx.memberId, id),
+    // Podepsané smlouvy a povinnosti klienta (SM07, migrace 190).
+    loadClientContracts(ctx.clientId, ctx.memberId, id),
   ])
   const snapshots = latestSnapshots(media)
 
@@ -140,6 +144,8 @@ export default async function KlientProjektPage({ params }: { params: Promise<{ 
           uploadEnabled={chatStorageConfigured()}
         />
       )}
+
+      <ProjectContracts contracts={contracts.contracts} obligations={contracts.obligations} today={getPragueTodayISO()} />
 
       {survey && <SurveyCard survey={survey} />}
 

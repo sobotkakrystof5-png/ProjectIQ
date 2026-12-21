@@ -41,7 +41,7 @@ worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kon
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Smlouvy (R-205, plán 2026-12-20):** `docs/admin/SMLOUVY-PLAN.md`, sezení SM01–SM07, větev `admin/smlouvy` (worktree `.claude/worktrees/smlouvy`).
-SM01 rozpracované: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`) v kódu (neaplikovaná), čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla.
+SM01 rozpracované: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`) v kódu (neaplikovaná), Pravidla nadiktovaná 2026-12-21 a úplná (chybí jen vzorové smlouvy). SM02–SM07 v kódu 2026-12-21 (stav v plánu, oddíl 9), za přihlášením nic neověřené; čeká Pravidla od Kryštofa a ostrý průchod. Migrace 190 na produkci 2026-12-21 ve verzi do SM06 (otisk `0f63d263`); verzi se SM07 a REVOKE je třeba pustit znovu po sloučení (idempotentní).
 **Reklamy z Mety (R-206, od 2026-12-20, větev `admin/reklamy`, worktree `.claude/worktrees/reklamy`):** plán `docs/admin/REKLAMY-PLAN.md`
 (RK01–RK07). **RK01 a RK02 v kódu 2026-12-20**: Přehled s čísly z CRM, Kampaně, Reklamy (galerie se značkami) a Leady
 (přiřazení ke kampani) nad ukázkovým zdrojem, migrace 188 na testovacím Neonu (produkce ne). **RK03 v kódu 2026-12-20**
@@ -442,6 +442,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-204** · Rozbor schůzek ve Voice pravidly z přepisu, podrobný rozbor v Claude na předplatném (2026-12-12)
 - **R-205** · Smlouvy v adminu: generování podle Pravidel, AI chat, podpis SVG, archiv a povinnosti (2026-12-20)
 - **R-206** · Reklamy: Meta jen ke čtení, měřítko je cena za klienta a tržby (2026-12-20)
+- **R-207** · Nabídky a faktury podle Pravidel smluv: záloha 50 %, splatnost 7 dní, správa s hodinou úprav (2026-12-21)
 
 ---
 
@@ -477,13 +478,16 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   měsíc › Slovo od vás › Zveřejnit a Zpět, Stáhnout z prostoru; klient v `/klient` › projekt › Reklamy a zpráva v Co se dělo; Dnes od 3. dne
   „Poslat klientům zprávu"; Výsledky zpátky do Mety (Testovat události v Events Manageru); 390 a 1280 px. Opuštěný worktree
   `.claude/worktrees/reklamy-rk07` (větev `admin/reklamy-rk07`, nic necommitnuto) po kontrole smazat (Kryštof) · od 2026-12-21
-- [ ] **Kolize čísel Reklamy × Smlouvy:** `admin/reklamy` i `admin/smlouvy` mají migraci 188 a rozhodnutí R-206. Větev, která se slučuje
-  do `main` druhá, přečísluje migraci (a 189 u Reklam), rozhodnutí, DECISIONS a odkazy v plánu · od 2026-12-21
 - [ ] **Reklamy RK03 (R-206) — projít:** sloučeno do `admin/reklamy` 2026-12-20. Projít přihlášený: Načíst ukázková data → Deník (Ke kontrole › Potvrdit návrh a Zpět, Doplnit
   proč, Zapsat změnu, Zapsat poznatek, Potvrdilo se znovu, Archivovat a Zpět), Nastavení (nejvyšší cena za lead 1 Kč → Synchronizovat
   teď → upozornění Drahý lead na Přehledu, odznak v menu, karta na Dnes, Skrýt a Zpět), Kampaně se sloupci Leady a Klienti, panel se
   změnami; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-20
-
+- [ ] **Smlouvy SM01–SM07 (R-205) — Pravidla, migrace a průchod:** kód celý na větvi `admin/smlouvy`; migrace 190 na produkci 2026-12-21
+  jen ve verzi do SM06 (`0f63d263`, bez funkcí pro `/klient`, GDPR a `client_reminded_for`), po sloučení SM07 ji pustit znovu. Kryštof: hodnoty Pravidel po tématech (Platby, Kola úprav, Autorská práva a kód, Součinnost, Záruka,
+  Odstoupení, Správa webu, NDA, Rozhodné právo, Styl), schválit osnovu článků tří šablon, číslování `S2026001`, podpis (nakreslit
+  v Profilu), vzorové smlouvy, kontrola právníkem ano/ne, lhůta uchování podepsaných smluv s účetní. Pak se souhlasem migrace 190,
+  sloučení do `main` a nasazení; ostrý průchod: nová smlouva z nabídky → AI doplnit → chat → podpis → odeslání na vlastní e-mail → `/klient`
+  › zakázka › Smlouvy (PDF, povinnosti) → import staré NDA z PDF → povinnost v ranním přehledu; 390 a 1280 px · od 2026-12-21
 - [ ] **Po přesunu do Supabase (R-200) — dokončit:** databáze běží v Supabase od 2026-12-17 23:01 (viz changelog).
   Zbývá: ~~(1) vlastní denní záloha~~ (R-201, od 2026-12-17; soukromý klíč `age` je v Klíčence
   `zakaziq-zaloha-age-klic`, kopii do správce hesel potvrdil Kryštof; dump z přepnutí smazaný 2026-12-18), (2) Neon je od 2026-12-18 zpátky na Free;
@@ -1166,6 +1170,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **chore** Odstraněné sloučené čisté worktree `reklamy`, `reklamy-rk03`, `voice-prepis` (větve zůstaly). Worktree `supabase-db`
   zůstává: v ignorovaném `.migrace/role.env` je jediné místní připojení vlastníka produkční databáze.
 - **docs** Seznam úkolů pro Kryštofa `docs/UKOLY-KRYSTOF.md`.
+### 2026-12-21 (nabídky a faktury podle Pravidel, R-207)
+- **decision** R-207: záloha 50 % předem a 50 % po spuštění, výchozí splatnost faktur 7 dní, nabídka slibuje 3 kola připomínek, správa s hodinou úprav a až 4 články. Soubory: `lib/admin/offers/{pricing,pricing-analysis}.ts`, `lib/admin/invoice-kinds.ts`, `lib/admin/invoice-issue-schema.ts`, `lib/admin/invoice-drafts.ts`, `components/admin/invoices/recurring-manager.tsx`, `components/offers/offer-document.tsx`, `components/admin/offers/pricing-analysis-box.tsx`, testy `admin-nabidka-zakazka`, `navrhovac-analyza-ceny`, plán `NABIDKY-PLAN.md` oddíl 5. Na produkci nejsou cenová pravidla uložená (ověřeno čtením 2026-12-21), platí hodnoty z kódu. Bez migrace. Větev `admin/smlouvy`.
+
+### 2026-12-21 (Smlouvy SM01 — Pravidla)
+- **feat** Pravidla smluv podle dialogu s Kryštofem (všech 10 témat): výchozí text první verze v `lib/admin/contracts/rules-text.ts` (`defaultRulesBody`, prázdná varianta `emptyRulesBody`), přehled v plánu oddíl 3. Vzory verze 2 (`templates.ts`): článek Komunikace s kolonkou Komunikační kanál (volí se u smlouvy), věta o sporech z Pravidel v závěru (dílo, správa, NDA), záruka bez „od převzetí“, NDA bez „od podpisu“, u správy bez hodinové sazby, cena dalšího kola jako text. Test `smlouvy-model` (+1). Úrok z prodlení zákonný, bez smluvní pokuty (Kryštof týž den); rozpor s nabídkami srovnal R-207.
+
+### 2026-12-21 (menu: Cold calling a AI asistent v Marketingu)
+- **refactor** Cold calling a AI asistent se v menu adminu přesunuly z Práce do skupiny Marketing (pod Reklamy); adresy a odznak beze změny. Soubor: `lib/admin-nav.ts`. Ověřeno: `admin-nav` test 17/17, `tsc`. V prohlížeči neověřeno.
 ### 2026-12-21 (schůzka → Zavolat později)
 - **feat** Detail schůzky v kalendáři (panel i starší detail) má v sekci Posunout tlačítko **Zavolat později**: den a čas
   (výchozí zítra 9:00) → schůzka se zruší jako „Zrušit schůzku" (zpráva hostům jen se zaškrtnutým „Dát klientovi vědět")
@@ -1174,6 +1186,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   `lib/admin/meetings/call-later.ts`, `app/calendar-actions.ts` (`callLaterInsteadOfMeeting`, `undoCallLaterInsteadOfMeeting`),
   `components/admin/meeting-reschedule.tsx`, test `admin-schuzky-jednotne` (+3). Bez migrace. Ověřeno: `tsc`, testy schůzek,
   bezpečnosti a `components/admin` (198). V prohlížeči neověřeno. Větev `admin/zavolat-pozdeji` sloučená do `main`.
+### 2026-12-21 (Smlouvy SM05–SM07, Pravidla a R-207 v main)
+- **chore** Zbytek `admin/smlouvy` (SM05–SM07, Pravidla SM01, R-207, opravy práv v migraci 190) sloučený do `main` na pokyn Kryštofa.
+  Při slučování opraveno zdvojení názvů sekcí v exportu GDPR (`lib/admin/contact-gdpr.ts`: názvy cold callingu dvakrát posunuly sekce
+  Reklam a Smluv, zachytil test `admin-gdpr-kontakt`). Ověřeno: `tsc`, celá sada 3495 prošlo (1 časový limit `voice-rozbor-schuzek`
+  pod zátěží, samostatně 6/6), `npm run build:check`. Migraci 190 ve verzi `9424765a` pouští na produkci sezení Smluv; kód `/klient`
+  bez nových funkcí 190 nespadne (`lib/portal/contracts.ts` toleruje 42883).
+
 ### 2026-12-21 (Reklamy a Smlouvy v main)
 - **chore** `admin/smlouvy` (SM01–SM04 a rozpracované SM05–SM06 tak, jak je sezení Smluv commitnulo) a `admin/reklamy` (RK01–RK07) sloučené
   do `main` na pokyn Kryštofa. Kolize čísel: Reklamy přečíslované na **R-206** a DECISIONS **#097–#100** (R-205 a #096 zůstaly Smlouvám),
@@ -1211,6 +1230,17 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   natvrdo k 2026-12-20. Ověřeno: `tsc`, celá sada 3397 prošlo (1 časový limit `pripominky-faktur` pod zátěží, samostatně prošel), `npm run build:check`,
   vzhled na dočasné stránce 390 a 1280 px.
 - **chore** `admin/reklamy-rk03` (RK03) sloučená do `admin/reklamy`; Nastavení spojené (účty RK05 nahoře, cíle a upozornění RK03 pod nimi).
+### 2026-12-21 (Smlouvy, práva podpisu)
+- **db** Migrace 190: `REVOKE UPDATE, DELETE, TRUNCATE ON contract_signatures FROM admin_app`. Výchozí práva databáze z přesunu (R-200) daly `admin_app` na novou tabulku i UPDATE a DELETE; na produkci to odebralo souběžné sezení ručně, teď je to v souboru. Test `smlouvy-schema` (+1, napodobí výchozí práva). Aplikována: ne (produkce má ruční REVOKE).
+
+### 2026-12-21 (Smlouvy SM07)
+- **feat** SM07 v kódu: klient v `/klient` › zakázka vidí kartu Smlouvy (podepsané a viditelné smlouvy, Stáhnout PDF, „Co máte ze smlouvy na starosti“), funkce `portal.contracts`, `portal.contract_obligations`, `portal.contract_pdf` v migraci 190 (jen EXECUTE pro `portal_app`), routa `/api/klient/smlouvy/[id]`; připomínka klientovi e-mailem (přepínač v kartě Povinnosti se Zpět, sloupec `client_reminded_for`); GDPR: export kontaktu se sekcemi `smlouvy` a `povinnosti_ze_smluv`, výmaz smaže koncepty a AI chat a podepsané nechá (`admin_erase_contracts_for_contact`), retence konceptů po 3 letech (`purge_contract_drafts`, cron `client-retention`). Soubory: `lib/portal/contracts.ts`, `components/portal/contracts.tsx`, `app/api/klient/smlouvy/[id]/route.ts`, `lib/admin/contracts/{gdpr,obligations,obligations-model,daily}.ts`, `lib/admin/contact-gdpr.ts`, novinka `novinky/2026-12-21-smlouvy-u-zakazky.md`. Migrace 190 rozšířená (aplikována: produkce jen verze do SM06; tahle ne). Test `smlouvy-portal` (8). Ověřeno: `tsc`, 274 testů dotčených sad, `npm run build:check`, vzhled karty na dočasné stránce 390 a 1280 px. DECISIONS #096 doplněné, AUDIT-LOG.
+
+### 2026-12-21 (Smlouvy SM06)
+- **feat** SM06 v kódu (`ac2f052`): povinnosti ze smluv (návrhy z etap zakázky a z článků přes levný model, potvrdit, upravit, zahodit, Hotovo se Zpět, opakované se posunou), konec platnosti a poslední den výpovědi po podpisu, importu a změně platnosti, zvonek `contract_obligation_due` týden a den předem (denní cron `send-reminders`), ranní přehled „Ze smluv“, Dnes „Ze smlouvy“, přidání do Efektivity. Soubory: `lib/admin/contracts/{obligations,obligations-model,daily}.ts`, `app/contract-obligation-actions.ts`, `components/admin/contracts/obligations-card.tsx`, `lib/admin/briefing/{load,model}.ts`. Testy +7 (`smlouvy-store`, `smlouvy-model`). Bez nové migrace (tabulka v 190). V prohlížeči neověřené.
+
+### 2026-12-21 (Smlouvy SM05)
+- **feat** SM05 dokončené: archiv smluv má filtr Klient a Zakázka (nabídka jen z klientů a zakázek se smlouvou, ve stejné dávce jako výpis), „Připravit smlouvu“ z karty zakázky nebo kontaktu archiv rovnou zúží; v nabídce Stáhnout „Otevřít PDF k tisku“. Import, soubory, stav podle data a export už v `8db1dc2`; tyto úpravy vešly do commitu SM06 `ac2f052` (souběžné sezení). Soubory: `lib/admin/contracts/store.ts` (`listContracts` → `options`), `app/dashboard/smlouvy/page.tsx`, `components/admin/contracts/contract-actions-bar.tsx`, test `smlouvy-archiv` (2). Bez migrace. Ověřeno: test, `tsc`; v prohlížeči ne.
 
 ### 2026-12-20 (plán Smluv, R-205)
 - **decision** R-205: sekce Smlouvy v adminu (D-SM1–D-SM14), dohodnuto s Kryštofem v dialogu.

@@ -263,7 +263,7 @@ describe('nabídka → zakázka nad databází (migrace 174)', () => {
     notifications.length = 0
   })
 
-  it('výběr varianty založí jednu zakázku s cenou, kontaktem, etapami a koncept zálohy 30 %', async () => {
+  it('výběr varianty založí jednu zakázku s cenou, kontaktem, etapami a koncept zálohy 50 %', async () => {
     const c = await contact()
     const { id, token } = await sentOffer(c)
     const sent = (await getProposal(id))!.sent_variants!
@@ -274,7 +274,7 @@ describe('nabídka → zakázka nad databází (migrace 174)', () => {
 
     const [project] = await projectsOf(id)
     expect(project).toMatchObject({ price, contact_id: c, status: 'new', service_type: 'Web', description: 'Web – varianta Doporučená' })
-    expect(project.deposit_amount).toBe(Math.round(price * 0.3))
+    expect(project.deposit_amount).toBe(Math.round(price * 0.5))
     expect(project.notes).toContain('správu webu')
 
     const offer = (await getProposal(id))!
@@ -284,13 +284,13 @@ describe('nabídka → zakázka nad databází (migrace 174)', () => {
     expect(phases.rows.map((r) => (r as { name: string }).name)).toEqual(['Podklady', 'Návrh'])
 
     const [draft] = await draftsOf(project.id)
-    expect(draft).toMatchObject({ status: 'draft', invoice_kind: 'deposit', share_percent: 30 })
-    expect(draft.items[0].unitPrice).toBe(Math.round(price * 0.3))
-    expect(draft.items[0].description).toBe('Web – varianta Doporučená — záloha 30 %')
+    expect(draft).toMatchObject({ status: 'draft', invoice_kind: 'deposit', share_percent: 50 })
+    expect(draft.items[0].unitPrice).toBe(Math.round(price * 0.5))
+    expect(draft.items[0].description).toBe('Web – varianta Doporučená — záloha 50 %')
 
     expect(notifications.map((n) => n.type)).toEqual(['offer_accepted_project'])
     expect(notifications[0].link).toBe(`/dashboard/${project.id}`)
-    expect(notifications[0].body).toContain('záloha 30 % je připravená')
+    expect(notifications[0].body).toContain('záloha 50 % je připravená')
   })
 
   it('dvojí výběr téže varianty = pořád jedna zakázka, jedny etapy a jeden koncept', async () => {
@@ -319,7 +319,7 @@ describe('nabídka → zakázka nad databází (migrace 174)', () => {
     expect(await chooseVariant(token, 'plus', false)).toEqual({ ok: true })
     const [project] = await projectsOf(id)
     expect(project.price).toBe(plus)
-    expect((await draftsOf(project.id))[0].items[0].unitPrice).toBe(Math.round(plus * 0.3))
+    expect((await draftsOf(project.id))[0].items[0].unitPrice).toBe(Math.round(plus * 0.5))
     expect(notifications.at(-1)?.title).toContain('změnil variantu')
 
     // Kryštof zálohu poslal → volba je zamčená a nic se nepřepíše.

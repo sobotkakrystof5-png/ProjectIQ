@@ -24,14 +24,89 @@ export const RULES_TOPICS: RulesTopic[] = [
   { key: 'styl', title: 'Styl', ask: 'Tykání nebo vykání, délka článků, co do smlouvy nikdy nepatří.' },
 ]
 
-/** Výchozí Pravidla: všechna témata, u každého [DOPLNIT]. Nic se nevymýšlí. */
+/**
+ * Pravidla, jak je Kryštof nadiktoval v SM01 (dialog 2026-12-21). První verze
+ * v DB vznikne z tohohle textu; další změny jsou verze na stránce Pravidla.
+ * Všech 10 témat je vyplněných; nové téma bez odpovědi by bylo `[DOPLNIT]`.
+ */
+const DICTATED: Record<string, string[]> = {
+  platby: [
+    'Záloha 50 % ceny díla předem, doplatek 50 % po spuštění webu.',
+    'Podle dohody s objednatelem může být faktura i částečná (po etapě) nebo jen jedna finální; která možnost platí, se volí u každé smlouvy.',
+    'Splatnost faktur je 7 dní.',
+    'Práce začíná až po zaplacení zálohy. Když záloha zaplacená není, zhotovitel objednatele upozorní; po třetím upozornění bez zaplacení práci nezačne a od smlouvy odstoupí.',
+    'Po zahájení prací je záloha nevratná, pokud se strany nedohodnou jinak.',
+    'Při prodlení s platbou platí zákonný úrok z prodlení; smluvní pokuta se nesjednává.',
+    'Správa webu za 999 Kč měsíčně jen tehdy, když se na ní strany domluví; fakturuje se měsíčně, nebo ročně předem, podle dohody (volí se u smlouvy).',
+  ],
+  kola_uprav: [
+    'V ceně díla jsou 3 kola připomínek. Každé další kolo se účtuje individuálně podle rozsahu.',
+    'Jedno kolo je jeden souhrnný seznam připomínek předaný najednou, případně jedna schůzka k jedné fázi.',
+    'Před přechodem do další fáze si strany dohodnuté potvrdí ve zvoleném komunikačním kanálu.',
+  ],
+  prava: [
+    'Bez správy patří web objednateli. Se správou běží web na hostingu VIZEONu; když objednatel správu zruší, web se zdarma převede na jeho hosting a předá se mu zdrojový kód.',
+    'Zdrojový kód přechází na objednatele po úplném zhotovení díla.',
+    'Autorská práva k designu zůstávají VIZEONu. Objednatel smí design používat na svém webu natrvalo a bez omezení; nesmí ho prodat ani použít pro jiný web.',
+    'Na fotografie a písma z fotobank a od třetích stran se vztahuje licence jejich autora.',
+    'Zhotovitel smí web použít k propagaci, ve svém portfoliu, jako referenci na vizeon.cz a ve svých dalších souvisejících projektech.',
+  ],
+  soucinnost: [
+    'Objednatel dodá podklady (texty, fotografie, přístupy) podle domluvy, nejpozději do 14 dní od výzvy, pokud se strany nedohodnou jinak.',
+    'Termín dokončení se prodlužuje o dobu, po kterou zhotovitel čekal na podklady.',
+    'Když objednatel podklady nedodá ani do 30 dní (pokud se strany nedohodnou jinak), smí zhotovitel vyúčtovat dosud odvedenou práci. Strany si to potvrdí ve zvoleném komunikačním kanálu.',
+  ],
+  zaruka: [
+    'Technické chyby webu zhotovitel opravuje zdarma 14 dní od spuštění webu. Potom začíná správa, pokud je domluvená.',
+    'Za vadu se nepovažuje změna zadání, zásah objednatele nebo třetí osoby do webu, změny v prohlížečích a ve službách třetích stran po předání ani výpadek cizího hostingu.',
+    'Se správou zhotovitel opravuje chyby zdarma po celou dobu správy.',
+  ],
+  odstoupeni: [
+    'Když objednatel odstoupí v průběhu prací, zaplatí odvedenou práci podle rozpracovanosti (procentem z ceny díla); zaplacená záloha se do ní započítá.',
+    'Zhotovitel smí odstoupit, když objednatel nezaplatí, nedodá podklady ani do 30 dní, přestane komunikovat, nebo z jiného vážného důvodu, například když poškozuje dobré jméno zhotovitele a značky VIZEON.',
+    'Dílo se předává až po úplném dokončení. Rozpracované části zhotovitel po odstoupení předávat nemusí, pokud se strany nedohodnou jinak.',
+  ],
+  sprava: [
+    'Správa stojí 999 Kč měsíčně a sjednává se jen po dohodě. Obsahuje hosting VIZEONu, aktualizace, zabezpečení, zálohy a 1 hodinu úprav měsíčně, pokud se strany nedohodnou jinak; nevyčerpaná hodina se do dalšího měsíce nepřevádí.',
+    'Články podle dohody, nejvýš 4 měsíčně.',
+    'Nahlášenou chybu a úpravu v rámci správy poskytovatel vyřeší do 24 hodin v pracovní dny.',
+    'Novou stránku nebo funkci poskytovatel udělá na základě samostatné nabídky; práce nad rozsah správy se účtuje individuálně podle rozsahu.',
+    'Správu lze vypovědět s měsíční výpovědní dobou. Web se pak zdarma převede na hosting objednatele.',
+    'Náhrada škody je omezená na částku, kterou objednatel zaplatil za správu za poslední 3 měsíce.',
+  ],
+  nda: [
+    'Mlčenlivost je oboustranná.',
+    'Platí po dobu spolupráce a ještě 1 rok po jejím skončení.',
+    'Smluvní pokuta se nesjednává; za porušení se hradí jen způsobená škoda.',
+  ],
+  pravo: [
+    'Smlouva se řídí českým právem. Spory řeší soud příslušný podle sídla zhotovitele.',
+    'Strany si u každé smlouvy zvolí komunikační kanál (e-mail, WhatsApp, SMS, písemně). Potvrzení a dohody v něm jsou pro obě strany závazné a slouží jako doklad. Změnu ceny nebo rozsahu lze sjednat jen písemným dodatkem.',
+  ],
+  styl: [
+    'Vykání, strany ve třetí osobě (Objednatel, Zhotovitel).',
+    'Přirozený tón, srozumitelná čeština s nutnou právní přesností; krátké články.',
+    'Nikdy nic nevymýšlet a nikdy neslibovat, co slíbit nejde (počet poptávek, pozice ve vyhledávačích, výsledky). Žádná hodinová sazba.',
+  ],
+}
+
+/** Pravidla bez hodnot: všechna témata, u každého [DOPLNIT]. */
+export function emptyRulesBody(): string {
+  return rulesBody(() => ['[DOPLNIT]'])
+}
+
+/** Výchozí Pravidla = nadiktovaná v SM01; témata bez odpovědi zůstávají [DOPLNIT]. */
 export function defaultRulesBody(): string {
+  return rulesBody((key) => (DICTATED[key] ?? ['[DOPLNIT]']).map((line) => (line.startsWith('[') ? line : `- ${line}`)))
+}
+
+function rulesBody(lines: (key: string) => string[]): string {
   return [
     '# Pravidla smluv',
     '',
     'AI tenhle text čte před každým vyplněním a úpravou smlouvy. Co je u tématu [DOPLNIT], AI nedoplní a nechá v kolonce [DOPLNIT].',
     '',
-    ...RULES_TOPICS.flatMap((t) => [`## ${t.title}`, '', '[DOPLNIT]', '']),
+    ...RULES_TOPICS.flatMap((t) => [`## ${t.title}`, '', ...lines(t.key), '']),
   ]
     .join('\n')
     .trim()

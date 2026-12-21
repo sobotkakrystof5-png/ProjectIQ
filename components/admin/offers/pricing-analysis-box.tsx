@@ -38,7 +38,7 @@ export function PricingAnalysisBox({ analysis, recommended }: { analysis: Pricin
                 <th className="py-1.5 pr-3 font-normal">Varianta</th>
                 <th className="py-1.5 pr-3 font-normal">Cena</th>
                 <th className="py-1.5 pr-3 font-normal">Rozmezí v pravidlech</th>
-                <th className="py-1.5 pr-3 font-normal">Záloha / po předání</th>
+                <th className="py-1.5 pr-3 font-normal">Záloha / po spuštění</th>
                 <th className="py-1.5 pr-3 font-normal">1. rok se správou</th>
                 <th className="py-1.5 font-normal">Zaplatí se z</th>
               </tr>

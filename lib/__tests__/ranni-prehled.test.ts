@@ -329,6 +329,8 @@ const MIGRATIONS = [
   '165_cold_calling.sql',
   '171_cold_denni_cil.sql',
   '173_cold_rucni_upravy.sql',
+  // Smlouvy (R-205): povinnosti v sekci „Ze smluv“.
+  '190_smlouvy.sql',
 ]
 
 let rounds = 0

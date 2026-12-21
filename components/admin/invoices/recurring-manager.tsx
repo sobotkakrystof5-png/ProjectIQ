@@ -9,6 +9,7 @@ import { Input, inputClass } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/components/ui/toast'
 import { Card } from '@/components/admin/card'
+import { DEFAULT_DUE_DAYS } from '@/lib/admin/invoice-issue-schema'
 import { saveRecurringInvoice, toggleRecurringInvoice } from '@/app/dashboard/faktury/koncepty-actions'
 import { periodLabel } from '@/lib/admin/invoice-draft-schema'
 import type { RecurringInvoice } from '@/lib/admin/invoice-drafts'
@@ -48,7 +49,7 @@ const EMPTY: FormState = {
   email: '',
   items: [{ description: '', quantity: '1', unitPrice: '' }],
   currency: 'CZK',
-  dueDays: '14',
+  dueDays: String(DEFAULT_DUE_DAYS),
   dayOfMonth: '1',
 }
 

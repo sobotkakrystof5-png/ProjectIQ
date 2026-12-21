@@ -53,8 +53,8 @@ describe('kola do databáze — admin po AD06', () => {
     await loadBriefing(new Date('2026-12-09T06:05:00Z'))
     expect(probe.rounds()).toBe(1)
     expect(probe.waves()).toBe(1)
-    // 7 věcí k vyřízení + 2 schůzky s hosty + 1 cold „Zavolat znovu" + 5 výkon + 1 ruční úpravy.
-    expect(probe.queries()).toHaveLength(16)
+    // 7 věcí k vyřízení + 2 schůzky s hosty + 1 cold „Zavolat znovu" + 5 výkon + 1 ruční úpravy + 1 povinnosti ze smluv (R-205).
+    expect(probe.queries()).toHaveLength(17)
   })
 
   it('ZakazIQ Voice (/dashboard/voice) stojí jeden požadavek na záložku', async () => {
