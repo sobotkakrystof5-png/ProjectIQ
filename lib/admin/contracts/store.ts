@@ -265,12 +265,22 @@ export type ListFilters = {
 
 export type ContractCounts = Record<ArchiveView, number>
 
-export type ContractList = { available: boolean; items: ContractListItem[]; counts: ContractCounts }
+/** Klienti a zakázky, které mají aspoň jednu smlouvu — nabídka filtrů archivu. */
+export type ContractFilterOptions = { clients: { id: string; name: string }[]; projects: { id: string; name: string }[] }
+
+export type ContractList = {
+  available: boolean
+  items: ContractListItem[]
+  counts: ContractCounts
+  options: ContractFilterOptions
+}
 
 const EMPTY_COUNTS: ContractCounts = { platne: 0, koncepty: 0, konci: 0, neplatne: 0, vse: 0 }
 
 export async function listContracts(filters: ListFilters): Promise<ContractList> {
-  if (!(await isContractsReady())) return { available: false, items: [], counts: { ...EMPTY_COUNTS } }
+  if (!(await isContractsReady())) {
+    return { available: false, items: [], counts: { ...EMPTY_COUNTS }, options: { clients: [], projects: [] } }
+  }
   const today = filters.today ?? pragueToday()
   const soon = addDays(today, 60)
   const kind = filters.kind ?? null
@@ -279,7 +289,7 @@ export async function listContracts(filters: ListFilters): Promise<ContractList>
   const projectId = filters.projectId ?? null
   const view = filters.view
 
-  const [rows, counts] = await adminDb.batch([
+  const [rows, counts, optionRows] = await adminDb.batch([
     {
       text: `SELECT ${LIST_COLS}
         FROM contracts c
@@ -312,10 +322,27 @@ export async function listContracts(filters: ListFilters): Promise<ContractList>
        FROM contracts c
       WHERE (${contactId}::uuid IS NULL OR c.contact_id = ${contactId}::uuid)
         AND (${projectId}::uuid IS NULL OR c.project_id = ${projectId}::uuid)`,
+    q`SELECT 'klient' AS t, c.contact_id::text AS id,
+             coalesce(max(ct.display_name), max(c.counterparty->>'name'), '') AS name
+        FROM contracts c LEFT JOIN contacts ct ON ct.id = c.contact_id
+       WHERE c.contact_id IS NOT NULL
+       GROUP BY c.contact_id
+      UNION ALL
+      SELECT 'zakazka', c.project_id::text,
+             coalesce(max(p.client_name || coalesce(' · ' || left(nullif(p.description, ''), 60), '')), '')
+        FROM contracts c JOIN projects p ON p.id = c.project_id
+       GROUP BY c.project_id
+       ORDER BY 1, 3
+       LIMIT 600`,
   ])
   const c = counts[0] ?? {}
+  const option = (r: AdminRow) => ({ id: String(r.id), name: str(r.name) || 'Bez jména' })
   return {
     available: true,
+    options: {
+      clients: optionRows.filter((r) => r.t === 'klient').map(option),
+      projects: optionRows.filter((r) => r.t === 'zakazka').map(option),
+    },
     items: rows.map(mapListItem).filter((x): x is ContractListItem => x !== null),
     counts: {
       platne: Number(c.platne ?? 0),

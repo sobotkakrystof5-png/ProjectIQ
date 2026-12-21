@@ -76,6 +76,7 @@ export type NotificationType =
   | 'meeting_attendance'
   /** Lead z formuláře Mety (Reklamy, RK06). */
   | 'ads_lead'
+  | 'contract_obligation_due'
 
 export async function createNotification(params: {
   type: NotificationType

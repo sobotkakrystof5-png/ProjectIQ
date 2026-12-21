@@ -1,9 +1,10 @@
-import { NextResponse, type NextRequest } from 'next/server'
+import { NextResponse, after, type NextRequest } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { getAdminSession } from '@/lib/auth'
 import { chatFail, sameOrigin } from '@/lib/chat/http'
 import { readFormDataLimited } from '@/lib/security/request-body'
 import { importContract } from '@/lib/admin/contracts/import'
+import { suggestObligations, syncDeadlineObligations } from '@/lib/admin/contracts/obligations'
 import { IMPORT_MAX_BYTES } from '@/lib/admin/contracts/import-model'
 
 /**
@@ -36,6 +37,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     projectId: optId(body.form.get('zakazka')),
   })
   if (!result.ok) return chatFail(400, result.error)
+  if (body.form.get('podepsana') !== '0') {
+    const imported = result.id
+    after(async () => {
+      await syncDeadlineObligations(imported).catch(() => {})
+      await suggestObligations(imported).catch(() => null)
+    })
+  }
   revalidatePath('/dashboard/smlouvy')
   return NextResponse.json({ success: true, id: result.id, read: result.read, note: result.note })
 }

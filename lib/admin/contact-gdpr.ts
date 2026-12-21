@@ -1,6 +1,7 @@
 import 'server-only'
 import { adminDb, batchTolerant, q, type AdminRow } from '@/lib/admin/db'
 import { deleteMeetingInGoogle } from '@/lib/admin/meetings/google'
+import { eraseContactContracts } from '@/lib/admin/contracts/gdpr'
 
 /**
  * GDPR kontaktu v adminu (plán Z3, R-172 D-Z2–D-Z4).
@@ -17,6 +18,9 @@ import { deleteMeetingInGoogle } from '@/lib/admin/meetings/google'
  *
  * Reklamy (R-206, RK06): přiřazení k reklamě se smaže ve stejné transakci před
  * výmazem kontaktu (jinak by po smazaných Hovorech zůstalo s `fbclid`).
+ * Smlouvy (SM07, migrace 190): koncepty kontaktu se smažou, podepsané zůstanou
+ * jako doklad o smluvním vztahu, jen bez AI chatu. Běží před hlavním výmazem,
+ * dokud vazby na kontakt a zakázky platí; bez migrace 190 se přeskočí.
  *
  * Export čte tytéž tabulky. Každá skupina je samostatný dotaz v jedné dávce,
  * a když tabulka na databázi chybí, skupina je prázdná a zbytek projde.
@@ -32,6 +36,13 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   let raw: Record<string, unknown>
   let coldLeads = 0
   let adsAttributions = 0
+  let contracts = { drafts: 0, kept: 0 }
+  try {
+    contracts = await eraseContactContracts(contactId)
+  } catch (err) {
+    console.error('[gdpr] výmaz konceptů smluv selhal', { code: (err as { code?: string })?.code ?? 'unknown' })
+    return { ok: false, error: 'Výmaz se nepovedl, nic se nesmazalo. Zkuste to znovu.' }
+  }
   try {
     // Reklamy (R-206, RK06): přiřazení k reklamě nese `fbclid` a ID leadu z formuláře Mety.
     // Tabulka je až od migrace 188; bez ní se krok vynechá, ať výmaz funguje dál.
@@ -70,6 +81,8 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   counts.google_events = google.length - googleFailed
   counts.cold_leads = coldLeads
   counts.ads_attributions = adsAttributions
+  counts.contract_drafts = contracts.drafts
+  counts.contracts_kept = contracts.kept
   return { ok: true, counts, googleFailed }
 }
 
@@ -140,6 +153,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     'pozadavky', 'zpravy_o_praci', 'faktury', 'od_ai_asistenta', 'hovory_ai_asistenta',
     'ai_leady', 'schuzky_voice', 'rozbory_firmy', 'nabidky', 'pamet',
     'cold_calling_firmy', 'cold_calling_hovory', 'ukazka_poslana_znovu', 'reklamy',
+    'smlouvy', 'povinnosti_ze_smluv',
   ] as const
   const results = await batchTolerant([
     q`SELECT to_jsonb(l) AS row FROM client_leads l
@@ -215,6 +229,24 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
           OR a.client_lead_id IN (SELECT id FROM client_leads WHERE contact_id = ANY(${ids}::uuid[]) OR lower(email) = ANY(${emails}::text[]) OR phone = ANY(${phones}::text[]))
           OR a.web_lead_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))
        ORDER BY a.captured_at`,
+    // Smlouvy (SM07, migrace 190): údaje a text podepsané nebo aktuální verze, povinnosti.
+    q`SELECT jsonb_build_object('number', c.number, 'title', c.title, 'kind', c.kind, 'status', c.status,
+            'counterparty', c.counterparty, 'valid_from', c.valid_from, 'valid_to', c.valid_to,
+            'signed_at', c.signed_at, 'sent_at', c.sent_at, 'sent_to', c.sent_to,
+            'fields', v.fields, 'articles', v.articles) AS row
+        FROM contracts c
+        LEFT JOIN contract_versions v ON v.id = coalesce(c.signed_version_id, c.current_version_id)
+       WHERE c.contact_id = ANY(${ids}::uuid[])
+          OR lower(c.counterparty->>'email') = ANY(${emails}::text[])
+          OR c.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))
+       ORDER BY c.created_at`,
+    q`SELECT jsonb_build_object('contract', coalesce(c.number, c.title), 'party', o.party, 'title', o.title, 'detail', o.detail,
+            'due_on', o.due_on, 'status', o.status) AS row
+        FROM contract_obligations o JOIN contracts c ON c.id = o.contract_id
+       WHERE o.status <> 'dropped' AND (c.contact_id = ANY(${ids}::uuid[])
+          OR lower(c.counterparty->>'email') = ANY(${emails}::text[])
+          OR c.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[])))
+       ORDER BY o.due_on NULLS LAST`,
   ])
 
   const sections: Record<string, AdminRow[]> = { vsechny_adresy: (addressRows ?? []).map((r) => r.row as AdminRow) }

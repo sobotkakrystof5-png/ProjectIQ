@@ -169,4 +169,16 @@ describe('smlouvy — migrace 190', () => {
     expect(await priv('contract_signatures', 'UPDATE')).toBe(false)
     expect(await priv('contract_signatures', 'DELETE')).toBe(false)
   })
+
+  it('opakovaná migrace odebere UPDATE a DELETE na podpis i po výchozích právech jako v produkci (R-200)', async () => {
+    const priv = async (p: string) =>
+      (await one<{ ok: boolean }>(`SELECT has_table_privilege('admin_app', 'contract_signatures', $1) AS ok`, [p])).ok
+    await db.exec('GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON contract_signatures TO admin_app')
+    expect(await priv('UPDATE')).toBe(true)
+    await db.exec(sql)
+    expect(await priv('INSERT')).toBe(true)
+    expect(await priv('UPDATE')).toBe(false)
+    expect(await priv('DELETE')).toBe(false)
+    expect(await priv('TRUNCATE')).toBe(false)
+  })
 })

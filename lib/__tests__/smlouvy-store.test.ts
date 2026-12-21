@@ -24,6 +24,18 @@ vi.mock('@/lib/admin/invoice-issue', () => ({
   loadIssuerProfile: async () => issuer,
 }))
 
+const notified = vi.hoisted(() => [] as { type: string; title: string }[])
+vi.mock('@/lib/notifications', () => ({
+  createNotification: async (n: { type: string; title: string }) => void notified.push({ type: n.type, title: n.title }),
+}))
+
+vi.mock('@/lib/admin/phases', () => ({
+  loadProjectPhases: async () => [
+    { name: 'Návrh', dueDate: '2026-12-01' },
+    { name: 'Spuštění', dueDate: '2027-01-15' },
+  ],
+}))
+
 vi.mock('@/lib/chat/storage', () => ({
   chatStorageConfigured: () => false,
   putObject: async () => {},
@@ -55,6 +67,15 @@ import { EMPTY_PARTY } from '@/lib/admin/contracts/model'
 import { chatWithContract, fillContractWithAi, learnFromEdit, loadContractChat, type ContractAiCaller } from '@/lib/admin/contracts/ai'
 import { importContract, loadContractFiles, type ImportReader } from '@/lib/admin/contracts/import'
 import { applyContractStatusByDate, convertToEditable, terminateContract, undoTerminateContract } from '@/lib/admin/contracts/lifecycle'
+import {
+  addObligation,
+  loadObligations,
+  remindObligations,
+  restoreObligation,
+  setObligationStatus,
+  suggestObligations,
+  syncDeadlineObligations,
+} from '@/lib/admin/contracts/obligations'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
 
 /**
@@ -138,6 +159,7 @@ beforeEach(async () => {
     DELETE FROM signature_assets;
     DELETE FROM contract_rule_suggestions;
     DELETE FROM contract_ai_calls;
+    DELETE FROM contract_obligations;
     DELETE FROM contract_chat;
     DELETE FROM contract_rules;
     DELETE FROM contract_templates;
@@ -466,5 +488,58 @@ describe('smlouvy — import a životní cyklus', () => {
     expect((await loadContract(d.id))?.status).toBe('active')
     await fakeSigned(conv.id, fresh!.current!.id)
     expect((await loadContract(d.id))?.status).toBe('replaced')
+  })
+})
+
+describe('smlouvy — povinnosti nad databází', () => {
+  it('smlouva o dílo dá povinnosti z etap, připomínka přijde týden a den předem', async () => {
+    notified.length = 0
+    await saveSignature(SVG)
+    const project = await db.query<{ id: string }>(`INSERT INTO projects (client_name) VALUES ('Salon Jana') RETURNING id`)
+    const c = await draft({ kind: 'dilo', projectId: project.rows[0].id })
+    // Kolonky smlouvy o dílo tu nejsou vyplněné; stačí platná smlouva.
+    await db.query(`UPDATE contracts SET status = 'active', signed_at = now() WHERE id = $1`, [c.id])
+    const s = await suggestObligations(c.id, { useAi: false, now: new Date('2026-12-21T09:00:00Z') })
+    expect(s.ok && s.added).toBe(1)
+    const list = await loadObligations(c.id)
+    expect(list.map((o) => [o.title, o.status, o.dueOn])).toEqual([['Dodat etapu: Spuštění', 'suggested', '2027-01-15']])
+    // Druhé navržení nic nezdvojí.
+    expect((await suggestObligations(c.id, { useAi: false, now: new Date('2026-12-21T09:00:00Z') })).ok).toBe(true)
+    expect(await loadObligations(c.id)).toHaveLength(1)
+
+    await setObligationStatus(list[0].id, 'confirm')
+    expect((await remindObligations(new Date('2027-01-07T07:00:00Z'))).reminded).toBe(0)
+    expect((await remindObligations(new Date('2027-01-08T07:00:00Z'))).reminded).toBe(1)
+    expect((await remindObligations(new Date('2027-01-08T15:00:00Z'))).reminded).toBe(0)
+    expect((await remindObligations(new Date('2027-01-14T07:00:00Z'))).reminded).toBe(1)
+    expect(notified.map((n) => n.title)).toEqual(['Dodat etapu: Spuštění (za 7 dní)', 'Dodat etapu: Spuštění (zítra)'])
+    expect(notified[0].type).toBe('contract_obligation_due')
+  })
+
+  it('měsíční povinnost: Hotovo posune termín, Zpět ho vrátí', async () => {
+    await saveSignature(SVG)
+    const c = await draft()
+    await fakeSigned(c.id, c.versionId)
+    const add = await addObligation(c.id, { title: 'Měsíční report', detail: null, dueOn: '2027-01-31', party: 'us', monthlyDay: 31, clientVisible: true })
+    if (!add.ok) throw new Error(add.error)
+    const done = await setObligationStatus(add.id, 'done')
+    expect(done.ok && done.nextDueOn).toBe('2027-02-28')
+    if (!done.ok) return
+    await restoreObligation(add.id, done.before)
+    const o = (await loadObligations(c.id)).find((x) => x.id === add.id)
+    expect(o).toMatchObject({ status: 'active', dueOn: '2027-01-31', doneAt: null })
+  })
+
+  it('konec platnosti a výpověď se srovnají se smlouvou', async () => {
+    await saveSignature(SVG)
+    const c = await draft({ validTo: '2027-12-31', noticeDays: 30 })
+    await fakeSigned(c.id, c.versionId)
+    await syncDeadlineObligations(c.id)
+    await syncDeadlineObligations(c.id)
+    expect((await loadObligations(c.id)).map((o) => o.dueOn).sort()).toEqual(['2027-12-01', '2027-12-31'])
+    await db.query(`UPDATE contracts SET valid_to = '2028-06-30', notice_days = NULL WHERE id = $1`, [c.id])
+    await syncDeadlineObligations(c.id)
+    const after = await loadObligations(c.id)
+    expect(after.filter((o) => o.status === 'active').map((o) => o.dueOn)).toEqual(['2028-06-30'])
   })
 })

@@ -71,6 +71,9 @@ export type BriefingRequest = { id: string; clientName: string; summary: string 
 
 export type BriefingColdDay = { calls: number; meetings: number; goal: number }
 
+/** Povinnost ze smlouvy s termínem do týdne nebo po termínu (R-205, SM06). */
+export type BriefingObligation = { id: string; contractId: string; title: string; contract: string; dueOn: string; party: 'us' | 'client' }
+
 export type BriefingInput = {
   /** Dnešní pražský den, YYYY-MM-DD. */
   today: string
@@ -85,6 +88,8 @@ export type BriefingInput = {
   drafts: { count: number; deposits: number }
   requests: BriefingRequest[]
   coldYesterday: BriefingColdDay | null
+  /** Smlouvy (R-205); bez migrace 190 prázdné. */
+  obligations?: BriefingObligation[]
 }
 
 /** Odkud řádek je. Dnes podle toho vynechá, co už ukazuje jinde. */
@@ -99,6 +104,7 @@ export type BriefingLineKind =
   | 'due_invoice'
   | 'request'
   | 'cold_day'
+  | 'obligation'
 
 export type BriefingLine = {
   kind: BriefingLineKind
@@ -110,7 +116,7 @@ export type BriefingLine = {
   joinUrl?: string | null
 }
 
-export type BriefingSectionKey = 'meetings' | 'calls' | 'offers' | 'money' | 'requests' | 'cold'
+export type BriefingSectionKey = 'meetings' | 'calls' | 'offers' | 'money' | 'requests' | 'contracts' | 'cold'
 
 export type BriefingSection = {
   key: BriefingSectionKey
@@ -130,7 +136,7 @@ export type Briefing = {
 }
 
 /** Sekce, které nesou něco k udělání. Cold calling včera je jen informace. */
-const ACTIONABLE: ReadonlySet<BriefingSectionKey> = new Set(['meetings', 'calls', 'offers', 'money', 'requests'])
+const ACTIONABLE: ReadonlySet<BriefingSectionKey> = new Set(['meetings', 'calls', 'offers', 'money', 'requests', 'contracts'])
 
 const clock = (at: string): string => formatClock(at)
 
@@ -259,6 +265,23 @@ function requestsSection(input: BriefingInput): BriefingSection | null {
   return section('requests', 'Požadavky klientů', '/dashboard/pozadavky', lines)
 }
 
+function contractsSection(input: BriefingInput): BriefingSection | null {
+  const lines = [...(input.obligations ?? [])]
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn))
+    .map((o) => {
+      const left = daysBetween(input.today, o.dueOn)
+      const when =
+        left < 0 ? `${plural(-left, ['den', 'dny', 'dní'])} po termínu` : left === 0 ? 'dnes' : left === 1 ? 'zítra' : `za ${plural(left, ['den', 'dny', 'dní'])}`
+      return {
+        kind: 'obligation' as const,
+        text: o.title,
+        detail: `${o.party === 'client' ? 'Na klientovi · ' : ''}${o.contract} · ${when}`,
+        href: `/dashboard/smlouvy/${o.contractId}#povinnosti`,
+      }
+    })
+  return section('contracts', 'Ze smluv', '/dashboard/smlouvy', lines)
+}
+
 function coldSection(day: BriefingColdDay | null): BriefingSection | null {
   if (!day || (day.calls === 0 && day.meetings === 0)) return null
   const goal = day.calls >= day.goal ? 'Denní cíl splněný.' : `Cíl je ${plural(day.goal, ['hovor', 'hovory', 'hovorů'])} za den.`
@@ -287,6 +310,7 @@ export function buildBriefing(input: BriefingInput): Briefing {
     offersSection(quiet, input.today),
     moneySection(input),
     requestsSection(input),
+    contractsSection(input),
     coldSection(input.coldYesterday),
   ].filter((s): s is BriefingSection => s !== null)
   return { today: input.today, sections }
@@ -303,6 +327,7 @@ const SUBJECT_FORMS: Partial<Record<BriefingSectionKey, readonly [string, string
   offers: ['nabídka bez reakce', 'nabídky bez reakce', 'nabídek bez reakce'],
   money: ['věc k penězům', 'věci k penězům', 'věcí k penězům'],
   requests: ['požadavek klienta', 'požadavky klientů', 'požadavků klientů'],
+  contracts: ['povinnost ze smlouvy', 'povinnosti ze smluv', 'povinností ze smluv'],
 }
 
 /** „Dnes 10. 12.: 2 schůzky, 4 hovory, 1 věc k penězům" */
@@ -329,13 +354,14 @@ export function briefingCounts(briefing: Briefing): { key: BriefingSectionKey; l
  * calling „Zavolat znovu", faktury po splatnosti a požadavky má Dnes vlastní
  * (sekce a karta cold callingu), tak se tu neopakují.
  */
-const TODAY_EXTRA: ReadonlySet<BriefingLineKind> = new Set(['hot_offer', 'quiet_offer', 'draft', 'due_invoice', 'cold_day'])
+const TODAY_EXTRA: ReadonlySet<BriefingLineKind> = new Set(['hot_offer', 'quiet_offer', 'draft', 'due_invoice', 'obligation', 'cold_day'])
 
 export const TODAY_EXTRA_LABELS: Partial<Record<BriefingLineKind, string>> = {
   hot_offer: 'Horká nabídka',
   quiet_offer: 'Bez reakce',
   draft: 'Ke schválení',
   due_invoice: 'Splatná dnes',
+  obligation: 'Ze smlouvy',
   cold_day: 'Cold calling včera',
 }
 

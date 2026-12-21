@@ -93,7 +93,7 @@ export function ContractActionsBar({
               rel="noopener"
               className="flex min-h-11 items-center rounded-tiny px-3 text-sm text-ink hover:bg-navy-50"
             >
-              Otevřít PDF v novém okně
+              Otevřít PDF k tisku
             </a>
           </li>
         </ul>

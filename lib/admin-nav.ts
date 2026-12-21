@@ -51,10 +51,6 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/dashboard/proces', label: 'Proces', icon: 'process' },
       { href: '/dashboard/pozadavky', label: 'Požadavky klientů', icon: 'requests', count: 'requests' },
       { href: '/dashboard/calls', label: 'Hovory', icon: 'calls' },
-      // Obvolávání firem ze seznamu s měřením (R-179); do Hovorů jen warm a schůzka.
-      { href: '/dashboard/cold-calling', label: 'Cold calling', icon: 'coldCalling', count: 'coldCallbacks' },
-      // Hovory z Growth OS: kontakty od robota, denní reporty a analýza (R-118).
-      { href: '/dashboard/ai-asistent', label: 'AI asistent', icon: 'assistant' },
       { href: '/dashboard/kontakty', label: 'Kontakty', icon: 'contacts' },
       // Navrhovač nabídek (R-147, R-155): odeslané nabídky, vyhodnocení a cenová pravidla.
       { href: '/dashboard/nabidky', label: 'Nabídky', icon: 'offers' },
@@ -67,9 +63,16 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
   {
-    // Reklamy z Mety jen ke čtení, trychtýř až po klienta (R-206).
+    // Získávání klientů: reklamy, vlastní obvolávání a AI asistent z Growth OS.
     label: 'Marketing',
-    items: [{ href: '/dashboard/reklamy', label: 'Reklamy', icon: 'ads', count: 'adsAlerts' }],
+    items: [
+      // Reklamy z Mety jen ke čtení, trychtýř až po klienta (R-206).
+      { href: '/dashboard/reklamy', label: 'Reklamy', icon: 'ads', count: 'adsAlerts' },
+      // Obvolávání firem ze seznamu s měřením (R-179); do Hovorů jen warm a schůzka.
+      { href: '/dashboard/cold-calling', label: 'Cold calling', icon: 'coldCalling', count: 'coldCallbacks' },
+      // Hovory z Growth OS: kontakty od robota, denní reporty a analýza (R-118).
+      { href: '/dashboard/ai-asistent', label: 'AI asistent', icon: 'assistant' },
+    ],
   },
   {
     label: 'Peníze',
