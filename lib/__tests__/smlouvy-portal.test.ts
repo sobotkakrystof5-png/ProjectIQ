@@ -151,6 +151,8 @@ beforeAll(async () => {
   await db.exec(`
     CREATE ROLE admin_app;
     CREATE ROLE portal_app NOLOGIN;
+    CREATE ROLE anon NOLOGIN;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon;
     CREATE TABLE contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_name text NOT NULL DEFAULT '',
       company text, email text, phone text, ico text, dic text, address text, merged_into uuid);
     CREATE TABLE offer_proposals (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company text, kind text, chosen_variant text,
@@ -317,6 +319,16 @@ describe('připomínka klientovi e-mailem (SM07)', () => {
 })
 
 describe('GDPR smluv (SM07)', () => {
+  it('výmaz a úklid smí spustit jen admin_app, ne veřejné role', async () => {
+    const can = async (role: string, fn: string) =>
+      (await db.query<{ ok: boolean }>(`SELECT has_function_privilege($1, $2, 'EXECUTE') AS ok`, [role, fn])).rows[0].ok
+    for (const fn of ['admin_erase_contracts_for_contact(uuid)', 'purge_contract_drafts()']) {
+      expect(await can('admin_app', fn)).toBe(true)
+      expect(await can('portal_app', fn)).toBe(false)
+      expect(await can('anon', fn)).toBe(false)
+    }
+  })
+
   it('výmaz kontaktu smaže koncepty a chat, podepsané smlouvy nechá', async () => {
     const K = 'aaaaaaaa-0000-4000-8000-00000000c0b2'
     await db.query(`INSERT INTO contacts (id, display_name, email) VALUES ($1, 'Petr', 'petr@example.cz')`, [K])

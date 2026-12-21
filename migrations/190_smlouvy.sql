@@ -578,6 +578,20 @@ BEGIN
 END
 $$;
 
+-- Výchozí práva databáze v Supabase dávají nové funkci ve schématu public právo spuštění
+-- i rolím anon a authenticated (veřejné API). Tyto dvě volá jen admin.
+REVOKE ALL ON FUNCTION admin_erase_contracts_for_contact(uuid), purge_contract_drafts() FROM PUBLIC;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION admin_erase_contracts_for_contact(uuid), purge_contract_drafts() FROM anon';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION admin_erase_contracts_for_contact(uuid), purge_contract_drafts() FROM authenticated';
+  END IF;
+END
+$$;
+
 -- ---------------------------------------------------------------- Práva (R-165)
 
 DO $$
