@@ -1,4 +1,4 @@
--- Migrace 188 (SM01, R-205): Smlouvy v adminu
+-- Migrace 190 (SM01, R-205): Smlouvy v adminu
 --
 -- Model celé oblasti podle docs/admin/SMLOUVY-PLAN.md, oddíl 4:
 --   contract_rules / contract_rule_suggestions  Pravidla, která AI čte vždy, a návrhy z ručních oprav
@@ -383,6 +383,23 @@ COMMENT ON TABLE contract_versions IS 'Verze smlouvy (R-205): kolonky a články
 COMMENT ON TABLE contract_signatures IS 'Záznam podpisu smlouvy (R-205): čas, otisk obsahu a PDF, IP, jen přidávat.';
 COMMENT ON TABLE signature_assets IS 'Podpis Kryštofa jako SVG (R-205), vkládá ho jen server do PDF.';
 COMMENT ON TABLE contract_rules IS 'Pravidla smluv (R-205): text, který AI čte před každým vyplněním a úpravou, ve verzích.';
+
+-- ---------------------------------------------------------------- Fronta odkladu
+
+-- Podepsaná smlouva klientovi jde přes frontu admin_deferred (Zpět 15 s, plán Z6):
+-- nový druh contract_send. Seznam opakuje 162 a přidává jen ten jeden.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'admin_deferred' AND relkind = 'r') THEN
+    ALTER TABLE admin_deferred DROP CONSTRAINT IF EXISTS admin_deferred_kind_check;
+    ALTER TABLE admin_deferred ADD CONSTRAINT admin_deferred_kind_check CHECK (kind IN (
+      'project_email', 'survey_request', 'invoice_draft_done',
+      'detractor_alert', 'phase_email', 'portal_invite', 'google_event_delete',
+      'meeting_cancel_notice', 'meeting_invite', 'contract_send'
+    ));
+  END IF;
+END
+$$;
 
 -- ---------------------------------------------------------------- Práva (R-165)
 

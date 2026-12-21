@@ -31,6 +31,8 @@ export const DEFERRED_KINDS = [
   'meeting_cancel_notice',
   // Pozvánka hostovi schůzky (R-177, migrace 162).
   'meeting_invite',
+  // Podepsaná smlouva klientovi e-mailem (R-205, migrace 190).
+  'contract_send',
 ] as const
 
 export type DeferredKind = (typeof DEFERRED_KINDS)[number]

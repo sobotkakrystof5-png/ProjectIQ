@@ -176,5 +176,15 @@ export const OFFER_STATUS_TONE = {
   no_reply: 'neutral',
 } as const satisfies Record<'draft' | 'sent' | 'accepted' | 'declined' | 'negotiating' | 'no_reply', AdminTone>
 
+/** Smlouva (R-205): koncept čeká na vás, platná je hotová věc, skončená už nic nechce. */
+export const CONTRACT_STATUS_TONE = {
+  draft: 'signal',
+  signed: 'info',
+  active: 'success',
+  ended: 'neutral',
+  terminated: 'neutral',
+  replaced: 'neutral',
+} as const satisfies Record<'draft' | 'signed' | 'active' | 'ended' | 'terminated' | 'replaced', AdminTone>
+
 /** Návrh úpravy cenových pravidel čeká na vás. */
 export const OFFER_SUGGESTION_TONE: AdminTone = 'signal'

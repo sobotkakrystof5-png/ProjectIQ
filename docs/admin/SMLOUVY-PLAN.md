@@ -55,7 +55,7 @@ Hodnoty Kryštof nadiktuje v SM01. **Do té doby žádné nevymýšlet.**
 **Vzory:** Kryštof pošle smlouvy, které už použil (o dílo, NDA, cokoli). Uloží se jako vzory (`contract_examples`),
 AI z nich bere tvar a styl, ne údaje cizích lidí. Osobní údaje ze vzorů se před uložením nahradí zástupnými.
 
-## 4. Data (migrace od 188; číslo ověř v době sezení)
+## 4. Data (migrace 190; 188 a 189 drží `admin/reklamy`)
 
 Jeden admin, bez `account_id`, schéma `public`, práva jen pro `admin_app` (žádné `anon`/`authenticated`, výchozí práva R-200).
 Aditivní a idempotentní, nová tabulka i do výmazu a exportu GDPR kontaktu (`lib/admin/contact-gdpr.ts`).
@@ -233,7 +233,7 @@ vzhled na 390 a 1280 px (Dílky, R-081), changelog a stav v oddílu 9.
 
 | Sezení | Stav |
 |---|---|
-| SM01 | rozpracované 2026-12-20: migrace 188 a test `smlouvy-schema` (10) hotové; čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla |
+| SM01 | rozpracované 2026-12-20: migrace 190 (dřív 188) a test `smlouvy-schema` (10) hotové; čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla |
 | SM02 | nezačaté |
 | SM03 | nezačaté |
 | SM04 | nezačaté |

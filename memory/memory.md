@@ -41,7 +41,7 @@ worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kon
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Smlouvy (R-205, plán 2026-12-20):** `docs/admin/SMLOUVY-PLAN.md`, sezení SM01–SM07, větev `admin/smlouvy` (worktree `.claude/worktrees/smlouvy`).
-SM01 rozpracované: migrace 188 v kódu (neaplikovaná), čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla.
+SM01 rozpracované: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`) v kódu (neaplikovaná), čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla.
 
 **Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), v `main`
 od 2026-12-18. EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
@@ -1113,7 +1113,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 ### 2026-12-20 (plán Smluv, R-205)
 - **decision** R-205: sekce Smlouvy v adminu (D-SM1–D-SM14), dohodnuto s Kryštofem v dialogu.
-- **db** SM01: migrace 188 `188_smlouvy.sql` (celý model Smluv, pojistky podepsané verze, záznamu podpisu a podepsané smlouvy, výjimka `zakaziq.contract_purge` pro úklid po retenci, práva `admin_app`), test `smlouvy-schema` (10). Aplikována: ne. Větev `admin/smlouvy`.
+- **db** SM01: migrace 190 `190_smlouvy.sql` (původně 188, přečíslovaná 2026-12-21 kvůli 188 a 189 na `admin/reklamy`) (celý model Smluv, pojistky podepsané verze, záznamu podpisu a podepsané smlouvy, výjimka `zakaziq.contract_purge` pro úklid po retenci, práva `admin_app`), test `smlouvy-schema` (10). Aplikována: ne. Větev `admin/smlouvy`.
 - **docs** Plán `docs/admin/SMLOUVY-PLAN.md`: rozhodnutí, Pravidla k nadiktování, datový model, podpis a jeho záznam, sezení SM01–SM07 se startovacími prompty. Kód beze změny.
 
 ### 2026-12-20 (dokumentace: návrat na Neon už není)

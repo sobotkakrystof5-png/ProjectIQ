@@ -1,0 +1,224 @@
+import { describe, expect, it } from 'vitest'
+import {
+  PLACEHOLDER,
+  canonicalContent,
+  completeness,
+  contractNumber,
+  diffArticles,
+  fieldKeysIn,
+  fillText,
+  formatFieldValue,
+  lineDiff,
+  noticeDeadline,
+  parseArticles,
+  parseArchiveView,
+  statusByDate,
+  EMPTY_PARTY,
+  type ContractFieldDef,
+} from '@/lib/admin/contracts/model'
+import { DEFAULT_TEMPLATES, EMPTY_TEMPLATE_FIELDS } from '@/lib/admin/contracts/templates'
+import { RULES_TOPICS, defaultRulesBody, rulesProgress } from '@/lib/admin/contracts/rules-text'
+import { buildPrefill, counterpartyFrom, ourPartyFrom, type PrefillData } from '@/lib/admin/contracts/prefill-model'
+import { sanitizeSignature } from '@/lib/admin/contracts/signature'
+import { buildContractDoc, exportFilename, toHtmlBody, toMarkdown, toPlainText } from '@/lib/admin/contracts/document'
+
+/**
+ * Smlouvy (R-205): čisté funkce — kolonky, úplnost, otisk, stav podle data,
+ * vzory bez vymyšlených hodnot, předvyplnění z dat, čištění SVG podpisu
+ * a exporty bez HTML z cizích rukou.
+ */
+
+const defs: ContractFieldDef[] = [
+  { key: 'cena', label: 'Cena', type: 'money', required: true, source: 'manual' },
+  { key: 'termin', label: 'Termín', type: 'date', required: true, source: 'manual' },
+  { key: 'pozn', label: 'Poznámka', type: 'text', required: false, source: 'manual', optional: true },
+]
+
+describe('smlouvy — kolonky a úplnost', () => {
+  it('najde kolonky v textu jednou a v pořadí', () => {
+    expect(fieldKeysIn('Cena {{cena}} do {{ termin }}, znovu {{cena}}.')).toEqual(['cena', 'termin'])
+  })
+
+  it('formátuje částku, datum a prázdné pole', () => {
+    expect(formatFieldValue(defs[0], '25000')).toMatch(/25\s000 Kč/)
+    expect(formatFieldValue(defs[1], '2027-02-01')).toBe('1. 2. 2027')
+    expect(formatFieldValue(defs[1], '')).toBe(PLACEHOLDER)
+    expect(formatFieldValue(defs[2], '')).toBe('')
+  })
+
+  it('neznámá kolonka v textu se nikdy nedoplní odhadem', () => {
+    expect(fillText('Záruka {{zaruka}}.', {}, defs)).toBe(`Záruka ${PLACEHOLDER}.`)
+  })
+
+  it('úplnost: chybějící povinná kolonka a [DOPLNIT] napsané ručně blokují podpis', () => {
+    const articles = [{ key: 'cena', title: 'Cena', body: 'Cena díla je {{cena}}, termín {{termin}}. {{pozn}}' }]
+    const empty = completeness(articles, {}, defs)
+    expect(empty.missingFields).toEqual(['Cena', 'Termín'])
+    expect(empty.ready).toBe(false)
+    const full = completeness(articles, { cena: '1000', termin: '2027-01-01' }, defs)
+    expect(full).toMatchObject({ missingFields: [], placeholders: 0, ready: true })
+    const manual = completeness([{ key: 'a', title: 'A', body: 'Lhůta [DOPLNIT] dní.' }], {}, [])
+    expect(manual).toMatchObject({ placeholders: 1, articlesWithGaps: [1], ready: false })
+    expect(completeness([], {}, []).ready).toBe(false)
+  })
+
+  it('parseArticles zahodí, co neodpovídá tvaru', () => {
+    expect(parseArticles('nic')).toEqual([])
+    expect(parseArticles([{ key: 'a', title: 'A', body: 'x' }, { nope: 1 }, null])).toEqual([{ key: 'a', title: 'A', body: 'x' }])
+  })
+})
+
+describe('smlouvy — číslo, otisk, stav', () => {
+  it('číslo z řady', () => {
+    expect(contractNumber(2026, 1)).toBe('S2026001')
+    expect(contractNumber(2026, 1234)).toBe('S20261234')
+  })
+
+  it('otisk nezávisí na pořadí kolonek, ale na pořadí článků ano', () => {
+    const a = [{ key: 'x', title: 'X', body: '1' }, { key: 'y', title: 'Y', body: '2' }]
+    const base = { counterparty: EMPTY_PARTY, ourParty: EMPTY_PARTY }
+    expect(canonicalContent({ ...base, articles: a, values: { a: '1', b: '2' } })).toBe(
+      canonicalContent({ ...base, articles: a, values: { b: '2', a: '1' } }),
+    )
+    expect(canonicalContent({ ...base, articles: a, values: {} })).not.toBe(
+      canonicalContent({ ...base, articles: [...a].reverse(), values: {} }),
+    )
+  })
+
+  it('stav podle data', () => {
+    const c = { status: 'signed' as const, validFrom: '2027-01-01', validTo: '2027-12-31', autoRenew: false }
+    expect(statusByDate(c, '2026-12-20')).toBe('signed')
+    expect(statusByDate(c, '2027-01-01')).toBe('active')
+    expect(statusByDate({ ...c, status: 'active' }, '2028-01-01')).toBe('ended')
+    expect(statusByDate({ ...c, status: 'active', autoRenew: true }, '2028-01-01')).toBe('active')
+    expect(statusByDate({ ...c, validFrom: null }, '2026-01-01')).toBe('active')
+    expect(statusByDate({ ...c, status: 'terminated' }, '2027-06-01')).toBe('terminated')
+  })
+
+  it('poslední den výpovědi', () => {
+    expect(noticeDeadline('2027-12-31', 30)).toBe('2027-12-01')
+    expect(noticeDeadline(null, 30)).toBeNull()
+    expect(noticeDeadline('2027-12-31', null)).toBeNull()
+  })
+
+  it('porovnání verzí po článcích a po řádcích', () => {
+    const before = [{ key: 'a', title: 'A', body: 'jedna\ndva' }, { key: 'b', title: 'B', body: 'x' }]
+    const after = [{ key: 'a', title: 'A', body: 'jedna\ntři' }, { key: 'c', title: 'C', body: 'y' }]
+    const kinds = diffArticles(before, after).map((d) => `${d.kind}:${d.key}`)
+    expect(kinds).toEqual(expect.arrayContaining(['changed:a', 'removed:b', 'added:c']))
+    expect(lineDiff('jedna\ndva', 'jedna\ntři')).toEqual([
+      { type: 'same', text: 'jedna' },
+      { type: 'del', text: 'dva' },
+      { type: 'add', text: 'tři' },
+    ])
+  })
+
+  it('neznámý pohled archivu = Všechny', () => {
+    expect(parseArchiveView('koncepty')).toBe('koncepty')
+    expect(parseArchiveView('<script>')).toBe('vse')
+    expect(parseArchiveView(undefined)).toBe('vse')
+  })
+})
+
+describe('smlouvy — vzory a Pravidla bez vymyšlených hodnot', () => {
+  it('každá kolonka v článcích vzoru má definici a obchodní hodnoty jdou z Pravidel', () => {
+    for (const t of Object.values(DEFAULT_TEMPLATES)) {
+      const keys = new Set(t.fields.map((f) => f.key))
+      for (const a of t.articles) {
+        for (const k of [...fieldKeysIn(a.title), ...fieldKeysIn(a.body)]) expect(keys, `${t.kind}: ${k}`).toContain(k)
+      }
+      // Žádná částka ani počet dní napsaný natvrdo do textu vzoru.
+      for (const a of t.articles) expect(a.body, `${t.kind}/${a.key}`).not.toMatch(/\d+\s*(Kč|dní|dnů|%)/)
+    }
+    expect(EMPTY_TEMPLATE_FIELDS.every((f) => f.optional)).toBe(true)
+  })
+
+  it('výchozí Pravidla mají všechna témata a v každém [DOPLNIT]', () => {
+    const body = defaultRulesBody()
+    for (const t of RULES_TOPICS) expect(body).toContain(t.title)
+    const p = rulesProgress(body)
+    expect(p.filled).toBe(0)
+    expect(p.missing).toHaveLength(RULES_TOPICS.length)
+    expect(p.total).toBe(RULES_TOPICS.length)
+  })
+})
+
+describe('smlouvy — předvyplnění z dat', () => {
+  const data: PrefillData = {
+    contact: { displayName: 'Jana Nováková', company: 'Salon Jana s.r.o.', email: 'jana@example.cz', ico: '12345678', dic: null, address: 'Hlavní 1, Praha' },
+    project: null,
+    offer: { company: 'Salon Jana', kind: 'web', variantName: 'Plus', price: 30000, includes: ['Web na míru'], management: true, managementMonthly: 999, depositPercent: 30 },
+    issuer: { name: 'Kryštof Sobotka', tradeName: 'VIZEON', ico: '29977231', dic: '', address: 'Adresa 1', registry: 'ŽR', email: 'k@example.cz', vatPayer: false },
+  }
+
+  it('strana klienta z kontaktu, naše strana z Údajů dodavatele', () => {
+    expect(counterpartyFrom(data)).toMatchObject({ name: 'Salon Jana s.r.o.', ico: '12345678', address: 'Hlavní 1, Praha', email: 'jana@example.cz' })
+    expect(ourPartyFrom(data.issuer).name).toContain('VIZEON')
+    expect(ourPartyFrom(null).name).toBe('')
+  })
+
+  it('smlouva o dílo z nabídky: cena a záloha z nabídky, ostatní z Pravidel zůstává prázdné', () => {
+    const t = DEFAULT_TEMPLATES.dilo
+    const p = buildPrefill('dilo', t.fields, data, t.title)
+    expect(p.values.cena_dila).toBe('30000')
+    expect(p.values.zaloha).toContain('30 %')
+    expect(p.values.zarucni_doba ?? '').toBe('')
+    expect(p.values.pocet_kol_uprav ?? '').toBe('')
+  })
+})
+
+describe('smlouvy — SVG podpisu', () => {
+  const ok = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><path d="M1 1 L50 30" stroke="#000" fill="none"/></svg>'
+
+  it('přijme čáry a vrátí je přestavěné', () => {
+    const r = sanitizeSignature(ok)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.svg).toContain('<path d="M1 1 L50 30"')
+  })
+
+  it.each([
+    ['skript', '<svg viewBox="0 0 1 1"><script>alert(1)</script><path d="M0 0"/></svg>'],
+    ['onload', '<svg viewBox="0 0 1 1" onload="alert(1)"><path d="M0 0"/></svg>'],
+    ['odkaz', '<svg viewBox="0 0 1 1"><a href="javascript:alert(1)"><path d="M0 0"/></a></svg>'],
+    ['obrázek', '<svg viewBox="0 0 1 1"><image href="https://x"/><path d="M0 0"/></svg>'],
+    ['entita', '<!DOCTYPE svg [<!ENTITY x "y">]><svg viewBox="0 0 1 1"><path d="M0 0"/></svg>'],
+    ['styl url', '<svg viewBox="0 0 1 1"><path d="M0 0" style="fill:url(https://x)"/></svg>'],
+    ['bez viewBox', '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L1 1"/></svg>'],
+    ['bez čáry', '<svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg"></svg>'],
+    ['text', '<svg viewBox="0 0 10 10">ahoj<path d="M0 0"/></svg>'],
+  ])('odmítne %s', (_name, svg) => {
+    expect(sanitizeSignature(svg).ok).toBe(false)
+  })
+})
+
+describe('smlouvy — dokument a exporty', () => {
+  const doc = buildContractDoc({
+    kind: 'dilo',
+    title: 'Smlouva o dílo',
+    number: null,
+    counterparty: { ...EMPTY_PARTY, name: 'Firma <b>s.r.o.</b>', address: 'Ulice 1' },
+    ourParty: { ...EMPTY_PARTY, name: 'VIZEON', address: 'Adresa' },
+    articles: [{ key: 'cena', title: 'Cena', body: 'Cena je {{cena}}.\n<img src=x onerror=alert(1)>' }],
+    values: { cena: '1000' },
+    defs,
+    parent: null,
+    signed: null,
+  })
+
+  it('HTML escapuje text klienta i článků', () => {
+    const html = toHtmlBody(doc, { draft: true })
+    expect(html).not.toContain('<b>s.r.o.</b>')
+    expect(html).not.toContain('<img')
+    expect(html).toContain('&lt;img')
+  })
+
+  it('Markdown a text obsahují doplněnou cenu', () => {
+    expect(toMarkdown(doc)).toMatch(/1\s000 Kč/)
+    expect(toPlainText(doc)).toMatch(/1\s000 Kč/)
+  })
+
+  it('název souboru bez diakritiky a nebezpečných znaků', () => {
+    const name = exportFilename(doc, 'S2026001', 'pdf')
+    expect(name).toBe('smlouva-o-dilo-s2026001.pdf')
+  })
+})

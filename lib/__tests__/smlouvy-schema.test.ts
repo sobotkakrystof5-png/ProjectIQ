@@ -4,13 +4,13 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 /**
- * Smlouvy (R-205, SM01): migrace 188 proti Postgresu (PGlite) — idempotence,
+ * Smlouvy (R-205, SM01): migrace 190 proti Postgresu (PGlite) — idempotence,
  * omezení, pojistky podepsané verze, záznamu podpisu a podepsané smlouvy,
  * výjimka pro úklid po retenci a práva role admin_app.
  */
 
 const ROOT = path.resolve(__dirname, '../..')
-const sql = fs.readFileSync(path.join(ROOT, 'migrations', '188_smlouvy.sql'), 'utf8')
+const sql = fs.readFileSync(path.join(ROOT, 'migrations', '190_smlouvy.sql'), 'utf8')
 
 let db: PGlite
 
@@ -19,7 +19,7 @@ async function one<T>(text: string, params: unknown[] = []): Promise<T> {
 }
 
 async function newContract(over: Record<string, unknown> = {}): Promise<string> {
-  const c = { kind: 'dilo', title: 'Smlouva o dílo — web', ...over }
+  const c: Record<string, unknown> = { kind: 'dilo', title: 'Smlouva o dílo — web', ...over }
   const row = await one<{ id: string }>(
     `INSERT INTO contracts (kind, title, status, signed_at) VALUES ($1, $2, $3, $4) RETURNING id`,
     [c.kind, c.title, c.status ?? 'draft', c.signed_at ?? null],
@@ -55,7 +55,7 @@ beforeAll(async () => {
     CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), client_name text);
     CREATE TABLE offer_proposals (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
   `)
-  // Idempotence: 188 dvakrát po sobě.
+  // Idempotence: 190 dvakrát po sobě.
   await db.exec(sql)
   await db.exec(sql)
 })
@@ -77,7 +77,7 @@ beforeEach(async () => {
   `)
 })
 
-describe('smlouvy — migrace 188', () => {
+describe('smlouvy — migrace 190', () => {
   it('založí všechny tabulky modelu', async () => {
     const { rows } = await db.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name LIKE 'contract%' OR table_name = 'signature_assets' ORDER BY 1`,

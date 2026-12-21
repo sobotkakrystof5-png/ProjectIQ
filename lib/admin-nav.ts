@@ -9,7 +9,7 @@
 export type NavIcon =
   | 'today' | 'projects' | 'done' | 'requests' | 'inbox'
   | 'calendar' | 'calls' | 'contacts' | 'invoices' | 'costs' | 'finance' | 'clients' | 'news'
-  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings' | 'coldCalling' | 'diary'
+  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings' | 'coldCalling' | 'diary' | 'contracts'
 
 export type CountKey = 'requests' | 'leads' | 'notifications' | 'drafts' | 'messages' | 'coldCallbacks'
 
@@ -58,6 +58,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/dashboard/kontakty', label: 'Kontakty', icon: 'contacts' },
       // Navrhovač nabídek (R-147, R-155): odeslané nabídky, vyhodnocení a cenová pravidla.
       { href: '/dashboard/nabidky', label: 'Nabídky', icon: 'offers' },
+      // Smlouvy (R-205): generování podle Pravidel, editor s AI, podpis, archiv a povinnosti.
+      { href: '/dashboard/smlouvy', label: 'Smlouvy', icon: 'contracts' },
       { href: '/dashboard/calendar', label: 'Kalendář', icon: 'calendar' },
       // Nahrané online schůzky s přepisem, shrnutím a odesláním klientovi (ZakazIQ Voice, R-151).
       { href: '/dashboard/schuzky', label: 'Schůzky', icon: 'meetings' },
