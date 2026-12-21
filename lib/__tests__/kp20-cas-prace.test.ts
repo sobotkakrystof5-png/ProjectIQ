@@ -241,7 +241,9 @@ describe('KP20 — ruční zápis a co vidí klient', () => {
 
     const items = await loadClientWorkItems(A)
     expect(items[0].notes).toEqual([{ id: expect.any(String), day: today, note: 'Nové menu na telefonu' }])
-    expect(JSON.stringify(items)).not.toContain('120')
+    // Délka nesmí odejít v žádném poli (dřív se hledalo „120“ v celém JSON a padalo na náhodném UUID).
+    const leaked = JSON.stringify(items, (key, value) => (typeof value === 'string' && /^[0-9a-f-]{36}$/.test(value) ? '<id>' : value))
+    expect(leaked).not.toMatch(/minutes|duration|\b120\b/)
 
     // portal_app: projekce bez délky, tabulku s délkami nesmí ani otevřít.
     const cols = (await asClient<{ column_name: string }>(A, "SELECT column_name FROM information_schema.columns WHERE table_schema = 'portal' AND table_name = 'work_notes'")).map((r) => r.column_name)

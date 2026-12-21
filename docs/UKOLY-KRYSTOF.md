@@ -1,0 +1,207 @@
+# Co musí udělat Kryštof
+
+> Stav k 2026-12-21. Tady jsou jen věci, které agent udělat nemůže: přihlášení do cizích služeb, klíče, rozhodnutí,
+> zkoušky naostro a zápisy do produkce, které agentovi nepustí oprávnění. Podrobnosti ke každé položce jsou
+> v `memory/memory.md` → Otevřené problémy. Co odškrtneš, napiš agentovi, ten to zapíše do paměti.
+
+Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5** jsou nastavení a rozhodnutí,
+**6** je průchod naostro.
+
+---
+
+## 1. Odpověz agentovi (5 minut)
+
+- [ ] **Povolit zápis do Supabase pro ranní přehled.** Agent má hotový skript, který vezme klíč z Klíčenky
+  (`zakaziq-morning-brief-secret`), uloží ho do Vault jako `zakaziq_morning_brief_secret` a naplánuje úlohu
+  `zakaziq-ranni-prehled` (5:00 a 6:00 UTC). Oprávnění mu zápis do produkční databáze nepustilo. Buď ho povol,
+  nebo to udělej sám podle `docs/admin/RANNI-PREHLED-PLAN.md` oddíl 12. Do té doby ranní e-mail v 7:00 nechodí.
+- [ ] **Push na `main` (= nasazení).** Čeká:
+  - Smlouvy SM06–SM07 (jiné sezení je právě slučuje do `main`),
+  - větev `chore/dokonceni-agent`: Postavit a poslat znovu (R-193), opravy běhounu migrací a testů.
+- [ ] **Po sloučení Smluv pustit znovu migraci 190 na produkci.** Na produkci je jen verze do SM06, chybí funkce
+  pro `/klient`, GDPR a `client_reminded_for`. Agent ji pustí, když dovolíš (připojení vlastníka je
+  v `.claude/worktrees/supabase-db/.migrace/role.env`).
+- [ ] **Větev `admin/smlouvy` má ještě dva commity mimo `main`**: SM01 Pravidla podle dialogu a R-207 (záloha 50 %,
+  splatnost 7 dní, 3 kola připomínek). Chceš je v `main`?
+- [ ] **Nemazat worktree `.claude/worktrees/supabase-db`**, dokud z něj nepřesuneš `.migrace/role.env` jinam
+  (je to jediné místní připojení vlastníka produkční databáze, plus klíč zálohy a CA). Ideálně do Klíčenky
+  nebo správce hesel.
+
+---
+
+## 2. Blokuje prodej Workspace
+
+- [ ] **Stripe live (K1).** Dořešit s podporou Stripe ověření totožnosti. Do jejich odpovědi ve formuláři nic
+  neměň. Po aktivaci K7 (produkt, cena, omezený klíč, portál, e-maily, šablona faktury s IČO a „Nejsem plátce DPH")
+  a K8 (live klíče do Vercel Production, podpisový klíč webhooku `we_1Ugt0o…`). Kdyby Stripe odmítl, rozhodni:
+  jiný majitel účtu, jiná brána, nebo odklad.
+- [ ] **Stripe sandbox (SP03).**
+  - `stripe login --project-name zakaziq` v terminálu (párování dvakrát vypršelo),
+  - omezenému klíči přidat Subscriptions Write,
+  - zrušit předplatné `sub_1UOv…` smazaného účtu „ahoj".
+- [ ] **Přesun na Cloudflare (SP-CF, R-164).** Podle rozhodnutí musí proběhnout před pilotem. Řekni, kdy začít.
+  Agent potřebuje přístup k účtu Cloudflare.
+- [ ] **Supabase › Authentication.**
+  - Ověřit Redirect URL `https://www.zakaziq.cz/w/auth/potvrzeni?**`.
+  - Ověřit šablonu Magic Link podle `docs/workspace/supabase-sablona-kod.html` s předmětem „Kód pro přihlášení do ZakazIQ".
+  - Zapnout kontrolu uniklých hesel (Policies).
+- [ ] **Test s člověkem (SP07).** Sežeň testera, který Workspace neviděl (úkoly v `docs/workspace/REDESIGN-APP-PLAN.md`).
+- [ ] **DNS u WEDOS:** SPF pro apex `zakaziq.cz`, CAA záznam, `rua` do DMARC.
+- [ ] **Vercel WAF:** pravidla podle `.claude/security/STATE.md` (strop `/api/public`, přihlášení, celý web).
+  Nejdřív v režimu `log`. MCP pro firewall agentovi vrací 404.
+
+---
+
+## 3. Klíče a nastavení ve službách
+
+### Meta (sekce Reklamy, R-206)
+- [ ] V Business Manageru Vizeonu aplikace a systémový uživatel jen s `ads_read`. Do Vercel Production:
+  - `META_SYSTEM_USER_TOKEN`,
+  - `META_APP_SECRET`
+
+  Postup v `docs/admin/REKLAMY-PLAN.md` oddíl 17. Pak v adminu Reklamy › Nastavení › Připojit účet.
+- [ ] Oprávnění `leads_retrieval` a stránka pro systémového uživatele, nový token. Do Vercelu
+  `META_WEBHOOK_VERIFY_TOKEN` (libovolný dlouhý náhodný řetězec). V Metě webhook Page › `leadgen` na
+  `https://www.zakaziq.cz/api/public/reklamy/meta-leady` (oddíl 19).
+- [ ] Značky `utm_*` do odkazů reklam. Na webu vizeon.cz pustit zadání
+  `new - area of zakaziq/prompty/admin/vizeon-web-znacky-reklam.md`.
+- [ ] Conversions API:
+  - datová sada a token do Vercelu (`META_CAPI_DATASET_ID`, `META_CAPI_TOKEN`),
+  - zmínka v zásadách ochrany údajů na vizeon.cz,
+  - pak Zapnout v Reklamy › Nastavení (oddíl 21).
+- [ ] Týdenní rozbor reklam:
+  - `ADS_REVIEW_API_KEY` do Vercel Production,
+  - cloudová úloha „Rozbor reklam" na claude.ai/code se stejným klíčem jako network secret (oddíl 18).
+
+### Vercel (Production)
+- [ ] `PRVOTKA_API_KEY`: náhodný řetězec, stejná hodnota na server webu prvotka.cz (rezervace hovoru, R-183).
+- [ ] `PRVOTKA_LEAD_WEBHOOK_SECRET`: totéž pro formulář Prvotky (bez něj endpoint vše odmítá).
+- [ ] Smazat nepoužívané `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `VIZEON_GMAIL_USER`, `VIZEON_GMAIL_APP_PASSWORD`
+  a zbylé `CLERK_*`.
+- [ ] Po každé změně proměnných nové nasazení (Redeploy).
+
+### Growth OS (repo autopilota)
+- [ ] Push větve `claude/zakaziq-postavit-znovu` (Postavit a poslat znovu, R-193).
+- [ ] Push větve `claude/zakaziq-ukazka` a `ZAKAZIQ_DEMO_KEY` do Cloudflare Pages. Hodnota je v Klíčence
+  `zakaziq-growth-os-demo-key`.
+- [ ] Push `claude/zakaziq-admin-sync` a jednou workflow „Synchronizace do ZakazIQ" s volbou „všechny".
+- [ ] Zadání `new - area of zakaziq/prompty/admin/growth-os-email-z-hovoru.md` (e-mail nadiktovaný v hovoru).
+- [ ] Top-System.cz: doplnit e-mail `info@top-system.cz` v Kontaktech.
+
+### Weby klientů a vlastní weby
+- [ ] **vizeon.cz.** Server webu posílá `x-api-key` a `x-visitor-ip` (rezervace i formulář, R-203). Zadání
+  `new - area of zakaziq/prompty/admin/vizeon-web-podminky-a-sprava.md` (správa 999 Kč, kód, copywriting, kola).
+- [ ] **prvotka.cz.** Formulář na `/api/public/prvotka-leads` s podpisem a rezervace se stejným klíčem jako výš.
+- [ ] **Volno pro klienty v kalendáři adminu:**
+  - po 15 nebo 30 minutách pro vizeon.cz,
+  - aspoň hodina souvislého volna pro Prvotku.
+
+### Ostatní
+- [ ] **IBAN (a případně DIČ)** v Faktury › Údaje dodavatele. Bez něj faktury nemají účet ani QR. Pak
+  2026001 „Opravit fakturu" a poslat znovu.
+- [ ] **Resend:** ověřit, že webhook `https://www.zakaziq.cz/api/resend/vizeon` existuje se všemi šesti událostmi
+  (`delivered`, `delivery_delayed`, `bounced`, `complained`, `failed`, `suppressed`). Pak se zkušební e-mail
+  ukáže jako „Doručeno".
+- [ ] **Neon:**
+  - otočit heslo databáze waitlistu (R5),
+  - po 2027-01-01 smazat projekt `Projectiq`.
+- [ ] **Clerk:** smazat aplikaci a 5 CNAME Clerku u WEDOS.
+- [ ] **claude.ai/code:** smazat vypnutou úlohu `trig_013Y7qZxCW55vP1K6THsPR55` a přejmenovat prostředí
+  „ZakazIQ most Wispr" (nese rozbory firem, nemazat).
+- [ ] **Profil v adminu:**
+  - kontakt pro klienty (KP18),
+  - odkaz na recenzi z Google profilu (R-119),
+  - Propojit Google účet (Meet),
+  - nakreslit podpis (Smlouvy).
+- [ ] **Stripe:** provozovatel v Public details a v šabloně faktury.
+- [ ] **Smlouvy o zpracování (DPA):** ověřit v účtech Supabase, Googlu a OpenAI. Schválit text
+  `/klient/soukromi` a zpracovatele ve smlouvě s klientem.
+- [ ] **ZakazIQ Voice:**
+  - `AGENT_KEY_PEPPER` do lokálního `.env.local` (libovolný řetězec ≥ 32 znaků),
+  - ~10 vět vlastním hlasem do `~/ZakazIQ-voice-test/` (`*.m4a` + `*.txt`), pak `node scripts/voice-stt-test.mjs ~/ZakazIQ-voice-test`,
+  - `node scripts/voice-eval.mjs --ano` (stojí pod 1 Kč).
+
+---
+
+## 4. Rozhodnutí, na která agent čeká
+
+- [ ] **Smlouvy:**
+  - hodnoty Pravidel po tématech,
+  - osnova článků tří šablon,
+  - číslování `S2026001`,
+  - vzorové smlouvy,
+  - kontrola právníkem ano/ne,
+  - lhůta uchování podepsaných smluv (s účetní).
+- [ ] **Workspace, ceny služeb v šablonách oborů:** teď 0 Kč. Doplníš, nebo nechat ruční?
+- [ ] **Workspace, zdravotní údaje** (masáže, fyzio, tetování): kolonky a souhlas před ošetřením, čl. 9 GDPR.
+- [ ] **Workspace, klienti webu:** Workspace zdarma, nebo se slevou (kupón ve Stripe)?
+- [ ] **Workspace, sloupec `ws.accounts.trial_ends_at`:** nepoužívá se. Nechat, nebo odstranit migrací?
+- [ ] **Workspace, další byznys na účtu:** cena a kdy ho zapnout. Dál poskytovatel SMS a zálohy přes Stripe
+  Connect teď, nebo po spuštění.
+- [ ] **Hlídání chyb (Sentry):** nová závislost a záznam v CSP. Ano, nebo ne?
+- [ ] **ZakazIQ Voice:** nad násobkem denního stropu odmítat i přepis (ochrana proti ukradenému klíči)?
+- [ ] **Cold calling:** ověřit telemarketing právníkem (§ 96 ZEK), nebo nechat jako přijaté riziko?
+- [ ] **Navrhovač nabídek:**
+  - pět zkušebních konceptů nabídek nechat, nebo smazat,
+  - Kovarson má špatný obor (výrobce kotlů).
+- [ ] **Pozvánka na schůzku:** co jsi myslel „mít otevřený direktor"?
+- [ ] **Landing:**
+  - skutečná fotka z provozu salonu (s licencí),
+  - oborové podstránky `/pro/…` ano/ne.
+
+---
+
+## 5. Pustit na produkci (nebo dovolit agentovi)
+
+Agent produkční databázi jen čte a zápisy mu oprávnění nepouští. Připojení vlastníka je
+v `.claude/worktrees/supabase-db/.migrace/role.env`.
+
+- [ ] `node scripts/admin-contacts-backfill.mjs` nejdřív bez `--ano`, pak s ním. Připojí staré zakázky a Hovory
+  bez kontaktu (R-199).
+- [ ] `node scripts/admin-stav-produkce.mjs`: zbytek kontrol po starých migracích (`lead_pending`, duplicitní
+  příjmy u 109).
+- [ ] Doplnit evidenci starších migrací 001–119 v `public.schema_migrations`, až bude jasné, co na produkci je.
+  Migrace 100 a 101 nepouštět, mažou tabulky.
+- [ ] Po pilotu smazat testovacího uživatele `+rd15` v Supabase (id `68040753-…`).
+
+---
+
+## 6. Vyzkoušet naostro za přihlášením
+
+Skoro nic od listopadu za přihlášením na produkci nikdo neviděl. Buď projdi sám (390 a 1280 px), nebo agentovi
+dovol projít admin v prohlížeči s tvým přihlášením. U každé položky je v `memory/memory.md` přesný postup.
+
+Pořadí podle důležitosti:
+
+1. [ ] **Admin po přesunu do Supabase:**
+   - Dnes, Zakázky, Kontakty,
+   - vystavení faktury s PDF a odeslání na vlastní e-mail,
+   - hledání ⌘K.
+2. [ ] **Schůzky s Meetem (SC06):**
+   - nová schůzka na vlastní e-mail a telefon,
+   - Potvrdit účast, Posunout, Zrušit, Zavolat později,
+   - SMS 10 minut předem.
+3. [ ] **Faktury:**
+   - záloha 30 %, částečná a finální,
+   - Opravit fakturu, Smazat nezaplacenou,
+   - Finance › Připomínky,
+   - DPH u kontaktu.
+4. [ ] **Přijatá nabídka → zakázka a koncept zálohy:** zkušební nabídka na vlastní e-mail, výběr varianty na telefonu.
+5. [ ] **Cold calling:**
+   - Zvedl / Nezvedl, Zavolat jindy, Warm,
+   - rychlá schůzka, portfolio,
+   - Historie, Přehled › Výkon.
+6. [ ] **Klientský prostor:**
+   - pozvánka → heslo → zakázka,
+   - chat se screenshotem, „Mám hotovo",
+   - peníze a QR, Proces, dokumenty a podklady, kalendář, Smlouvy.
+7. [ ] **Workspace (SP01):**
+   - pozvánka z adminu → přihlášení heslem i kódem,
+   - zapomenuté heslo,
+   - Zpět po „Hotovo, zaplaceno", faktura za návštěvu.
+8. [ ] **Reklamy** (po tokenu Mety): Přehled, Kampaně, Leady, Deník, Rozbory, Klienti.
+9. [ ] **Doklady k nákladům:** skutečná faktura (PDF i fotka) → Ke kontrole → Uložit.
+10. [ ] **Efektivita, ranní přehled a podklady ke schůzce, AI asistent** (Poslat ukázku znovu, Postavit a poslat znovu).
+11. [ ] **ZakazIQ Voice na Macu:**
+    - diktování v Mailu, Slacku, Claude a Terminálu,
+    - zkušební schůzka v Meetu (10+ minut) → přepis, shrnutí, Poslat shrnutí klientovi.

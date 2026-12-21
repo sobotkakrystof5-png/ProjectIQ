@@ -72,12 +72,12 @@ export async function sendRequest(projectId: string, raw: { text: string; source
   revalidatePath('/dashboard/pozadavky')
   if (!info) return { success: true }
 
-  void createNotification({
+  after(() => createNotification({
     type: 'client_request_received',
     title: `Nový požadavek od klienta — ${info.client_name}`,
     body: parsed.data.text.slice(0, 200),
     link: '/dashboard/pozadavky',
-  })
+  }))
 
   // Shrnutí od AI běží po odpovědi klientovi a jeho selhání nic neruší.
   after(async () => {
@@ -141,12 +141,12 @@ export async function sendMessage(projectId: string, raw: { body: string }): Pro
 
   const info = await adminProjectInfo(id.data)
   if (info) {
-    void createNotification({
+    after(() => createNotification({
       type: 'client_request_received',
       title: `Nová zpráva od klienta — ${info.client_name}`,
       body: parsed.data.body.slice(0, 200),
       link: `${projectPath(id.data)}?zalozka=zpravy`,
-    })
+    }))
   }
   revalidatePath(`/klient/projekt/${id.data}`)
   return { success: true }

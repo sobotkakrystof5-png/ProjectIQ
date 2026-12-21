@@ -15,6 +15,7 @@
 | [`../.impeccable/design.json`](../.impeccable/design.json) | Strojově čitelná specifikace barev, typografie, komponent a pravidel Impeccable | Impeccable | Při změně `DESIGN.md` |
 | `../.codex/` | Limit projektových instrukcí a lokální prostředí (setup + 5 akcí); skripty `codex-setup.sh` a `sync-agent-context.mjs` v `scripts/` | Codex | Při změně konfigurace nebo pracovních příkazů |
 | [`../docs/admin/AGENTS-ADMIN.md`](../docs/admin/AGENTS-ADMIN.md) | Popis kódu admin konzole: stack, DB model a katalog tabulek, struktura, server actions, routy, API, crony, stránky, e-maily, bezpečnost, UX, poznámky pro AI (R-042) | Sezení, které mění admin konzoli | Při změně admin kódu |
+| [`../docs/UKOLY-KRYSTOF.md`](../docs/UKOLY-KRYSTOF.md) | Co musí udělat Kryštof: povolení pro agenta, co blokuje prodej Workspace, klíče a nastavení ve službách, rozhodnutí, zápisy do produkce, průchod naostro | Kryštof; agent, když se ptá, co zbývá | Po každém odškrtnutém úkolu nebo novém úkolu pro Kryštofa |
 | [`index.md`](index.md) | Tahle mapa | Každý AI nástroj | Nový dokument / nová oblast |
 | [`pravidla.md`](pravidla.md) | Meta-pravidla paměti — co kam, kdy, formát | Každý AI nástroj | Zřídka |
 | [`memory.md`](memory.md) | Živý stav, rejstřík rozhodnutí, otevřené problémy, changelog posledního dne | Každý AI nástroj | **Po každé dokončené změně** |

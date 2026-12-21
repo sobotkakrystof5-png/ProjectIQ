@@ -603,7 +603,6 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   (úkoly v `docs/workspace/REDESIGN-APP-PLAN.md`), výsledek zapsat a opravit největší brzdu. Za přihlášením na produkci nikdo neprošel
   Zpět po „Hotovo, zaplaceno" ani fakturu za návštěvu (jedna platba, útrata se nezdvojí) · od 2026-12-03
 - [ ] **Testovací účet Workspace `+rd15` (Z10):** uživatel `sobotkakrystof5+rd15@gmail.com` v Supabase `zakaziq` (id `68040753-…`) založený 2026-12-01 **přímo SQL do `auth.users` mimo hook** (souhlas Kryštofa; hook pouští jen pozvánky z produkční DB, lokálně není service role klíč). Heslo jen v ignorovaném `.env.local` worktree `z10-vzhled` (`WS_TEST_PASSWORD`). Na testovacím Neonu je majitelem `testovaci-salon` (předtím Clerk `user_3LSRYs6odA2K8Mdc4tntRTtktFP`); testovací Neon dostal migrace 141 a 147, ostatní 142–159 mu chybí. Po RD15 a SP06 uživatele smazat (`delete from auth.users where id = '68040753-a446-4060-9f7e-e73790d3abd6'`) · AUDIT-LOG 2026-12-01 · od 2026-12-01
-- [ ] **Nestabilní test KP20:** `lib/__tests__/kp20-cas-prace.test.ts` (ruční zápis s položkou) kontroluje, že JSON pro klienta neobsahuje „120“, a padá, když náhodné UUID tu trojici obsahuje. Kontrolovat pole `minutes`, ne celý text · od 2026-12-01
 - [ ] **KP24 dokumenty a podklady (R-162) — průchod:** ~~migrace 155 a práva~~, ~~nasazení~~ (produkce 2026-11-30, `6f08db8`). Projít: admin nahraje smlouvu (PDF i Word) → klient ji vidí a stáhne, Skrýt před
   klientem → zmizí; klient z telefonu vyfotí podklad a nahraje Word → zvonek; vystavit předávací dokument → klient ho stáhne; klient
   klikne do návrhu i do snímku živé verze a napíše komentář → položka v Procesu s výřezem, špendlík v kartě Obrázky, po novém snímku
@@ -757,15 +756,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   (Resend 401), produkční je ve Vercelu jako sensitive. Zjistit stav v Resendu (detail e-mailu), nastavit webhook
   R-146, a hlavně **doplnit IBAN do Údajů dodavatele**: 2026001 nemá účet ani QR, klientka ji nemá jak zaplatit.
   Pak „Opravit fakturu“ (R-148) a poslat znovu · Kryštof · od 2026-11-26
-- [ ] **Běhoun migrací neumí středník v textu:** `splitStatements` v `scripts/apply-migration.js` dělí podle `;`
-  i uvnitř řetězce (komentář migrace 136 by se rozpadl, testy nad PGlite pouštějí soubor vcelku a nepoznají to).
-  Zvážit test, který rozdělí každou migraci a ověří sudý počet apostrofů · od 2026-11-26
 - [ ] **vizeon.cz odporuje cenovým pravidlům (R-147):** správa 480 Kč místo 999 Kč, kód zůstává VIZEONu,
   copywriting mimo cenu, „dohodnutý počet kol". Zadání pro repo webu
   `new - area of zakaziq/prompty/admin/vizeon-web-podminky-a-sprava.md`, spouští Kryštof · od 2026-11-25
-- [ ] **DECISIONS má dvakrát číslo 052** (Wispr Flow a doručení pozvánek); paměť u R-146 odkazuje na #054.
-  Sjednotit číslování v `.claude/security/DECISIONS.md` · od 2026-11-26
-
 - [ ] **Doručení pozvánek a faktur (R-146) — nastavit a projít:** ~~(1) migrace 135 na produkci~~ (2026-11-25), ~~migrace 170 (faktury)~~ (2026-12-07), (2) v Resendu (účet
   s doménou vizeon.cz) Webhooks → Add endpoint `https://www.zakaziq.cz/api/resend/vizeon` s událostmi
   `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed`,
@@ -1052,7 +1045,6 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - [ ] **`notFound()` v adminu vrací 200, ne 404 (zjištěno 2026-11-12):** `/dashboard/<neexistující id>`, `/dashboard/faktury/<id>`, `/dashboard/kontakty/<id>` i neexistující stránka **vykreslí 404 obrazovku, ale se stavem 200**. Je to důsledek streamování kostry (AD06): hlavička odejde dřív, než stránka zjistí, že záznam není. Pro uživatele je to v pořádku (vidí „nenalezeno"), pro monitoring a roboty ne — `/dashboard` je sice `noindex`. Platí pro celý admin, ne jen pro nové obrazovky; opravit s AD18 (přístupnost a kvalita) · od 2026-11-12
 - [ ] **`npm run build:check` při běžícím `next dev` není neškodný (zjištěno 2026-11-12):** `scripts/build-check.sh` tvrdí, že od Next 16 má dev vlastní výstup a `next build` mu ho nepřepíše. V AD08 se ukázalo, že build **přepíše `.next/static`** pod už běžícím `next start` — ten pak servíroval chunky, které na disku nejsou (HTML na ně odkazuje, server vrací 500), a měření balíčku kvůli tomu jednou vyšlo falešně o 18–27 % lépe. Pro měření proto platí: po buildu server **restartovat** a zkontrolovat, že žádný skript z HTML na disku nechybí. `next dev` build **přežije** (ověřeno v AD09: po `build:check` vracel dev server dál 200 na 15 adresách); zbývá tedy jen případ `next start` · `scripts/build-check.sh` · od 2026-11-12
 - [ ] **PDF faktury 200 → 304 ověřené jen unit testem (AD08):** na testovací databázi žádná faktura PDF nemá (`demo-seed` ho nepřikládá, route správně vrací 404), takže skutečné 304 v DevTools nikdo neviděl. Ověřit s fakturou, která `pdf_data` má · `app/api/invoices/[id]/pdf/route.ts` · od 2026-11-12
-- [ ] **Ostatní `void createNotification(…)` zůstávají plovoucí:** AD08 opravil `app/actions.ts` a `lib/web-leads.ts`, ale `app/portal-actions.ts` (4×), `app/klient/projekt/[id]/actions.ts` (3×) a `app/api/cron/send-reminders/route.ts` (4×) dál spouštějí zápis bez `await` i bez `after()`. U cronu to nehrozí (čeká na `Promise.allSettled`), u portálu se oznámení může ztratit · od 2026-11-12
 - [ ] **AD06 v prohlížeči neověřený:** 22 adresářů adminu, pět záložek detailu zakázky a `?strana=2` u Klientů vracejí 200 přes podepsanou session a obsah v HTML sedí, ale okem to nikdo neviděl. Projít hlavně: **kostlivce** (`loading.tsx` — nesmí se po načtení nic přeskládat), **odznaky v menu**, které teď doskakují až po kostře, **stránkování Klientů** a **landing bez NextAuth** (přihlášený admin musí v hlavičce `/` pořád vidět „Do administrace") · od 2026-11-11
 - [ ] **Trigramové indexy zatím nic nezrychlují (AD06):** `pg_trgm` a čtyři GIN indexy v migraci 103 jsou příprava pro hledání v databázi (AD07). ⌘K dnes prochází jen názvy stránek v prohlížeči. Kdyby se AD07 rozhodlo hledat jinak (full-text), indexy zrušit — nesou cenu při každém zápisu · od 2026-11-11
 - [ ] **Finance jsou nejdražší obrazovka adminu (AD06):** Osobní 9 kol do DB, Podnikání 7, a dva zápisové generátory běží při **každém GET** před čtením. Zápisy do cronu ruší AD08, sloučení jedenácti čtecích funkcí patří k nápravě financí v AD13 · `app/dashboard/finance/` · od 2026-11-11
@@ -1107,7 +1099,6 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   (D-K18); samostatné úložiště podkladů jen, kdyby bylo potřeba · od 2026-11-01
 - [ ] **Předání do Claude Code úroveň 3** (Routines API) se nedělá, dokud nebude experiment a samostatné rozhodnutí (D-K7) · od 2026-11-01
 - [ ] **Nestabilní testy nad PGlite:** `ws-intake` a `admin-calendar` padaly při plném běhu na časový limit v `beforeAll` (samostatně jsou hotové za 7 s). AD09 zvedl `hookTimeout` ve `vitest.config.ts` na 60 s — databází ve WASM startuje najednou víc a 30 s nestačilo. Kdyby to padalo dál, příčina je někde jinde · `vitest.config.ts`, `lib/ws/__tests__` · od 2026-11-01
-- [ ] **Nestabilní test limitu veřejných poptávek:** opakovaná plná sada jednou vrátila 400 místo očekávaného 429; samostatný test prošel. Limit používá pevná minutová okna, přechod mezi okny během 21 požadavků je možná příčina, zatím neprokázaná. Upravit test tak, aby nezávisel na hranici minuty · `lib/ws/__tests__/ws-intake.test.ts` · od 2026-10-31
 - [ ] **Průchod Preview 2026-10-31 — zbývá:** (1) služby ze šablon oboru nemají cenu (formulář faktury teď upozorní na cenu 0, ceny šablon nedoplněny); (2) ukázková data: `customer_segments` bez počtu a data návštěv, dokud je nepřepočítá cron `ws-segments` nebo Nastavení › Skupiny; (3) šířka 390 px neověřena (okno Chrome nejde zúžit, rámování blokuje CSP); (4) nové úpravy z 2026-10-31 (štítek času v kalendáři, skrytá šablona „Informace k zakázce“, upozornění ve formuláři faktury) ověřené jen testy a `tsc`, ne na Preview · od 2026-10-31
 - [ ] **Landing — oborové podstránky (návrh R-055, nestavět bez rozhodnutí):** `/pro/kadernictvi`, `/pro/kosmetika`, `/pro/remeslnici` (zámečnictví, studnařství, stavba), `/pro/autoservis`, `/pro/uklid`; likvidace azbestu spíš jako sekce u řemeslníků. Každá jen s obsahem, který je opravdu jiný: služby a kolonky ze šablony oboru (`lib/ws/templates/`), ukázka objednávky pro obor, vlastní dotazy. Bez skutečných zákazníků z oboru hrozí tenké stránky, proto začít 1–2 obory, kde budou první reference. `/cenik` samostatně nedává smysl (jedna cena, kotva stačí) · od 2026-10-17
 - [ ] **Landing — po nasazení na `zakaziq.cz`:** ověřit `curl` canonical/robots/sitemap na produkčním hostu (apex vs. www podle `NEXT_PUBLIC_APP_URL`), schéma v Rich Results Test, odeslat sitemapu do Google Search Console a Bing Webmaster Tools · od 2026-10-17
@@ -1163,6 +1154,18 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (úklid a drobné opravy z otevřených problémů)
+- **chore** Sloučená `admin/ukazka-postavit-znovu` (R-193, DECISIONS #088, bez migrace); R-193 v rejstříku, otevřený problém s nasazením.
+- **fix** Běhoun migrací dělí příkazy novým `scripts/lib/split-sql.cjs`: středník uvnitř řetězce, `E''`, identifikátoru, komentáře
+  a dolarového těla už příkaz nerozdělí. Na všech migracích v repu dává totéž co dřív kromě 170 (komentář se středníkem, starý běhoun
+  ho rozbil; na produkci šla přes Neon MCP). Test `split-sql` (4) projde všechny migrace.
+- **fix** Oznámení v portálu `/p` (hodnocení, požadavek) a v `/klient` (požadavek, zpráva) přes `after()` místo plovoucího `void`,
+  takže se po odpovědi neztratí.
+- **fix** Nestabilní testy: KP20 hledal „120“ v celém JSON (padal na náhodném UUID), limit poptávek padal na hranici minuty.
+- **docs** DECISIONS: druhé #052 (doručení e-mailů z adminu) přečíslované na #054, jak na něj odkazuje paměť u R-146.
+- **chore** Odstraněné sloučené čisté worktree `reklamy`, `reklamy-rk03`, `voice-prepis` (větve zůstaly). Worktree `supabase-db`
+  zůstává: v ignorovaném `.migrace/role.env` je jediné místní připojení vlastníka produkční databáze.
+- **docs** Seznam úkolů pro Kryštofa `docs/UKOLY-KRYSTOF.md`.
 ### 2026-12-21 (schůzka → Zavolat později)
 - **feat** Detail schůzky v kalendáři (panel i starší detail) má v sekci Posunout tlačítko **Zavolat později**: den a čas
   (výchozí zítra 9:00) → schůzka se zruší jako „Zrušit schůzku" (zpráva hostům jen se zaškrtnutým „Dát klientovi vědět")

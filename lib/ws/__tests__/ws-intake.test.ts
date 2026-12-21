@@ -488,9 +488,15 @@ describe('POST /api/public/v1/requests', () => {
 
   it('rate limit z jedné IP = 429', async () => {
     const ip = { 'x-forwarded-for': '203.0.113.9' }
-    let last = 0
-    for (let i = 0; i < 21; i++) last = (await requestsPost(post({}, { ...ip, authorization: `Bearer ${secret}` }))).status
-    expect(last).toBe(429)
+    // Okno v DB je zarovnané na celou minutu. Když běh přejde přes hranici minuty, 21. požadavek
+    // spadne do nového okna (dřív test občas vrátil 400). Proto se posílá dál, dokud nepřijde 429;
+    // nejpozději 41. požadavek zastaví paměťová pojistka (dvojnásobek limitu za okno).
+    let firstLimited = 0
+    for (let i = 1; i <= 41 && !firstLimited; i++) {
+      const status = (await requestsPost(post({}, { ...ip, authorization: `Bearer ${secret}` }))).status
+      if (status === 429) firstLimited = i
+    }
+    expect(firstLimited).toBeGreaterThan(20)
     const { rows } = await db.query<{ key: string }>(`SELECT key FROM ws.rate_limits WHERE key LIKE 'req-ip:%' LIMIT 50`)
     expect(rows.every((r) => !r.key.includes('203.0.113.9'))).toBe(true)
   })

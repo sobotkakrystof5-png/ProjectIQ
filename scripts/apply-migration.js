@@ -49,44 +49,7 @@ function loadEnvLocal(name) {
   }
 }
 
-function splitStatements(raw) {
-  const statements = []
-  let current = ''
-  let dollarTag = null
-
-  for (const rawLine of raw.split('\n')) {
-    const line = dollarTag === null && rawLine.trim().startsWith('--') ? '' : rawLine
-    let rest = line
-
-    while (rest.length > 0) {
-      if (dollarTag) {
-        const end = rest.indexOf(dollarTag)
-        if (end === -1) { current += rest + '\n'; rest = ''; break }
-        current += rest.slice(0, end + dollarTag.length)
-        rest = rest.slice(end + dollarTag.length)
-        dollarTag = null
-        continue
-      }
-      const open = rest.match(/\$[A-Za-z_]*\$/)
-      const semi = rest.indexOf(';')
-      if (open && (semi === -1 || open.index < semi)) {
-        current += rest.slice(0, open.index + open[0].length)
-        rest = rest.slice(open.index + open[0].length)
-        dollarTag = open[0]
-        continue
-      }
-      if (semi === -1) { current += rest + '\n'; rest = ''; break }
-      current += rest.slice(0, semi)
-      statements.push(current.trim())
-      current = ''
-      rest = rest.slice(semi + 1)
-    }
-    if (rest.length === 0 && !line.endsWith('\n')) current += '\n'
-  }
-
-  if (current.trim()) statements.push(current.trim())
-  return statements.filter(Boolean)
-}
+const { splitStatements } = require('./lib/split-sql.cjs')
 
 const EVIDENCE = `CREATE TABLE IF NOT EXISTS public.schema_migrations (
   filename    text PRIMARY KEY,

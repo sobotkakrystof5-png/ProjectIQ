@@ -87,12 +87,12 @@ export async function submitFeedback(
 
   revalidatePath(projectPath(projectId))
 
-  void createNotification({
+  after(() => createNotification({
     type: 'feedback_submitted',
     title: `Nové hodnocení od klienta — ${clientName}`,
     body: `NPS: ${parsed.data.nps}/10${parsed.data.content ? ' · ' + parsed.data.content : ''}`,
     link: projectPath(projectId),
-  })
+  }))
 
   const to = adminEmail()
   if (to) {
@@ -350,12 +350,12 @@ export async function submitClientRequest(
 
   revalidatePath('/dashboard/pozadavky')
 
-  void createNotification({
+  after(() => createNotification({
     type: 'client_request_received',
     title: `Nový požadavek od klienta — ${info.client_name}`,
     body: parsed.data.text.slice(0, 200),
     link: '/dashboard/pozadavky',
-  })
+  }))
 
   // Shrnutí od AI běží až po odpovědi klientovi a jeho selhání nic neruší:
   // požadavek je uložený a v adminu čitelný i bez něj.
