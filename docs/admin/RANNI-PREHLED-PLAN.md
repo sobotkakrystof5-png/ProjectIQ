@@ -128,8 +128,8 @@ Hobby cron ve `vercel.json` běží jen jednou denně v UTC, proto přehled spou
 1. ~~Vygenerovat klíč~~ (2026-12-10, v Klíčence `zakaziq-morning-brief-secret`; zkopírovat: `security find-generic-password -s zakaziq-morning-brief-secret -w | pbcopy`).
 2. ~~Vercel › Production › `MORNING_BRIEF_SECRET`~~ (2026-12-10, nasazení `c93e696`).
 3. ~~Migrace 176 na produkci~~ (hotovo 2026-12-10; `node scripts/apply-migration.js --env <soubor s DATABASE_URL_OWNER> migrations/176_ranni_prehled.sql`), ověřit čtením sloupce `admin_settings.briefing`.
-4. Supabase (projekt zakaziq) › Vault › nový secret `zakaziq_morning_brief_secret` = tentýž klíč.
-5. SQL editor v Supabase:
+4. ~~Supabase (projekt zakaziq) › Vault › nový secret `zakaziq_morning_brief_secret` = tentýž klíč~~ (2026-12-21).
+5. ~~SQL editor v Supabase~~ (2026-12-21, úloha běží):
 
    ```sql
    select cron.schedule(
