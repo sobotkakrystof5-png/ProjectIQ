@@ -41,7 +41,7 @@ worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kon
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Smlouvy (R-205, plán 2026-12-20):** `docs/admin/SMLOUVY-PLAN.md`, sezení SM01–SM07, větev `admin/smlouvy` (worktree `.claude/worktrees/smlouvy`).
-SM01 rozpracované: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`) v kódu (neaplikovaná), čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla.
+SM01 rozpracované: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`) v kódu (neaplikovaná), čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla. SM02–SM05 v kódu 2026-12-21 (stav v plánu, oddíl 9), za přihlášením nic neověřené.
 
 **Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), v `main`
 od 2026-12-18. EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
@@ -1111,6 +1111,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (Smlouvy SM05)
+- **feat** SM05 dokončené: archiv smluv má filtr Klient a Zakázka (nabídka jen z klientů a zakázek se smlouvou, ve stejné dávce jako výpis), „Připravit smlouvu“ z karty zakázky nebo kontaktu archiv rovnou zúží; v nabídce Stáhnout „Otevřít PDF k tisku“. Import, soubory, stav podle data a export už v `8db1dc2`; tyto úpravy vešly do commitu SM06 `ac2f052` (souběžné sezení). Soubory: `lib/admin/contracts/store.ts` (`listContracts` → `options`), `app/dashboard/smlouvy/page.tsx`, `components/admin/contracts/contract-actions-bar.tsx`, test `smlouvy-archiv` (2). Bez migrace. Ověřeno: test, `tsc`; v prohlížeči ne.
+
 ### 2026-12-20 (plán Smluv, R-205)
 - **decision** R-205: sekce Smlouvy v adminu (D-SM1–D-SM14), dohodnuto s Kryštofem v dialogu.
 - **db** SM01: migrace 190 `190_smlouvy.sql` (původně 188, přečíslovaná 2026-12-21 kvůli 188 a 189 na `admin/reklamy`) (celý model Smluv, pojistky podepsané verze, záznamu podpisu a podepsané smlouvy, výjimka `zakaziq.contract_purge` pro úklid po retenci, práva `admin_app`), test `smlouvy-schema` (10). Aplikována: ne. Větev `admin/smlouvy`.

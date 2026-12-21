@@ -234,10 +234,10 @@ vzhled na 390 a 1280 px (Dílky, R-081), changelog a stav v oddílu 9.
 | Sezení | Stav |
 |---|---|
 | SM01 | rozpracované 2026-12-20: migrace 190 (dřív 188) a test `smlouvy-schema` (10) hotové; čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla |
-| SM02 | nezačaté |
-| SM03 | nezačaté |
-| SM04 | nezačaté |
-| SM05 | nezačaté |
+| SM02 | v kódu 2026-12-21 (`97098cb`), v prohlížeči neověřené |
+| SM03 | v kódu 2026-12-21 (`97098cb`), se skutečným modelem neověřené |
+| SM04 | v kódu 2026-12-21 (`1197c7e`), naostro neověřené |
+| SM05 | v kódu 2026-12-21 (`8db1dc2`; filtry archivu Klient a Zakázka a „Otevřít PDF k tisku“ vešly do commitu SM06 `ac2f052`); ověřeno testy nad PGlite (`smlouvy-store`, `smlouvy-archiv`) a `tsc`, v prohlížeči a se skutečnou NDA z PDF neověřené |
 | SM06 | nezačaté |
 | SM07 | nezačaté |
 
