@@ -7,6 +7,7 @@ import {
   addObligationAction,
   addObligationToDiaryAction,
   restoreObligationAction,
+  setClientRemindersAction,
   setObligationStatusAction,
   suggestObligationsAction,
 } from '@/app/contract-obligation-actions'
@@ -37,7 +38,19 @@ function whenLabel(dueOn: string | null, today: string): { text: string; tone: '
   return { text: formatCzDate(dueOn), tone: 'neutral' }
 }
 
-export function ObligationsCard({ contractId, obligations, today }: { contractId: string; obligations: Obligation[]; today: string }) {
+export function ObligationsCard({
+  contractId,
+  obligations,
+  today,
+  clientReminders = false,
+  hasClientEmail = false,
+}: {
+  contractId: string
+  obligations: Obligation[]
+  today: string
+  clientReminders?: boolean
+  hasClientEmail?: boolean
+}) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [adding, setAdding] = useState(false)
@@ -50,6 +63,24 @@ export function ObligationsCard({ contractId, obligations, today }: { contractId
   const suggested = obligations.filter((o) => o.status === 'suggested')
   const active = obligations.filter((o) => o.status === 'active')
   const done = obligations.filter((o) => o.status === 'done')
+  const hasClientDuty = obligations.some((o) => o.party === 'client' && o.status !== 'dropped')
+
+  const toggleClientReminders = (on: boolean) =>
+    start(async () => {
+      const res = await setClientRemindersAction(contractId, on)
+      if (!res.ok) {
+        toast.error(res.error)
+        return
+      }
+      router.refresh()
+      const previous = res.previous
+      toast.success(on ? 'Klientovi připomenu jeho termíny e-mailem.' : 'Klientovi už e-mailem nepřipomínám.', {
+        undo: async () => {
+          await setClientRemindersAction(contractId, previous)
+          router.refresh()
+        },
+      })
+    })
 
   const act = (o: Obligation, action: 'confirm' | 'drop' | 'done') =>
     start(async () => {
@@ -187,6 +218,26 @@ export function ObligationsCard({ contractId, obligations, today }: { contractId
             {showDone ? 'Skrýt hotové' : `Hotové (${done.length})`}
           </button>
           {showDone && <ul className="divide-y divide-navy-100">{done.map((o) => row(o, 'done'))}</ul>}
+        </div>
+      )}
+
+      {(hasClientDuty || clientReminders) && (
+        <div className="mt-4 border-t border-navy-100 pt-3">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-navy-700"
+              checked={clientReminders}
+              disabled={pending || (!hasClientEmail && !clientReminders)}
+              onChange={(e) => toggleClientReminders(e.target.checked)}
+            />
+            Připomínat klientovi jeho termíny e-mailem
+          </label>
+          <p className="text-xs text-quiet">
+            {hasClientEmail
+              ? 'Týden a den předem z krystof@vizeon.cz, na adresu, kam šla smlouva.'
+              : 'Smlouva nemá e-mail klienta. Doplňte ho ve smluvní straně.'}
+          </p>
         </div>
       )}
 

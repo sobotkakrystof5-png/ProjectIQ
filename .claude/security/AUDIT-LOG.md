@@ -16,6 +16,16 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-21 — review: Smlouvy SM07, klientský prostor a GDPR (R-205, DECISIONS #096, migrace 190)
+Spouštěč: před commitem (`web-security-review`), větev `admin/smlouvy`
+Rozsah: funkce `portal.contracts`, `portal.contract_obligations`, `portal.contract_pdf` v migraci 190, routa `/api/klient/smlouvy/[id]`,
+připomínka klientovi e-mailem (`remindObligations`), výmaz a export kontaktu (`lib/admin/contact-gdpr.ts`, `lib/admin/contracts/gdpr.ts`), retence konceptů
+Výsledek: 0 chyb. SQL jen parametry (`sql-guard`), žádné HTML z dat (`xss-guard`), `portal_app` bez práv na tabulky smluv (test 42501),
+člen jiného klienta i cizí nebo nepodepsaná smlouva = P0002/404, routa bez session 401. Nová env ani CSP ne.
+Nálezy: první verze výmazu používala dočasnou tabulku, kterou `admin_app` vytvářet nemusí; přepsáno na pole.
+Opraveno: v témže commitu.
+Zůstává: lhůta uchování podepsaných smluv `[DOPLNIT]`; migrace 190 nikde neaplikovaná; ostrý průchod `/klient` na 390 a 1280 px.
+
 ## 2026-12-17 — review: noční záloha databáze (R-201, DECISIONS #091)
 Spouštěč: nová role s BYPASSRLS a nový secret mimo Vercel
 Rozsah: `scripts/zaloha-create-role.mjs`, workflow `zaloha.yml` v soukromém repu `zakaziq-zalohy`, šifrování a obnova

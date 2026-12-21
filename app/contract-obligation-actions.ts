@@ -7,6 +7,7 @@ import {
   addObligation,
   addObligationToDiary,
   restoreObligation,
+  setClientReminders,
   setObligationStatus,
   suggestObligations,
   updateObligation,
@@ -100,5 +101,15 @@ export async function addObligationToDiaryAction(obligationId: unknown): Promise
   if (!id.success) return fail('Povinnost nenalezena.')
   const res = await addObligationToDiary(id.data)
   if (res.ok) revalidatePath('/dashboard/efektivita')
+  return res
+}
+
+export async function setClientRemindersAction(contractId: unknown, on: unknown): Promise<ContractResult<{ previous: boolean }>> {
+  await requireAuth()
+  const id = idSchema.safeParse(contractId)
+  const value = z.boolean().safeParse(on)
+  if (!id.success || !value.success) return fail('Smlouva nenalezena.')
+  const res = await setClientReminders(id.data, value.data)
+  if (res.ok) refresh(id.data)
   return res
 }

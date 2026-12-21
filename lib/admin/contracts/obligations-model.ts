@@ -170,3 +170,27 @@ export function diaryDayFor(dueOn: string, today: string): string {
 }
 
 export { addDays }
+
+/** E-mail klientovi o jeho povinnosti ze smlouvy (SM07, `contracts.client_reminders`). */
+export function clientReminderEmail(input: {
+  title: string
+  detail: string | null
+  dueOn: string
+  today: string
+  contractName: string
+  senderName: string
+  clientSpace: boolean
+}): { subject: string; text: string } {
+  const [y, m, d] = input.dueOn.split('-').map(Number)
+  const date = `${d}. ${m}. ${y}`
+  const lines = [
+    'Dobrý den,',
+    '',
+    `jen připomínám, že podle smlouvy ${input.contractName} je do ${date} (${dueText(input.dueOn, input.today)}) potřeba:`,
+    input.title,
+  ]
+  if (input.detail) lines.push('', input.detail)
+  if (input.clientSpace) lines.push('', 'Smlouvu i přehled termínů najdete ve svém klientském prostoru u zakázky.')
+  lines.push('', 'Kdyby se to nestihlo nebo bylo potřeba něco změnit, stačí odpovědět na tenhle e-mail.', '', input.senderName || 'Kryštof Sobotka')
+  return { subject: `Připomínka ze smlouvy: ${input.title}`.slice(0, 200), text: lines.join('\n') }
+}

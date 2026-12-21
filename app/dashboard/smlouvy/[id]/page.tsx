@@ -112,7 +112,13 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
 
       {!isDraft && (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <ObligationsCard contractId={contract.id} obligations={obligations} today={pragueToday()} />
+          <ObligationsCard
+            contractId={contract.id}
+            obligations={obligations}
+            today={pragueToday()}
+            clientReminders={contract.clientReminders}
+            hasClientEmail={Boolean(contract.sentTo || contract.counterparty.email)}
+          />
           <ContractFilesCard
             contractId={contract.id}
             status={contract.status}

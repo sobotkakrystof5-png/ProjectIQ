@@ -2,6 +2,7 @@ import 'server-only'
 import { adminDb, q } from '@/lib/admin/db'
 import { frame } from '@/lib/ai/untrusted'
 import { createNotification } from '@/lib/notifications'
+import { sendPlainEmail } from '@/lib/email'
 import { pragueToday } from '@/lib/ws/time'
 import { addDiaryItems } from '@/lib/admin/diary/store'
 import { loadProjectPhases } from '@/lib/admin/phases'
@@ -11,6 +12,7 @@ import {
   OBLIGATION_DETAIL_MAX,
   OBLIGATION_TITLE_MAX,
   cleanSuggestions,
+  clientReminderEmail,
   contractDeadlines,
   diaryDayFor,
   dueText,
@@ -272,8 +274,8 @@ export async function suggestObligations(
 // ---------------------------------------------------------------- Připomínky
 
 /** Denně: srovná termíny ze smluv a pošle do zvonku, co je za týden a zítra. */
-export async function remindObligations(now: Date = new Date()): Promise<{ reminded: number }> {
-  if (!(await isContractsReady())) return { reminded: 0 }
+export async function remindObligations(now: Date = new Date()): Promise<{ reminded: number; clientReminded: number }> {
+  if (!(await isContractsReady())) return { reminded: 0, clientReminded: 0 }
   const today = pragueToday(now)
   const live = await adminDb<{ id: string }>`SELECT id::text AS id FROM contracts WHERE status IN ('signed', 'active')`
   for (const c of live) await syncDeadlineObligations(c.id)
@@ -303,5 +305,76 @@ export async function remindObligations(now: Date = new Date()): Promise<{ remin
     })
     reminded++
   }
-  return { reminded }
+  const clientReminded = await remindClients(today)
+  return { reminded, clientReminded }
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/**
+ * Připomínka klientovi e-mailem (SM07): jen u smluv se zapnutým
+ * `client_reminders`, jen povinnosti klienta, jen viditelné a nejvýš jednou za den.
+ * Adresa: kam šla smlouva, jinak e-mail smluvní strany.
+ */
+async function remindClients(today: string): Promise<number> {
+  const [rows] = await adminDb.batch([
+    {
+      text: `SELECT ${O_COLS}, o.client_reminded_for, coalesce(c.number, c.title) AS contract_name,
+                    coalesce(nullif(c.sent_to, ''), c.counterparty->>'email') AS email,
+                    coalesce(c.our_party->>'name', '') AS sender,
+                    (c.client_visible AND c.project_id IS NOT NULL) AS client_space
+               FROM contract_obligations o JOIN contracts c ON c.id = o.contract_id
+              WHERE o.party = 'client' AND o.status = 'active' AND o.client_visible AND o.due_on IS NOT NULL
+                AND c.client_reminders AND c.status IN ('signed', 'active')
+                AND o.due_on BETWEEN $1::date AND ($1::date + 31)`,
+      params: [today],
+    },
+  ])
+  let sent = 0
+  for (const r of rows) {
+    const o = mapObligation(r)
+    const email = String(r.email ?? '').trim()
+    if (!EMAIL_RE.test(email) || email.length > 254) continue
+    if (!shouldRemind({ ...o, lastRemindedFor: day(r.client_reminded_for) }, today)) continue
+    const marked = await adminDb`
+      UPDATE contract_obligations SET client_reminded_for = ${today}
+       WHERE id = ${o.id} AND client_reminded_for IS DISTINCT FROM ${today}::date RETURNING id
+    `
+    if (!marked[0]) continue
+    const mail = clientReminderEmail({
+      title: o.title,
+      detail: o.detail,
+      dueOn: o.dueOn!,
+      today,
+      contractName: String(r.contract_name ?? ''),
+      senderName: String(r.sender ?? '').replace(/\s*\(.*\)\s*$/, ''),
+      clientSpace: r.client_space === true,
+    })
+    const ok = await sendPlainEmail({ to: email, subject: mail.subject, text: mail.text })
+    if (!ok) {
+      await adminDb`UPDATE contract_obligations SET client_reminded_for = NULL WHERE id = ${o.id}`
+      await createNotification({
+        type: 'contract_obligation_due',
+        title: `Připomínka klientovi neodešla: ${o.title}`,
+        body: `Ze smlouvy ${String(r.contract_name ?? '')}. Zkusí se znovu zítra.`,
+        link: `/dashboard/smlouvy/${o.contractId}#povinnosti`,
+      })
+      continue
+    }
+    sent++
+  }
+  return sent
+}
+
+/** Zapnout nebo vypnout připomínky klientovi e-mailem u jedné smlouvy. */
+export async function setClientReminders(contractId: string, on: boolean): Promise<ContractResult<{ previous: boolean }>> {
+  if (!(await isContractsReady())) return { ok: false, error: 'Smlouvy ještě nejsou připravené v databázi.' }
+  const rows = await adminDb<{ previous: boolean }>`
+    UPDATE contracts c SET client_reminders = ${on}, updated_at = now()
+      FROM (SELECT id, client_reminders AS previous FROM contracts WHERE id = ${contractId}) old
+     WHERE c.id = old.id
+    RETURNING old.previous
+  `
+  if (!rows[0]) return { ok: false, error: 'Smlouva neexistuje.' }
+  return { ok: true, previous: rows[0].previous === true }
 }

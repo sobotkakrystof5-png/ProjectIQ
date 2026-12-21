@@ -239,7 +239,7 @@ vzhled na 390 a 1280 px (Dílky, R-081), changelog a stav v oddílu 9.
 | SM04 | v kódu 2026-12-21 (`1197c7e`), naostro neověřené |
 | SM05 | v kódu 2026-12-21 (`8db1dc2`; filtry archivu Klient a Zakázka a „Otevřít PDF k tisku“ vešly do commitu SM06 `ac2f052`); ověřeno testy nad PGlite (`smlouvy-store`, `smlouvy-archiv`) a `tsc`, v prohlížeči a se skutečnou NDA z PDF neověřené |
 | SM06 | v kódu 2026-12-21 (`ac2f052`): karta Povinnosti a termíny (návrhy z etap zakázky a z článků, Platí / Zahodit, Hotovo se Zpět, ručně, do Efektivity), konec platnosti a poslední den výpovědi, zvonek `contract_obligation_due` týden a den předem v denním cronu, ranní přehled „Ze smluv“, Dnes „Ze smlouvy“; testy +7; naostro neověřené |
-| SM07 | nezačaté |
+| SM07 | v kódu 2026-12-21: `/klient` › zakázka › Smlouvy (podepsané PDF přes `portal.contract_pdf`, povinnosti klienta), připomínka klientovi e-mailem (přepínač v kartě Povinnosti, týden a den předem), GDPR (export `smlouvy` a `povinnosti_ze_smluv`, výmaz smaže koncepty a AI chat, podepsané nechá; koncepty po 3 letech v cronu `client-retention`), `web-security-review` (AUDIT-LOG, #096 doplněné), test `smlouvy-portal` (8, oddělení dvou klientů); vzhled karty na dočasné stránce 390 a 1280 px. Zbývá ostrý průchod s vlastním e-mailem a nasazení se souhlasem |
 
 ## 10. Otevřené
 
@@ -247,4 +247,4 @@ vzhled na 390 a 1280 px (Dílky, R-081), changelog a stav v oddílu 9.
 - Vzorové smlouvy a fotka podpisu — pošle Kryštof (SM01, SM04).
 - Kontrola Pravidel a šablon právníkem ano / ne — rozhodne Kryštof.
 - Rozpor „kód zůstává VIZEONu“ (vizeon.cz) proti cenovým pravidlům R-147 — sjednotit v SM01.
-- Retence podepsaných smluv 10 let — ověřit s účetní.
+- Retence podepsaných smluv 10 let — ověřit s účetní. Do rozhodnutí se podepsané smlouvy nemažou nikdy (koncepty po 3 letech ano).
