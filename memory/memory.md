@@ -443,11 +443,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-205** · Smlouvy v adminu: generování podle Pravidel, AI chat, podpis SVG, archiv a povinnosti (2026-12-20)
 - **R-206** · Reklamy: Meta jen ke čtení, měřítko je cena za klienta a tržby (2026-12-20)
 - **R-207** · Nabídky a faktury podle Pravidel smluv: záloha 50 %, splatnost 7 dní, správa s hodinou úprav (2026-12-21)
+- **R-208** · Zprávy o schůzce přes WhatsApp připraví admin, odešle Kryštof ručně (2026-12-21)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Schůzky přes WhatsApp (R-208) — projít:** kód na větvi `admin/whatsapp-schuzky` 2026-12-21, bez migrace. Projít přihlášený: panel schůzky › host s telefonem › Napsat přes WhatsApp → volba zprávy, úprava, Otevřít WhatsApp (na Macu i v telefonu otevře chat s číslem a textem, odkazy klikací); Posunout o 30 min → upozornění s odkazem; Zrušit → zpráva o zrušení; Dnes › Připomenout; 390 a 1280 px · od 2026-12-21
 - [ ] **Postavit a poslat znovu (R-193) — nasadit a projít:** kód na produkci od 2026-12-21 (`59b2cef`) (sloučená `admin/ukazka-postavit-znovu`, bez migrace a nové env).
   Zbývá push autopilota `claude/zakaziq-postavit-znovu` na `main` (= nasazení Pages, Kryštof), pak push ZakazIQ. Projít u firmy se souhlasem
   bez e-mailu: karta Ukázka → Postavit a poslat znovu → e-mail → „Ukázka se připravuje", do ~10 min ukázka a e-mail klientovi; 390 a 1280 px.
@@ -1155,6 +1157,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (schůzky přes WhatsApp, R-208)
+- **feat** Panel schůzky: u hosta s telefonem „Napsat přes WhatsApp" (Pozvánka, Připomínka, Začínáme, Přesun; předvybraná podle času, text jde upravit, „Otevřít WhatsApp" = `wa.me` s číslem hosta a odkazem Potvrdit účast). Po přesunu a zrušení nabídne upozornění „Napsat klientovi přes WhatsApp", na Dnes má schůzka do 36 h „Připomenout". Odesílá Kryštof ručně, nic se neplatí ani neukládá. Soubory: `lib/admin/meetings/whatsapp.ts`, `components/admin/meetings/{whatsapp-compose,meeting-panel}.tsx`, `components/admin/meeting-reschedule.tsx`, `components/ui/toast.tsx` (`link`), `app/meeting-actions.ts`, `lib/admin-today{,-queries}.ts`, `components/admin/today/upcoming-list.tsx`, test `admin-schuzka-whatsapp` (7). Bez migrace. Ověřeno: `tsc`, celá sada 3517 prošlo (1 časový limit `pripominky-faktur` pod zátěží, samostatně 26/26), `npm run build`, skládání zprávy na dočasné stránce 390 a 1280 px. Za přihlášením a ve skutečném WhatsAppu neověřeno. Větev `admin/whatsapp-schuzky`.
+
 ### 2026-12-21 (úklid a drobné opravy z otevřených problémů)
 - **chore** **Na produkci** 2026-12-21 (`59b2cef`, `dpl_6d2t…` Ready, souhlas Kryštofa): `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200,
   `/dashboard` 307, `/api/cron/ranni-prehled` bez klíče 401, 15 min bez běhových chyb. Za přihlášením neověřeno.

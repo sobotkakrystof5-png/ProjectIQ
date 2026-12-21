@@ -7,6 +7,7 @@ import { calculateTax } from '@/lib/tax'
 import { STALE_AFTER_DAYS, type MonthMoney, type TodayData, type UnpaidInvoiceLine } from '@/lib/admin-today'
 import { mapVoiceToday, voiceTodayQuery, type VoiceToday } from '@/lib/admin/voice/queries'
 import { mapMeetingList, meetingListQueries, type MeetingListItem } from '@/lib/admin/meetings'
+import { suggestedWhatsappKind, whatsappMeetingHref } from '@/lib/admin/meetings/whatsapp'
 
 const iso = (value: Date | string): string => new Date(value).toISOString()
 
@@ -120,6 +121,14 @@ function meetingDetail(m: MeetingListItem): string | null {
   return m.contactName
 }
 
+/** Připomínka přes WhatsApp prvnímu hostovi s telefonem, jen do 36 hodin před začátkem (R-208). */
+function meetingWhatsapp(m: MeetingListItem, now: Date): string | null {
+  const kind = suggestedWhatsappKind(m.startsAt, now)
+  if (kind !== 'h24' && kind !== 'soon') return null
+  const phone = m.guests.find((g) => g.phone)?.phone
+  return phone ? whatsappMeetingHref(phone, kind, { startsAt: m.startsAt, meetUrl: m.meetUrl, consultation: m.consultation }, now) : null
+}
+
 function mapToday([requests, drafts, invoices, slots, calls, stale, deposits = [], meetEvents = [], meetGuests = []]: AdminRow[][], now: Date = new Date()): TodayData {
   const meetings = mapMeetingList([meetEvents, meetGuests]).filter((m) => Date.parse(m.endsAt) > now.getTime())
   return {
@@ -160,6 +169,7 @@ function mapToday([requests, drafts, invoices, slots, calls, stale, deposits = [
         detail: meetingDetail(m),
         href: '/dashboard/schuzky',
         joinUrl: m.meetUrl,
+        whatsappHref: meetingWhatsapp(m, now),
       })),
       ...(slots as { id: string; at: string; client_name: string; project_id: string }[]).map((s) => ({
         id: `slot-${s.id}`,

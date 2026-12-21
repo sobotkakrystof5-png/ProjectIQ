@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Video } from 'lucide-react'
+import { MessageCircle, Video } from 'lucide-react'
 import type { TodayEvent } from '@/lib/admin-today'
 import { cn, formatDateTime } from '@/lib/utils'
 
@@ -22,6 +22,19 @@ export function UpcomingList({ events }: { events: TodayEvent[] }) {
             </span>
             <span className="shrink-0 font-num text-xs text-quiet">{formatDateTime(e.at)}</span>
           </Link>
+          {e.whatsappHref && (
+            <a
+              href={e.whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Připomenout přes WhatsApp: ${e.label}`}
+              title="Připomenout přes WhatsApp"
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold text-navy-700 transition-colors hover:bg-navy-50"
+            >
+              <MessageCircle size={16} strokeWidth={1.5} aria-hidden="true" />
+              <span className="hidden sm:inline">Připomenout</span>
+            </a>
+          )}
           {e.joinUrl && (
             <a
               href={e.joinUrl}

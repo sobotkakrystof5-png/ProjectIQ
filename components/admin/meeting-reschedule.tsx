@@ -11,6 +11,7 @@ import {
   tryUndoMoveCalendarEvent,
 } from '@/app/calendar-actions'
 import { SECTION_LABEL } from '@/components/admin/card'
+import { whatsappMeetingHref } from '@/lib/admin/meetings/whatsapp'
 import { toast } from '@/components/ui/toast'
 import { isoToPragueDateAndTime, parsePragueDatetimeLocalToISO } from '@/lib/prague-time'
 import { cn } from '@/lib/utils'
@@ -67,6 +68,7 @@ export function MeetingReschedule({
   meeting,
   consultation = false,
   onChanged,
+  whatsapp = null,
 }: {
   eventId: string
   startsAt: Date
@@ -76,6 +78,8 @@ export function MeetingReschedule({
   consultation?: boolean
   /** Po změně: znovu načíst kalendář a zavřít detail. */
   onChanged: () => void
+  /** Host s telefonem: po přesunu a zrušení nabídnout zprávu přes WhatsApp (R-208). */
+  whatsapp?: { phone: string; meetUrl: string | null } | null
 }) {
   const future = startsAt.getTime() > Date.now()
   const channels =
@@ -96,6 +100,12 @@ export function MeetingReschedule({
 
   const tell = canNotify && notify
 
+  function whatsappLink(kind: 'moved' | 'cancelled', at: string) {
+    if (!whatsapp) return undefined
+    const href = whatsappMeetingHref(whatsapp.phone, kind, { startsAt: at, meetUrl: whatsapp.meetUrl, consultation })
+    return href ? { label: 'Napsat klientovi přes WhatsApp', href } : undefined
+  }
+
   async function move(newStartIso: string) {
     setBusy(true)
     try {
@@ -105,6 +115,7 @@ export function MeetingReschedule({
       onChanged()
       if (res.warning) toast.warning(res.warning)
       toast.success(`Přesunuto na ${whenLabel(res.startsAt)}`, {
+        link: whatsappLink('moved', res.startsAt),
         description: res.noticeQueued
           ? `Klientovi za chvíli odejde ${channels === 'SMS' ? 'SMS' : 'zpráva'} s novým časem.`
           : undefined,
@@ -187,6 +198,7 @@ export function MeetingReschedule({
       }
       const clientKnew = snapshot.meeting?.invite_status === 'sent'
       toast.success(consultation ? 'Konzultace je zrušená.' : 'Schůzka je zrušená.', {
+        link: future ? whatsappLink('cancelled', startsAt.toISOString()) : undefined,
         description: snapshot.clientNotice
           ? `Klientovi za chvíli odejde ${channels === 'SMS' ? 'SMS' : 'zpráva'} o zrušení.`
           : consultation

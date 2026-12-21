@@ -37,6 +37,8 @@ export interface TodayEvent {
   href: string
   /** Odkaz na Google Meet: řádek dostane „Připojit se". */
   joinUrl?: string | null
+  /** Hotová připomínka přes WhatsApp pro hosta s telefonem (R-208). */
+  whatsappHref?: string | null
 }
 
 export interface TodayStaleProject {

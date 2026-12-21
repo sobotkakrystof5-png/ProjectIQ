@@ -34,6 +34,7 @@ import { disconnectGoogle, googleStatus } from '@/lib/admin/google/oauth'
 import { vizeonMailConfigured } from '@/lib/admin/vizeon-mail'
 import { smsConfigured } from '@/lib/admin/sms'
 import { adminDb } from '@/lib/admin/db'
+import { attendanceUrl } from '@/lib/admin/attendance'
 import { normalizePhone } from '@/lib/contacts/normalize'
 import { findPhoneByEmail, type FoundPhone } from '@/lib/admin/contact-phone'
 import { pragueWallClockToISO } from '@/lib/prague-time'
@@ -362,6 +363,8 @@ export async function domluvitSchuzku(raw: unknown): Promise<MeetingFormActionRe
 export type MeetingPanelData = MeetingListItem & {
   /** Proběhla? Po schůzce se hosté nepřidávají a ukazuje se nahrávka. */
   past: boolean
+  /** Odkaz „Potvrdit účast" podle id hosta, do zprávy přes WhatsApp (R-208). */
+  attendanceUrls: Record<string, string>
 }
 
 /** Panel schůzky: čas, Meet, hosté s účastí, zakázka, kontakt, nahrávky. `null` = není to schůzka. */
@@ -370,7 +373,19 @@ export async function getMeetingPanel(eventId: string): Promise<MeetingPanelData
   if (!UUID.test(eventId)) return null
   const [meeting] = await listMeetings({ from: '1970-01-01T00:00:00Z', to: '9999-01-01T00:00:00Z', eventId })
   if (!meeting) return null
-  return { ...meeting, past: new Date(meeting.endsAt).getTime() <= Date.now() }
+  const past = new Date(meeting.endsAt).getTime() <= Date.now()
+  const attendanceUrls: Record<string, string> = {}
+  if (!past && meeting.guests.some((g) => g.phone)) {
+    const [rows] = await adminDb.batch([
+      {
+        text: `SELECT id::text AS id, attendance_token::text AS token FROM meeting_guests
+                WHERE event_id = $1 AND removed_at IS NULL AND attendance_token IS NOT NULL`,
+        params: [eventId],
+      },
+    ])
+    for (const r of rows as { id: string; token: string }[]) attendanceUrls[r.id] = attendanceUrl(r.token)
+  }
+  return { ...meeting, past, attendanceUrls }
 }
 
 /** Podklady pro sekci v panelu schůzky (R-191, RP02); načtou se až po rozbalení. */
