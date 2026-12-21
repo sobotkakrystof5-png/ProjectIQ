@@ -20,6 +20,7 @@ export async function AdsTodayCard({ nowIso }: { nowIso: string }) {
     { href: '/dashboard/reklamy?pohled=denik', label: 'Vyhodnotit změny po týdnu', count: data.reviewsDue },
     { href: '/dashboard/reklamy?pohled=denik', label: 'Doplnit, proč se reklamy měnily', count: data.withoutWhy },
   ].filter((l) => l.count > 0)
+  const reportsLabel = plural(data.clientReports, ['klient čeká', 'klienti čekají', 'klientů čeká'])
   return (
     <Card className="min-w-0 p-5">
       <h2 className={cn(SECTION_LABEL, 'flex items-center gap-2')}>
@@ -58,6 +59,13 @@ export async function AdsTodayCard({ nowIso }: { nowIso: string }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {data.clientReports > 0 && (
+        <Link href="/dashboard/reklamy?pohled=klienti" className={cn(rowClass, 'mt-4')}>
+          <span className="text-sm text-ink">Poslat klientům zprávu o reklamách za minulý měsíc</span>
+          <span className="shrink-0 font-num text-sm text-quiet">{reportsLabel}</span>
+        </Link>
       )}
 
       {data.recommendations > 0 && (

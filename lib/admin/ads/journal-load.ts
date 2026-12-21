@@ -8,6 +8,7 @@ import { ADS_STALE_HOURS } from './alerts-count'
 import { readAdsSettings, settingsQuery } from './alerts-store'
 import { JOURNAL_SELECT, mapJournalEntry, type AdsJournalEntry } from './journal-entry'
 import { dueChangeRowsQuery, dueChangesQuery, evaluateDue, mapDueChanges } from './journal-store'
+import { reportsDueQuery } from './client-reports'
 import { accountsQuery, adsBatch, chosen, mapAccount, pickAccount, type AdsAccountRow } from './load'
 import type { AdsLevel } from './model'
 import type { ReviewState } from './review'
@@ -210,6 +211,8 @@ export interface AdsTodayData {
   withoutWhy: number
   reviewsDue: number
   recommendations: number
+  /** Klientské účty s útratou v minulém měsíci bez zveřejněné zprávy (RK07). */
+  clientReports: number
 }
 
 /** Data karty na Dnes; `null`, když není co řešit (karta se pak nekreslí). */
@@ -238,8 +241,10 @@ export async function loadAdsToday(now: Date = new Date()): Promise<AdsTodayData
              WHERE a.active AND ch.outcome IS NULL AND ch.review_due IS NOT NULL AND ch.review_due <= ${today}::date) AS reviews_due,
             (SELECT count(*)::int FROM ads_recommendations r JOIN ads_reviews v ON v.id = r.review_id
              JOIN ads_accounts a ON a.id = v.account_id WHERE a.active AND r.status = 'open') AS recommendations`,
+        // Zprávy pro klienty (RK07, migrace 189); bez migrace se vypne jen tenhle dotaz.
+        reportsDueQuery(now),
       ],
-      [],
+      [3],
     )
   } catch (err) {
     if (isMissingSchema(err)) return null
@@ -275,6 +280,7 @@ export async function loadAdsToday(now: Date = new Date()): Promise<AdsTodayData
     withoutWhy: Number(c.without_why ?? 0),
     reviewsDue: Number(c.reviews_due ?? 0),
     recommendations: Number(c.recommendations ?? 0),
+    clientReports: Number(rows[3]?.[0]?.n ?? 0),
   }
-  return data.alertCount + data.withoutWhy + data.reviewsDue + data.recommendations > 0 ? data : null
+  return data.alertCount + data.withoutWhy + data.reviewsDue + data.recommendations + data.clientReports > 0 ? data : null
 }

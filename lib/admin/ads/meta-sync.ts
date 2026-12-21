@@ -8,6 +8,7 @@ import { MetaApiSource } from './meta-source'
 import type { AdsSource } from './source'
 import { syncAdsAccount } from './sync'
 import { pullRecentMetaLeads } from './lead-ads'
+import { sendCapiEvents } from './capi'
 
 /**
  * Synchronizace skutečných účtů Mety (R-205, RK05, plán oddíl 12).
@@ -58,6 +59,8 @@ export interface MetaSyncSummary {
   costs: number
   /** Nové leady z formulářů Mety dotažené při synchronizaci (RK06). */
   leads: number
+  /** Události odeslané do Mety přes Conversions API (RK07); 0, když je vypnuté. */
+  capi?: number
 }
 
 export interface MetaSyncOptions {
@@ -111,6 +114,16 @@ export async function syncMetaAccounts(options: MetaSyncOptions = {}): Promise<M
     console.error('[reklamy] zápis útraty do Nákladů selhal', err instanceof Error ? err.message : 'chyba')
     return 0
   })
+  // Výsledky z CRM zpátky do Mety (RK07), jen když je Kryštof zapnul. Chyba synchronizaci neshodí.
+  summary.capi = await sendCapiEvents({ now: options.now })
+    .then((r) => {
+      if (r.failed > 0) console.warn('[reklamy] Conversions API: část událostí Meta nepřijala', r.failed)
+      return r.sent
+    })
+    .catch((err) => {
+      console.error('[reklamy] Conversions API selhalo', err instanceof Error ? err.message.slice(0, 200) : 'chyba')
+      return 0
+    })
   await finishAdsSync(summary.failed === 0, summary.failed ? `${summary.failed} z ${summary.accounts} účtů selhalo` : null)
   return summary
 }

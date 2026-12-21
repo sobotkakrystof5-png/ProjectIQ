@@ -8,6 +8,8 @@ import { DEMO_ACCOUNT_EXT, DemoAdsSource, demoAllowed } from '@/lib/admin/ads/de
 import { syncAdsAccount } from '@/lib/admin/ads/sync'
 import { syncMetaAccounts } from '@/lib/admin/ads/meta-sync'
 import { connectMetaAccount, setAdsAccountActive, setAdsAccountOwner, type AdsAccountResult } from '@/lib/admin/ads/accounts'
+import { setAdsAccountClient, saveClientReportNote, publishClientReport, unpublishClientReport, type ClientAccountResult, type ClientReportResult } from '@/lib/admin/ads/client-reports'
+import { setCapiEnabled, type CapiToggleResult } from '@/lib/admin/ads/capi'
 import { demoJournalQuery } from '@/lib/admin/ads/journal-store'
 import { refreshAdsAlerts } from '@/lib/admin/ads/alerts-store'
 import {
@@ -180,3 +182,48 @@ export const updateLearningAction = async (input: unknown) => run(() => updateLe
 export const dismissAlertAction = async (id: unknown) => run(() => setAlertDismissed(id, true))
 export const restoreAlertAction = async (id: unknown) => run(() => setAlertDismissed(id, false))
 export const saveAdsSettingsAction = async (input: unknown) => run(() => saveAdsSettings(input))
+
+// ─── Klienti a Conversions API (RK07) ────────────────────────────────────────
+
+/** Účet klienta k zakázce (nebo bez zakázky). */
+export async function setAdsAccountClientAction(input: unknown): Promise<ClientAccountResult> {
+  await requireAuth()
+  const r = await setAdsAccountClient(input)
+  if (r.ok) revalidatePath(PATH)
+  return r
+}
+
+export async function saveClientReportNoteAction(input: unknown): Promise<ClientReportResult> {
+  await requireAuth()
+  const r = await saveClientReportNote(input)
+  if (r.ok) revalidatePath(PATH)
+  return r
+}
+
+/** Zveřejní zprávu v klientském prostoru; Zpět = `unpublishClientReportAction`. */
+export async function publishClientReportAction(input: unknown): Promise<ClientReportResult> {
+  await requireAuth()
+  const r = await publishClientReport(input)
+  if (r.ok) {
+    revalidatePath(PATH)
+    revalidatePath('/dashboard')
+  }
+  return r
+}
+
+export async function unpublishClientReportAction(id: unknown): Promise<ClientReportResult> {
+  await requireAuth()
+  const r = await unpublishClientReport(id)
+  if (r.ok) {
+    revalidatePath(PATH)
+    revalidatePath('/dashboard')
+  }
+  return r
+}
+
+export async function setCapiEnabledAction(input: unknown): Promise<CapiToggleResult> {
+  await requireAuth()
+  const r = await setCapiEnabled(input)
+  if (r.ok) revalidatePath(PATH)
+  return r
+}

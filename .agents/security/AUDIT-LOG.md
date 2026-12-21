@@ -16,6 +16,12 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-21 — review: Reklamy RK07, zprávy pro klienty a Conversions API (R-205)
+Spouštěč: nová funkce klientského prostoru a odesílání osobních údajů Metě před commitem (`web-security-review`)
+Rozsah: `migrations/189_reklamy_klienti.sql`, `lib/admin/ads/{capi,client-report-model,client-reports,accounts,meta-sync,journal-load}.ts`, `lib/portal/ads-reports.ts`, `app/ads-actions.ts`, `app/klient/projekt/[id]/page.tsx`, `components/{admin/ads,client-ads,portal}/…`
+Výsledek: 2 nálezy, opravené před commitem: (1) dotaz kandidátů pro Conversions API vkládal kus SQL jako parametr a padal (zachytil test, nic se neodesílalo); (2) chyba od Mety mohla obsahovat token v jiném tvaru, než hlídá `redactSourceError`, teď se nahrazuje i přesná hodnota (test). Jinak: oddělení dvou klientů pod rolí `portal_app` (test, cizí člen `P0002`), `portal_app` bez práv na tabulky reklam (test), zveřejnění a Zpět jednou dávkou, otisky místo e-mailu a telefonu (test, v těle požadavku ani v DB žádný čitelný údaj), klientský účet se neposílá (test), vypnuté bez potvrzení a bez env (test), token v těle, ne v adrese (test). Bez nové závislosti; nové env `META_CAPI_*`; CSP beze změny.
+Zůstává: migrace 189 neaplikovaná nikde; datová sada, token a zmínka v zásadách ochrany údajů na vizeon.cz (Kryštof, STATE).
+
 ## 2026-12-21 — review: Reklamy RK06, leady z formulářů a značky z odkazu (R-205)
 Spouštěč: nová veřejná route (webhook Mety) a rozšíření veřejného kontraktu poptávek před commitem (`web-security-review`)
 Rozsah: `app/api/public/reklamy/meta-leady/route.ts`, `lib/admin/ads/{lead-ads,lead-intake,tracking,lead-sources,contact-ad,meta-source,meta-sync,sync,source}.ts`, `types/{ads-tracking,web-lead,booking}.ts`, `lib/web-leads.ts`, `lib/admin/contact-gdpr.ts`, `components/admin/ads/{lead-sources,copy-text,contact-ad,entity-panel,views}.tsx`, karta kontaktu

@@ -339,7 +339,7 @@ reference a Vercelu. Do RK05 žádná nová env.
 | **RK04** | **Kontext pro AI**, **Rozbory** a doporučení, Vložit rozbor, vstupy pro cloudovou úlohu, skill `zakaziq-rozbor-reklam` | ukázková | **v kódu 2026-12-20** (bez migrace; týdenní úloha čeká na klíč, oddíl 18) |
 | **RK05** | **Marketing API**: systémový uživatel, `MetaApiSource`, hodinová synchronizace, Nastavení › Účty, útrata do Nákladů | **skutečná** | **v kódu 2026-12-20** (bez migrace; čeká na token, oddíl 17) |
 | **RK06** | UTM v odkazech a formulářích webů, webhook **Lead Ads** → Hovory a Kontakty, výmaz a export kontaktu | skutečná | **v kódu 2026-12-21** (bez migrace; čeká na `leads_retrieval`, webhook a formulář webu, oddíl 19) |
-| **RK07** | **Klienti**: účty klientů u zakázky, měsíční zpráva o reklamách v klientském prostoru, Conversions API | skutečná | — |
+| **RK07** | **Klienti**: účty klientů u zakázky, měsíční zpráva o reklamách v klientském prostoru, Conversions API | skutečná | **v kódu 2026-12-21** (migrace 189 neaplikovaná; Conversions API čeká na datovou sadu a zásady, oddíl 21) |
 
 **RK01 (2026-12-20):** odchylky od plánu: dosah a frekvence se v součtech za období neukazují (přes dny se
 nesčítají; frekvence za období přijde s Marketing API v RK05 jako samostatné číslo z Mety). Pohledy Reklamy, Leady,
@@ -401,6 +401,19 @@ kontaktu má „Reklama" (odkud přišel, ruční přiřazení ke kampani se Zp�
 podle e-mailu), export má sekci `reklamy`. Poptávka předaná do Hovorů po smazání zůstává přiřazená přes kontakt. Testy proti podvrženým
 odpovědím Mety, ostrý webhook neproběhl (oprávnění zatím není). Vzhled Nastavení a karty kontaktu ověřen na dočasné stránce
 s vymyšlenými daty (390 a 1280 px, bez přetečení, plochy ≥ 44 px, konzole čistá); za přihlášením neověřeno.
+
+**RK07 (2026-12-21):** odchylky od plánu: zpráva pro klienta není automatická, Kryštof ji v pohledu **Klienti** připraví
+a zveřejní (koncept = živý náhled z čísel, zveřejněním se čísla zmrazí, pozdější opravy Mety ji nezmění); Dnes od 3. dne měsíce
+připomene klienty s útratou v minulém měsíci bez zveřejněné zprávy. Zpráva nese útratu, zobrazení, kliknutí, cenu kliknutí,
+formuláře z reklamy, poptávky z webu (KP17, s větou, že nejsou jen z reklam), pět kampaní podle útraty, srovnání s minulým
+měsícem až od 20 kliknutí v obou a slovo od Kryštofa; žádná jména lidí, žádné CTR ani CPC. Klient ji vidí v detailu projektu
+v části Reklamy a jako zprávu v „Co se dělo" (`project_activity`); Zpět ji stáhne. Klientský účet se vybírá k **zakázce**
+(kontakt převezme), ne ke kontaktu. Původní rozpracovaná větev `admin/reklamy-rk07` (worktree `.claude/worktrees/reklamy-rk07`, z doby
+před RK06) dodala model, migraci a Conversions API; převzato sem, worktree zůstal netknutý. **Conversions API** posílá jen za vlastní účty
+Lead (ne u formulářů Mety, ty Meta zná), Schedule a Purchase (jen CZK) do 7 dní, e-mail a telefon jako otisk; vypnuté, dokud ho Kryštof
+nezapne v Nastavení s potvrzením zásad ochrany údajů, odesílá po hodinové synchronizaci, jednou podle `event_id`. Ověřeno testy proti
+podvržené Metě (17), vzhled pohledu Klienti, Nastavení a části Reklamy v prostoru na dočasné stránce s vymyšlenými daty (390 a 1280 px,
+bez přetečení, plochy ≥ 44 px, konzole čistá); za přihlášením, v prostoru s přihlášeným klientem a proti Metě neověřeno.
 
 Každé sezení: testy Vitestem (výpočty, synchronizace nad PGlite, deník), `tsc`, build, vzhled na dočasné
 stránce s vymyšlenými daty na 390 a 1280 px, zápis do paměti.
@@ -477,4 +490,33 @@ Leady z formulářů přijdou samy, až bude hotové:
 
 Únik ověřovacího tokenu: nový ve Vercelu i u webhooku v aplikaci Mety. Podvržené doručení bez tajného klíče aplikace neprojde
 podpisem a lead si server vždy dočte z Mety.
+
+---
+
+## 20. Reklamy pro klienty a Conversions API (RK07)
+
+- **Účet klienta:** Nastavení › Účty › Čí je účet: Klient › Zakázka klienta. Útrata klientského účtu nejde do Nákladů (platí klient)
+  ani do Conversions API. Bez zakázky se zprávy nepřipravují.
+- **Pohled Klienti** (`?pohled=klienti`): účty klientů, ukončené měsíce od začátku dat se stavem (Zveřejněná, Rozepsaná, Nepřipravená),
+  náhled zprávy, Slovo od vás, Zveřejnit (Zpět v upozornění), u zveřejněné Stáhnout z prostoru. Když zakázka není v klientském prostoru,
+  stojí to u tlačítka.
+- **V prostoru:** detail projektu › Reklamy (nejnovější zpráva celá, starší rozbalovací) a zpráva „Zpráva o reklamách za {měsíc}"
+  v „Co se dělo". Funkce `portal.ads_reports` vydá jen zveřejněné zprávy zakázek klienta (12 nejnovějších).
+- **Conversions API:** Nastavení › Výsledky zpátky do Mety. Události: Lead (lead z reklamy přes značky z odkazu nebo ruční přiřazení),
+  Schedule (první schůzka po leadu), Purchase (zaplacená faktura do 12 měsíců, jen CZK, hodnota v korunách). Okno 7 dní (Meta starší
+  nebere), jen od zapnutí. `ads_capi_sent` si pamatuje odeslané `event_id`, selhané se zkusí znovu při další synchronizaci.
+
+## 21. Ruční kroky RK07 (Kryštof, jednou)
+
+1. **Migrace 189** na produkci (se souhlasem), právo `portal_app` na funkci dává sama migrace.
+2. **Klient:** připojit reklamní účet klienta (Business Manager klienta dá Vizeonu přístup k účtu, systémovému uživateli ho přiřadit),
+   v Nastavení zvolit Klient a jeho zakázku; zakázku pozvat do klientského prostoru.
+3. **Conversions API:** Events Manager › datová sada (pixel) Vizeonu › Nastavení › Conversions API › Vygenerovat přístupový token.
+   ID datové sady a token do Vercel Production (`META_CAPI_DATASET_ID`, `META_CAPI_TOKEN`, sensitive) a do Klíčenky
+   (`zakaziq-meta-capi-token`), nové nasazení. Na zkoušku `META_CAPI_TEST_CODE` z Events Manageru › Testovat události, pak smazat.
+4. **Zásady ochrany údajů na vizeon.cz:** doplnit, že výsledky z reklam (otisk e-mailu a telefonu, schůzka, platba) předáváte Metě
+   k měření a zlepšení reklam (oprávněný zájem, s možností námitky). Teprve pak v Nastavení zaškrtnout potvrzení a Zapnout.
+5. **Zkouška:** lead z reklamy se značkami → schůzka → v Events Manageru › Testovat události Lead a Schedule; v Nastavení „Za 7 dní odešlo".
+
+Únik tokenu datové sady: v Events Manageru zneplatnit, nový do Vercelu, záznam do AUDIT-LOG (DECISIONS #099).
 

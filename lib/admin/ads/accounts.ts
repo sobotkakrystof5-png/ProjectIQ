@@ -7,6 +7,7 @@ import { MetaApiError, MetaApiSource, metaAccountId } from './meta-source'
 import type { AdsSource, SourceAccountListing } from './source'
 import { redactSourceError, syncAdsAccount } from './sync'
 import { ADS_BACKFILL_DAYS } from './meta-sync'
+import { PROJECT_LABEL_SQL } from './client-reports'
 
 /**
  * Reklamy › Nastavení › Účty (R-205, RK05). Připojit jde jen účet, který
@@ -21,6 +22,9 @@ export interface AdsConnectedAccount {
   name: string
   currency: string
   owner: 'self' | 'client'
+  /** Zakázka klienta, ke které účet patří (RK07). */
+  projectId: string | null
+  projectLabel: string | null
   active: boolean
   lastSyncedAt: string | null
   syncError: string | null
@@ -56,8 +60,10 @@ export async function loadAdsSettings(source?: AdsSource): Promise<AdsSettingsSc
   try {
     rows = await adminDb.batch([
       {
-        text: `SELECT id::text, external_id, name, currency, owner, active, last_synced_at, sync_error
-               FROM ads_accounts WHERE NOT is_demo ORDER BY active DESC, created_at`,
+        text: `SELECT a.id::text, a.external_id, a.name, a.currency, a.owner, a.active, a.last_synced_at, a.sync_error,
+                      a.project_id::text, CASE WHEN p.id IS NULL THEN NULL ELSE ${PROJECT_LABEL_SQL('p')} END AS project_label
+               FROM ads_accounts a LEFT JOIN projects p ON p.id = a.project_id
+               WHERE NOT a.is_demo ORDER BY a.active DESC, a.created_at`,
         params: [],
       },
     ])
@@ -78,6 +84,8 @@ export async function loadAdsSettings(source?: AdsSource): Promise<AdsSettingsSc
     name: String(r.name),
     currency: String(r.currency),
     owner: r.owner === 'client' ? 'client' : 'self',
+    projectId: typeof r.project_id === 'string' ? r.project_id : null,
+    projectLabel: typeof r.project_label === 'string' ? r.project_label : null,
     active: r.active === true,
     lastSyncedAt: iso(r.last_synced_at),
     syncError: typeof r.sync_error === 'string' ? r.sync_error : null,
@@ -146,7 +154,7 @@ export async function setAdsAccountActive(id: unknown, active: boolean): Promise
 
 const OwnerInput = z.object({ id: z.string().uuid(), owner: z.enum(['self', 'client']) })
 
-/** Čí je účet: vlastní útrata jde do Nákladů, klientská ne (platí klient). Klienta u účtu vybere RK07. */
+/** Čí je účet: vlastní útrata jde do Nákladů, klientská ne (platí klient). Zakázku klienta vybírá `setAdsAccountClient` (RK07). */
 export async function setAdsAccountOwner(input: unknown): Promise<AdsAccountResult> {
   const parsed = OwnerInput.safeParse(input)
   if (!parsed.success) return { ok: false, error: 'Neplatná volba.' }

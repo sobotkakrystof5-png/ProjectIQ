@@ -8,6 +8,8 @@ import { loadClientProject } from '@/lib/portal/projects'
 import { loadClientSurvey } from '@/lib/portal/survey'
 import { SurveyCard } from '@/components/portal/survey-card'
 import { loadProjectWebLeads } from '@/lib/portal/web-leads'
+import { loadProjectAdsReports } from '@/lib/portal/ads-reports'
+import { ProjectAdsReports } from '@/components/portal/ads-reports'
 import { loadClientMedia } from '@/lib/portal/media'
 import { latestSnapshots } from '@/lib/project-media/model'
 import { LivePreview } from '@/components/portal/live-preview'
@@ -37,7 +39,7 @@ export default async function KlientProjektPage({ params }: { params: Promise<{ 
   const data = await loadClientProject(ctx.clientId, id)
   if (!data) notFoundOrOtherSpace(ctx, id, `/klient/projekt/${id}`)
   const { project, activity } = data
-  const [survey, phases, { money, invoices }, consultations, webLeads, media, documents, extras, pins] = await Promise.all([
+  const [survey, phases, { money, invoices }, consultations, webLeads, media, documents, extras, pins, adsReports] = await Promise.all([
     loadClientSurvey(ctx.clientId, ctx.memberId, id),
     loadClientPhases(ctx.clientId, id),
     loadClientMoney(ctx.clientId, id),
@@ -48,6 +50,8 @@ export default async function KlientProjektPage({ params }: { params: Promise<{ 
     loadClientDocuments(ctx.clientId, id),
     loadProjectExtras(ctx.clientId, ctx.memberId, id),
     loadClientPins(ctx.clientId, id),
+    // Měsíční zprávy o reklamách (RK07, migrace 189).
+    loadProjectAdsReports(ctx.clientId, ctx.memberId, id),
   ])
   const snapshots = latestSnapshots(media)
 
@@ -120,6 +124,8 @@ export default async function KlientProjektPage({ params }: { params: Promise<{ 
           <WebLeadsChart stats={webLeads} />
         </section>
       )}
+
+      <ProjectAdsReports reports={adsReports} />
 
       <Gallery items={media} pins={pins} />
 

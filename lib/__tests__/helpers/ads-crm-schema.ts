@@ -16,6 +16,7 @@ CREATE TABLE projects (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   client_name text,
   company text,
+  service_type text,
   contact_id uuid REFERENCES contacts(id),
   source text,
   lead_origin text,

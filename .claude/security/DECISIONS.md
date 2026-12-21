@@ -875,3 +875,14 @@ Revize: 2027-06-01.
 - **GDPR:** výmaz kontaktu smaže ve stejné transakci i jeho přiřazení k reklamě (podle kontaktu, Hovorů a poptávek včetně shody e-mailem a telefonem); export má sekci `reklamy`. Bez migrace 188 se krok vynechá (`to_regclass`).
 - Přijaté riziko: `fbclid` je pseudonymní identifikátor Mety; ukládá se jen u leadu, maže se s ním. Kdo zná `META_APP_SECRET`, umí podvrhnout doručení, ale lead si server stejně dočte z Mety tokenem, takže vymyšlený lead neprojde.
 
+
+## 099 — Zprávy o reklamách v klientském prostoru a Conversions API Mety (R-205, RK07)
+
+**Datum:** 2026-12-21 · **Revize:** při zapnutí Conversions API naostro, při změně obsahu zprávy (třeba jména leadů), nejpozději 2027-12-01
+
+- **Zpráva pro klienta** je zmrazený snímek čísel (útrata, zobrazení, kliknutí, kampaně podle názvu, poptávky z webu jen jako počet) a věta od Kryštofa. Žádná jména, e-maily ani telefony lidí. Zveřejní ji jen Kryštof (`requireAuth`, Zod, poznámka nejvýš 2 000 znaků); klient vidí jen zveřejněné zprávy svých zakázek přes `portal.ads_reports(member)` (SECURITY DEFINER s pevnou cestou, ověří členství podle `portal.current_client()`, jinak `P0002`). `portal_app` nemá právo na tabulky reklam, jen na funkci; oddělení dvou klientů hlídá test pod rolí `portal_app`. Text se vykresluje jako text, ne HTML.
+- Zveřejnění zapíše zprávu do „Co se dělo" klienta (`project_activity`, `published`) ve stejné dávce; Zpět ji smaže a vrátí zprávu na koncept. Zpráva se vytváří jen pro účet s vybranou zakázkou klienta (ne osobní projekt, ne ukázkový účet).
+- **Conversions API posílá Metě osobní údaje** (e-mail a telefon leadu), proto: vypnuté, dokud ho Kryštof nezapne v Nastavení a nepotvrdí, že ho uvádějí zásady ochrany údajů na jeho webu (potvrzení se uloží s časem). Jen vlastní účty (`owner = 'self'`), nikdy klientské. E-mail a telefon jen jako SHA-256 otisk normalizované hodnoty (žádný čitelný údaj neodejde), k tomu `fbc` z `fbclid`, `lead_id` u formulářů Mety a `external_id` jako otisk ID kontaktu. Jen události za posledních 7 dní a od zapnutí; Purchase jen v CZK. V `ads_capi_sent` jen `event_id`, typ, čas a chyba, žádný osobní údaj.
+- Token datové sady (`META_CAPI_TOKEN`, smí jen posílat události) a ID datové sady jen v env serveru, nikdy `NEXT_PUBLIC_`. Token jde v těle POST, ne v adrese; s `META_APP_SECRET` i `appsecret_proof`. Chyba od Mety se ukládá zkrácená, zakrytá (`redactSourceError`) a s přesnou hodnotou tokenu nahrazenou `[skryto]` (test). Odeslání jednou podle `event_id` (Meta navíc ruší dvojice sama); selhané se zkusí v další hodinové synchronizaci.
+- Výmaz kontaktu (GDPR) smaže jeho přiřazení k reklamě (#098), takže se po výmazu už nic neodešle; co Metě odešlo dřív, maže Meta podle svých podmínek.
+- Přijaté riziko: uniklý token datové sady umí do statistik Mety poslat vymyšlené události (zkreslí optimalizaci reklam), nic nečte. Únik = v Events Manageru token zneplatnit, nový do Vercelu, záznam do AUDIT-LOG.

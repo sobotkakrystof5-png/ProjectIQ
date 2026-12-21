@@ -1,13 +1,13 @@
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ws/brand'
-import { AdsAccountOwnerSelect, ConnectAdsAccountButton, DisconnectAdsAccountButton } from '@/components/admin/ads/account-controls'
+import { AdsAccountClientSelect, AdsAccountOwnerSelect, ConnectAdsAccountButton, DisconnectAdsAccountButton } from '@/components/admin/ads/account-controls'
 import type { AdsSettingsScreen } from '@/lib/admin/ads/accounts'
 import { formatDateTime } from '@/lib/utils'
 
 /**
  * Reklamy › Nastavení › Účty (R-205, RK05). Připojené účty se stavem
  * synchronizace a účty, které systémový uživatel Mety vidí a ještě
- * připojené nejsou. Cíle, upozornění a kontext pro AI přibudou s RK03–RK04.
+ * připojené nejsou. U klientského účtu i zakázka, ke které patří (RK07).
  */
 
 const SECTION_LABEL = 'text-xs font-semibold uppercase tracking-wide text-quiet'
@@ -23,7 +23,7 @@ function NotConfigured() {
   )
 }
 
-export function AdsSettings({ data }: { data: Ready }) {
+export function AdsSettings({ data, projects = [] }: { data: Ready; projects?: { id: string; label: string }[] }) {
   const connected = new Set(data.accounts.map((a) => a.externalId))
   const available = (data.listing ?? []).filter((a) => !connected.has(a.externalId))
   const active = data.accounts.filter((a) => a.active)
@@ -56,6 +56,7 @@ export function AdsSettings({ data }: { data: Ready }) {
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
                   <AdsAccountOwnerSelect id={a.id} owner={a.owner} name={a.name} />
+                  {a.owner === 'client' && <AdsAccountClientSelect id={a.id} name={a.name} projectId={a.projectId} projects={projects} />}
                   <DisconnectAdsAccountButton id={a.id} name={a.name} />
                 </div>
               </li>

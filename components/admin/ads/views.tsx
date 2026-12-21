@@ -17,6 +17,11 @@ import { DeleteDemoAdsButton, LoadDemoAdsButton, SyncAdsButton } from '@/compone
 import { money } from '@/components/admin/ads/bits'
 import { AdsSettings } from '@/components/admin/ads/settings'
 import { AdsAnalyses } from '@/components/admin/ads/analyses'
+import { AdsClientReports } from '@/components/admin/ads/client-reports'
+import { AdsCapiSettings } from '@/components/admin/ads/capi-settings'
+import { listClientProjects, loadClientReportsScreen } from '@/lib/admin/ads/client-reports'
+import { isReportMonth } from '@/lib/admin/ads/client-report-model'
+import { loadCapiStatus } from '@/lib/admin/ads/capi'
 import { loadAdsAnalyses } from '@/lib/admin/ads/analyses'
 import { loadAdsContext } from '@/lib/admin/ads/context'
 import Link from 'next/link'
@@ -54,13 +59,14 @@ import { formatDateTime } from '@/lib/utils'
 /**
  * Obrazovky Reklam (R-205, plán docs/admin/REKLAMY-PLAN.md). Pohledy v adrese
  * (`?pohled=`): Přehled (výchozí), Kampaně, Reklamy, Leady, Rozbory od AI (RK04),
- * Deník a poznatky (RK03) a Nastavení (účty Mety z RK05, cíle a upozornění z RK03).
+ * Deník a poznatky (RK03), Klienti (zprávy o reklamách pro klienty, RK07) a Nastavení
+ * (účty Mety z RK05 se zakázkou klienta z RK07, cíle a upozornění z RK03, Conversions API z RK07).
  * Přihlášení hlídá stránka `app/dashboard/reklamy/page.tsx`.
  */
 
 const PATH = '/dashboard/reklamy'
-type View = 'prehled' | 'kampane' | 'reklamy' | 'leady' | 'rozbory' | 'denik' | 'nastaveni'
-const VIEWS: readonly View[] = ['prehled', 'kampane', 'reklamy', 'leady', 'rozbory', 'denik', 'nastaveni']
+type View = 'prehled' | 'kampane' | 'reklamy' | 'leady' | 'rozbory' | 'denik' | 'klienti' | 'nastaveni'
+const VIEWS: readonly View[] = ['prehled', 'kampane', 'reklamy', 'leady', 'rozbory', 'denik', 'klienti', 'nastaveni']
 type Params = Record<string, string | string[] | undefined>
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
@@ -84,6 +90,7 @@ function viewNav(view: View, base: Record<string, string>) {
     { key: 'leady', label: 'Leady' },
     { key: 'rozbory', label: 'Rozbory' },
     { key: 'denik', label: 'Deník' },
+    { key: 'klienti', label: 'Klienti' },
     { key: 'nastaveni', label: 'Nastavení' },
   ]
   return (
@@ -93,7 +100,7 @@ function viewNav(view: View, base: Record<string, string>) {
       items={items.map((i) => ({
         key: i.key,
         label: i.label,
-        href: tableHref(PATH, base, { pohled: i.key === 'prehled' ? undefined : i.key, polozka: undefined, stav: undefined, razeni: undefined }),
+        href: tableHref(PATH, base, { pohled: i.key === 'prehled' ? undefined : i.key, polozka: undefined, stav: undefined, razeni: undefined, mesic: undefined }),
         active: i.key === view,
       }))}
     />
@@ -223,7 +230,13 @@ export async function AdsScreen({ params }: { params: Params }) {
   const { today } = adsRanges(period, now)
 
   if (view === 'nastaveni') {
-    const [settings, goals, sources] = await Promise.all([loadAdsSettings(), loadAdsSettingsScreen(accountId), loadAdsLeadSources(accountId)])
+    const [settings, goals, sources, capi] = await Promise.all([
+      loadAdsSettings(),
+      loadAdsSettingsScreen(accountId),
+      loadAdsLeadSources(accountId),
+      loadCapiStatus(),
+    ])
+    const projects = settings.available && settings.accounts.some((a) => a.owner === 'client') ? await listClientProjects() : []
     return (
       <PageShell width="table">
         <PageHeader
@@ -232,14 +245,16 @@ export async function AdsScreen({ params }: { params: Params }) {
           subtitleFont="sans"
         />
         {viewNav(view, base)}
-        {settings.available ? <AdsSettings data={settings} /> : MISSING}
+        {settings.available ? <AdsSettings data={settings} projects={projects} /> : MISSING}
         {goals.available && goals.account && <AdsSettingsForm settings={goals.settings} currency={goals.account.currency} />}
         {sources.available && <AdsLeadSourcesPanel data={sources} />}
+        {capi && <AdsCapiSettings status={capi} />}
       </PageShell>
     )
   }
 
   if (view === 'rozbory') return <AnalysesScreen params={params} period={period} accountId={accountId} now={now} />
+  if (view === 'klienti') return <ClientsScreen params={params} accountId={accountId} now={now} />
 
   // Přehled si upozornění načte souběžně se svými čísly (jedno kolo navíc, ne po sobě).
   const [data, alerts] = await Promise.all([
@@ -465,3 +480,39 @@ async function AnalysesScreen({ params, period, accountId, now }: { params: Para
     </PageShell>
   )
 }
+
+/** Pohled Klienti (RK07): měsíční zprávy o reklamách pro klienty. */
+async function ClientsScreen({ params, accountId, now }: { params: Params; accountId: string | null; now: Date }) {
+  const base = queryOf(params, ['polozka'])
+  const rawMonth = one(params.mesic)
+  const screen = await loadClientReportsScreen(accountId, isReportMonth(rawMonth) ? rawMonth : null, now)
+  return (
+    <PageShell width="table">
+      <PageHeader
+        title="Reklamy"
+        subtitle="Reklamy, které spravujete klientům. Každý měsíc jim tu připravíte krátkou zprávu do jejich prostoru."
+        subtitleFont="sans"
+      />
+      {viewNav('klienti', base)}
+      {!screen.available ? (
+        MISSING_CLIENTS
+      ) : (
+        <AdsClientReports
+          data={screen}
+          monthHref={(m) => tableHref(PATH, base, { mesic: m })}
+          accountHref={(id) => tableHref(PATH, base, { ucet: id, mesic: undefined })}
+          settingsHref={tableHref(PATH, base, { pohled: 'nastaveni', ucet: undefined, mesic: undefined })}
+          projectHref={(id) => `/dashboard/${id}`}
+        />
+      )}
+    </PageShell>
+  )
+}
+
+const MISSING_CLIENTS = (
+  <EmptyState
+    size="large"
+    title="Zprávy pro klienty čekají na nastavení"
+    description="V databázi chybí tabulka zpráv (migrace 189). Po jejím spuštění tu půjde připravit zprávu o reklamách pro klienta."
+  />
+)
