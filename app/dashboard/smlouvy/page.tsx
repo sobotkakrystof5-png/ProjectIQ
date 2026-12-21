@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ws/brand'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/admin/card'
 import { NewContractButton, type NewContractSource } from '@/components/admin/contracts/new-contract-dialog'
+import { ImportContractButton } from '@/components/admin/contracts/import-contract-button'
 import { requireAdminPage } from '@/lib/auth'
 import { listContracts } from '@/lib/admin/contracts/store'
 import {
@@ -93,6 +94,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
                 <ScrollText size={16} strokeWidth={1.5} aria-hidden />
                 Pravidla
               </Link>
+              <ImportContractButton contactId={source.contactId} projectId={source.projectId} />
               <NewContractButton source={source} defaultKind={defaultKind} defaultOpen={openNew} />
             </div>
           ) : undefined

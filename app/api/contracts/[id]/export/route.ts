@@ -91,7 +91,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
           if (stored) return fileResponse(stored, format, exportFilename(doc, contract.number, 'pdf'), inline)
         }
         const { renderContractPdf } = await import('@/lib/admin/contracts/pdf')
-        const pdf = await renderContractPdf(doc, { draft: !isSigned })
+        const pdf = await renderContractPdf(doc, { draft: contract.status === 'draft' })
         return fileResponse(pdf, format, exportFilename(doc, contract.number, 'pdf'), inline)
       }
     }

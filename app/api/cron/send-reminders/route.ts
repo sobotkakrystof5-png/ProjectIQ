@@ -22,6 +22,7 @@ import { runDailyVoiceLearning } from '@/lib/admin/voice/learner'
 import { verifyCronSecret } from '@/lib/api-auth'
 import { maintainOfferProposals, runMonthlyOfferReview } from '@/lib/admin/offers/proposals'
 import { maintainOfferDemos } from '@/lib/admin/offers/demo'
+import { runDailyContracts } from '@/lib/admin/contracts/daily'
 
 export const dynamic = 'force-dynamic'
 
@@ -123,6 +124,11 @@ export async function GET(req: NextRequest) {
         console.error('[cron] Nabídky selhaly:', err instanceof Error ? err.message.slice(0, 120) : 'unknown')
         return null
       }),
+    // Smlouvy (R-205): stav podle data a připomínky povinností. Chyba nezastaví zbytek.
+    runDailyContracts().catch((err) => {
+      console.error('[cron] Smlouvy selhaly:', err instanceof Error ? err.name : 'unknown')
+      return null
+    }),
     // Denní souhrn provozu Kryštofovi (SP04): nepovedené platby, nezpracované
     // události, nedoručené e-maily, crony, CSP. Chyba souhrnu nezastaví připomínky.
     sendDailyOpsSummary(sendOpsSummaryEmail).catch((err) => {

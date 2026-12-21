@@ -53,6 +53,8 @@ import { loadActiveSignature, saveSignature, signBlockers, signContract, undoSig
 import { addRuleSuggestion, decideRuleSuggestion, loadRuleSuggestions } from '@/lib/admin/contracts/learn'
 import { EMPTY_PARTY } from '@/lib/admin/contracts/model'
 import { chatWithContract, fillContractWithAi, learnFromEdit, loadContractChat, type ContractAiCaller } from '@/lib/admin/contracts/ai'
+import { importContract, loadContractFiles, type ImportReader } from '@/lib/admin/contracts/import'
+import { applyContractStatusByDate, convertToEditable, terminateContract, undoTerminateContract } from '@/lib/admin/contracts/lifecycle'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
 
 /**
@@ -390,5 +392,79 @@ describe('smlouvy — AI s podstrčeným modelem', () => {
     expect(await learnFromEdit(c.id, before, after, { caller: makeCaller({ rule: 'Záloha je vždy 30 % z ceny.' }) })).toBe(true)
     expect(await learnFromEdit(c.id, before, after, { caller: makeCaller({ rule: '' }) })).toBe(false)
     expect((await loadRuleSuggestions()).map((s) => s.text)).toEqual(['Záloha je vždy 30 % z ceny.'])
+  })
+})
+
+describe('smlouvy — import a životní cyklus', () => {
+  const memStore = () => {
+    const files = new Map<string, Uint8Array>()
+    return { files, store: { put: async (p: string, _m: string, b: Uint8Array) => void files.set(p, b), remove: async (p: string) => void files.delete(p), ready: () => true } }
+  }
+
+  it('nahraná podepsaná smlouva: originál, články, údaje od AI a stav podle data', async () => {
+    process.env.ANTHROPIC_API_KEY = 'test'
+    const { files, store } = memStore()
+    const reader: ImportReader = async () => ({
+      output: {
+        title: 'Smlouva o správě webu',
+        kind: 'sprava',
+        counterparty: { name: 'Salon Jana', ico: '12345678', dic: '', address: 'Hlavní 1', representative: '', email: '' },
+        signedOn: '2025-03-01',
+        validFrom: '2025-03-01',
+        validTo: '',
+        noticeDays: 30,
+        autoRenew: false,
+        text: '',
+      },
+      model: 'test',
+      inputTokens: 1,
+      outputTokens: 1,
+    })
+    const res = await importContract(
+      { bytes: new TextEncoder().encode('Čl. 1 Předmět\nSpráva webu.\n\nČl. 2 Cena\n[DOPLNIT]'), filename: 'sprava.md', alreadySigned: true, contactId: null, projectId: null },
+      { reader, store, now: new Date('2026-12-21T09:00:00Z') },
+    )
+    expect(res.ok).toBe(true)
+    if (!res.ok) return
+    expect(res.read).toBe('ai')
+    const c = await loadContract(res.id)
+    expect(c).toMatchObject({ status: 'active', source: 'uploaded', kind: 'sprava', title: 'Smlouva o správě webu', noticeDays: 30 })
+    expect(c?.current?.articles.map((a) => a.title)).toEqual(['Předmět', 'Cena'])
+    expect([...files.keys()][0]).toMatch(new RegExp(`^smlouvy/${res.id}/original-[0-9a-f]{12}\\.md$`))
+    expect(await loadContractFiles(res.id)).toHaveLength(1)
+  })
+
+  it('nepovolený soubor odmítne a nic neuloží', async () => {
+    const { files, store } = memStore()
+    const res = await importContract({ bytes: new Uint8Array([1, 2, 3, 4]), filename: 'x.exe', alreadySigned: true, contactId: null, projectId: null }, { store })
+    expect(res.ok).toBe(false)
+    expect(files.size).toBe(0)
+  })
+
+  it('stav podle data, ukončení se Zpět a nahrazení novou verzí po podpisu', async () => {
+    await saveSignature(SVG)
+    const c = await draft({ validTo: '2027-01-31' })
+    await fakeSigned(c.id, c.versionId)
+    expect((await loadContract(c.id))?.status).toBe('active')
+    expect(await applyContractStatusByDate(new Date('2027-02-02T08:00:00Z'))).toMatchObject({ ended: 1 })
+    expect((await loadContract(c.id))?.status).toBe('ended')
+
+    const d = await draft()
+    await fakeSigned(d.id, d.versionId)
+    const t = await terminateContract(d.id, '2026-12-31')
+    expect(t.ok).toBe(true)
+    if (!t.ok) return
+    await undoTerminateContract(d.id, t.previousStatus)
+    expect((await loadContract(d.id))?.status).toBe('active')
+
+    const conv = await convertToEditable(d.id)
+    expect(conv.ok).toBe(true)
+    if (!conv.ok) return
+    expect((await convertToEditable(d.id)).ok && (await convertToEditable(d.id))).toMatchObject({ id: conv.id })
+    const fresh = await loadContract(conv.id)
+    expect(fresh?.current?.articles[0].key).toBe('predmet')
+    expect((await loadContract(d.id))?.status).toBe('active')
+    await fakeSigned(conv.id, fresh!.current!.id)
+    expect((await loadContract(d.id))?.status).toBe('replaced')
   })
 })

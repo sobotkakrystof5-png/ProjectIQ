@@ -10,6 +10,8 @@ import { requireAdminPage } from '@/lib/auth'
 import { loadContract } from '@/lib/admin/contracts/store'
 import { loadSignatureRecord, signBlockers } from '@/lib/admin/contracts/sign'
 import { loadContractChat } from '@/lib/admin/contracts/ai'
+import { loadContractFiles } from '@/lib/admin/contracts/import'
+import { ContractFilesCard } from '@/components/admin/contracts/contract-files-card'
 import { isAiConfigured } from '@/lib/ai/models'
 import { KIND_LABELS, STATUS_LABELS, formatCzDate, isTemplateKind } from '@/lib/admin/contracts/model'
 import { CONTRACT_STATUS_TONE, toneVariant } from '@/lib/admin-status'
@@ -32,10 +34,12 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   if (!contract) notFound()
 
   const isDraft = contract.status === 'draft'
-  const [blockers, record, chat] = await Promise.all([
+  const [blockers, record, chat, files, replacement] = await Promise.all([
     isDraft ? signBlockers(contract.id) : Promise.resolve([] as string[]),
     isDraft ? Promise.resolve(null) : loadSignatureRecord(contract.id),
     isDraft ? loadContractChat(contract.id) : Promise.resolve([]),
+    isDraft ? Promise.resolve([]) : loadContractFiles(contract.id),
+    contract.replacedById ? loadContract(contract.replacedById) : Promise.resolve(null),
   ])
 
   const subtitle = [
@@ -81,7 +85,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
           ))}
           {contract.replacedById && (
             <Link href={`/dashboard/smlouvy/${contract.replacedById}`} className="inline-flex min-h-11 items-center text-navy-700 underline-offset-4 hover:underline">
-              Nahrazena novou smlouvou
+              {replacement && replacement.status !== 'draft' ? 'Nahrazena novou smlouvou' : 'Rozpracovaná nová verze'}
             </Link>
           )}
           {contract.projectId && (
@@ -101,6 +105,18 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
           signed: isDraft ? null : { number: contract.number, signedAt: record?.signedAt ?? contract.signedAt, sha256: record?.sha256 ?? null },
         }}
       />
+
+      {!isDraft && (
+        <div className="max-w-2xl">
+          <ContractFilesCard
+            contractId={contract.id}
+            status={contract.status}
+            files={files}
+            replacedById={contract.replacedById}
+            replacementSigned={Boolean(replacement && replacement.status !== 'draft')}
+          />
+        </div>
+      )}
     </PageShell>
   )
 }

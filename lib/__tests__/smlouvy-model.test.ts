@@ -20,6 +20,7 @@ import { DEFAULT_TEMPLATES, EMPTY_TEMPLATE_FIELDS } from '@/lib/admin/contracts/
 import { RULES_TOPICS, defaultRulesBody, rulesProgress } from '@/lib/admin/contracts/rules-text'
 import { buildPrefill, counterpartyFrom, ourPartyFrom, type PrefillData } from '@/lib/admin/contracts/prefill-model'
 import { sanitizeSignature } from '@/lib/admin/contracts/signature'
+import { cleanImport, sniffImport, textToArticles, titleFromFilename } from '@/lib/admin/contracts/import-model'
 import { buildContractDoc, exportFilename, toHtmlBody, toMarkdown, toPlainText } from '@/lib/admin/contracts/document'
 
 /**
@@ -226,5 +227,47 @@ describe('smlouvy — dokument a exporty', () => {
   it('název souboru bez diakritiky a nebezpečných znaků', () => {
     const name = exportFilename(doc, 'S2026001', 'pdf')
     expect(name).toBe('smlouva-o-dilo-s2026001.pdf')
+  })
+})
+
+describe('smlouvy — import souboru', () => {
+  const enc = (s: string) => new TextEncoder().encode(s)
+
+  it('pozná typ podle obsahu, text jen s příponou', () => {
+    expect(sniffImport(enc('%PDF-1.7 ...'), 'x.bin')).toBe('application/pdf')
+    expect(sniffImport(new Uint8Array([0xff, 0xd8, 0xff, 0x00]), 'foto')).toBe('image/jpeg')
+    expect(sniffImport(enc('PK\u0003\u0004....word/document.xml'), 'a.docx')).toMatch(/wordprocessingml/)
+    expect(sniffImport(enc('PK\u0003\u0004....jinyzip'), 'a.zip')).toBeNull()
+    expect(sniffImport(enc('Smlouva o dílo'), 'smlouva.md')).toBe('text/markdown')
+    expect(sniffImport(enc('Smlouva o dílo'), 'smlouva.exe')).toBeNull()
+    expect(sniffImport(new Uint8Array([0x41, 0x00, 0x42]), 'a.txt')).toBeNull()
+  })
+
+  it('text rozdělí na články podle nadpisů', () => {
+    const a = textToArticles('Smluvní strany\nFirma s.r.o.\n\nČl. 1 Předmět smlouvy\nWeb.\n\n2. Cena\nPodle nabídky.\n\n## Závěr\nKonec.')
+    expect(a.map((x) => x.title)).toEqual(['Úvod', 'Předmět smlouvy', 'Cena', 'Závěr'])
+    expect(a[2].body).toBe('Podle nabídky.')
+    expect(new Set(a.map((x) => x.key)).size).toBe(a.length)
+    expect(textToArticles('Jen text bez nadpisů.')).toHaveLength(1)
+  })
+
+  it('údaje od AI uklidí: špatné datum, konec před začátkem, cizí druh', () => {
+    const c = cleanImport(
+      {
+        title: '',
+        kind: 'najem' as never,
+        counterparty: { name: ' Salon ', ico: '123 456 78', dic: '', address: '', representative: '', email: '' },
+        signedOn: '2026-13-40',
+        validFrom: '2027-01-01',
+        validTo: '2026-01-01',
+        noticeDays: -5,
+        autoRenew: true,
+        text: '',
+      },
+      'smlouva salon',
+    )
+    expect(c).toMatchObject({ title: 'smlouva salon', kind: 'ostatni', signedOn: null, validFrom: '2027-01-01', validTo: null, noticeDays: null, autoRenew: true })
+    expect(c.counterparty).toMatchObject({ name: 'Salon', ico: '12345678' })
+    expect(titleFromFilename('Smlouva_o_dilo-2025.pdf')).toBe('Smlouva o dilo 2025')
   })
 })

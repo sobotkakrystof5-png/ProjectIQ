@@ -48,7 +48,7 @@ const MODEL_EXEMPT: Record<string, string> = {
 }
 
 /** Dokument (PDF) jde modelu jako blok, ne text: pravidlo o nedůvěryhodném vstupu musí být v systémovém promptu. */
-const DOCUMENT_READERS = ['lib/invoice-ai.ts', 'lib/ws/money/ai.ts', 'lib/admin/cost-docs/extract.ts']
+const DOCUMENT_READERS = ['lib/invoice-ai.ts', 'lib/ws/money/ai.ts', 'lib/admin/cost-docs/extract.ts', 'lib/admin/contracts/import.ts']
 
 /**
  * Hodnoty vložené do rámce `<značka>\n${…}`, které jsou vyčištěné jinde (po

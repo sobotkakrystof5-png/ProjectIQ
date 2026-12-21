@@ -32,7 +32,7 @@ import { ensureRules, loadContract, saveContractVersion, type ContractDetail, ty
  * `CONTRACTS_AI_DAILY_LIMIT` (výchozí 40), záznam v `contract_ai_calls`.
  */
 
-type Kind = 'fill' | 'chat' | 'learn'
+type Kind = 'fill' | 'chat' | 'learn' | 'import' | 'obligations'
 
 /** Značky rámce smí mít jen písmena a podtržítko (`frame`). */
 const LETTERS = 'abcdefghij'
@@ -46,7 +46,7 @@ export type ContractAiCaller = <S extends z.ZodType>(input: {
   maxTokens: number
 }) => Promise<{ output: z.infer<S> | null; model: string; inputTokens: number | null; outputTokens: number | null }>
 
-const anthropicCaller: ContractAiCaller = async ({ role, system, user, schema, maxTokens }) => {
+export const anthropicCaller: ContractAiCaller = async ({ role, system, user, schema, maxTokens }) => {
   const client = new Anthropic()
   const model = aiModel(role)
   const response = await client.messages.parse({
@@ -75,7 +75,7 @@ async function usedToday(now: Date): Promise<number> {
   return Number(rows[0]?.n ?? 0)
 }
 
-async function guard(now: Date): Promise<string | null> {
+export async function aiGuard(now: Date): Promise<string | null> {
   if (!isAiConfigured()) return 'AI není nastavená. Smlouvu upravte ručně.'
   const limit = contractsAiDailyLimit()
   if (limit === 0) return 'AI u smluv je vypnutá.'
@@ -83,14 +83,14 @@ async function guard(now: Date): Promise<string | null> {
   return null
 }
 
-async function logCall(contractId: string | null, kind: Kind, model: string, inputTokens: number | null, outputTokens: number | null) {
+export async function logAiCall(contractId: string | null, kind: Kind, model: string, inputTokens: number | null, outputTokens: number | null) {
   await adminDb`
     INSERT INTO contract_ai_calls (contract_id, kind, model, input_tokens, output_tokens)
     VALUES (${contractId}, ${kind}, ${model}, ${inputTokens}, ${outputTokens})
   `.catch(() => {})
 }
 
-function aiError(err: unknown): string {
+export function aiError(err: unknown): string {
   console.error('[smlouvy-ai] volání selhalo:', stripHidden(errorSummary(err)))
   if (err instanceof Anthropic.RateLimitError) return 'AI je teď přetížená. Zkuste to za chvíli.'
   if (err instanceof Anthropic.AuthenticationError) return 'AI není správně nastavená.'
@@ -99,7 +99,7 @@ function aiError(err: unknown): string {
 
 // ---------------------------------------------------------------- Podklady
 
-const SYSTEM_BASE = `Jsi pomocník Kryštofa Sobotky (VIZEON, weby pro malé firmy) při psaní smluv v češtině.
+export const SYSTEM_BASE = `Jsi pomocník Kryštofa Sobotky (VIZEON, weby pro malé firmy) při psaní smluv v češtině.
 Píšeš srozumitelně a věcně, jako dobrý právník pro malou firmu: krátké věty, bez zbytečné latiny.
 Nejvyšší pravidlo: nic si nevymýšlíš. Částky, lhůty, počty kol, záruky, sankce a další obchodní podmínky bereš jen z Pravidel, z dat klienta nebo ze zadání. Co v nich není, nevyplňuješ a necháš ${PLACEHOLDER} (u kolonek prázdný řetězec).
 Kolonky v textu článků se píšou jako {{klic}} a dosazuje je systém. Neměň jejich klíče a nepiš hodnoty natvrdo místo kolonky.
@@ -155,7 +155,7 @@ export async function fillContractWithAi(
   const contract = await loadContract(contractId)
   if (!contract) return { ok: false, error: 'Smlouva nenalezena.' }
   if (contract.status !== 'draft' || !contract.current) return { ok: false, error: 'Doplnit jde jen koncept.' }
-  const blocked = await guard(now)
+  const blocked = await aiGuard(now)
   if (blocked) return { ok: false, error: blocked }
 
   const empty = contract.fieldDefs.filter((d) => !(contract.current!.values[d.key] ?? '').trim())
@@ -173,7 +173,7 @@ export async function fillContractWithAi(
   let out: FillOutput | null
   try {
     const res = await (opts.caller ?? anthropicCaller)({ role: 'smart', system: SYSTEM_BASE, user, schema: fillOutputSchema, maxTokens: 4000 })
-    await logCall(contract.id, 'fill', res.model, res.inputTokens, res.outputTokens)
+    await logAiCall(contract.id, 'fill', res.model, res.inputTokens, res.outputTokens)
     out = res.output
   } catch (err) {
     return { ok: false, error: aiError(err) }
@@ -227,7 +227,7 @@ export async function chatWithContract(
   if (!contract) return { ok: false, error: 'Smlouva nenalezena.' }
   if (contract.status !== 'draft' || !contract.current) return { ok: false, error: 'Podepsanou smlouvu AI neupravuje. Udělejte dodatek.' }
   if (baseVersionId && contract.current.id !== baseVersionId) return { ok: false, error: 'Smlouva se mezitím změnila. Uložte nebo zahoďte rozepsané změny a zkuste to znovu.' }
-  const blocked = await guard(now)
+  const blocked = await aiGuard(now)
   if (blocked) return { ok: false, error: blocked }
 
   const history = (await loadContractChat(contract.id)).slice(-10)
@@ -250,7 +250,7 @@ export async function chatWithContract(
   let out: ChatOutput | null
   try {
     const res = await (opts.caller ?? anthropicCaller)({ role: 'smart', system: SYSTEM_BASE, user, schema: chatOutputSchema, maxTokens: 12000 })
-    await logCall(contract.id, 'chat', res.model, res.inputTokens, res.outputTokens)
+    await logAiCall(contract.id, 'chat', res.model, res.inputTokens, res.outputTokens)
     out = res.output
   } catch (err) {
     return { ok: false, error: aiError(err) }
@@ -295,14 +295,14 @@ export async function learnFromEdit(
 ): Promise<boolean> {
   const edits = editedAiArticles(before, after).slice(0, 3)
   if (edits.length === 0) return false
-  if (await guard(opts.now ?? new Date())) return false
+  if (await aiGuard(opts.now ?? new Date())) return false
   const user = [
     'Kryštof ručně opravil text, který napsala AI. Plyne z opravy obecné pravidlo pro jeho další smlouvy (cena, lhůty, styl, co vždy uvádět)? Když jde jen o tohoto klienta, vrať prázdné pravidlo.',
     ...edits.map((e, i) => `${frame(`puvodne_${LETTERS[i]}`, e.before, 6000)}\n${frame(`opraveno_${LETTERS[i]}`, e.after, 6000)}`),
   ].join('\n\n')
   try {
     const res = await (opts.caller ?? anthropicCaller)({ role: 'fast', system: SYSTEM_BASE, user, schema: learnOutputSchema, maxTokens: 800 })
-    await logCall(contractId, 'learn', res.model, res.inputTokens, res.outputTokens)
+    await logAiCall(contractId, 'learn', res.model, res.inputTokens, res.outputTokens)
     const rule = res.output?.rule?.trim() ?? ''
     if (!rule) return false
     return addRuleSuggestion(rule, contractId)

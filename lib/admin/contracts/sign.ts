@@ -9,6 +9,7 @@ import { canonicalContent, completeness, contractNumber, statusByDate } from './
 import { ourPartyFrom } from './prefill-model'
 import { sanitizeSignature } from './signature'
 import { loadContract, type ContractResult } from './store'
+import { markReplacedQuery } from './lifecycle'
 
 /**
  * Podpis smlouvy (R-205, D-SM6, plán oddíl 5 „Podpis“).
@@ -168,6 +169,8 @@ export async function signContract(input: SignInput): Promise<ContractResult<Sig
            WHERE id = ${contract.id} AND status = 'draft' AND current_version_id = ${version.id}`,
         // Pojistka: kdyby se mezitím změnila verze, celá transakce padne.
         q`SELECT 1 / (CASE WHEN EXISTS (SELECT 1 FROM contracts WHERE id = ${contract.id} AND signed_version_id = ${version.id}) THEN 1 ELSE 0 END)`,
+        // Nová verze nahrané nebo starší smlouvy: ta stará je od teď nahrazená.
+        markReplacedQuery(contract.id),
       ])
       // Dodatek: původní smlouva je „ve znění dodatku“, nic se v ní nemění.
       return { ok: true, number, contentSha256, pdfSha256, signedAt, pdfPath }
