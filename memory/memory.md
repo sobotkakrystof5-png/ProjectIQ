@@ -427,6 +427,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-190** · Ranní přehled v 7:00 e-mailem a na Dnes (2026-12-10)
 - **R-191** · Podklady ke schůzce v panelu, na stránce a e-mailem hodinu předem (2026-12-10)
 - **R-192** · Cold calling: nejdřív Zvedl / Nezvedl, hovor = zvednutý, údaje oběma směry (2026-12-12)
+- **R-193** · Ukázka po souhlasu, která nevznikla, jde postavit znovu jedním kliknutím (2026-12-10)
 - **R-194** · Připomínka splatnosti faktury den předem, automaticky (2026-12-12)
 - **R-195** · Novinky pro klienty píše agent ke každé změně, zveřejní se samy po nasazení (2026-12-12)
 - **R-196** · Přepis schůzek přes gpt-4o-transcribe s kontextem, nahrávka sama u schůzky, shrnutí klientovi jedním kliknutím (2026-12-12)
@@ -446,6 +447,10 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
+- [ ] **Postavit a poslat znovu (R-193) — nasadit a projít:** kód v `main` od 2026-12-21 (sloučená `admin/ukazka-postavit-znovu`, bez migrace a nové env).
+  Zbývá push autopilota `claude/zakaziq-postavit-znovu` na `main` (= nasazení Pages, Kryštof), pak push ZakazIQ. Projít u firmy se souhlasem
+  bez e-mailu: karta Ukázka → Postavit a poslat znovu → e-mail → „Ukázka se připravuje", do ~10 min ukázka a e-mail klientovi; 390 a 1280 px.
+  Top-System.cz: e-mail `info@top-system.cz` doplnit v Kontaktech · od 2026-12-10
 - [ ] **Reklamy RK01–RK02 (R-206) — průchod a nasazení:** migrace 188 na testovacím Neonu 2026-12-20 (ukázková data tam zůstala), produkce ne,
   větev `admin/reklamy` nesloučená. Projít přihlášený
   `/dashboard/reklamy` (Přehled, Kampaně, Reklamy, Leady, Přiřadit a Zpět, Zrušit přiřazení a Zpět, panel, Synchronizovat teď, Smazat ukázková data)

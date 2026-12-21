@@ -897,3 +897,11 @@ Revize: 2027-06-01.
 - Token datové sady (`META_CAPI_TOKEN`, smí jen posílat události) a ID datové sady jen v env serveru, nikdy `NEXT_PUBLIC_`. Token jde v těle POST, ne v adrese; s `META_APP_SECRET` i `appsecret_proof`. Chyba od Mety se ukládá zkrácená, zakrytá (`redactSourceError`) a s přesnou hodnotou tokenu nahrazenou `[skryto]` (test). Odeslání jednou podle `event_id` (Meta navíc ruší dvojice sama); selhané se zkusí v další hodinové synchronizaci.
 - Výmaz kontaktu (GDPR) smaže jeho přiřazení k reklamě (#099), takže se po výmazu už nic neodešle; co Metě odešlo dřív, maže Meta podle svých podmínek.
 - Přijaté riziko: uniklý token datové sady umí do statistik Mety poslat vymyšlené události (zkreslí optimalizaci reklam), nic nečte. Únik = v Events Manageru token zneplatnit, nový do Vercelu, záznam do AUDIT-LOG.
+## 088 — Postavit a poslat znovu: ZakazIQ spouští stavbu ukázky v Growth OS (R-193, D-167 v autopilotu)
+
+**Datum:** 2026-12-10 · **Revize:** při změně klíče, rozsahu dat nebo když vstup začne volat něco jiného než admin
+
+- Server ZakazIQ volá `POST https://navrhy.vizeon.cz/api/zakaziq-rebuild` se stejným klíčem jako ukázka k nabídce (`GROWTH_OS_DEMO_KEY`, #061). Adresa se odvodí z `GROWTH_OS_DEMO_URL` (jen https), přesměrování se nesleduje, limit 8 s, z odpovědi se čte jen kód.
+- Do Growth OS jde jen `external_id` firmy a e-mail (Zod, max 254 znaků). Volá jen akce za `requireAuth`; id firmy ověřené tvarem UUID, firma se čte z databáze (stav, ukázka, nevolat), ne z prohlížeče.
+- Growth OS: vstup odmítne žádost s hlavičkou Origin (403), bez klíče (401), velké tělo (413); nejvýš 10 žádostí za hodinu, stejná firma do 15 minut jen jednou; firma bez hovoru se souhlasem 404, nevolat nebo adresa ze seznamu nevolat 409. Shrnutí hovoru jde do stavby stejně jako po hovoru (Claude ho bere jako data, ochrana stavby beze změny).
+- Přijaté riziko: s ukradeným klíčem jde spustit stavbu a e-mail s ukázkou na libovolnou adresu u firmy, která s ukázkou souhlasila. Limit 10 za hodinu a seznam nevolat to drží v mezích; klíč se otáčí stejně jako u #061.

@@ -115,6 +115,8 @@ export type ContactDetail = ContactRow & {
   callbackText: string | null
   nextCallAfter: string | null
   demoStatus: string | null
+  /** Kdy se řádek naposledy změnil u nás (snímek z Growth OS nebo „Postavit znovu“). */
+  changedAt: string | null
   demoSlug: string | null
   demoPreviewUrl: string | null
   demoBuiltAt: string | null
