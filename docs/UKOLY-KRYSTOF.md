@@ -119,12 +119,13 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
 ## 4. Rozhodnutí, na která agent čeká
 
 - [ ] **Smlouvy:**
-  - hodnoty Pravidel po tématech,
-  - osnova článků tří šablon,
-  - číslování `S2026001`,
-  - vzorové smlouvy,
-  - kontrola právníkem ano/ne,
-  - lhůta uchování podepsaných smluv (s účetní).
+  - ~~hodnoty Pravidel po tématech~~ (nadiktované 2026-12-21, Pravidla úplná),
+  - ~~osnova článků tří šablon~~ (vzory verze 2 s kolonkou Komunikační kanál a článkem o sporech),
+  - ~~číslování `S2026001`~~ (v kódu, `lib/admin/contracts/model.ts`),
+  - vzorové smlouvy (pošli agentovi, uloží je jako vzory),
+  - kontrola Pravidel a šablon právníkem ano/ne,
+  - lhůta uchování podepsaných smluv: návrh 10 let od konce platnosti, ověřit s účetní. Do té doby se podepsané
+    smlouvy nemažou nikdy, koncepty po 3 letech.
 - [ ] **Workspace, ceny služeb v šablonách oborů:** teď 0 Kč. Doplníš, nebo nechat ruční?
 - [ ] **Workspace, zdravotní údaje** (masáže, fyzio, tetování): kolonky a souhlas před ošetřením, čl. 9 GDPR.
 - [ ] **Workspace, klienti webu:** Workspace zdarma, nebo se slevou (kupón ve Stripe)?
