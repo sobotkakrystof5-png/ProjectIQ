@@ -47,6 +47,9 @@ doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryš
 **RK05 v kódu 2026-12-20** (Marketing API, Nastavení › Účty, hodinová synchronizace, útrata do Nákladů, náhledy přes vlastní server,
 bez migrace); čeká na token systémového uživatele Mety (plán oddíl 17). **RK04 v kódu 2026-12-20** (Rozbory: podklady pro Claude,
 Vložit rozbor, doporučení se Zpět, routy a skill pro týdenní cloudovou úlohu, bez migrace; úloha čeká na klíč, plán oddíl 18).
+**RK06 v kódu 2026-12-21** (leady z formulářů Mety webhookem i hodinovou pojistkou do Kontaktů a Hovorů, značky z odkazu
+v poptávkách z webu, Odkud se berou leady v Nastavení, Reklama na kartě kontaktu, výmaz a export; bez migrace; čeká na `leads_retrieval`,
+webhook a formulář vizeon.cz, plán oddíl 19). Další RK07 (klienti).
 
 **Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), v `main`
 od 2026-12-18. EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
@@ -452,6 +455,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   hodinová synchronizace v logu (`[cron] meeting-reminders: reklamy`), 3. 1. 2027 náklad „Reklama Meta — prosinec 2026"; odpojit
   a Zpět; 390 a 1280 px. Ověřeno jen testy proti podvržené Graph API (tvar ze skutečného účtu přes Meta MCP) a vzhledem Nastavení
   na dočasné stránce. Větší náhled (`?ids=` s `thumbnail_width`) a verze Graph API `v24.0` naostro neověřené · od 2026-12-20
+- [ ] **Reklamy RK06 (R-205) — oprávnění, webhook a web:** kód v `admin/reklamy` 2026-12-21, bez migrace. Kryštof: `leads_retrieval`
+  a stránka pro systémového uživatele, nový token, `META_WEBHOOK_VERIFY_TOKEN` do Vercel Production, webhook Page › `leadgen`, značky do odkazů
+  reklam (plán oddíl 19, STATE); zadání pro repo webu `new - area of zakaziq/prompty/admin/vizeon-web-znacky-reklam.md`. Pak: Lead Ads Testing tool
+  → do minuty v Hovorech, Kontaktech a zvonku, druhé doručení nic nezdvojí; poptávka z webu s `?utm_source=meta…` v Leadech jako „Web z reklamy";
+  karta kontaktu › Reklama (přiřadit a Zpět); Nastavení › Odkud se berou leady na 390 a 1280 px. Ověřeno jen testy proti podvržené Metě · od 2026-12-21
 - [ ] **Reklamy RK03 (R-205) — projít:** sloučeno do `admin/reklamy` 2026-12-20. Projít přihlášený: Načíst ukázková data → Deník (Ke kontrole › Potvrdit návrh a Zpět, Doplnit
   proč, Zapsat změnu, Zapsat poznatek, Potvrdilo se znovu, Archivovat a Zpět), Nastavení (nejvyšší cena za lead 1 Kč → Synchronizovat
   teď → upozornění Drahý lead na Přehledu, odznak v menu, karta na Dnes, Skrýt a Zpět), Kampaně se sloupci Leady a Klienti, panel se
@@ -1136,6 +1144,19 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (Reklamy RK06, R-205)
+- **feat** RK06: **leady z formulářů Mety** webhookem `/api/public/reklamy/meta-leady` (podpis, ověřovací token, jen `leadgen_id`, lead z Graph API)
+  a pojistkou v hodinové synchronizaci → kontakt (zdroj `reklama`), řádek v Hovorech s úkolem na dnešek a odpověďmi formuláře, přiřazení k reklamě,
+  upozornění `ads_lead`; jednou podle `leadgen_id` i při souběhu. **Značky z odkazu** (`utm_*`, `fbclid`) jako nepovinná pole poptávek z webů,
+  přiřazení podle ID reklamy, kampaně nebo názvu, doplnění po synchronizaci. Nastavení › Odkud se berou leady, Značky v panelu reklamy, karta kontaktu
+  › Reklama, výmaz a export kontaktu s přiřazením. Soubory: `lib/admin/ads/{lead-ads,lead-intake,tracking,lead-sources,contact-ad}.ts`,
+  `meta-source.ts`, `meta-sync.ts`, `sync.ts`, `types/ads-tracking.ts`, `lib/web-leads.ts`, `lib/admin/contact-gdpr.ts`, `components/admin/ads/{lead-sources,
+  copy-text,contact-ad}.tsx`, karta kontaktu, env `META_WEBHOOK_VERIFY_TOKEN`. Bez migrace. DECISIONS #098, STATE, AUDIT-LOG. Testy `ads-lead-intake` (20),
+  `admin-gdpr-kontakt` (+1). Nový test odhalil vyhrazené slovo `only` v SQL přiřazení poptávky, opraveno. Opravený i test `ads-analyses`, který měl období
+  natvrdo k 2026-12-20. Ověřeno: `tsc`, celá sada 3397 prošlo (1 časový limit `pripominky-faktur` pod zátěží, samostatně prošel), `npm run build:check`,
+  vzhled na dočasné stránce 390 a 1280 px.
+- **chore** `admin/reklamy-rk03` (RK03) sloučená do `admin/reklamy`; Nastavení spojené (účty RK05 nahoře, cíle a upozornění RK03 pod nimi).
+
 ### 2026-12-20 (dokumentace: návrat na Neon už není)
 - **docs** Aktuální stav, `docs/SUPABASE-DB-PLAN.md`, `docs/workspace/SETUP.md` a `.claude/security/STATE.md` (+ `.agents/`) už neuvádějí Neon `Projectiq` jako zálohu a cestu zpět: má vyčerpaný limit výpočtu a do 2027-01-01 vrací 402, rollback na `1beb8d1` by způsobil výpadek. Jediný zdroj obnovy je noční záloha (R-201). Nález z `/code-review`.
 ### 2026-12-20 (plán sekce Reklamy, R-205)

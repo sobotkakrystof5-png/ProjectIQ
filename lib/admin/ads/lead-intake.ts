@@ -40,15 +40,15 @@ export async function recordWebLeadAttribution(projectId: string, input: AdsTrac
         WHERE ${t.campaignRef}::text IS NOT NULL AND (c.external_id = ${t.campaignRef}::text OR lower(c.name) = lower(${t.campaignRef}::text))
         ORDER BY a.is_demo, a.active DESC, (c.external_id = ${t.campaignRef}::text) DESC LIMIT 1
       ),
-      only AS (
+      single AS (
         SELECT (array_agg(id))[1] AS account_id FROM ads_accounts
         WHERE active AND NOT is_demo HAVING count(*) = 1
       )
       INSERT INTO ads_attributions (account_id, contact_id, web_lead_id, campaign_ext, adset_ext, ad_ext, utm, fbclid, source, captured_at)
-      SELECT coalesce(ad.account_id, camp.account_id, only.account_id), p.contact_id, p.id,
+      SELECT coalesce(ad.account_id, camp.account_id, single.account_id), p.contact_id, p.id,
              coalesce(ad.campaign_ext, camp.campaign_ext, ${campaignRaw}::text), ad.adset_ext, coalesce(ad.ad_ext, ${t.adRef}::text),
              ${JSON.stringify(t.utm)}::jsonb, ${t.fbclid}, 'utm', p.created_at
-      FROM p LEFT JOIN ad ON true LEFT JOIN camp ON true LEFT JOIN only ON true
+      FROM p LEFT JOIN ad ON true LEFT JOIN camp ON true LEFT JOIN single ON true
       WHERE NOT EXISTS (SELECT 1 FROM ads_attributions x WHERE x.web_lead_id = p.id)
       RETURNING id`
     return rows.length > 0 ? 'saved' : 'skipped'

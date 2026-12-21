@@ -9,6 +9,7 @@ vi.mock('@/lib/db', () => ({ sql: async () => [] }))
 vi.mock('@/lib/api-rate-limit', () => ({ isApiRateLimited: async () => false, recordApiRequest: async () => {} }))
 
 import { setAdminDbForTests } from '@/lib/admin/db'
+import { addDays, pragueToday } from '@/lib/ws/time'
 import { DEMO_ACCOUNT_EXT, DemoAdsSource } from '@/lib/admin/ads/demo-source'
 import { syncAdsAccount } from '@/lib/admin/ads/sync'
 import { parsePastedReview, parseRecommendations, parseTargetTag, cloudReviewSchema } from '@/lib/admin/ads/analysis-format'
@@ -271,7 +272,8 @@ describe('routy pro cloudovou úlohu', () => {
     expect(res.status).toBe(200)
     const ctx = (await res.json()) as { ucet: { id: string }; obdobi_od: string; obdobi_do: string; otisk: string; kontext: string }
     expect(ctx.ucet.id).toBe(accountId)
-    expect(ctx.obdobi_od).toBe('2026-12-14')
+    // Route počítá období od skutečného dneška (7 dní včetně dneška).
+    expect(ctx.obdobi_od).toBe(addDays(pragueToday(new Date()), -6))
     const body = {
       ucet: ctx.ucet.id,
       obdobi_od: ctx.obdobi_od,

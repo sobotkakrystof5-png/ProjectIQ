@@ -840,7 +840,7 @@ Revize: 2027-06-01.
 
 ## 096 — Reklamy z Mety: token systémového uživatele jen na serveru, náhledy přes vlastní server (R-205, RK05)
 
-**Datum:** 2026-12-20 · **Revize:** při rozšíření oprávnění Mety (Lead Ads v RK06), při změně verze Graph API, nejpozději 2027-12-01
+**Datum:** 2026-12-20 · **Revize:** při rozšíření oprávnění Mety (Lead Ads v RK06 → #098), při změně verze Graph API, nejpozději 2027-12-01
 
 - Data z Mety čte jen server přes Marketing API (`lib/admin/ads/meta-source.ts`, `server-only`). Token systémového uživatele firmy Vizeon s jediným oprávněním `ads_read` (D-R4, aplikace v Metě nic nemění, všechny požadavky jsou GET, hlídá test) a tajný klíč aplikace leží jen v env (`META_SYSTEM_USER_TOKEN`, `META_APP_SECRET`), nikdy `NEXT_PUBLIC_`, nikdy v kontextu pro AI ani v logu.
 - Token jde v hlavičce `Authorization`, ne v adrese; ke každému požadavku `appsecret_proof` (HMAC-SHA256 tokenu tajným klíčem), takže samotný uniklý token bez klíče z jiného serveru neprojde (pokud je v aplikaci Mety zapnuté „Vyžadovat app secret"). Adresa další stránky od Mety se pouští jen na `graph.facebook.com`, token z ní se vždy odstraní. Chyby se před uložením k účtu (`sync_error`) a do logu zakrývají (`redactSourceError`: `access_token=`, `appsecret_proof=`, tokeny `EAA…`).
@@ -861,3 +861,17 @@ Revize: 2027-06-01.
 - Doporučení se jen schvaluje jako úkol (D-R7); aplikace v Metě nic nemění. „Provedeno" se pozná z deníku čtením, nic se nezapisuje na pozadí.
 - Stejný otisk kontextu od úlohy do 2 dnů = už uložený rozbor (opakované odeslání nic nezdvojí).
 - Přijaté riziko: kdo zná `ADS_REVIEW_API_KEY`, přečte souhrnná čísla reklam a CRM (bez osobních údajů) a může vložit rozbor s doporučeními, která Kryštof uvidí a musí sám schválit. Únik = nový klíč ve Vercelu i v prostředí úlohy, záznam do AUDIT-LOG.
+
+## 098 — Leady z formulářů Mety přes webhook a značky z odkazu reklamy (R-205, RK06)
+
+**Datum:** 2026-12-21 · **Revize:** při změně oprávnění Mety, při Conversions API (RK07), nejpozději 2027-12-01
+
+- **Webhook** `GET/POST /api/public/reklamy/meta-leady`. GET potvrdí odběr jen s `hub.verify_token` = `META_WEBHOOK_VERIFY_TOKEN` (porovnání v konstantním čase) a vrátí `hub.challenge` jen jako text (`text/plain`, jen `[A-Za-z0-9_-]{1,200}`). POST ověří `X-Hub-Signature-256` (HMAC-SHA256 těla přesně tak, jak přišlo, tajným klíčem aplikace `META_APP_SECRET`, porovnání v konstantním čase), bez nastavení 503, špatný podpis 401, limit 120 požadavků za minutu na IP, tělo nejvýš 64 kB, nejvýš 20 leadů na doručení, Zod.
+- Z webhooku se bere jen `leadgen_id` (číslice); odpovědi formuláře si server dočte z Graph API (GET, `leads_retrieval`), cizí data z těla webhooku se neukládají. Token systémového uživatele má nově k `ads_read` i `leads_retrieval` a přístup ke stránce; nic v Metě dál nemění (D-R4). Odběr webhooku nastavuje Kryštof v aplikaci Mety, ne aplikace.
+- **Idempotence** podle `leadgen_id`: přiřazení s `external_lead_id` (unikátní index z migrace 188) a řádek v Hovorech vzniknou jedním příkazem, druhé nebo souběžné doručení nic nezdvojí (test). Chyba při ukládání = 500, Meta doručení zopakuje. Upozornění do zvonku až po odpovědi (`after()`), uložení na něm nestojí.
+- Odpovědi formuláře jsou nedůvěryhodný text: bez řídicích znaků, ořezané (pole 1 000, poznámka 4 000 znaků), ukládají se jako text do poznámky v Hovorech a vykreslují jako text. Existujícímu kontaktu se z formuláře nic nedoplní (`fillMissing: false`, jako R-158).
+- **Pojistka**: hodinová synchronizace dotáhne leady reklam, které za 3 dny podle Mety lead měly (`/{ad_id}/leads`, nejvýš 20 reklam). Chyba (typicky chybějící oprávnění) synchronizaci neshodí a do logu jde zakrytá (`redactSourceError`).
+- **Značky z odkazu** (`utm_*`, `fbclid`) z formulářů webů jsou nepovinná pole veřejného kontraktu (délky ve Zodu, řídicí znaky pryč); poptávka se přiřadí jen při zdroji z Mety nebo `fbclid`, ID reklamy jen číselné. Zápis v `after()` po uložení poptávky, nikdy nevyhazuje. SQL jen parametry.
+- **GDPR:** výmaz kontaktu smaže ve stejné transakci i jeho přiřazení k reklamě (podle kontaktu, Hovorů a poptávek včetně shody e-mailem a telefonem); export má sekci `reklamy`. Bez migrace 188 se krok vynechá (`to_regclass`).
+- Přijaté riziko: `fbclid` je pseudonymní identifikátor Mety; ukládá se jen u leadu, maže se s ním. Kdo zná `META_APP_SECRET`, umí podvrhnout doručení, ale lead si server stejně dočte z Mety tokenem, takže vymyšlený lead neprojde.
+

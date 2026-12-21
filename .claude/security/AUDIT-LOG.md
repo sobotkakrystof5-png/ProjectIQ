@@ -16,6 +16,12 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-21 — review: Reklamy RK06, leady z formulářů a značky z odkazu (R-205)
+Spouštěč: nová veřejná route (webhook Mety) a rozšíření veřejného kontraktu poptávek před commitem (`web-security-review`)
+Rozsah: `app/api/public/reklamy/meta-leady/route.ts`, `lib/admin/ads/{lead-ads,lead-intake,tracking,lead-sources,contact-ad,meta-source,meta-sync,sync,source}.ts`, `types/{ads-tracking,web-lead,booking}.ts`, `lib/web-leads.ts`, `lib/admin/contact-gdpr.ts`, `components/admin/ads/{lead-sources,copy-text,contact-ad,entity-panel,views}.tsx`, karta kontaktu
+Výsledek: 1 nález, opravený před commitem: přiřazení poptávky z webu padalo na vyhrazeném slově `only` v SQL (zachytil nový test, poptávka sama se ukládala dál). Jinak: podpis i ověřovací token v konstantním čase (test), bez nastavení 503, `hub.challenge` jen jako text s omezenými znaky; z webhooku jen `leadgen_id`, data z Mety tokenem; idempotence i při souběhu (test); chyba Mety do logu zakrytá (test s tokenem v textu); odpovědi formuláře jako text, bez doplnění cizího kontaktu; nová pole kontraktu nepovinná s délkami; výmaz a export kontaktu včetně přiřazení přes Hovory podle e-mailu (test). Bez migrace a závislosti; nové env `META_WEBHOOK_VERIFY_TOKEN`; CSP beze změny.
+Zůstává: oprávnění `leads_retrieval`, webhook v aplikaci Mety a env nastaví Kryštof (STATE, plán oddíl 19); formulář vizeon.cz musí značky posílat (práce v repu webu).
+
 ## 2026-12-20 — review: Reklamy RK04, rozbory od AI (R-205)
 Spouštěč: nové veřejné routy a vstup od AI před commitem (`web-security-review`)
 Rozsah: `lib/admin/ads/{analysis-format,analyses,context}.ts`, `app/ads-analysis-actions.ts`, `app/api/public/reklamy/{kontext,rozbory}/route.ts`, `components/admin/ads/{analyses,analyses-controls,views}.tsx`, `.claude/skills/zakaziq-rozbor-reklam/SKILL.md`

@@ -73,18 +73,28 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   return { ok: true, counts, googleFailed }
 }
 
-/** Přiřazení k reklamě u kontaktu, jeho sloučených, jeho řádků v Hovorech a poptávek z webu. */
+/**
+ * Přiřazení k reklamě u kontaktu, jeho sloučených, jeho řádků v Hovorech
+ * a poptávek z webu, i těch navázaných jen e-mailem nebo telefonem (stejně
+ * jako výmaz Hovorů v `admin_erase_contact` a export).
+ */
 function adsAttributionsEraseQuery(contactId: string) {
   return q`
     WITH fam AS (
-      SELECT f.id FROM contacts f
+      SELECT f.id, lower(f.email) AS email, f.phone FROM contacts f
        WHERE f.id = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid)
           OR f.merged_into = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid)
     )
     DELETE FROM ads_attributions a
      WHERE a.contact_id IN (SELECT id FROM fam)
-        OR a.client_lead_id IN (SELECT id FROM client_leads WHERE contact_id IN (SELECT id FROM fam))
-        OR a.web_lead_id IN (SELECT id FROM projects WHERE contact_id IN (SELECT id FROM fam))
+        OR a.client_lead_id IN (SELECT l.id FROM client_leads l
+                                 WHERE l.contact_id IN (SELECT id FROM fam)
+                                    OR lower(l.email) IN (SELECT email FROM fam WHERE email IS NOT NULL)
+                                    OR l.phone IN (SELECT phone FROM fam WHERE phone IS NOT NULL))
+        OR a.web_lead_id IN (SELECT p.id FROM projects p
+                              WHERE p.contact_id IN (SELECT id FROM fam)
+                                 OR lower(p.client_email) IN (SELECT email FROM fam WHERE email IS NOT NULL)
+                                 OR p.client_phone IN (SELECT phone FROM fam WHERE phone IS NOT NULL))
     RETURNING a.id`
 }
 

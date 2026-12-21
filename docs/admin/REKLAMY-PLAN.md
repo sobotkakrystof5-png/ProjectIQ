@@ -338,7 +338,7 @@ reference a Vercelu. Do RK05 žádná nová env.
 | **RK03** | **Deník** (rozdíly ze synchronizace, ruční záznam, vyhodnocení po 7 dnech), **Poznatky**, **upozornění**, odznak v menu, karta na Dnes | ukázková | **v kódu 2026-12-20** (bez migrace) |
 | **RK04** | **Kontext pro AI**, **Rozbory** a doporučení, Vložit rozbor, vstupy pro cloudovou úlohu, skill `zakaziq-rozbor-reklam` | ukázková | **v kódu 2026-12-20** (bez migrace; týdenní úloha čeká na klíč, oddíl 18) |
 | **RK05** | **Marketing API**: systémový uživatel, `MetaApiSource`, hodinová synchronizace, Nastavení › Účty, útrata do Nákladů | **skutečná** | **v kódu 2026-12-20** (bez migrace; čeká na token, oddíl 17) |
-| **RK06** | UTM v odkazech a formulářích webů, webhook **Lead Ads** → Hovory a Kontakty, výmaz a export kontaktu | skutečná | **rozpracované 2026-12-20** (kód UTM, webhook Lead Ads, pojistka v synchronizaci, karta kontaktu, výmaz a export; chybí testy, bezpečnostní záznam, oddíl 19 a vzhled) |
+| **RK06** | UTM v odkazech a formulářích webů, webhook **Lead Ads** → Hovory a Kontakty, výmaz a export kontaktu | skutečná | **v kódu 2026-12-21** (bez migrace; čeká na `leads_retrieval`, webhook a formulář webu, oddíl 19) |
 | **RK07** | **Klienti**: účty klientů u zakázky, měsíční zpráva o reklamách v klientském prostoru, Conversions API | skutečná | — |
 
 **RK01 (2026-12-20):** odchylky od plánu: dosah a frekvence se v součtech za období neukazují (přes dny se
@@ -387,6 +387,20 @@ bez dat posune termín o 7 dní, po 28 dnech „Nedá se říct". „Utrácí be
 čte se z kontaktu. Přehled načte upozornění souběžně se svými čísly (dvě dávky naráz, ne po sobě). Ukázkový účet dostane tři
 záznamy deníku, ať je vidět vyhodnocení. Vzhled na dočasné stránce s vymyšlenými daty (390 a 1280 px, bez přetečení, konzole
 čistá); za přihlášením neověřeno.
+
+**RK06 (2026-12-21):** odchylky od plánu: webhook je `/api/public/reklamy/meta-leady`; lead se dočte z Graph API tokenem
+systémového uživatele (k `ads_read` navíc `leads_retrieval`), z těla webhooku se bere jen `leadgen_id`. Navíc **pojistka**: hodinová
+synchronizace dotáhne leady reklam, které za 3 dny podle Mety lead měly (nejvýš 20 reklam), takže leady přijdou i bez webhooku.
+Lead z formuláře = kontakt (zdroj `reklama`, bez doplnění cizího kontaktu), řádek v Hovorech „warm" s úkolem „Zavolat — lead z reklamy"
+na dnešek a odpověďmi formuláře v poznámce, přiřazení s celou cestou reklamy, upozornění `ads_lead` do zvonku; vše jednou podle
+`leadgen_id`. Poptávka z webu se přiřadí podle `utm_content` (ID reklamy), jinak `utm_campaign` (ID nebo název), jinak jen s `fbclid`
+k jedinému připojenému účtu; reklamu, kterou synchronizace ještě nezná, doplní další synchronizace. Značky (`utm_*`, `fbclid`) jsou nová
+**nepovinná** pole kontraktu poptávek (kontaktní formulář i rezervace), starší formuláře fungují beze změny. Nastavení má „Odkud se berou
+leady" (stav tří zdrojů, značky a adresa webhooku ke zkopírování, reklamy bez značek), panel reklamy ukáže, jestli odkaz značky má, karta
+kontaktu má „Reklama" (odkud přišel, ruční přiřazení ke kampani se Zpět). Výmaz kontaktu smaže přiřazení ve stejné transakci (i přes Hovory
+podle e-mailu), export má sekci `reklamy`. Poptávka předaná do Hovorů po smazání zůstává přiřazená přes kontakt. Testy proti podvrženým
+odpovědím Mety, ostrý webhook neproběhl (oprávnění zatím není). Vzhled Nastavení a karty kontaktu ověřen na dočasné stránce
+s vymyšlenými daty (390 a 1280 px, bez přetečení, plochy ≥ 44 px, konzole čistá); za přihlášením neověřeno.
 
 Každé sezení: testy Vitestem (výpočty, synchronizace nad PGlite, deník), `tsc`, build, vzhled na dočasné
 stránce s vymyšlenými daty na 390 a 1280 px, zápis do paměti.
@@ -438,3 +452,29 @@ Ruční cesta (Zkopírovat podklady → Claude Code → Vložit rozbor) funguje 
 4. **Zkouška:** spustit úlohu ručně → v Reklamy › Rozbory přibude „Týdenní rozbor" s doporučeními. Druhé spuštění týž den nic nezdvojí.
 
 Únik klíče: nový klíč ve Vercelu i v prostředí úlohy, záznam do `.claude/security/AUDIT-LOG.md`.
+
+---
+
+## 19. Ruční kroky RK06 (Kryštof, jednou)
+
+Leady z formulářů přijdou samy, až bude hotové:
+
+1. **Oprávnění:** v aplikaci Mety z RK05 přidat produkt **Webhooks** a oprávnění **`leads_retrieval`**. Systémovému uživateli
+   „ZakazIQ čtení" přiřadit i **stránku** Vizeon (prostředek Stránky, oprávnění pro leady) a vygenerovat token znovu s `ads_read`
+   a `leads_retrieval` (+ `pages_show_list`, `pages_read_engagement`, `pages_manage_metadata`, které Meta pro leady vyžaduje).
+   Nový token do Vercelu místo starého (`META_SYSTEM_USER_TOKEN`) a do Klíčenky.
+2. **Ověřovací token:** `openssl rand -hex 32` → Vercel Production `META_WEBHOOK_VERIFY_TOKEN` (sensitive) a Klíčenka
+   (`zakaziq-meta-webhook-token`), nové nasazení.
+3. **Webhook:** v aplikaci Mety › Webhooks › objekt **Page** › Callback URL z Reklamy › Nastavení › Odkud se berou leady
+   (`https://www.zakaziq.cz/api/public/reklamy/meta-leady`), Verify token z kroku 2 › Ověřit a uložit › přihlásit pole **`leadgen`**.
+   Pak aplikaci přihlásit k odběru stránky Vizeon (Business Manager › Integrace › Přístup k leadům, nebo Graph API Explorer
+   `POST /{page-id}/subscribed_apps?subscribed_fields=leadgen` s tokenem stránky).
+4. **Zkouška:** developers.facebook.com/tools/lead-ads-testing › stránka a formulář › Vytvořit lead → do minuty v Hovorech,
+   v Kontaktech a ve zvonku „Lead z reklamy". Druhé doručení nic nezdvojí. Štítek v Nastavení přejde na „Připojeno".
+5. **Značky do odkazů:** u každé reklamy v Ads Manageru vložit značky z Nastavení do „Parametrů adresy URL".
+6. **Web:** formulář na vizeon.cz musí značky z adresy poslat s poptávkou (zadání
+   `new - area of zakaziq/prompty/admin/vizeon-web-znacky-reklam.md`, spouští se v repu webu).
+
+Únik ověřovacího tokenu: nový ve Vercelu i u webhooku v aplikaci Mety. Podvržené doručení bez tajného klíče aplikace neprojde
+podpisem a lead si server vždy dočte z Mety.
+
