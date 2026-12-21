@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { adsTrackingFields } from './ads-tracking'
 
 // Kontaktní formulář z webu klienta — samostatná integrace, oddělená od
 // veřejného booking API (app/api/public/booking). Web posílá jen kontaktní
@@ -21,6 +22,8 @@ export const webLeadSchemaFor = (origin: string) =>
     toolsUsed: z.array(z.string().max(200)).nullish(),
     automationGoal: z.string().max(500).nullish(),
     createdAt: z.string().nullish(),
+    // Značky z odkazu reklamy (RK06), nepovinné.
+    ...adsTrackingFields,
   })
 
 export type WebLeadPayload = z.infer<ReturnType<typeof webLeadSchemaFor>>

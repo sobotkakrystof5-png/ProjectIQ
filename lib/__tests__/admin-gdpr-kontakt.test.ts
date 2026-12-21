@@ -66,6 +66,8 @@ const MIGRATION = fs.readFileSync(path.join(ROOT, 'migrations/156_gdpr_kontakt.s
 const COLD = ['165_cold_calling.sql', '167_cold_retence.sql'].map((f) => fs.readFileSync(path.join(ROOT, 'migrations', f), 'utf8'))
 // Síť kontaktů (R-199): 185 přepíše výmaz tak, aby bral i dřívější adresy.
 const NETWORK = fs.readFileSync(path.join(ROOT, 'migrations', '185_kontakty_sit.sql'), 'utf8')
+// Reklamy (R-206, RK06): přiřazení k reklamě nese fbclid a ID leadu z formuláře Mety.
+const ADS = fs.readFileSync(path.join(ROOT, 'migrations', '188_reklamy.sql'), 'utf8')
 
 async function one<T>(sql: string, params: unknown[] = []): Promise<T> {
   return (await db.query<T>(sql, params)).rows[0]
@@ -75,7 +77,7 @@ let A: string, A2: string, B: string, P: string, PB: string, E: string, CJ: stri
 const EMAIL = 'jana.smazana@example.cz'
 
 async function seed() {
-  await db.exec(`DELETE FROM contact_addresses`)
+  await db.exec(`DELETE FROM contact_addresses; DELETE FROM ads_attributions`)
   for (const t of ['cold_stats_monthly', 'cold_calls', 'cold_leads', 'notifications', 'meeting_reminders', 'calendar_events', 'project_memory', 'invoices', 'finance_transactions',
     'client_requests', 'project_surveys', 'project_documents', 'storage_deletions', 'consultation_slots', 'lead_notes', 'client_leads',
     'outreach_calls', 'outreach_leads', 'voice_meeting_turns', 'voice_meetings', 'offer_proposals', 'projects', 'contacts']) {
@@ -96,6 +98,9 @@ async function seed() {
   const lead = (await one<{ id: string }>(`INSERT INTO client_leads (company_name, contact_name, email) VALUES ('Jana', 'Jana', 'JANA@firma.cz') RETURNING id`)).id
   await db.query(`INSERT INTO lead_notes (lead_id, content) VALUES ($1, 'chce web do jara')`, [lead])
   await db.query(`INSERT INTO client_leads (company_name, email, contact_id) VALUES ('Petr', 'petr@example.cz', $1)`, [B])
+  // Lead z formuláře Mety jen přes Hovory (bez vazby na kontakt) a lead z webu u cizího kontaktu.
+  await db.query(`INSERT INTO ads_attributions (client_lead_id, source, external_lead_id, fbclid) VALUES ($1, 'lead_form', '9001', 'IwAR-jana')`, [lead])
+  await db.query(`INSERT INTO ads_attributions (contact_id, source, fbclid) VALUES ($1, 'utm', 'IwAR-petr')`, [B])
 
   E = (await one<{ id: string }>(`INSERT INTO calendar_events (title, starts_at, ends_at, project_id, google_event_id, meet_url, invite_to, meeting_phone)
     VALUES ('Schůzka – Jana Smazaná', now() + interval '1 day', now() + interval '1 day 30 min', $1, 'g-123', 'https://meet.google.com/x', $2, '+420777000111') RETURNING id`, [P, EMAIL])).id
@@ -131,6 +136,8 @@ beforeAll(async () => {
   for (const sql of [...COLD, ...COLD]) await db.exec(sql)
   await db.exec(NETWORK)
   await db.exec(NETWORK)
+  await db.exec(`CREATE TABLE IF NOT EXISTS admin_settings (id boolean PRIMARY KEY DEFAULT true CHECK (id))`)
+  await db.exec(ADS)
   setAdminDbForTests(pgliteAdminDriver(db))
 })
 afterAll(async () => {
@@ -210,6 +217,12 @@ describe('Výmaz kontaktu na žádost (Z3)', () => {
     ])
   })
 
+  it('reklamy: přiřazení přes Hovory podle e-mailu pryč, cizí zůstane (RK06)', async () => {
+    const result = await eraseContact(A, { deleteGoogle: async () => {} })
+    expect(result).toMatchObject({ ok: true, counts: { ads_attributions: 1 } })
+    expect((await db.query(`SELECT fbclid FROM ads_attributions`)).rows).toEqual([{ fbclid: 'IwAR-petr' }])
+  })
+
   it('neexistující kontakt a chyba Googlu výmaz neshodí', async () => {
     expect(await eraseContact('00000000-0000-0000-0000-000000000000')).toEqual({ ok: false, error: 'Kontakt už neexistuje.' })
     const result = await eraseContact(A, { deleteGoogle: async () => { throw new Error('google') } })
@@ -232,6 +245,8 @@ describe('Export údajů kontaktu', () => {
     expect(data.sections.cold_calling_firmy.map((f) => f.company).sort()).toEqual(['Jana Kadeřnictví', 'Salon u Jany'])
     expect(data.sections.cold_calling_hovory).toHaveLength(2)
     expect(JSON.stringify(data.sections.cold_calling_hovory)).toContain('Jana nemá zájem')
+    expect(data.sections.reklamy).toHaveLength(1)
+    expect(data.sections.reklamy[0]).toMatchObject({ source: 'lead_form', fbclid: 'IwAR-jana', meta_lead_id: '9001' })
     expect(JSON.stringify(data)).not.toContain('Petr')
   })
   it('neexistující kontakt vrátí null', async () => {

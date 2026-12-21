@@ -112,3 +112,8 @@ GRANT EXECUTE ON FUNCTION portal.studio_photo() TO portal_app;
 -- Novinky ZakazIQ pro klientský prostor (R-195, migrace 183). Do schématu ws
 -- portal_app nevidí; zveřejněné novinky pro prostor vydá jen funkce.
 GRANT EXECUTE ON FUNCTION portal.product_news(integer) TO portal_app;
+
+-- Zprávy o reklamách pro klienta (R-206, RK07, migrace 189): právo na
+-- portal.ads_reports(uuid) dává sama migrace 189 (funkce existuje jen vedle
+-- tabulek reklam z migrace 188). Po novém založení role ji pusťte znovu, nebo:
+-- GRANT EXECUTE ON FUNCTION portal.ads_reports(uuid) TO portal_app

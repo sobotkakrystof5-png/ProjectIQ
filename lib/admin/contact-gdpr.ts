@@ -15,6 +15,9 @@ import { deleteMeetingInGoogle } from '@/lib/admin/meetings/google'
  * se smaže celá i s hovory (i stav Nevolat), ve stejné transakci a dřív, než
  * zmizí vazby na kontakt a Hovory. Její čísla se předtím přičtou do souhrnu.
  *
+ * Reklamy (R-206, RK06): přiřazení k reklamě se smaže ve stejné transakci před
+ * výmazem kontaktu (jinak by po smazaných Hovorech zůstalo s `fbclid`).
+ *
  * Export čte tytéž tabulky. Každá skupina je samostatný dotaz v jedné dávce,
  * a když tabulka na databázi chybí, skupina je prázdná a zbytek projde.
  */
@@ -28,11 +31,19 @@ export type EraseDeps = { deleteGoogle?: (id: string) => Promise<void> }
 export async function eraseContact(contactId: string, deps: EraseDeps = {}): Promise<EraseResult> {
   let raw: Record<string, unknown>
   let coldLeads = 0
+  let adsAttributions = 0
   try {
-    const [cold, erased] = await adminDb.batch([
+    // Reklamy (R-206, RK06): přiřazení k reklamě nese `fbclid` a ID leadu z formuláře Mety.
+    // Tabulka je až od migrace 188; bez ní se krok vynechá, ať výmaz funguje dál.
+    const [hasAds] = await adminDb.batch([q`SELECT to_regclass('public.ads_attributions') IS NOT NULL AS ok`])
+    const adsStep = hasAds[0]?.ok === true ? [adsAttributionsEraseQuery(contactId)] : []
+    const results = await adminDb.batch([
+      ...adsStep,
       q`SELECT admin_erase_cold_for_contact(${contactId}::uuid) AS n`,
       q`SELECT admin_erase_contact(${contactId}::uuid) AS r`,
     ])
+    const [cold, erased] = results.slice(adsStep.length)
+    if (adsStep.length > 0) adsAttributions = results[0].length
     coldLeads = Number(cold[0]?.n ?? 0)
     raw = (erased[0]?.r as Record<string, unknown> | undefined) ?? {}
   } catch (err) {
@@ -58,7 +69,33 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   for (const [key, value] of Object.entries(raw)) if (typeof value === 'number') counts[key] = value
   counts.google_events = google.length - googleFailed
   counts.cold_leads = coldLeads
+  counts.ads_attributions = adsAttributions
   return { ok: true, counts, googleFailed }
+}
+
+/**
+ * Přiřazení k reklamě u kontaktu, jeho sloučených, jeho řádků v Hovorech
+ * a poptávek z webu, i těch navázaných jen e-mailem nebo telefonem (stejně
+ * jako výmaz Hovorů v `admin_erase_contact` a export).
+ */
+function adsAttributionsEraseQuery(contactId: string) {
+  return q`
+    WITH fam AS (
+      SELECT f.id, lower(f.email) AS email, f.phone FROM contacts f
+       WHERE f.id = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid)
+          OR f.merged_into = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid)
+    )
+    DELETE FROM ads_attributions a
+     WHERE a.contact_id IN (SELECT id FROM fam)
+        OR a.client_lead_id IN (SELECT l.id FROM client_leads l
+                                 WHERE l.contact_id IN (SELECT id FROM fam)
+                                    OR lower(l.email) IN (SELECT email FROM fam WHERE email IS NOT NULL)
+                                    OR l.phone IN (SELECT phone FROM fam WHERE phone IS NOT NULL))
+        OR a.web_lead_id IN (SELECT p.id FROM projects p
+                              WHERE p.contact_id IN (SELECT id FROM fam)
+                                 OR lower(p.client_email) IN (SELECT email FROM fam WHERE email IS NOT NULL)
+                                 OR p.client_phone IN (SELECT phone FROM fam WHERE phone IS NOT NULL))
+    RETURNING a.id`
 }
 
 export type ContactExport = {
@@ -102,7 +139,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     'hovory', 'poznamky_k_hovorum', 'zakazky', 'konzultace', 'kalendar', 'dotazniky',
     'pozadavky', 'zpravy_o_praci', 'faktury', 'od_ai_asistenta', 'hovory_ai_asistenta',
     'ai_leady', 'schuzky_voice', 'rozbory_firmy', 'nabidky', 'pamet',
-    'cold_calling_firmy', 'cold_calling_hovory', 'ukazka_poslana_znovu',
+    'cold_calling_firmy', 'cold_calling_hovory', 'ukazka_poslana_znovu', 'reklamy',
   ] as const
   const results = await batchTolerant([
     q`SELECT to_jsonb(l) AS row FROM client_leads l
@@ -169,6 +206,15 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
        WHERE r.outreach_lead_id IN (SELECT id FROM outreach_leads
               WHERE contact_id = ANY(${ids}::uuid[]) OR lower(email) = ANY(${emails}::text[]) OR phone = ANY(${phones}::text[]))
        ORDER BY r.sent_at`,
+    // Z které reklamy člověk přišel (R-206, RK06): kampaň, ID reklamy, značky z odkazu, ID leadu z formuláře Mety.
+    q`SELECT jsonb_build_object('captured_at', a.captured_at, 'source', a.source, 'campaign', c.name, 'campaign_id', a.campaign_ext,
+            'adset_id', a.adset_ext, 'ad_id', a.ad_ext, 'utm', a.utm, 'fbclid', a.fbclid, 'meta_lead_id', a.external_lead_id) AS row
+        FROM ads_attributions a
+        LEFT JOIN ads_campaigns c ON c.account_id = a.account_id AND c.external_id = a.campaign_ext
+       WHERE a.contact_id = ANY(${ids}::uuid[])
+          OR a.client_lead_id IN (SELECT id FROM client_leads WHERE contact_id = ANY(${ids}::uuid[]) OR lower(email) = ANY(${emails}::text[]) OR phone = ANY(${phones}::text[]))
+          OR a.web_lead_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))
+       ORDER BY a.captured_at`,
   ])
 
   const sections: Record<string, AdminRow[]> = { vsechny_adresy: (addressRows ?? []).map((r) => r.row as AdminRow) }

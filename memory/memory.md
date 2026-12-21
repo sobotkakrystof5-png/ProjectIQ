@@ -42,6 +42,19 @@ doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryš
 
 **Smlouvy (R-205, plán 2026-12-20):** `docs/admin/SMLOUVY-PLAN.md`, sezení SM01–SM07, větev `admin/smlouvy` (worktree `.claude/worktrees/smlouvy`).
 SM01 rozpracované: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`) v kódu (neaplikovaná), čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla.
+**Reklamy z Mety (R-206, od 2026-12-20, větev `admin/reklamy`, worktree `.claude/worktrees/reklamy`):** plán `docs/admin/REKLAMY-PLAN.md`
+(RK01–RK07). **RK01 a RK02 v kódu 2026-12-20**: Přehled s čísly z CRM, Kampaně, Reklamy (galerie se značkami) a Leady
+(přiřazení ke kampani) nad ukázkovým zdrojem, migrace 188 na testovacím Neonu (produkce ne). **RK03 v kódu 2026-12-20**
+(Deník, poznatky, upozornění, cíle v Nastavení, odznak a karta na Dnes; větev `admin/reklamy-rk03` sloučená 2026-12-20 v RK06).
+**RK05 v kódu 2026-12-20** (Marketing API, Nastavení › Účty, hodinová synchronizace, útrata do Nákladů, náhledy přes vlastní server,
+bez migrace); čeká na token systémového uživatele Mety (plán oddíl 17). **RK04 v kódu 2026-12-20** (Rozbory: podklady pro Claude,
+Vložit rozbor, doporučení se Zpět, routy a skill pro týdenní cloudovou úlohu, bez migrace; úloha čeká na klíč, plán oddíl 18).
+**RK06 v kódu 2026-12-21** (leady z formulářů Mety webhookem i hodinovou pojistkou do Kontaktů a Hovorů, značky z odkazu
+v poptávkách z webu, Odkud se berou leady v Nastavení, Reklama na kartě kontaktu, výmaz a export; bez migrace; čeká na `leads_retrieval`,
+webhook a formulář vizeon.cz, plán oddíl 19). **RK07 v kódu 2026-12-21** (účet klienta u zakázky, pohled Klienti s měsíční zprávou,
+část Reklamy v detailu projektu v `/klient`, připomínka na Dnes, Conversions API vypnuté do zapnutí v Nastavení; migrace 189 neaplikovaná,
+plán oddíl 20 a 21). **Plán RK01–RK07 je v kódu celý**, větev `admin/reklamy` sloučená do `main` 2026-12-21 (přečíslováno: R-206,
+DECISIONS #097–#100; Smlouvy mají R-205, #096 a migraci 190). Na produkci nic, migrace 188 a 189 neaplikované.
 
 **Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), v `main`
 od 2026-12-18. EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
@@ -427,10 +440,44 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-203** · Rezervace 30minutového hovoru z vizeon.cz z Volna pro klienty (2026-12-11)
 - **R-204** · Rozbor schůzek ve Voice pravidly z přepisu, podrobný rozbor v Claude na předplatném (2026-12-12)
 - **R-205** · Smlouvy v adminu: generování podle Pravidel, AI chat, podpis SVG, archiv a povinnosti (2026-12-20)
+- **R-206** · Reklamy: Meta jen ke čtení, měřítko je cena za klienta a tržby (2026-12-20)
 
 ---
 
 ## 3. Otevřené problémy
+
+- [ ] **Reklamy RK01–RK02 (R-206) — průchod a nasazení:** migrace 188 na testovacím Neonu 2026-12-20 (ukázková data tam zůstala), produkce ne,
+  větev `admin/reklamy` nesloučená. Projít přihlášený
+  `/dashboard/reklamy` (Přehled, Kampaně, Reklamy, Leady, Přiřadit a Zpět, Zrušit přiřazení a Zpět, panel, Synchronizovat teď, Smazat ukázková data)
+  na 390 a 1280 px; na produkci se ukázkový účet nezapne (`VERCEL_ENV`), takže tam sekce do RK05 ukáže jen prázdný stav · od 2026-12-20
+- [ ] **Reklamy RK04 (R-206) — týdenní úloha a průchod:** kód v `admin/reklamy` 2026-12-20, bez migrace. Kryštof: `ADS_REVIEW_API_KEY`
+  do Vercel Production a cloudová úloha „Rozbor reklam" s network secretem (plán oddíl 18, STATE). Projít přihlášený Reklamy › Rozbory:
+  Zkopírovat podklady → Claude Code → Vložit rozbor (doporučení rozpoznaná, neznámá položka hláškou), Udělám to / Později / Zamítnout
+  s důvodem a Zpět, Smazat a Zpět, „Co o vás AI ví" (uložit, objeví se v podkladech); 390 a 1280 px. Po sloučení RK03 ověřit, že
+  přijaté doporučení přejde na Provedeno po změně v Ads Manageru. Vzhled ověřen jen na dočasné stránce · od 2026-12-20
+- [ ] **Reklamy RK05 (R-206) — token Mety a ostrý běh:** kód v `admin/reklamy` 2026-12-20, bez migrace. Kryštof: aplikace a systémový
+  uživatel ve Vizeonu jen s `ads_read`, `META_SYSTEM_USER_TOKEN` a `META_APP_SECRET` do Vercel Production (plán oddíl 17, STATE).
+  Pak: Nastavení › Připojit účet Vizeon → Přehled s útratou jako v Ads Manageru, náhled videa v galerii (`/api/ads/nahled`), první
+  hodinová synchronizace v logu (`[cron] meeting-reminders: reklamy`), 3. 1. 2027 náklad „Reklama Meta — prosinec 2026"; odpojit
+  a Zpět; 390 a 1280 px. Ověřeno jen testy proti podvržené Graph API (tvar ze skutečného účtu přes Meta MCP) a vzhledem Nastavení
+  na dočasné stránce. Větší náhled (`?ids=` s `thumbnail_width`) a verze Graph API `v24.0` naostro neověřené · od 2026-12-20
+- [ ] **Reklamy RK06 (R-206) — oprávnění, webhook a web:** kód v `admin/reklamy` 2026-12-21, bez migrace. Kryštof: `leads_retrieval`
+  a stránka pro systémového uživatele, nový token, `META_WEBHOOK_VERIFY_TOKEN` do Vercel Production, webhook Page › `leadgen`, značky do odkazů
+  reklam (plán oddíl 19, STATE); zadání pro repo webu `new - area of zakaziq/prompty/admin/vizeon-web-znacky-reklam.md`. Pak: Lead Ads Testing tool
+  → do minuty v Hovorech, Kontaktech a zvonku, druhé doručení nic nezdvojí; poptávka z webu s `?utm_source=meta…` v Leadech jako „Web z reklamy";
+  karta kontaktu › Reklama (přiřadit a Zpět); Nastavení › Odkud se berou leady na 390 a 1280 px. Ověřeno jen testy proti podvržené Metě · od 2026-12-21
+- [ ] **Reklamy RK07 (R-206) — migrace 189, Conversions API a průchod:** kód v `admin/reklamy` 2026-12-21. Migrace 189 neaplikovaná nikde
+  (ani testovací Neon), ověřená jen nad PGlite. Kryštof: datová sada a token Conversions API do Vercel Production, zmínka v zásadách ochrany
+  údajů na vizeon.cz, pak Zapnout v Nastavení (plán oddíl 21, STATE). Projít přihlášený: Nastavení › účet Klient › Zakázka klienta; Klienti ›
+  měsíc › Slovo od vás › Zveřejnit a Zpět, Stáhnout z prostoru; klient v `/klient` › projekt › Reklamy a zpráva v Co se dělo; Dnes od 3. dne
+  „Poslat klientům zprávu"; Výsledky zpátky do Mety (Testovat události v Events Manageru); 390 a 1280 px. Opuštěný worktree
+  `.claude/worktrees/reklamy-rk07` (větev `admin/reklamy-rk07`, nic necommitnuto) po kontrole smazat (Kryštof) · od 2026-12-21
+- [ ] **Kolize čísel Reklamy × Smlouvy:** `admin/reklamy` i `admin/smlouvy` mají migraci 188 a rozhodnutí R-206. Větev, která se slučuje
+  do `main` druhá, přečísluje migraci (a 189 u Reklam), rozhodnutí, DECISIONS a odkazy v plánu · od 2026-12-21
+- [ ] **Reklamy RK03 (R-206) — projít:** sloučeno do `admin/reklamy` 2026-12-20. Projít přihlášený: Načíst ukázková data → Deník (Ke kontrole › Potvrdit návrh a Zpět, Doplnit
+  proč, Zapsat změnu, Zapsat poznatek, Potvrdilo se znovu, Archivovat a Zpět), Nastavení (nejvyšší cena za lead 1 Kč → Synchronizovat
+  teď → upozornění Drahý lead na Přehledu, odznak v menu, karta na Dnes, Skrýt a Zpět), Kampaně se sloupci Leady a Klienti, panel se
+  změnami; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-20
 
 - [ ] **Po přesunu do Supabase (R-200) — dokončit:** databáze běží v Supabase od 2026-12-17 23:01 (viz changelog).
   Zbývá: ~~(1) vlastní denní záloha~~ (R-201, od 2026-12-17; soukromý klíč `age` je v Klíčence
@@ -1111,6 +1158,38 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (Reklamy a Smlouvy v main)
+- **chore** `admin/smlouvy` (SM01–SM04 a rozpracované SM05–SM06 tak, jak je sezení Smluv commitnulo) a `admin/reklamy` (RK01–RK07) sloučené
+  do `main` na pokyn Kryštofa. Kolize čísel: Reklamy přečíslované na **R-206** a DECISIONS **#097–#100** (R-205 a #096 zůstaly Smlouvám),
+  migrace 188 a 189 Reklamy, 190 Smlouvy. Nové závislosti `docx` a `mammoth` (ze Smluv) nainstalované podle lockfile. Ověřeno: `tsc`,
+  celá sada 3474 prošlo, `npm run build:check`. Nepushnuto, migrace 188–190 na produkci ne.
+### 2026-12-21 (Reklamy RK07, R-206)
+- **feat** RK07: účet klienta u **zakázky** (Nastavení › Účty › Zakázka klienta, `setAdsAccountClient`), pohled **Klienti** s měsíční zprávou
+  o reklamách (koncept jako živý náhled, Slovo od vás, Zveřejnit se Zpět = zmrazený snímek a zpráva v „Co se dělo" klienta, Stáhnout z prostoru),
+  část **Reklamy** v detailu projektu v `/klient` (`portal.ads_reports`), řádek „Poslat klientům zprávu" na kartě Reklam na Dnes od 3. dne měsíce,
+  **Conversions API** (Lead, Schedule, Purchase za vlastní účty, otisky e-mailu a telefonu, vypnuté do zapnutí s potvrzením zásad, odesílá po
+  hodinové synchronizaci, jednou podle `event_id`). Soubory: `lib/admin/ads/{capi,client-report-model,client-reports,accounts,meta-sync,journal-load}.ts`,
+  `lib/portal/ads-reports.ts`, `app/ads-actions.ts`, `app/klient/projekt/[id]/page.tsx`, `components/admin/ads/{client-reports,client-report-controls,
+  capi-settings,settings,account-controls,today-card,views}.tsx`, `components/client-ads/ads-report.tsx`, `components/portal/ads-reports.tsx`,
+  migrace 189 (aplikována: ne), env `META_CAPI_DATASET_ID`, `META_CAPI_TOKEN`, `META_CAPI_TEST_CODE`, novinka `novinky/2026-12-21-zprava-o-reklamach.md`.
+  Model, migrace a Conversions API převzaté z opuštěné rozpracované větve `admin/reklamy-rk07`. DECISIONS #100, STATE, AUDIT-LOG. Test
+  `ads-klienti` (17); během něj opraveno: dotaz Conversions API vkládal kus SQL jako parametr, chyba Mety mohla nést token v nehlídaném tvaru.
+  Ověřeno: `tsc`, celá sada 3413 prošlo (1 časový limit `voice-rozbor-schuzek` pod zátěží, samostatně 6/6), `npm run build:check`,
+  vzhled na dočasné stránce 390 a 1280 px (opravené přetečení mřížky a tabulky kampaní na telefonu).
+
+### 2026-12-21 (Reklamy RK06, R-206)
+- **feat** RK06: **leady z formulářů Mety** webhookem `/api/public/reklamy/meta-leady` (podpis, ověřovací token, jen `leadgen_id`, lead z Graph API)
+  a pojistkou v hodinové synchronizaci → kontakt (zdroj `reklama`), řádek v Hovorech s úkolem na dnešek a odpověďmi formuláře, přiřazení k reklamě,
+  upozornění `ads_lead`; jednou podle `leadgen_id` i při souběhu. **Značky z odkazu** (`utm_*`, `fbclid`) jako nepovinná pole poptávek z webů,
+  přiřazení podle ID reklamy, kampaně nebo názvu, doplnění po synchronizaci. Nastavení › Odkud se berou leady, Značky v panelu reklamy, karta kontaktu
+  › Reklama, výmaz a export kontaktu s přiřazením. Soubory: `lib/admin/ads/{lead-ads,lead-intake,tracking,lead-sources,contact-ad}.ts`,
+  `meta-source.ts`, `meta-sync.ts`, `sync.ts`, `types/ads-tracking.ts`, `lib/web-leads.ts`, `lib/admin/contact-gdpr.ts`, `components/admin/ads/{lead-sources,
+  copy-text,contact-ad}.tsx`, karta kontaktu, env `META_WEBHOOK_VERIFY_TOKEN`. Bez migrace. DECISIONS #099, STATE, AUDIT-LOG. Testy `ads-lead-intake` (20),
+  `admin-gdpr-kontakt` (+1). Nový test odhalil vyhrazené slovo `only` v SQL přiřazení poptávky, opraveno. Opravený i test `ads-analyses`, který měl období
+  natvrdo k 2026-12-20. Ověřeno: `tsc`, celá sada 3397 prošlo (1 časový limit `pripominky-faktur` pod zátěží, samostatně prošel), `npm run build:check`,
+  vzhled na dočasné stránce 390 a 1280 px.
+- **chore** `admin/reklamy-rk03` (RK03) sloučená do `admin/reklamy`; Nastavení spojené (účty RK05 nahoře, cíle a upozornění RK03 pod nimi).
+
 ### 2026-12-20 (plán Smluv, R-205)
 - **decision** R-205: sekce Smlouvy v adminu (D-SM1–D-SM14), dohodnuto s Kryštofem v dialogu.
 - **db** SM01: migrace 190 `190_smlouvy.sql` (původně 188, přečíslovaná 2026-12-21 kvůli 188 a 189 na `admin/reklamy`) (celý model Smluv, pojistky podepsané verze, záznamu podpisu a podepsané smlouvy, výjimka `zakaziq.contract_purge` pro úklid po retenci, práva `admin_app`), test `smlouvy-schema` (10). Aplikována: ne. Větev `admin/smlouvy`.
@@ -1118,6 +1197,58 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ### 2026-12-20 (dokumentace: návrat na Neon už není)
 - **docs** Aktuální stav, `docs/SUPABASE-DB-PLAN.md`, `docs/workspace/SETUP.md` a `.claude/security/STATE.md` (+ `.agents/`) už neuvádějí Neon `Projectiq` jako zálohu a cestu zpět: má vyčerpaný limit výpočtu a do 2027-01-01 vrací 402, rollback na `1beb8d1` by způsobil výpadek. Jediný zdroj obnovy je noční záloha (R-201). Nález z `/code-review`.
+### 2026-12-20 (plán sekce Reklamy, R-206)
+- **feat** RK04: pohled **Rozbory** (`?pohled=rozbory`): Zkopírovat podklady pro Claude (kontext za období bez jmen z CRM: cíle,
+  kontext podnikání, souhrn, kampaně → sady → reklamy s čísly a texty, CRM po položkách, deník, poznatky, dřívější a zamítnutá
+  doporučení, tvar odpovědi), Vložit rozbor (doporučení z bloku ```json), „Co o vás AI ví" (`ads_settings.aiContext`), doporučení
+  Udělám to / Později / Zamítnout s důvodem / Hotovo / Vrátit, vše se Zpět, Smazat rozbor se Zpět; Provedeno čtením z deníku.
+  Routy `GET /api/public/reklamy/kontext` a `POST /api/public/reklamy/rozbory` (`ADS_REVIEW_API_KEY`) a skill `zakaziq-rozbor-reklam`
+  pro týdenní cloudovou úlohu. Soubory: `lib/admin/ads/{analysis-format,analyses,context}.ts`, `app/ads-analysis-actions.ts`,
+  `app/api/public/reklamy/`, `components/admin/ads/{analyses,analyses-controls,views}.tsx`, `lib/admin/ads/load.ts` (exporty jako
+  v RK03). Bez migrace (tabulky z 188). DECISIONS #098, AUDIT-LOG, STATE. Test `ads-analyses` (14). Ověřeno: `tsc`, testy Reklam
+  a bezpečnosti, vzhled na dočasné stránce 390 a 1280 px. Za přihlášením a s cloudovou úlohou ne.
+- **feat** RK05: Marketing API Mety jen ke čtení (`lib/admin/ads/{meta-config,meta-source,meta-sync,accounts,preview}.ts`): token
+  v hlavičce, `appsecret_proof`, stránkování bez tokenu v adrese, opakování při limitech, rozpočty z haléřů, výsledky a leady z `actions`,
+  větší náhled kreativy, frekvence za 7 dní (Unavená ji teď bere). Nastavení › Účty (`?pohled=nastaveni`): Připojit jen účet, který Meta
+  vrátí (stáhne 120 dní), Odpojit se Zpět, Čí je účet. Hodinová synchronizace v `after()` minutového spouštěče se záborem `cron_runs`
+  `ads-sync`, Synchronizovat teď i pro účty Mety. Útrata vlastních účtů za ukončený měsíc do Nákladů jednou (značka v
+  `admin_settings.ads_settings`). Náhledy přes `GET /api/ads/nahled/<uuid>` místo uvolnění CSP. Env `META_SYSTEM_USER_TOKEN`,
+  `META_APP_SECRET`. Bez migrace. DECISIONS #097, AUDIT-LOG. Testy `ads-meta-source` (12), `ads-meta-sync` (10, PGlite). Ověřeno:
+  `tsc`, celá sada 3334 prošlo (2 časové limity pod zátěží, samostatně 32/32), `npm run build:check`, Nastavení na dočasné stránce
+  390 a 1280 px. Naostro proti Metě ne (token zatím není).
+- **feat** RK03: **Deník** (změny ze synchronizace jednou za položku, ruční záznam, Proč a Co čekám, po týdnu návrh výsledku z čísel
+  a potvrzení se Zpět, spárování s přijatým doporučením), **Poznatky** (jistota, archiv se Zpět), **upozornění** po každé synchronizaci
+  (lead bez reakce 24 h, drahý lead, utrácí bez výsledku, neutrácí, unavená a zamítnutá reklama, rozpočet 90/100 %, synchronizace;
+  skryté se 7 dní neopakuje, co neplatí, se vyřeší), **Nastavení** s cíli a vypínači, odznak v menu, karta na Dnes, ve stromu Kampaní
+  a v panelu leady, klienti a cena za klienta z CRM, v panelu změny z deníku. Bez migrace (tabulky z 188). Soubory: `lib/admin/ads/{journal,
+  journal-store,journal-entry,journal-load,review,alerts,alerts-store,alerts-count,settings,manage}.ts`, `sync.ts`, `load.ts`,
+  `components/admin/ads/{journal,journal-controls,alerts-card,settings-form,entity-extras,today-card}.tsx`, `app/ads-actions.ts`,
+  `app/dashboard/page.tsx`, `lib/admin-{nav,counts}.ts`, testy `ads-journal` (11), `ads-journal-rules` (15), `admin-db-rounds` (6 dotazů
+  odznaků). Ověřeno: `tsc`, celá sada 3340 prošlo, `npm run build`, vzhled na dočasné stránce 390 a 1280 px. Za přihlášením neověřeno.
+- **db** Migrace 184 (druh termínu v kalendáři) **aplikovaná na testovacím Neonu** 2026-12-20 na souhlas Kryštofa, aby lokálně
+  fungovaly Leady v Reklamách; v `schema_migrations`, ověřeno čtením (sloupec `appointment_type`, oba hlídače kolizí napojené)
+  a dotazem leadů v transakci vrácené zpět. Produkce ji má od 2026-12-13.
+- **feat** RK02: pohled **Reklamy** (galerie kreativ, značky Nejlepší / Unavená / Málo dat, řazení), pohled **Leady** (leady z reklam
+  a jejich stav v CRM, nepřiřazené poptávky z webů, ruční přiřazení ke kampani se Zpět), Přehled s leady, schůzkami, klienty
+  a tržbami z CRM a trychtýřem až ke klientům. Soubory: `lib/admin/ads/{crm,creatives,attributions}.ts`, `lib/admin/ads/load.ts`,
+  `app/ads-actions.ts`, `components/admin/ads/{creatives,leads,lead-controls,overview,views}.tsx`, testy `ads-leads` (12, PGlite),
+  `ads-creatives` (8). Bez migrace. Ověřeno: `tsc`, celá sada 3 314 prošlo, build, pohledy proti testovacímu Neonu na 390
+  a 1280 px; SQL přiřazení, Zpět a vrácení na testovacím Neonu (nic nezůstalo). Testovací Neon nemá migraci 184, Leady tam
+  proto ukázaly jen nepřiřazené poptávky (pojistka `adsBatch`); 184 tam od téhož dne je. AUDIT-LOG 2026-12-20.
+- **chore** RK01 proti testovacímu Neonu (dočasná stránka bez přihlášení, smazaná): synchronizace ukázkového účtu 4 kampaně,
+  5 sad, 8 reklam, 1 051 denních řádků, druhý běh stejné počty; smazání ukázkových dat kaskádou a prázdný stav; Přehled, Kampaně
+  a panely na 390 a 1280 px bez přetečení a chyb v konzoli. Opraveno: odkazy v drobečkové navigaci panelu 44 px, širší sloupce cen.
+  Ukázková data na testovacím Neonu zůstala. Za přihlášením neověřeno (heslo a TOTP má jen Kryštof).
+- **feat** RK01: sekce Reklamy (menu Marketing) s Přehledem (čísla se změnou proti minulému období, útrata po dnech,
+  trychtýř zobrazení → prokliky → leady, kampaně v období) a Kampaněmi (strom kampaň → sada → reklama, panel s nastavením,
+  publikem, kreativou a odkazem do Ads Manageru). Data přes rozhraní zdroje, zatím jen ukázkový účet (mimo produkci);
+  synchronizace jednou transakcí, posledních 28 dní, chyba zdroje bez tokenů. Soubory: `lib/admin/ads/`, `app/ads-actions.ts`,
+  `components/admin/ads/`, `app/dashboard/reklamy/`, `lib/admin-nav.ts`, migrace 188 (aplikována: testovací Neon 2026-12-20, v `schema_migrations`; ověřeno čtením: 11 tabulek `ads_*` jen pro `admin_app`, `anon`/`authenticated` bez práv, `admin_settings.ads_settings`; produkce ne), testy `ads-metrics` (18)
+  a `ads-sync` (8, PGlite). Ověřeno: `tsc`, testy, vzhled na dočasné stránce 390/768/1280 px. AUDIT-LOG 2026-12-20.
+- **decision** R-206: sekce Reklamy čte Metu přes Marketing API, nic v ní nemění, měřítko je cena za klienta a tržby, rozbor v předplatném.
+- **docs** Plán `docs/admin/REKLAMY-PLAN.md` z brainstormingu (smyčka učení, sedm pohledů, výpočty, upozornění, přiřazení leadů,
+  deník ze synchronizace, kontext pro AI, datový model migrace 188, zdroj dat, sezení RK01–RK07). Větev `admin/reklamy`
+  (worktree `.claude/worktrees/reklamy`). Kód beze změny.
 
 ### 2026-12-18 (efektivita do main, migrace 179, 182 a 183 v Supabase)
 - **chore** Větev `admin/voice-prepis-schuzky` (R-196: přepis schůzek `gpt-4o-transcribe` s nápovědou, nahrávka sama u schůzky, shrnutí

@@ -80,8 +80,8 @@ describe('navigace administrace', () => {
     expect(activeHref('/dashboard/startup/11111111-1111-4111-8111-111111111111')).toBe('/dashboard/startup')
   })
 
-  it('menu má jednu podobu: pět skupin a žádný odkaz mimo /dashboard', () => {
-    expect(ADMIN_NAV.map((g) => g.label)).toEqual(['Přehled', 'Práce', 'Peníze', 'Klienti', 'Osobní'])
+  it('menu má jednu podobu: šest skupin a žádný odkaz mimo /dashboard', () => {
+    expect(ADMIN_NAV.map((g) => g.label)).toEqual(['Přehled', 'Práce', 'Marketing', 'Peníze', 'Klienti', 'Osobní'])
     expect(hrefs.every((href) => href.startsWith('/dashboard'))).toBe(true)
   })
 

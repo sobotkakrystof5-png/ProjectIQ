@@ -19,6 +19,7 @@ const TYPE_META: Record<NotificationType, { icon: React.ElementType; color: stri
   feedback_submitted:    { icon: Star,              color: ICON,  label: 'Hodnocení NPS' },
   survey_submitted:      { icon: ClipboardList,     color: ICON, label: 'Dotazník' },
   web_lead:              { icon: Inbox,             color: ICON,  label: 'Poptávka z webu' },
+  ads_lead:              { icon: Inbox,             color: ICON,  label: 'Lead z reklamy' },
   // Staré řádky před sloučením inboxů (AD02) — nové se s těmito typy nezakládají.
   vizeon_booking:        { icon: Inbox,             color: ICON,  label: 'Poptávka z vizeon.cz' },
   alteno_booking:        { icon: Inbox,             color: ICON,  label: 'Poptávka z alteno.cz' },

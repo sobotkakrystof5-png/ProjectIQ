@@ -16,6 +16,7 @@ import { sendBrandedEmail } from '@/lib/email'
 import { createNotification } from '@/lib/notifications'
 import { researchAfterWebLead, webLeadResearchNote } from '@/lib/admin/offers/auto-research'
 import { linkWebLeadContact } from '@/lib/admin/web-lead-handoff'
+import { recordWebLeadAttribution } from '@/lib/admin/ads/lead-intake'
 import {
   LEAD_ORIGINS, LEAD_ORIGIN_KEYS, LEADS_INBOX_PATH, bookingRateLimitKey, bookingSlotsRateLimitKey, leadRateLimitKey,
   adminEmail, projectPath, toLeadOrigin, type LeadOrigin, type LeadOriginConfig,
@@ -112,6 +113,8 @@ async function afterBookingSaved(
   const to = adminEmail()
   // Každá poptávka má kontakt (telefon a e-mail) v Kontaktech; nikdy nevyhazuje.
   await linkWebLeadContact(projectId, { name: data.clientName, email: data.clientEmail, phone: data.clientPhone ?? null })
+  // Přišla z reklamy (značky z odkazu, RK06)? Až s kontaktem; nikdy nevyhazuje.
+  await recordWebLeadAttribution(projectId, data)
   if (to) {
     await sendBrandedEmail({
       to,
@@ -575,6 +578,8 @@ export function webLeadPostHandler(origin: LeadOrigin) {
     after(async () => {
       // Každá poptávka má kontakt (telefon a e-mail) v Kontaktech; nikdy nevyhazuje.
       await linkWebLeadContact(projectId, { name: data.name, email: data.email, phone: data.phone ?? null })
+      // Přišla z reklamy (značky z odkazu, RK06)? Až s kontaktem; nikdy nevyhazuje.
+      await recordWebLeadAttribution(projectId, data)
       const note = webLeadResearchNote(data.companyUrl, data.email)
       const text = data.automationGoal ?? data.message ?? null
       await createNotification({

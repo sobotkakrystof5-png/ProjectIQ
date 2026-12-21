@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { verifyBearerApiKey, verifyCronSecret } from '@/lib/api-auth'
 import { processDueReminders } from '@/lib/admin/meeting-reminders'
 import { adoptLegacyConsultations, purgeConsultationSnapshots, sendOverdueInvites } from '@/lib/admin/meetings'
@@ -10,6 +10,7 @@ import { warnUnconfirmedAttendance } from '@/lib/admin/attendance'
 import { sendDuePrepEmails } from '@/lib/admin/meetings/prep-send'
 import { sendBriefingEmail } from '@/lib/email'
 import { syncRepoNews } from '@/lib/novinky/sync'
+import { syncMetaAccounts } from '@/lib/admin/ads/meta-sync'
 
 // Připomínky schůzek e-mailem a SMS (R-137). Volá ho **každou minutu úloha
 // pg_cron `zakaziq-meeting-reminders` v Supabase** (projekt zakaziq, pg_net),
@@ -93,6 +94,16 @@ async function run(req: NextRequest) {
         console.error('[cron] meeting-reminders: novinky z repozitáře selhaly', (err as Error).message)
         return null
       })
+    // Reklamy z Mety (R-206, RK05): nejvýš jednou za hodinu (zábor v cron_runs),
+    // až po odpovědi, ať připomínky nečekají na Metu. Rozpočet 35 s se vejde
+    // do limitu funkce i po pomalém běhu výš; nedokončený účet vezme další hodina.
+    after(() =>
+      syncMetaAccounts({ budgetMs: 35_000 })
+        .then((r) => {
+          if (r.ran) console.info('[cron] meeting-reminders: reklamy', { accounts: r.accounts, failed: r.failed, costs: r.costs })
+        })
+        .catch((err) => console.error('[cron] meeting-reminders: synchronizace reklam selhala', (err as Error).message)),
+    )
     return NextResponse.json({ success: true, ...reminders, invites, timers, summaries, deferred, adopted, upcoming, unconfirmed, prep, news })
   } catch (e) {
     console.error('cron.meeting-reminders: odeslání selhalo', { error: e instanceof Error ? e.message : 'unknown' })

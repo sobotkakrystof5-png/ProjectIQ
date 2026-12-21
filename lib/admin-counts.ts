@@ -2,6 +2,7 @@ import { batchTolerant, q } from '@/lib/admin/db'
 import type { AdminCounts } from '@/lib/admin-nav'
 import { unreadClientMessagesSql } from '@/lib/admin/chat'
 import { coldCallbacksCountQuery } from '@/lib/admin/cold/queue'
+import { adsAlertsCountQuery } from '@/lib/admin/ads/alerts-count'
 
 /**
  * Počty pro odznaky v menu administrace. Od AD06 jedním požadavkem místo tří:
@@ -12,7 +13,7 @@ import { coldCallbacksCountQuery } from '@/lib/admin/cold/queue'
  * jedna chybějící tabulka shodila v transakci i počty, které existují.
  */
 export async function loadAdminCounts(): Promise<AdminCounts> {
-  const [base, requests, drafts, messages, coldCallbacks] = await batchTolerant([
+  const [base, requests, drafts, messages, coldCallbacks, adsAlerts] = await batchTolerant([
     q`
       SELECT
         (SELECT count(*)::int FROM projects WHERE lead_pending) AS leads,
@@ -24,6 +25,8 @@ export async function loadAdminCounts(): Promise<AdminCounts> {
     { text: unreadClientMessagesSql(), params: [] },
     // Cold calling (R-179, migrace 165): Zavolat znovu na dnešek a zmeškané.
     coldCallbacksCountQuery(),
+    // Reklamy (R-206, migrace 188): otevřená upozornění aktivních účtů.
+    adsAlertsCountQuery(),
   ])
   const row = (base[0] ?? {}) as { leads?: number; notifications?: number }
   const count = (rows: Record<string, unknown>[]): number =>
@@ -35,5 +38,6 @@ export async function loadAdminCounts(): Promise<AdminCounts> {
     drafts: count(drafts),
     messages: count(messages),
     coldCallbacks: count(coldCallbacks),
+    adsAlerts: count(adsAlerts),
   }
 }
