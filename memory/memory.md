@@ -536,12 +536,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   Hlídat cenu přepisu v `/dashboard/voice` (asi 8 Kč za hodinu schůzky) · od 2026-12-12
 - [ ] **Poslat ukázku znovu (migrace 178) — projít naostro:** ~~migrace 178~~ a ~~push~~ (produkce 2026-12-10). U firmy s ukázkou a vlastním e-mailem v Kontaktech: Poslat ukázku znovu → e-mail s odkazem dorazí, v kartě „Doručeno"
   (jen s nastaveným webhookem R-146), druhé kliknutí do minuty odmítnuto; 390 a 1280 px · od 2026-12-10
-- [ ] **Ranní přehled a podklady (R-190, R-191) — spouštěč a průchod:** kód na produkci od 2026-12-10 (`c93e696`), migrace 176 a 177 na produkci,
-  `MORNING_BRIEF_SECRET` ve Vercelu Production a v Klíčence (`zakaziq-morning-brief-secret`). Zbývá Kryštof: Supabase › Vault secret
-  `zakaziq_morning_brief_secret` (táž hodnota) a úloha pg_cron `zakaziq-ranni-prehled` podle `docs/admin/RANNI-PREHLED-PLAN.md` oddíl 12
-  (agentovi dotaz do Supabase oprávnění nepustilo). Do té doby ranní e-mail nechodí; podklady hodinu předem jedou minutovým spouštěčem už teď.
-  Projít: zkušební schůzka za 70 min s vlastním kontaktem → za ~10 min e-mail s podklady, stránka podkladů na telefonu, panel › Podklady,
-  tisk; ranní e-mail v 7:00; blok na Dnes a vypínače v Profilu na 390 a 1280 px · od 2026-12-10
+- [ ] **Ranní přehled a podklady (R-190, R-191) — průchod:** kód na produkci od 2026-12-10 (`c93e696`), migrace 176 a 177 na produkci,
+  spouštěč pg_cron `zakaziq-ranni-prehled` (`0 5,6 * * *`) a Vault secret `zakaziq_morning_brief_secret` od 2026-12-21 (shoda s Klíčenkou
+  ověřena). Projít: první ranní e-mail 2026-12-22 v 7:00 (`cron.job_run_details`, `net._http_response` stav 200); zkušební schůzka za 70 min
+  s vlastním kontaktem → za ~10 min e-mail s podklady, stránka podkladů na telefonu, panel › Podklady, tisk; blok na Dnes a vypínače
+  v Profilu na 390 a 1280 px · od 2026-12-10
 - [ ] **Efektivita EF01 (R-189) — migrace 175 a průchod:** kód v `main` od 2026-12-18, ~~migrace 175~~ na produkci
   od 2026-12-10 (testovací Neon ne). Ověřeno testem nad PGlite (`diary`, 12), `tsc` a vzhledem na dočasné stránce
   s vymyšlenými daty (390 a 1280 px). Projít přihlášený: přidat úkoly (i víc řádků), hvězdička (čtvrtá se odmítne), odškrtnout,
@@ -1157,6 +1156,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 ### 2026-12-21 (úklid a drobné opravy z otevřených problémů)
+- **chore** Ranní přehled: klíč do Supabase Vault (`zakaziq_morning_brief_secret`) a úloha pg_cron `zakaziq-ranni-prehled` (`0 5,6 * * *`)
+  na produkci se souhlasem Kryštofa, připojením vlastníka; shoda klíče s Klíčenkou ověřená čtením.
 - **chore** Sloučená `admin/ukazka-postavit-znovu` (R-193, DECISIONS #088, bez migrace); R-193 v rejstříku, otevřený problém s nasazením.
 - **fix** Běhoun migrací dělí příkazy novým `scripts/lib/split-sql.cjs`: středník uvnitř řetězce, `E''`, identifikátoru, komentáře
   a dolarového těla už příkaz nerozdělí. Na všech migracích v repu dává totéž co dřív kromě 170 (komentář se středníkem, starý běhoun

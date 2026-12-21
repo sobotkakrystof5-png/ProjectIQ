@@ -11,10 +11,8 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
 
 ## 1. Odpověz agentovi (5 minut)
 
-- [ ] **Povolit zápis do Supabase pro ranní přehled.** Agent má hotový skript, který vezme klíč z Klíčenky
-  (`zakaziq-morning-brief-secret`), uloží ho do Vault jako `zakaziq_morning_brief_secret` a naplánuje úlohu
-  `zakaziq-ranni-prehled` (5:00 a 6:00 UTC). Oprávnění mu zápis do produkční databáze nepustilo. Buď ho povol,
-  nebo to udělej sám podle `docs/admin/RANNI-PREHLED-PLAN.md` oddíl 12. Do té doby ranní e-mail v 7:00 nechodí.
+- [x] ~~Zápis ranního přehledu do Supabase~~ (2026-12-21: klíč ve Vault `zakaziq_morning_brief_secret`, úloha
+  `zakaziq-ranni-prehled` v 5:00 a 6:00 UTC). Zítra v 7:00 zkontroluj, že ranní e-mail přišel.
 - [ ] **Push na `main` (= nasazení).** Čeká `main` s Postavit a poslat znovu (R-193), opravou běhounu migrací,
   oznámení v portálu a testů. Agent ho pushne, až řekneš.
 - [x] ~~Smlouvy SM01–SM07 a R-207 v `main`, pushnuté a nasazené, migrace 190 v aktuální verzi na produkci~~
