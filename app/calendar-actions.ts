@@ -26,6 +26,7 @@ import {
   type CancelledMeeting,
   type GuestSnapshot,
 } from '@/lib/admin/meetings'
+import { callLaterInstead, undoCallLater } from '@/lib/admin/meetings/call-later'
 import { cancelPendingChangeNotice } from '@/lib/admin/meeting-reminders'
 import { APPOINTMENT_TYPES, type AppointmentType, type CalendarEventType } from '@/lib/types'
 import { CalendarUserError, toCalendarResult, type CalendarResult } from '@/lib/admin/calendar-errors'
@@ -661,6 +662,76 @@ export async function restoreCalendarEvent(snapshot: CalendarEventSnapshot) {
     },
     s.id,
   )
+}
+
+
+// ─── Zavolat později místo schůzky ───────────────────────────────────────────
+
+export type CallLaterActionResult = {
+  /** Pro „Zpět": zrušená schůzka ve tvaru, který bere `restoreCalendarEvent`. */
+  snapshot: CalendarEventSnapshot
+  createdLeadId: string | null
+  startsAt: string
+}
+
+/**
+ * „Zavolat později" z detailu schůzky: schůzka se zruší a kontakt v Hovorech
+ * dostane „Zavolat" na zvolený den a čas, takže je hovor v Hovorech
+ * i v kalendáři. Chybu vrací textem.
+ */
+export async function callLaterInsteadOfMeeting(
+  id: string,
+  startsAt: string,
+  options: { notifyClient?: boolean } = {},
+): Promise<CalendarResult<CallLaterActionResult>> {
+  return toCalendarResult(async () => {
+    await requireAuth()
+    const input = moveSchema.parse({ id, startsAt })
+    if (new Date(input.startsAt).getTime() < Date.now() - 5 * 60_000) {
+      throw new CalendarUserError('Vyberte čas, který ještě nebyl.')
+    }
+    const kind = (await sql`
+      SELECT to_jsonb(calendar_events) ->> 'meet_url' AS meet_url,
+             to_jsonb(calendar_events) ->> 'consultation_slot_id' AS slot
+        FROM calendar_events WHERE id = ${input.id} AND event_type = 'manual'
+    `) as Record<string, unknown>[]
+    if (!kind[0]) throw new CalendarUserError('Schůzka už neexistuje.')
+    if (!kind[0].meet_url || kind[0].slot) {
+      throw new CalendarUserError('Zavolat později jde jen u schůzky s Google Meet.')
+    }
+    const res = await callLaterInstead(input.id, input.startsAt, { notify: options.notifyClient === true })
+    revalidateCalendar(true)
+    if (!res) throw new CalendarUserError('Schůzka už neexistuje.')
+    return { snapshot: res.cancelled, createdLeadId: res.createdLeadId, startsAt: res.startsAt }
+  }, 'Hovor se nepodařilo naplánovat.')
+}
+
+/** „Zpět" po Zavolat později: schůzka zpátky, kontakt v Hovorech jako předtím. */
+export async function undoCallLaterInsteadOfMeeting(
+  snapshot: CalendarEventSnapshot,
+  createdLeadId: string | null,
+): Promise<CalendarResult<null>> {
+  return toCalendarResult(async () => {
+    await requireAuth()
+    const s = snapshotSchema.parse(snapshot)
+    if (!s.id || !s.meeting) throw new CalendarUserError('Schůzku se nepodařilo vrátit.')
+    const created = nullableUuid.parse(createdLeadId)
+    const cancelled: CancelledMeeting = {
+      id: s.id,
+      title: s.title,
+      description: s.description,
+      starts_at: s.starts_at,
+      ends_at: s.ends_at,
+      event_type: s.event_type,
+      meeting: s.meeting,
+      guests: s.guests ?? [],
+      lead: s.lead ? { ...s.lead, id: s.lead.id } : null,
+      clientNotice: false,
+    }
+    await undoCallLater(cancelled, created)
+    revalidateCalendar(true)
+    return null
+  }, 'Vrátit se to nepodařilo.')
 }
 
 

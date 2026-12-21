@@ -1,8 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { CalendarX } from 'lucide-react'
+import { CalendarX, PhoneCall } from 'lucide-react'
 import {
+  callLaterInsteadOfMeeting,
+  undoCallLaterInsteadOfMeeting,
   deleteCalendarEvent,
   tryMoveCalendarEvent,
   restoreCalendarEvent,
@@ -19,6 +21,9 @@ import { cn } from '@/lib/utils'
  * a klientovi za chvíli odejde e-mail a SMS s novým časem. Zrušení pošle
  * zprávu o zrušení se souborem, který schůzku odebere z jeho kalendáře.
  * Obojí jde 12 s vrátit; zpráva klientovi čeká 15 s.
+ *
+ * „Zavolat později" schůzku zruší a kontakt v Hovorech dostane „Zavolat" na
+ * zvolený den a čas; v kalendáři je pak jako telefonát s jménem.
  *
  * Konzultaci z klientského prostoru (SC04) admin posune i zruší stejně,
  * i mimo volno a do 24 h; klient změnu uvidí ve svém prostoru.
@@ -83,6 +88,11 @@ export function MeetingReschedule({
   const initial = isoToPragueDateAndTime(startsAt.toISOString())
   const [day, setDay] = useState(initial.date)
   const [time, setTime] = useState(initial.time.slice(0, 5))
+  const [callLater, setCallLater] = useState(false)
+  const [callDay, setCallDay] = useState(
+    () => isoToPragueDateAndTime(new Date(Date.now() + 24 * 3_600_000).toISOString()).date,
+  )
+  const [callTime, setCallTime] = useState('09:00')
 
   const tell = canNotify && notify
 
@@ -131,6 +141,39 @@ export function MeetingReschedule({
       return
     }
     void move(parsePragueDatetimeLocalToISO(`${day}T${time}`))
+  }
+
+  async function scheduleCall(e: React.FormEvent) {
+    e.preventDefault()
+    if (!callDay || !callTime) {
+      toast.error('Vyberte den a čas hovoru.')
+      return
+    }
+    setBusy(true)
+    try {
+      const res = await callLaterInsteadOfMeeting(eventId, parsePragueDatetimeLocalToISO(`${callDay}T${callTime}`), {
+        notifyClient: tell,
+      })
+      if (!res.ok) { toast.error(res.error); return }
+      const { snapshot, createdLeadId, startsAt: callAt } = res.data
+      onChanged()
+      toast.success(`Hovor naplánovaný na ${whenLabel(callAt)}`, {
+        description: snapshot.clientNotice
+          ? `Je v Hovorech i v kalendáři. Klientovi za chvíli odejde ${channels === 'SMS' ? 'SMS' : 'zpráva'}, že schůzka nebude.`
+          : 'Je v Hovorech i v kalendáři, schůzka je zrušená.',
+        duration: UNDO_MS,
+        undo: async () => {
+          const back = await undoCallLaterInsteadOfMeeting(snapshot, createdLeadId)
+          if (!back.ok) { toast.error(back.error); return }
+          onChanged()
+          toast.message('Schůzka je zpátky.')
+        },
+      })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Hovor se nepodařilo naplánovat.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function cancel() {
@@ -228,7 +271,7 @@ export function MeetingReschedule({
           <span>
             Dát klientovi vědět {channels}
             <span className="block text-[11px] leading-snug text-quiet">
-              Platí pro přesun i zrušení. Zpráva odejde až po chvíli, do té doby jde vše vrátit.
+              Platí pro přesun, zrušení i Zavolat později. Zpráva odejde až po chvíli, do té doby jde vše vrátit.
             </span>
           </span>
         </label>
@@ -236,6 +279,61 @@ export function MeetingReschedule({
 
       {consultation && future && (
         <p className="text-xs leading-snug text-quiet">Klient změnu uvidí ve svém prostoru.</p>
+      )}
+
+      {meeting && !consultation && future && (
+        <div className="space-y-2">
+          <button
+            type="button"
+            aria-expanded={callLater}
+            disabled={busy}
+            onClick={() => setCallLater((v) => !v)}
+            className={cn(
+              'inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-input text-sm font-semibold text-ink transition-colors hover:bg-navy-50 disabled:opacity-50',
+              callLater && 'border-navy-700 bg-navy-50',
+            )}
+          >
+            <PhoneCall size={14} strokeWidth={1.5} aria-hidden="true" />
+            Zavolat později
+          </button>
+          {callLater && (
+            <form onSubmit={scheduleCall} className="space-y-2">
+              <p className="text-xs leading-snug text-quiet">
+                Schůzka se zruší a hovor se objeví v Hovorech i v kalendáři.
+              </p>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="flex min-w-[9rem] flex-1 flex-col gap-1 text-xs text-quiet">
+                  Den hovoru
+                  <input
+                    type="date"
+                    value={callDay}
+                    onChange={(e) => setCallDay(e.target.value)}
+                    className={inputCls}
+                    required
+                  />
+                </label>
+                <label className="flex w-28 flex-col gap-1 text-xs text-quiet">
+                  Čas
+                  <input
+                    type="time"
+                    step={300}
+                    value={callTime}
+                    onChange={(e) => setCallTime(e.target.value)}
+                    className={inputCls}
+                    required
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-navy-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-800 disabled:opacity-50"
+                >
+                  Naplánovat hovor
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
       )}
 
       {(meeting || consultation) && future && (

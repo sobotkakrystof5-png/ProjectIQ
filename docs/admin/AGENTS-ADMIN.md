@@ -1950,6 +1950,11 @@ SC05 smazalo staré zakladatele Meetu; co zbylo a co hlídá test, je v bodu „
   záměr `meeting_cancel_notice` ve frontě `admin_deferred` (migrace 159) se zašifrovanými údaji
   klienta, po 15 s `sendMeetingCancellation` (e-mail se `schuzka.ics` `METHOD:CANCEL`, SMS), jen když
   událost „Zpět" neobnovilo. Zaškrtávátko „Dát klientovi vědět" se ukáže jen po odeslané pozvánce.
+  „Zavolat později" (jen budoucí schůzka s Meetem, ne konzultace) → `callLaterInsteadOfMeeting(id, startsAt,
+  { notifyClient })` → `callLaterInstead` (`lib/admin/meetings/call-later.ts`): `cancelMeeting` jako u zrušení
+  a kontakt v Hovorech dostane `next_action = 'Zavolat'`, typ `call`, zvolený den a čas (stav `lost`/`waiting`
+  → `warm`); bez kontaktu v Hovorech vznikne nový z prvního hosta. Kalendář ho kreslí jako „Telefonát
+  a akce z Hovorů". „Zpět" → `undoCallLaterInsteadOfMeeting` (nový kontakt smaže, stav vrátí, `restoreMeeting`).
 - **Změna času jde vždy přes `updateCalendarEvent` nebo `moveCalendarEvent`** (okno kalendáře, detail, asistent). Ten pozná
   schůzku a zavolá `syncMeetingAfterEdit`: přesun v Googlu (`moveGoogleEvent`, PATCH bez hostů),
   nový plán (`planReminders` — řádek s nezměněným časem nechá, odeslaný s novým časem vrátí do

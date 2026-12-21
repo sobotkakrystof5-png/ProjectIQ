@@ -37,7 +37,7 @@ vi.mock('@/lib/db', () => ({
 }))
 vi.mock('@/lib/auth', () => ({ requireAuth: async () => undefined, adminActorEmail: async () => 'admin@example.cz' }))
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
-vi.mock('next/navigation', () => ({ redirect: vi.fn() }))
+vi.mock('next/navigation', () => ({ redirect: vi.fn(), unstable_rethrow: () => {} }))
 vi.mock('next/server', () => ({ after: (cb: () => unknown) => void afterCallbacks.push(cb) }))
 vi.mock('@/lib/email', () => ({ sendBrandedEmail: vi.fn(async () => true) }))
 vi.mock('@/lib/invoices', () => ({ parseInvoiceForm: vi.fn(), insertInvoice: vi.fn() }))
@@ -69,7 +69,13 @@ import { resetGuestsProbeForTests } from '@/lib/admin/meetings/schema'
 import { domluvitSchuzku, makeEventMeeting, undoCalendarMeeting } from '@/app/meeting-actions'
 import { deleteLead, updateLead, type LeadPayload } from '@/app/calls-actions'
 import { canSendInvites, validateMeetingForm, type GuestDraft } from '@/lib/admin/meetings/form'
-import { deleteCalendarEvent, restoreCalendarEvent, updateCalendarEvent } from '@/app/calendar-actions'
+import {
+  callLaterInsteadOfMeeting,
+  deleteCalendarEvent,
+  restoreCalendarEvent,
+  undoCallLaterInsteadOfMeeting,
+  updateCalendarEvent,
+} from '@/app/calendar-actions'
 import { processDueDeferredJobs } from '@/lib/admin/deferred-jobs'
 import { processDueReminders } from '@/lib/admin/meeting-reminders'
 import { loadPublicMeeting, respondAttendance } from '@/lib/admin/attendance'
@@ -525,6 +531,59 @@ describe('hosté, přesun a zrušení', () => {
     expect(new Set(keys).size).toBe(2)
     expect(deleteMeet).toHaveBeenCalledWith('g-new')
     expect((await db.query(`SELECT 1 FROM client_leads`)).rows.length).toBe(1)
+  })
+
+  it('Zavolat později: schůzka zmizí, kontakt v Hovorech má Zavolat na zvolený čas; Zpět vrátí obojí', async () => {
+    const lead = (await db.query<{ id: string }>(`SELECT id::text FROM client_leads`)).rows[0].id
+    await db.query(`UPDATE client_leads SET lead_status = 'waiting' WHERE id = $1`, [lead])
+    const callAt = '2027-01-12T08:30:00.000Z' // 9:30 v Praze
+    const res = await callLaterInsteadOfMeeting(eventId, callAt)
+    if (!res.ok) throw new Error(res.error)
+    expect(res.data.createdLeadId).toBeNull()
+    expect(res.data.snapshot.clientNotice).toBe(false)
+    expect((await db.query(`SELECT 1 FROM calendar_events WHERE id = $1`, [eventId])).rows.length).toBe(0)
+    const call = (await db.query(
+      `SELECT next_action, next_action_type, next_action_date::text, to_char(next_action_time, 'HH24:MI') AS t,
+              lead_status, calendar_event_id::text FROM client_leads WHERE id = $1`, [lead],
+    )).rows[0]
+    expect(call).toEqual({
+      next_action: 'Zavolat', next_action_type: 'call', next_action_date: '2027-01-12', t: '09:30',
+      lead_status: 'warm', calendar_event_id: null,
+    })
+    expect(await deferred('meeting_cancel_notice')).toEqual([])
+
+    const back = await undoCallLaterInsteadOfMeeting(res.data.snapshot, res.data.createdLeadId)
+    expect(back.ok).toBe(true)
+    const relinked = (await db.query(
+      `SELECT calendar_event_id::text, next_action_type, lead_status FROM client_leads WHERE id = $1`, [lead],
+    )).rows[0]
+    expect(relinked).toEqual({ calendar_event_id: eventId, next_action_type: 'meeting', lead_status: 'waiting' })
+    expect((await guests(eventId)).length).toBe(2)
+    await deliverInvites()
+    expect(deleteMeet).not.toHaveBeenCalled()
+  })
+
+  it('Zavolat později u schůzky bez kontaktu v Hovorech založí kontakt z hosta, Zpět ho smaže', async () => {
+    await db.exec(`UPDATE calendar_events SET lead_id = NULL; DELETE FROM client_leads;`)
+    const res = await callLaterInsteadOfMeeting(eventId, inDays(2).toISOString(), { notifyClient: true })
+    if (!res.ok) throw new Error(res.error)
+    expect(res.data.snapshot.clientNotice).toBe(true)
+    const created = (await db.query(
+      `SELECT id::text, company_name, contact_name, phone, email, next_action FROM client_leads`,
+    )).rows
+    expect(created).toEqual([{
+      id: res.data.createdLeadId, company_name: 'k webu', contact_name: 'Jana Nováková',
+      phone: expect.any(String), email: 'jana@example.cz', next_action: 'Zavolat',
+    }])
+    await undoCallLaterInsteadOfMeeting(res.data.snapshot, res.data.createdLeadId)
+    expect((await db.query(`SELECT 1 FROM client_leads`)).rows.length).toBe(0)
+    expect((await db.query(`SELECT 1 FROM calendar_events WHERE id = $1`, [eventId])).rows.length).toBe(1)
+  })
+
+  it('Zavolat později odmítne čas v minulosti a nic nezmění', async () => {
+    const res = await callLaterInsteadOfMeeting(eventId, new Date(Date.now() - 86_400_000).toISOString())
+    expect(res).toEqual({ ok: false, error: 'Vyberte čas, který ještě nebyl.' })
+    expect((await db.query(`SELECT 1 FROM calendar_events WHERE id = $1`, [eventId])).rows.length).toBe(1)
   })
 
   it('připomínka den předem jde každému hostovi jednou, odebranému ne', async () => {

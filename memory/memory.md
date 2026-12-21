@@ -1111,6 +1111,15 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (schůzka → Zavolat později)
+- **feat** Detail schůzky v kalendáři (panel i starší detail) má v sekci Posunout tlačítko **Zavolat později**: den a čas
+  (výchozí zítra 9:00) → schůzka se zruší jako „Zrušit schůzku" (zpráva hostům jen se zaškrtnutým „Dát klientovi vědět")
+  a kontakt v Hovorech dostane „Zavolat" na ten čas, takže je v Hovorech i v kalendáři jako telefonát s jménem; schůzka
+  bez kontaktu v Hovorech ho dostane z prvního hosta. „Zpět" vrátí schůzku i původní stav. Soubory:
+  `lib/admin/meetings/call-later.ts`, `app/calendar-actions.ts` (`callLaterInsteadOfMeeting`, `undoCallLaterInsteadOfMeeting`),
+  `components/admin/meeting-reschedule.tsx`, test `admin-schuzky-jednotne` (+3). Bez migrace. Ověřeno: `tsc`, testy schůzek,
+  bezpečnosti a `components/admin` (198). V prohlížeči neověřeno. Větev `admin/zavolat-pozdeji`.
+
 ### 2026-12-20 (plán Smluv, R-205)
 - **decision** R-205: sekce Smlouvy v adminu (D-SM1–D-SM14), dohodnuto s Kryštofem v dialogu.
 - **db** SM01: migrace 190 `190_smlouvy.sql` (původně 188, přečíslovaná 2026-12-21 kvůli 188 a 189 na `admin/reklamy`) (celý model Smluv, pojistky podepsané verze, záznamu podpisu a podepsané smlouvy, výjimka `zakaziq.contract_purge` pro úklid po retenci, práva `admin_app`), test `smlouvy-schema` (10). Aplikována: ne. Větev `admin/smlouvy`.
