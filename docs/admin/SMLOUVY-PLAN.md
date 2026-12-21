@@ -42,7 +42,7 @@ Hodnoty nadiktoval Kryštof v SM01 (2026-12-21), plné znění je výchozí text
 
 | Téma | Co doplnit | Hodnota |
 |---|---|---|
-| Platby | záloha (%) a kdy, doplatek, splatnost faktur, úrok / pokuta z prodlení | 50 % předem, 50 % po spuštění (podle dohody i částečná / finální); splatnost 7 dní; práce až po záloze, po 3 upozorněních odstoupení; záloha po zahájení nevratná; správa měsíčně / ročně podle dohody; úrok z prodlení `[DOPLNIT]` |
+| Platby | záloha (%) a kdy, doplatek, splatnost faktur, úrok / pokuta z prodlení | 50 % předem, 50 % po spuštění (podle dohody i částečná / finální); splatnost 7 dní; práce až po záloze, po 3 upozorněních odstoupení; záloha po zahájení nevratná; správa měsíčně / ročně podle dohody; zákonný úrok z prodlení, bez smluvní pokuty |
 | Kola úprav | kolik v ceně, cena dalšího kola | 3 kola v ceně, další individuálně; kolo = souhrnný seznam nebo schůzka k fázi; fáze se potvrdí ve zvoleném kanálu |
 | Autorská práva a kód | komu patří web, grafika a zdrojový kód po zaplacení; licence; sjednotit s vizeon.cz („kód zůstává VIZEONu“) a s cenovými pravidly R-147 | kód klientovi po úplném zhotovení (správa podle R-147); práva k designu VIZEONu, klient ho smí na svém webu užívat natrvalo, ne prodat ani jinde; fotobanky pod licencí autora; reference a propagace bez dalšího souhlasu |
 | Součinnost klienta | do kdy dodá texty a fotky, co když nedodá (posun termínu, příplatek, propadnutí) | do 14 dní, není-li jinak; termín se posune; po 30 dnech vyúčtovat odvedenou práci |
@@ -234,7 +234,7 @@ vzhled na 390 a 1280 px (Dílky, R-081), changelog a stav v oddílu 9.
 
 | Sezení | Stav |
 |---|---|
-| SM01 | rozpracované: migrace 190 a test `smlouvy-schema` (2026-12-20); dialog o Pravidlech hotový 2026-12-21 (výchozí text v `rules-text.ts`, vzory verze 2 s kolonkou Komunikační kanál a článkem o sporech); chybí úrok z prodlení a vzorové smlouvy od Kryštofa |
+| SM01 | rozpracované: migrace 190 a test `smlouvy-schema` (2026-12-20); dialog o Pravidlech hotový 2026-12-21 (výchozí text v `rules-text.ts`, vzory verze 2 s kolonkou Komunikační kanál a článkem o sporech); Pravidla úplná (úrok zákonný); chybí jen vzorové smlouvy od Kryštofa |
 | SM02 | v kódu 2026-12-21 (`97098cb`), v prohlížeči neověřené |
 | SM03 | v kódu 2026-12-21 (`97098cb`), se skutečným modelem neověřené |
 | SM04 | v kódu 2026-12-21 (`1197c7e`), naostro neověřené |
@@ -244,7 +244,6 @@ vzhled na 390 a 1280 px (Dílky, R-081), changelog a stav v oddílu 9.
 
 ## 10. Otevřené
 
-- Úrok z prodlení / smluvní pokuta v Platbách — `[DOPLNIT]`, rozhodne Kryštof.
 - ~~Pravidla proti nabídkám~~ — srovnáno R-207 (2026-12-21): nabídky, koncept zálohy a výchozí splatnost faktur podle Pravidel.
 - Vzorové smlouvy a fotka podpisu — pošle Kryštof (SM01, SM04).
 - Kontrola Pravidel a šablon právníkem ano / ne — rozhodne Kryštof.

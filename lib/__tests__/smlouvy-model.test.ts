@@ -144,12 +144,13 @@ describe('smlouvy — vzory a Pravidla bez vymyšlených hodnot', () => {
     expect(p.total).toBe(RULES_TOPICS.length)
   })
 
-  it('výchozí Pravidla z dialogu SM01: všechna témata vyplněná, úrok z prodlení otevřený', () => {
+  it('výchozí Pravidla z dialogu SM01: všechna témata vyplněná, bez [DOPLNIT]', () => {
     const body = defaultRulesBody()
     expect(rulesProgress(body)).toMatchObject({ filled: RULES_TOPICS.length, missing: [] })
     expect(body).toContain('Záloha 50 %')
     expect(body).toContain('Splatnost faktur je 7 dní')
-    expect(body).toMatch(/Úrok z prodlení[^\n]*\[DOPLNIT\]/)
+    expect(body).toContain('zákonný úrok z prodlení')
+    expect(body.replace(/[^\n]*\[DOPLNIT\][^\n]*nedoplní[^\n]*/, '')).not.toContain('[DOPLNIT]')
   })
 })
 

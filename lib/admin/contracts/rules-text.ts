@@ -27,7 +27,7 @@ export const RULES_TOPICS: RulesTopic[] = [
 /**
  * Pravidla, jak je Kryštof nadiktoval v SM01 (dialog 2026-12-21). První verze
  * v DB vznikne z tohohle textu; další změny jsou verze na stránce Pravidla.
- * Co v dialogu nepadlo, je `[DOPLNIT]` a AI to nedoplní.
+ * Všech 10 témat je vyplněných; nové téma bez odpovědi by bylo `[DOPLNIT]`.
  */
 const DICTATED: Record<string, string[]> = {
   platby: [
@@ -36,7 +36,7 @@ const DICTATED: Record<string, string[]> = {
     'Splatnost faktur je 7 dní.',
     'Práce začíná až po zaplacení zálohy. Když záloha zaplacená není, zhotovitel objednatele upozorní; po třetím upozornění bez zaplacení práci nezačne a od smlouvy odstoupí.',
     'Po zahájení prací je záloha nevratná, pokud se strany nedohodnou jinak.',
-    'Úrok z prodlení nebo smluvní pokuta: [DOPLNIT]',
+    'Při prodlení s platbou platí zákonný úrok z prodlení; smluvní pokuta se nesjednává.',
     'Správa webu za 999 Kč měsíčně jen tehdy, když se na ní strany domluví; fakturuje se měsíčně, nebo ročně předem, podle dohody (volí se u smlouvy).',
   ],
   kola_uprav: [
