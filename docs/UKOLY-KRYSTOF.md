@@ -13,8 +13,7 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
 
 - [x] ~~Zápis ranního přehledu do Supabase~~ (2026-12-21: klíč ve Vault `zakaziq_morning_brief_secret`, úloha
   `zakaziq-ranni-prehled` v 5:00 a 6:00 UTC). Zítra v 7:00 zkontroluj, že ranní e-mail přišel.
-- [ ] **Push na `main` (= nasazení).** Čeká `main` s Postavit a poslat znovu (R-193), opravou běhounu migrací,
-  oznámení v portálu a testů. Agent ho pushne, až řekneš.
+- [x] ~~Push na `main`~~ (2026-12-21, `59b2cef` na produkci).
 - [x] ~~Smlouvy SM01–SM07 a R-207 v `main`, pushnuté a nasazené, migrace 190 v aktuální verzi na produkci~~
   (sezení „Nedokončené reklamy a smlouvy“ s tvým souhlasem, 2026-12-21).
 - [ ] **Nemazat worktree `.claude/worktrees/supabase-db`**, dokud z něj nepřesuneš `.migrace/role.env` jinam

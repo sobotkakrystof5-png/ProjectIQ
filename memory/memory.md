@@ -448,7 +448,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Postavit a poslat znovu (R-193) — nasadit a projít:** kód v `main` od 2026-12-21 (sloučená `admin/ukazka-postavit-znovu`, bez migrace a nové env).
+- [ ] **Postavit a poslat znovu (R-193) — nasadit a projít:** kód na produkci od 2026-12-21 (`59b2cef`) (sloučená `admin/ukazka-postavit-znovu`, bez migrace a nové env).
   Zbývá push autopilota `claude/zakaziq-postavit-znovu` na `main` (= nasazení Pages, Kryštof), pak push ZakazIQ. Projít u firmy se souhlasem
   bez e-mailu: karta Ukázka → Postavit a poslat znovu → e-mail → „Ukázka se připravuje", do ~10 min ukázka a e-mail klientovi; 390 a 1280 px.
   Top-System.cz: e-mail `info@top-system.cz` doplnit v Kontaktech · od 2026-12-10
@@ -1156,6 +1156,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
 ### 2026-12-21 (úklid a drobné opravy z otevřených problémů)
+- **chore** **Na produkci** 2026-12-21 (`59b2cef`, `dpl_6d2t…` Ready, souhlas Kryštofa): `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200,
+  `/dashboard` 307, `/api/cron/ranni-prehled` bez klíče 401, 15 min bez běhových chyb. Za přihlášením neověřeno.
 - **chore** Ranní přehled: klíč do Supabase Vault (`zakaziq_morning_brief_secret`) a úloha pg_cron `zakaziq-ranni-prehled` (`0 5,6 * * *`)
   na produkci se souhlasem Kryštofa, připojením vlastníka; shoda klíče s Klíčenkou ověřená čtením.
 - **chore** Sloučená `admin/ukazka-postavit-znovu` (R-193, DECISIONS #088, bez migrace); R-193 v rejstříku, otevřený problém s nasazením.
