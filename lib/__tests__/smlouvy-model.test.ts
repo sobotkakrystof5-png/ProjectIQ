@@ -176,6 +176,12 @@ describe('smlouvy — SVG podpisu', () => {
     if (r.ok) expect(r.svg).toContain('<path d="M1 1 L50 30"')
   })
 
+  it('přijme podpis nakreslený v Profilu (tvar z SignatureCard)', () => {
+    const drawn =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200"><path d="M12.3 45.0 L13.1 46.2 L20.0 50.5" fill="none" stroke="#0c1a36" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    expect(sanitizeSignature(drawn).ok).toBe(true)
+  })
+
   it.each([
     ['skript', '<svg viewBox="0 0 1 1"><script>alert(1)</script><path d="M0 0"/></svg>'],
     ['onload', '<svg viewBox="0 0 1 1" onload="alert(1)"><path d="M0 0"/></svg>'],

@@ -22,6 +22,8 @@ import { ClientContactCard } from '@/components/admin/client-contact-card'
 import { loadClientContact, loadClientPhotoAt } from '@/lib/admin/client-contact'
 import { BriefingSettingsCard } from '@/components/admin/briefing-settings-card'
 import { loadBriefingSettings } from '@/lib/admin/briefing/load'
+import { SignatureCard } from '@/components/admin/contracts/signature-card'
+import { loadActiveSignature } from '@/lib/admin/contracts/sign'
 
 async function loadStats() {
   const [
@@ -187,7 +189,7 @@ export default async function ProfilPage(props: {
 
   const searchParams = await props.searchParams
   const googleResult = typeof searchParams.google === 'string' ? searchParams.google : null
-  const [totp, google, googleReviewUrl, clientContact, clientPhotoAt, briefing] = await Promise.all([totpState(), googleStatus(), getGoogleReviewUrl(), loadClientContact(), loadClientPhotoAt(), loadBriefingSettings()])
+  const [totp, google, googleReviewUrl, clientContact, clientPhotoAt, briefing, signature] = await Promise.all([totpState(), googleStatus(), getGoogleReviewUrl(), loadClientContact(), loadClientPhotoAt(), loadBriefingSettings(), loadActiveSignature()])
 
   // Dvě nezávislá čtení — souhrn profilu a podklady pro přehled výkonnosti.
   const [stats, performance] = await Promise.all([loadStats(), loadPerformanceScreen()])
@@ -487,6 +489,8 @@ export default async function ProfilPage(props: {
       <BriefingSettingsCard morning={briefing.morning} prep={briefing.prep} />
 
       {/* Přihlášení a druhý faktor (R-105) */}
+      <SignatureCard current={signature} />
+
       <TotpCard enabled={totp.enabled} />
 
       {/* Google Kalendář a Meet pro schůzky (R-112) */}
