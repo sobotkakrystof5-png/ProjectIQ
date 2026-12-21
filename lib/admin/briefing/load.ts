@@ -17,6 +17,7 @@ import {
   type BriefingInvoice,
   type BriefingLeadCall,
   type BriefingMeeting,
+  type BriefingObligation,
   type BriefingOffer,
 } from './model'
 
@@ -202,6 +203,33 @@ function coldCallbacksPart(endOfToday: string): BatchPart<BriefingColdCall[]> {
   }
 }
 
+/** Povinnosti ze smluv do týdne a po termínu (R-205, SM06). Bez migrace 190 prázdné. */
+function obligationsPart(today: string): BatchPart<BriefingObligation[]> {
+  return {
+    queries: [
+      q`SELECT o.id::text AS id, o.contract_id::text AS contract_id, o.title, o.due_on, o.party,
+               coalesce(c.number, c.title) AS contract
+          FROM contract_obligations o JOIN contracts c ON c.id = o.contract_id
+         WHERE o.status = 'active' AND o.due_on IS NOT NULL AND o.due_on <= ${addDays(today, 7)}::date
+           AND c.status IN ('signed', 'active')
+         ORDER BY o.due_on LIMIT 30`,
+    ],
+    map: ([rows = []]) =>
+      rows.map((r) => ({
+        id: String(r.id),
+        contractId: String(r.contract_id),
+        title: String(r.title ?? ''),
+        contract: String(r.contract ?? ''),
+        dueOn: r.due_on instanceof Date ? r.due_on.toISOString().slice(0, 10) : String(r.due_on).slice(0, 10),
+        party: r.party === 'client' ? ('client' as const) : ('us' as const),
+      })),
+    onError: (err) => {
+      if (isMissingSchema(err)) return []
+      throw err
+    },
+  }
+}
+
 /** Včerejší výkon ze stejného výpočtu jako cold calling › Výkon (R-184), i s ručními úpravami. */
 export function coldYesterdayFrom(progress: ProgressRows | null, adjustments: ProgressRows['adjustments'], today: string): BriefingColdDay | null {
   if (!progress) return null
@@ -222,13 +250,14 @@ export function briefingParts(now: Date) {
       coldCallbacksPart(endOfToday),
       progressPart(now),
       adjustmentsPart,
+      obligationsPart(today),
     ] as const,
   }
 }
 
 export async function loadBriefing(now: Date = new Date()): Promise<Briefing> {
   const { today, parts } = briefingParts(now)
-  const [main, meetings, coldCallbacks, progress, adjustments] = await loadParts(parts)
+  const [main, meetings, coldCallbacks, progress, adjustments, obligations] = await loadParts(parts)
   return buildBriefing({
     today,
     now,
@@ -241,6 +270,7 @@ export async function loadBriefing(now: Date = new Date()): Promise<Briefing> {
     drafts: main.drafts,
     requests: main.requests,
     coldYesterday: coldYesterdayFrom(progress, adjustments, today),
+    obligations,
   })
 }
 

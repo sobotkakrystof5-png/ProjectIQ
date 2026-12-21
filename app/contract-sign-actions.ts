@@ -2,6 +2,8 @@
 
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
+import { suggestObligations, syncDeadlineObligations } from '@/lib/admin/contracts/obligations'
 import { z } from 'zod'
 import { getAdminSession, requireAuth } from '@/lib/auth'
 import { clientIpFromHeaders } from '@/lib/security/client-ip'
@@ -44,6 +46,11 @@ export async function signContractAction(raw: unknown): Promise<ContractResult<{
     authUserId: session?.userId || null,
   })
   if (!res.ok) return res
+  const signedId = input.contractId
+  after(async () => {
+    await syncDeadlineObligations(signedId).catch(() => {})
+    await suggestObligations(signedId).catch(() => null)
+  })
   let queued = false
   if (input.sendTo) {
     const marked = await markContractForSend(input.contractId, input.sendTo)

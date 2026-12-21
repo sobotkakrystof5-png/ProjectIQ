@@ -74,6 +74,7 @@ export type NotificationType =
   | 'offer_demo'
   /** Klient chce jiný termín schůzky, nebo 3 h před začátkem nepotvrdil účast (Z7, R-174). */
   | 'meeting_attendance'
+  | 'contract_obligation_due'
 
 export async function createNotification(params: {
   type: NotificationType

@@ -40,6 +40,12 @@ const uuid = (v: string | undefined) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : n
 
 const BASE = '/dashboard/smlouvy'
 
+/** Vybraný klient nebo zakázka bez smlouvy v nabídce není — přidá se, ať výběr nezmizí. */
+function withSelected(options: { id: string; name: string }[], id: string | null, label: string) {
+  if (!id || options.some((o) => o.id === id)) return options
+  return [{ id, name: label }, ...options]
+}
+
 function validity(from: string | null, to: string | null, autoRenew: boolean): string {
   if (!from && !to) return '—'
   const f = from ? formatCzDate(from) : '…'
@@ -54,12 +60,19 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
   const kindParam = one(params.druh)
   const kind: ContractKind | null = isContractKind(kindParam) ? kindParam : null
   const query = (one(params.q) ?? '').slice(0, 100)
-  const list = await listContracts({ view, kind, query })
+  // Klient a zakázka zužují archiv a zároveň předvyplní novou smlouvu
+  // („Připravit smlouvu“ z karty zakázky nebo kontaktu sem vede s nimi).
+  const contactId = uuid(one(params.kontakt))
+  const projectId = uuid(one(params.zakazka))
+  const list = await listContracts({ view, kind, query, contactId, projectId })
+  const filtered = Boolean(query || kind || contactId || projectId || view !== 'vse')
+  const clientOptions = withSelected(list.options.clients, contactId, 'Vybraný klient')
+  const projectOptions = withSelected(list.options.projects, projectId, 'Vybraná zakázka')
 
   const source: NewContractSource = {
     offerId: uuid(one(params.nabidka)),
-    projectId: uuid(one(params.zakazka)),
-    contactId: uuid(one(params.kontakt)),
+    projectId,
+    contactId,
   }
   source.label = source.offerId ? 'přijaté nabídky' : source.projectId ? 'zakázky' : source.contactId ? 'kontaktu' : null
   const openNew = one(params.nova) === '1'
@@ -74,6 +87,8 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
     if (d) sp.set('druh', d)
     const qq = next.q ?? query
     if (qq) sp.set('q', qq)
+    if (contactId) sp.set('kontakt', contactId)
+    if (projectId) sp.set('zakazka', projectId)
     const s = sp.toString()
     return s ? `${BASE}?${s}` : BASE
   }
@@ -120,7 +135,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
                 count: list.counts[v],
               }))}
             />
-            <form action={BASE} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <form action={BASE} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               {view !== 'vse' && <input type="hidden" name="pohled" value={view} />}
               <label className="sr-only" htmlFor="contract-search">
                 Hledat ve smlouvách
@@ -143,6 +158,36 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
                   </option>
                 ))}
               </select>
+              {clientOptions.length > 0 && (
+                <>
+                  <label className="sr-only" htmlFor="contract-client">
+                    Klient
+                  </label>
+                  <select id="contract-client" name="kontakt" defaultValue={contactId ?? ''} className={cn(inputClass, 'sm:w-56')}>
+                    <option value="">Všichni klienti</option>
+                    {clientOptions.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+              {projectOptions.length > 0 && (
+                <>
+                  <label className="sr-only" htmlFor="contract-project">
+                    Zakázka
+                  </label>
+                  <select id="contract-project" name="zakazka" defaultValue={projectId ?? ''} className={cn(inputClass, 'sm:w-56')}>
+                    <option value="">Všechny zakázky</option>
+                    {projectOptions.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
               <button type="submit" className="inline-flex min-h-11 items-center justify-center rounded-full border border-navy-200 px-4 text-sm font-medium text-ink hover:bg-navy-50">
                 Hledat
               </button>
@@ -151,14 +196,14 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
 
           {list.items.length === 0 ? (
             <EmptyState
-              title={query || kind || view !== 'vse' ? 'Nic takového tu není' : 'Zatím žádná smlouva'}
+              title={filtered ? 'Nic takového tu není' : 'Zatím žádná smlouva'}
               description={
-                query || kind || view !== 'vse'
+                filtered
                   ? 'Zkuste jiný pohled nebo hledání.'
                   : 'Připravte první smlouvu tlačítkem Nová smlouva, nebo z přijaté nabídky a ze zakázky. Než začnete, vyplňte Pravidla: AI z nich bere platby, záruku a další podmínky.'
               }
               action={
-                query || kind || view !== 'vse' ? (
+                filtered ? (
                   <Link href={BASE} className="text-sm font-medium text-navy-700 underline-offset-4 hover:underline">
                     Zobrazit všechny smlouvy
                   </Link>
