@@ -21,8 +21,7 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
 - [ ] **Po sloučení Smluv pustit znovu migraci 190 na produkci.** Na produkci je jen verze do SM06, chybí funkce
   pro `/klient`, GDPR a `client_reminded_for`. Agent ji pustí, když dovolíš (připojení vlastníka je
   v `.claude/worktrees/supabase-db/.migrace/role.env`).
-- [ ] **Větev `admin/smlouvy` má ještě dva commity mimo `main`**: SM01 Pravidla podle dialogu a R-207 (záloha 50 %,
-  splatnost 7 dní, 3 kola připomínek). Chceš je v `main`?
+- [x] ~~Smlouvy SM01 Pravidla a R-207 do `main`~~ (slučuje sezení „Nedokončené reklamy a smlouvy“ s tvým souhlasem, 2026-12-21).
 - [ ] **Nemazat worktree `.claude/worktrees/supabase-db`**, dokud z něj nepřesuneš `.migrace/role.env` jinam
   (je to jediné místní připojení vlastníka produkční databáze, plus klíč zálohy a CA). Ideálně do Klíčenky
   nebo správce hesel.
