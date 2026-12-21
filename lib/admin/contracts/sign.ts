@@ -203,3 +203,13 @@ export async function verifySignedPdf(contractId: string): Promise<{ ok: boolean
   const actual = bytes ? sha256(bytes) : null
   return { ok: actual !== null && actual === rows[0].pdf_sha256, expected: rows[0].pdf_sha256, actual }
 }
+
+/** Záznam posledního podpisu pro kartu v detailu. */
+export async function loadSignatureRecord(contractId: string): Promise<{ signedAt: string; sha256: string } | null> {
+  const rows = await adminDb<{ signed_at: Date | string; content_sha256: string }>`
+    SELECT signed_at, content_sha256 FROM contract_signatures WHERE contract_id = ${contractId} ORDER BY signed_at DESC LIMIT 1
+  `.catch(() => [])
+  const r = rows[0]
+  if (!r) return null
+  return { signedAt: r.signed_at instanceof Date ? r.signed_at.toISOString() : String(r.signed_at), sha256: String(r.content_sha256) }
+}

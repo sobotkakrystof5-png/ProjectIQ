@@ -766,7 +766,10 @@ function ProposalSent({
         {chosen && proposal.chosen_at && (
           <li className="font-semibold">
             Vybral variantu {chosen.name} za <span className="font-num">{czk(chosen.price)}</span>
-            {proposal.chosen_management ? ' se správou webu' : ' bez správy'} ({dateText(proposal.chosen_at)}).
+            {proposal.chosen_management ? ' se správou webu' : ' bez správy'} ({dateText(proposal.chosen_at)}).{' '}
+            <Link href={`/dashboard/smlouvy?nova=1&nabidka=${proposal.id}`} className="font-normal text-navy-700 underline underline-offset-2">
+              Připravit smlouvu
+            </Link>
           </li>
         )}
         {proposal.project_id && (

@@ -19,7 +19,7 @@ import {
   type FieldValues,
   type TemplateKind,
 } from './model'
-import { DEFAULT_TEMPLATES, DEFAULT_TEMPLATES_VERSION, EMPTY_TEMPLATE_FIELDS } from './templates'
+import { AMENDMENT_FIELDS, DEFAULT_TEMPLATES, DEFAULT_TEMPLATES_VERSION, EMPTY_TEMPLATE_FIELDS } from './templates'
 import { defaultRulesBody } from './rules-text'
 
 /**
@@ -376,8 +376,9 @@ const mapVersion = (r: AdminRow): ContractVersion => ({
 })
 
 /** Popisy kolonek pro smlouvu: ze šablony, ze které vznikla, jinak výchozí podle druhu. */
-export function fieldDefsFor(kind: ContractKind, templateFields: ContractFieldDef[] | null): ContractFieldDef[] {
+export function fieldDefsFor(kind: ContractKind, templateFields: ContractFieldDef[] | null, amendment = false): ContractFieldDef[] {
   if (templateFields && templateFields.length > 0) return templateFields
+  if (amendment) return AMENDMENT_FIELDS
   if (kind === 'ostatni') return EMPTY_TEMPLATE_FIELDS
   return DEFAULT_TEMPLATES[kind].fields
 }
@@ -443,7 +444,7 @@ export async function loadContract(id: string): Promise<ContractDetail | null> {
     clientReminders: r.client_reminders === true,
     templateId: strOrNull(r.template_id),
     rulesVersionId: strOrNull(r.rules_version_id),
-    fieldDefs: fieldDefsFor(base.kind, parseFieldDefs(r.template_fields)),
+    fieldDefs: fieldDefsFor(base.kind, parseFieldDefs(r.template_fields), base.parentId !== null),
     current,
     signedVersionId: strOrNull(r.signed_version_id),
     versions: versions.map((v) => {

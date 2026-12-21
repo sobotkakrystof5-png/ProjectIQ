@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { Suspense } from 'react'
+import { ContractsCard } from '@/components/admin/contracts/contracts-card'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { batchTolerant, q, type AdminQuery, type AdminRow } from '@/lib/admin/db'
@@ -385,6 +387,10 @@ async function OverviewTab({ project, contactId }: { project: Project; contactId
       )}
 
       {webLeads && <WebLeadsBlock projectId={project.id} data={webLeads} />}
+
+      <Suspense fallback={null}>
+        <ContractsCard projectId={project.id} />
+      </Suspense>
 
       <Card>
         <CardHead title={project.closed_at ? 'Uzavřená zakázka' : 'Uzavřít zakázku'} />

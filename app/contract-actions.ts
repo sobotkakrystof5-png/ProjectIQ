@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after as nextAfter } from 'next/server'
 import { z } from 'zod'
 import { requireAuth } from '@/lib/auth'
 import {
@@ -34,6 +35,7 @@ import {
 } from '@/lib/admin/contracts/store'
 import { buildPrefill } from '@/lib/admin/contracts/prefill-model'
 import { loadPrefillData, resolveIds } from '@/lib/admin/contracts/prefill'
+import { learnFromEdit } from '@/lib/admin/contracts/ai'
 
 // Smlouvy (R-205). Logika a SQL jsou v lib/admin/contracts/, tady jen přihlášení,
 // Zod a obnovení stránek. Každá změna vrací, co potřebuje Zpět.
@@ -177,6 +179,8 @@ export async function saveContractVersionAction(
   const parsed = versionSchema.safeParse(raw)
   if (!parsed.success) return fail(firstIssue(parsed.error))
   if (parsed.data.articles.length === 0) return fail('Smlouva musí mít aspoň jeden článek.')
+  // Učení z oprav (D-SM5): základ psala AI a Kryštof ho přepsal → návrh pravidla na pozadí.
+  const base = parsed.data.baseVersionId ? await loadContractVersion(id.data, parsed.data.baseVersionId) : null
   const res = await saveContractVersion(id.data, {
     baseVersionId: parsed.data.baseVersionId,
     articles: parsed.data.articles,
@@ -184,7 +188,16 @@ export async function saveContractVersionAction(
     author: 'krystof',
     summary: parsed.data.summary ?? 'Úprava',
   })
-  if (res.ok) refresh(id.data)
+  if (res.ok) {
+    refresh(id.data)
+    if (base?.author === 'ai') {
+      const contractId = id.data
+      const after = parsed.data.articles
+      nextAfter(async () => {
+        await learnFromEdit(contractId, base.articles, after).catch(() => false)
+      })
+    }
+  }
   return res
 }
 

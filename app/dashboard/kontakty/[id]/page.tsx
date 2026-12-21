@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import { ContractsCard } from '@/components/admin/contracts/contracts-card'
 import { requireAdminPage } from '@/lib/auth'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -222,6 +224,10 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
 
           {/* Paměť kontaktu (AD15): co o něm víme z historie a co si k němu někdo zapsal. */}
           <MemoryCard scope="contact" refId={contact.id} />
+
+          <Suspense fallback={null}>
+            <ContractsCard contactId={contact.id} />
+          </Suspense>
 
           <Section
             title="Kde se objevuje"

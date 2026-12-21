@@ -306,3 +306,9 @@ export const DEFAULT_TEMPLATES: Record<TemplateKind, TemplateDefinition> = {
 
 /** Prázdná šablona pro nahranou smlouvu bez druhu. */
 export const EMPTY_TEMPLATE_FIELDS: ContractFieldDef[] = [closingExtra]
+
+/** Dodatek (R-205): jen popis změny; strany a číslo původní smlouvy jdou z hlavičky. */
+export const AMENDMENT_FIELDS: ContractFieldDef[] = [
+  { key: 'zmena', label: 'Co se mění', type: 'longtext', required: true, source: 'manual', hint: 'Které články a jak, třeba nový termín nebo rozšíření rozsahu.' },
+  closingExtra,
+]

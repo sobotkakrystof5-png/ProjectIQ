@@ -18,6 +18,7 @@ import { FieldsEditor } from '@/components/admin/contracts/fields-editor'
 import { ArticlesEditor } from '@/components/admin/contracts/articles-editor'
 import { VersionsPanel } from '@/components/admin/contracts/versions-panel'
 import { SignCard } from '@/components/admin/contracts/sign-card'
+import { AiPanel, type AiChatMessage } from '@/components/admin/contracts/ai-panel'
 import { cn } from '@/lib/ws/utils'
 import { buildContractDoc } from '@/lib/admin/contracts/document'
 import { completeness, type ContractArticle, type ContractParty, type FieldValues } from '@/lib/admin/contracts/model'
@@ -87,7 +88,9 @@ export type EditorSignData = {
   signed: { number: string | null; signedAt: string | null; sha256: string | null } | null
 }
 
-export function ContractEditor({ contract, aiSlot, sign }: { contract: ContractDetail; aiSlot?: React.ReactNode; sign?: EditorSignData }) {
+export type EditorAiData = { configured: boolean; chat: AiChatMessage[] }
+
+export function ContractEditor({ contract, ai, sign }: { contract: ContractDetail; ai?: EditorAiData; sign?: EditorSignData }) {
   const router = useRouter()
   const editable = contract.status === 'draft'
   const [saved, setSaved] = useState<Draft>(() => initialDraft(contract))
@@ -222,7 +225,9 @@ export function ContractEditor({ contract, aiSlot, sign }: { contract: ContractD
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-5">
-        {editable && aiSlot}
+        {editable && ai && (
+          <AiPanel contractId={contract.id} versionId={contract.current?.id ?? null} dirty={dirty} configured={ai.configured} initialChat={ai.chat} />
+        )}
 
         <Card className="min-w-0">
           <CardHead
