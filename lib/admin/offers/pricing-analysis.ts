@@ -218,7 +218,7 @@ export function pricingAnalysis(source: AnalysisSource, rules: PricingRules): Pr
       `Se správou za ${czk(source.managementMonthly)} měsíčně zaplatí klient za první rok ${czk(rec.firstYear)} (${czk(rec.price)} web a ${czk(12 * source.managementMonthly)} správa). Správa je u Doporučené předvybraná, bez ní je web od začátku jeho.`,
     )
     combine.push(
-      `Záloha ${source.depositPercent} %: ${czk(rec.deposit)} předem, ${czk(rec.rest)} po předání.`,
+      `Záloha ${source.depositPercent} %: ${czk(rec.deposit)} předem, ${czk(rec.rest)} po spuštění.`,
     )
   }
   const yearly = source.value.yearly

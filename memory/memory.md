@@ -427,6 +427,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-203** · Rezervace 30minutového hovoru z vizeon.cz z Volna pro klienty (2026-12-11)
 - **R-204** · Rozbor schůzek ve Voice pravidly z přepisu, podrobný rozbor v Claude na předplatném (2026-12-12)
 - **R-205** · Smlouvy v adminu: generování podle Pravidel, AI chat, podpis SVG, archiv a povinnosti (2026-12-20)
+- **R-207** · Nabídky a faktury podle Pravidel smluv: záloha 50 %, splatnost 7 dní, správa s hodinou úprav (2026-12-21)
 
 ---
 
@@ -1117,6 +1118,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (nabídky a faktury podle Pravidel, R-207)
+- **decision** R-207: záloha 50 % předem a 50 % po spuštění, výchozí splatnost faktur 7 dní, nabídka slibuje 3 kola připomínek, správa s hodinou úprav a až 4 články. Soubory: `lib/admin/offers/{pricing,pricing-analysis}.ts`, `lib/admin/invoice-kinds.ts`, `lib/admin/invoice-issue-schema.ts`, `lib/admin/invoice-drafts.ts`, `components/admin/invoices/recurring-manager.tsx`, `components/offers/offer-document.tsx`, `components/admin/offers/pricing-analysis-box.tsx`, testy `admin-nabidka-zakazka`, `navrhovac-analyza-ceny`, plán `NABIDKY-PLAN.md` oddíl 5. Na produkci nejsou cenová pravidla uložená (ověřeno čtením 2026-12-21), platí hodnoty z kódu. Bez migrace. Větev `admin/smlouvy`.
+
 ### 2026-12-21 (Smlouvy SM01 — Pravidla)
 - **feat** Pravidla smluv podle dialogu s Kryštofem (všech 10 témat): výchozí text první verze v `lib/admin/contracts/rules-text.ts` (`defaultRulesBody`, prázdná varianta `emptyRulesBody`), přehled v plánu oddíl 3. Vzory verze 2 (`templates.ts`): článek Komunikace s kolonkou Komunikační kanál (volí se u smlouvy), věta o sporech z Pravidel v závěru (dílo, správa, NDA), záruka bez „od převzetí“, NDA bez „od podpisu“, u správy bez hodinové sazby, cena dalšího kola jako text. Test `smlouvy-model` (+1). Otevřené: úrok z prodlení, rozpor Pravidel s nabídkami (záloha 50 %, splatnost 7 dní, správa) — plán oddíl 10.
 

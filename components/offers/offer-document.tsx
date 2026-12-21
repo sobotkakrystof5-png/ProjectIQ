@@ -97,8 +97,8 @@ export function OfferDocument({
             <h2 className="text-lg font-semibold tracking-[-0.02em] text-ink">Platba</h2>
             <p className="mt-4 text-[15px] leading-6 text-ink">
               {offer.depositPercent > 0
-                ? `${offer.depositPercent} % ceny předem, zbytek po předání hotového webu.`
-                : 'Celá cena po předání hotového webu.'}
+                ? `${offer.depositPercent} % ceny předem, zbytek po spuštění webu.`
+                : 'Celá cena po spuštění webu.'}
             </p>
             <p className="mt-2 text-[15px] leading-6 text-ink">
               {issuer.vatPayer ? 'K cenám se připočítá DPH.' : 'Ceny jsou konečné, nejsem plátce DPH.'}

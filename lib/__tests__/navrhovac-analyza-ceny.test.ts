@@ -54,8 +54,8 @@ describe('rozbor ceny pro Kryštofa', () => {
     expect(price).toEqual({ zaklad: 22_000, doporucena: 33_000, plus: 50_000 })
 
     const rec = a.variants.find((v) => v.key === 'doporucena')!
-    expect(rec.deposit).toBe(9_900)
-    expect(rec.rest).toBe(23_100)
+    expect(rec.deposit).toBe(16_500)
+    expect(rec.rest).toBe(16_500)
     expect(rec.firstYear).toBe(33_000 + 12 * 999)
     expect(rec.paybackJobs).toBe(1)
     expect(rec.stepUp).toBe(11_000)
@@ -66,7 +66,7 @@ describe('rozbor ceny pro Kryštofa', () => {
     expect(flat(a.origin)).toContain('100 000–1 000 000 Kč')
     expect(flat(a.origin)).toContain('Zavedená firma od roku 2006.')
     expect(flat(a.combine)).toContain('44 988 Kč')
-    expect(flat(a.combine)).toContain('9 900 Kč předem')
+    expect(flat(a.combine)).toContain('16 500 Kč předem')
     expect(flat(a.combine)).toContain('z jedné zakázky')
     expect(flat(a.negotiate)).toContain('Základ za 22 000 Kč')
     expect(flat([a.negotiate[0]])).toMatch(/ubírejte rozsah, ne cenu/)

@@ -10,7 +10,7 @@ import {
 } from './invoice-issue'
 import { isKindsReady } from './project-billing'
 import { billingOverview, isInvoiceKind, kindItemDescription, type InvoiceKind, type KindPlan } from './invoice-kinds'
-import { issueInvoiceSchema } from './invoice-issue-schema'
+import { DEFAULT_DUE_DAYS, issueInvoiceSchema } from './invoice-issue-schema'
 import {
   draftGaps,
   gapsSentence,
@@ -117,7 +117,7 @@ function toDraft(row: DraftRow): InvoiceDraft {
     email: row.client_email ?? '',
     items: Array.isArray(row.items) ? row.items : [],
     currency: row.currency === 'EUR' ? 'EUR' : 'CZK',
-    dueDays: Number(row.due_days ?? 14),
+    dueDays: Number(row.due_days ?? DEFAULT_DUE_DAYS),
     suppliedOn: row.supplied_on ?? '',
     note: row.note ?? '',
     kind: isInvoiceKind(row.invoice_kind) ? row.invoice_kind : null,
@@ -303,7 +303,7 @@ export async function prepareProjectDoneDraft(projectId: string): Promise<string
     email: draft.email,
     items: [{ description, quantity: 1, unitPrice: amount, vatRate }],
     currency: 'CZK',
-    dueDays: 14,
+    dueDays: DEFAULT_DUE_DAYS,
     suppliedOn: '',
     note: '',
     kind,
@@ -350,7 +350,7 @@ export async function upsertOfferDepositDraft(projectId: string, percent: number
     email: draft.email,
     items: [{ description: kindItemDescription('deposit', base, percent), quantity: 1, unitPrice: amount, vatRate: issuer.profile.vatPayer ? 21 : 0 }],
     currency: 'CZK',
-    dueDays: 14,
+    dueDays: DEFAULT_DUE_DAYS,
     suppliedOn: '',
     note: '',
     kind: 'deposit',

@@ -245,7 +245,7 @@ vzhled na 390 a 1280 px (Dílky, R-081), changelog a stav v oddílu 9.
 ## 10. Otevřené
 
 - Úrok z prodlení / smluvní pokuta v Platbách — `[DOPLNIT]`, rozhodne Kryštof.
-- Pravidla se liší od nabídek (R-147, R-188): záloha 50 % místo 30 %, splatnost 7 místo 14 dní, správa 1 h úprav a až 4 články místo „drobné úpravy průběžně, 2 články“, design zůstává VIZEONu. Smlouvy už jedou podle Pravidel; jestli upravit i nabídky, koncept zálohy a výchozí splatnost faktur, rozhodne Kryštof.
+- ~~Pravidla proti nabídkám~~ — srovnáno R-207 (2026-12-21): nabídky, koncept zálohy a výchozí splatnost faktur podle Pravidel.
 - Vzorové smlouvy a fotka podpisu — pošle Kryštof (SM01, SM04).
 - Kontrola Pravidel a šablon právníkem ano / ne — rozhodne Kryštof.
 - vizeon.cz („kód zůstává VIZEONu“, správa 480 Kč) neodpovídá Pravidlům: kód patří klientovi, VIZEONu jen práva k designu — úprava webu vizeon.cz.

@@ -83,7 +83,8 @@ export const DEFAULT_PRICING_RULES: PricingRules = {
   rushPercent: 25,
   languagePercent: 30,
   managementMonthly: 999,
-  depositPercent: 30,
+  // Pravidla smluv (R-205, R-207): záloha 50 % předem, 50 % po spuštění.
+  depositPercent: 50,
   validityDays: 14,
   includes: {
     zaklad: [
@@ -111,13 +112,13 @@ export const DEFAULT_PRICING_RULES: PricingRules = {
   },
   always: [
     'Texty napíšu já, včetně optimalizace pro vyhledávače',
-    'Úpravy, dokud nebudete spokojení: do spuštění a 14 dní po něm',
+    '3 kola připomínek v ceně a opravy chyb zdarma 14 dní po spuštění',
     'Fotky od vás nebo z fotobanky',
   ],
   managementIncludes: [
     'Web běží na mém hostingu, starám se o aktualizace, bezpečnost a zálohy',
-    'Drobné úpravy průběžně a 2 články měsíčně po dohodě s vámi',
-    'Bez správy je web od začátku váš, se správou se o něj starám já a kdykoli vám ho předám',
+    'Hodina úprav každý měsíc a až 4 články měsíčně po dohodě s vámi',
+    'Bez správy je web po dokončení váš, se správou se o něj starám já a kdykoli vám ho předám',
   ],
 }
 
