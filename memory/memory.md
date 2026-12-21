@@ -1158,11 +1158,21 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (schůzka → Zavolat později)
+- **feat** Detail schůzky v kalendáři (panel i starší detail) má v sekci Posunout tlačítko **Zavolat později**: den a čas
+  (výchozí zítra 9:00) → schůzka se zruší jako „Zrušit schůzku" (zpráva hostům jen se zaškrtnutým „Dát klientovi vědět")
+  a kontakt v Hovorech dostane „Zavolat" na ten čas, takže je v Hovorech i v kalendáři jako telefonát s jménem; schůzka
+  bez kontaktu v Hovorech ho dostane z prvního hosta. „Zpět" vrátí schůzku i původní stav. Soubory:
+  `lib/admin/meetings/call-later.ts`, `app/calendar-actions.ts` (`callLaterInsteadOfMeeting`, `undoCallLaterInsteadOfMeeting`),
+  `components/admin/meeting-reschedule.tsx`, test `admin-schuzky-jednotne` (+3). Bez migrace. Ověřeno: `tsc`, testy schůzek,
+  bezpečnosti a `components/admin` (198). V prohlížeči neověřeno. Větev `admin/zavolat-pozdeji` sloučená do `main`.
 ### 2026-12-21 (Reklamy a Smlouvy v main)
 - **chore** `admin/smlouvy` (SM01–SM04 a rozpracované SM05–SM06 tak, jak je sezení Smluv commitnulo) a `admin/reklamy` (RK01–RK07) sloučené
   do `main` na pokyn Kryštofa. Kolize čísel: Reklamy přečíslované na **R-206** a DECISIONS **#097–#100** (R-205 a #096 zůstaly Smlouvám),
   migrace 188 a 189 Reklamy, 190 Smlouvy. Nové závislosti `docx` a `mammoth` (ze Smluv) nainstalované podle lockfile. Ověřeno: `tsc`,
-  celá sada 3474 prošlo, `npm run build:check`. Nepushnuto, migrace 188–190 na produkci ne.
+  celá sada 3474 prošlo, `npm run build:check`. **Na produkci** 2026-12-21 (`46cedd6`, `dpl_A1iX…` Ready, souhlas Kryštofa):
+  `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard/{reklamy,smlouvy}` 307, webhook leadů bez tokenu 403, kontext
+  rozborů bez klíče 401, bez běhových chyb. Migrace 188–190 na produkci ne, takže Reklamy a Smlouvy tam zatím nefungují.
 ### 2026-12-21 (Reklamy RK07, R-206)
 - **feat** RK07: účet klienta u **zakázky** (Nastavení › Účty › Zakázka klienta, `setAdsAccountClient`), pohled **Klienti** s měsíční zprávou
   o reklamách (koncept jako živý náhled, Slovo od vás, Zveřejnit se Zpět = zmrazený snímek a zpráva v „Co se dělo" klienta, Stáhnout z prostoru),
