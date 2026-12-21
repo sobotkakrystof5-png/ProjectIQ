@@ -87,8 +87,8 @@ export const EMPTY_ISSUER: IssuerProfile = {
   tradeName: '', registry: '', phone: '', web: '',
 }
 
-/** Výchozí splatnost: čtrnáct dní. */
-export const DEFAULT_DUE_DAYS = 14
+/** Výchozí splatnost: sedm dní (Pravidla smluv, R-207). */
+export const DEFAULT_DUE_DAYS = 7
 
 /**
  * Na opravené faktuře je vidět, kterou nahrazuje. Při opravě opravy se starý

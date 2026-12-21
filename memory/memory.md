@@ -41,7 +41,7 @@ worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kon
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Smlouvy (R-205, plán 2026-12-20):** `docs/admin/SMLOUVY-PLAN.md`, sezení SM01–SM07, větev `admin/smlouvy` (worktree `.claude/worktrees/smlouvy`).
-SM01 rozpracované: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`) v kódu (neaplikovaná), čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla.
+SM01 rozpracované: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`) v kódu (neaplikovaná), Pravidla nadiktovaná 2026-12-21 a úplná (chybí jen vzorové smlouvy). SM02–SM07 v kódu 2026-12-21 (stav v plánu, oddíl 9), za přihlášením nic neověřené; čeká Pravidla od Kryštofa a ostrý průchod. Migrace 190 na produkci 2026-12-21 ve verzi do SM06 (otisk `0f63d263`); verzi se SM07 a REVOKE je třeba pustit znovu po sloučení (idempotentní).
 **Reklamy z Mety (R-206, od 2026-12-20, větev `admin/reklamy`, worktree `.claude/worktrees/reklamy`):** plán `docs/admin/REKLAMY-PLAN.md`
 (RK01–RK07). **RK01 a RK02 v kódu 2026-12-20**: Přehled s čísly z CRM, Kampaně, Reklamy (galerie se značkami) a Leady
 (přiřazení ke kampani) nad ukázkovým zdrojem, migrace 188 na testovacím Neonu (produkce ne). **RK03 v kódu 2026-12-20**
@@ -441,6 +441,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-204** · Rozbor schůzek ve Voice pravidly z přepisu, podrobný rozbor v Claude na předplatném (2026-12-12)
 - **R-205** · Smlouvy v adminu: generování podle Pravidel, AI chat, podpis SVG, archiv a povinnosti (2026-12-20)
 - **R-206** · Reklamy: Meta jen ke čtení, měřítko je cena za klienta a tržby (2026-12-20)
+- **R-207** · Nabídky a faktury podle Pravidel smluv: záloha 50 %, splatnost 7 dní, správa s hodinou úprav (2026-12-21)
 
 ---
 
@@ -1161,6 +1162,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (nabídky a faktury podle Pravidel, R-207)
+- **decision** R-207: záloha 50 % předem a 50 % po spuštění, výchozí splatnost faktur 7 dní, nabídka slibuje 3 kola připomínek, správa s hodinou úprav a až 4 články. Soubory: `lib/admin/offers/{pricing,pricing-analysis}.ts`, `lib/admin/invoice-kinds.ts`, `lib/admin/invoice-issue-schema.ts`, `lib/admin/invoice-drafts.ts`, `components/admin/invoices/recurring-manager.tsx`, `components/offers/offer-document.tsx`, `components/admin/offers/pricing-analysis-box.tsx`, testy `admin-nabidka-zakazka`, `navrhovac-analyza-ceny`, plán `NABIDKY-PLAN.md` oddíl 5. Na produkci nejsou cenová pravidla uložená (ověřeno čtením 2026-12-21), platí hodnoty z kódu. Bez migrace. Větev `admin/smlouvy`.
+
+### 2026-12-21 (Smlouvy SM01 — Pravidla)
+- **feat** Pravidla smluv podle dialogu s Kryštofem (všech 10 témat): výchozí text první verze v `lib/admin/contracts/rules-text.ts` (`defaultRulesBody`, prázdná varianta `emptyRulesBody`), přehled v plánu oddíl 3. Vzory verze 2 (`templates.ts`): článek Komunikace s kolonkou Komunikační kanál (volí se u smlouvy), věta o sporech z Pravidel v závěru (dílo, správa, NDA), záruka bez „od převzetí“, NDA bez „od podpisu“, u správy bez hodinové sazby, cena dalšího kola jako text. Test `smlouvy-model` (+1). Úrok z prodlení zákonný, bez smluvní pokuty (Kryštof týž den); rozpor s nabídkami srovnal R-207.
+
 ### 2026-12-21 (menu: Cold calling a AI asistent v Marketingu)
 - **refactor** Cold calling a AI asistent se v menu adminu přesunuly z Práce do skupiny Marketing (pod Reklamy); adresy a odznak beze změny. Soubor: `lib/admin-nav.ts`. Ověřeno: `admin-nav` test 17/17, `tsc`. V prohlížeči neověřeno.
 ### 2026-12-21 (schůzka → Zavolat později)

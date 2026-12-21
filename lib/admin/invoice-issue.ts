@@ -422,7 +422,7 @@ function suggestItems(facts: AdminFacts, amount: number): IssueDraft['items'] {
 }
 
 /**
- * Co jde vyplnit za uživatele: datum, splatnost +14 dní, odběratel a částka
+ * Co jde vyplnit za uživatele: datum, splatnost +7 dní, odběratel a částka
  * ze zakázky po odečtení zálohy. Nic z toho není závazné — všechno jde ve
  * formuláři přepsat.
  *

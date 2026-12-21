@@ -37,20 +37,21 @@ Chce v adminu jedno místo, kde:
 ## 3. Pravidla — obsah, který AI čte vždy
 
 Stránka **Smlouvy › Pravidla** je jeden text s nadpisy, verzovaný (každá smlouva si pamatuje, se kterou verzí vznikla).
-Hodnoty Kryštof nadiktuje v SM01. **Do té doby žádné nevymýšlet.**
+Hodnoty nadiktoval Kryštof v SM01 (2026-12-21), plné znění je výchozí text v `lib/admin/contracts/rules-text.ts`
+(první verze Pravidel v DB). Co je `[DOPLNIT]`, AI nedoplní.
 
 | Téma | Co doplnit | Hodnota |
 |---|---|---|
-| Platby | záloha (%) a kdy, doplatek, splatnost faktur, úrok / pokuta z prodlení | `[DOPLNIT]` |
-| Kola úprav | kolik v ceně, cena dalšího kola | `[DOPLNIT]` |
-| Autorská práva a kód | komu patří web, grafika a zdrojový kód po zaplacení; licence; sjednotit s vizeon.cz („kód zůstává VIZEONu“) a s cenovými pravidly R-147 | `[DOPLNIT]` |
-| Součinnost klienta | do kdy dodá texty a fotky, co když nedodá (posun termínu, příplatek, propadnutí) | `[DOPLNIT]` |
-| Záruka a reklamace | jak dlouho opravy chyb zdarma, co se za chybu nepovažuje | `[DOPLNIT]` |
-| Odstoupení | u díla vyúčtování rozpracované práce, záloha | `[DOPLNIT]` |
-| Správa webu | co je v měsíční ceně (aktualizace, zálohy, hodiny úprav), reakční doba, výpovědní lhůta | `[DOPLNIT]` |
-| NDA | délka trvání, smluvní pokuta, jednostranná / oboustranná | `[DOPLNIT]` |
-| Rozhodné právo a spory | české právo, soud podle sídla dodavatele (návrh) | `[DOPLNIT]` |
-| Styl | tykání / vykání, délka článků, co do smlouvy nikdy nepatří | `[DOPLNIT]` |
+| Platby | záloha (%) a kdy, doplatek, splatnost faktur, úrok / pokuta z prodlení | 50 % předem, 50 % po spuštění (podle dohody i částečná / finální); splatnost 7 dní; práce až po záloze, po 3 upozorněních odstoupení; záloha po zahájení nevratná; správa měsíčně / ročně podle dohody; zákonný úrok z prodlení, bez smluvní pokuty |
+| Kola úprav | kolik v ceně, cena dalšího kola | 3 kola v ceně, další individuálně; kolo = souhrnný seznam nebo schůzka k fázi; fáze se potvrdí ve zvoleném kanálu |
+| Autorská práva a kód | komu patří web, grafika a zdrojový kód po zaplacení; licence; sjednotit s vizeon.cz („kód zůstává VIZEONu“) a s cenovými pravidly R-147 | kód klientovi po úplném zhotovení (správa podle R-147); práva k designu VIZEONu, klient ho smí na svém webu užívat natrvalo, ne prodat ani jinde; fotobanky pod licencí autora; reference a propagace bez dalšího souhlasu |
+| Součinnost klienta | do kdy dodá texty a fotky, co když nedodá (posun termínu, příplatek, propadnutí) | do 14 dní, není-li jinak; termín se posune; po 30 dnech vyúčtovat odvedenou práci |
+| Záruka a reklamace | jak dlouho opravy chyb zdarma, co se za chybu nepovažuje | 14 dní od spuštění, pak správa; výjimky: změna zadání, zásah klienta/třetích, prohlížeče a služby třetích stran, cizí hosting; se správou po celou dobu |
+| Odstoupení | u díla vyúčtování rozpracované práce, záloha | klient platí rozpracovanost (procentem), záloha se započte; zhotovitel smí odstoupit i při poškozování značky; rozpracované se nepředává |
+| Správa webu | co je v měsíční ceně (aktualizace, zálohy, hodiny úprav), reakční doba, výpovědní lhůta | 999 Kč jen po dohodě; hosting, aktualizace, zabezpečení, zálohy, 1 h úprav (nepřevádí se), články nejvýš 4; hotovo do 24 h v pracovní dny; výpověď měsíc; náhrada škody do 3 měsíců správy |
+| NDA | délka trvání, smluvní pokuta, jednostranná / oboustranná | oboustranná, po dobu spolupráce + 1 rok, bez pokuty (jen škoda) |
+| Rozhodné právo a spory | české právo, soud podle sídla dodavatele (návrh) | české právo, soud podle sídla zhotovitele; komunikační kanál volený u smlouvy (kolonka), dohody v něm platí; cena a rozsah jen dodatkem |
+| Styl | tykání / vykání, délka článků, co do smlouvy nikdy nepatří | vykání, Objednatel / Zhotovitel; přirozený tón s nutnou právní přesností; nic nevymýšlet, neslibovat výsledky, žádná hodinová sazba |
 
 **Vzory:** Kryštof pošle smlouvy, které už použil (o dílo, NDA, cokoli). Uloží se jako vzory (`contract_examples`),
 AI z nich bere tvar a styl, ne údaje cizích lidí. Osobní údaje ze vzorů se před uložením nahradí zástupnými.
@@ -233,7 +234,7 @@ vzhled na 390 a 1280 px (Dílky, R-081), changelog a stav v oddílu 9.
 
 | Sezení | Stav |
 |---|---|
-| SM01 | rozpracované 2026-12-20: migrace 190 (dřív 188) a test `smlouvy-schema` (10) hotové; čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla |
+| SM01 | rozpracované: migrace 190 a test `smlouvy-schema` (2026-12-20); dialog o Pravidlech hotový 2026-12-21 (výchozí text v `rules-text.ts`, vzory verze 2 s kolonkou Komunikační kanál a článkem o sporech); Pravidla úplná (úrok zákonný); chybí jen vzorové smlouvy od Kryštofa |
 | SM02 | v kódu 2026-12-21 (`97098cb`), v prohlížeči neověřené |
 | SM03 | v kódu 2026-12-21 (`97098cb`), se skutečným modelem neověřené |
 | SM04 | v kódu 2026-12-21 (`1197c7e`), naostro neověřené |
@@ -243,8 +244,8 @@ vzhled na 390 a 1280 px (Dílky, R-081), changelog a stav v oddílu 9.
 
 ## 10. Otevřené
 
-- Hodnoty Pravidel (oddíl 3) — nadiktuje Kryštof v SM01.
+- ~~Pravidla proti nabídkám~~ — srovnáno R-207 (2026-12-21): nabídky, koncept zálohy a výchozí splatnost faktur podle Pravidel.
 - Vzorové smlouvy a fotka podpisu — pošle Kryštof (SM01, SM04).
 - Kontrola Pravidel a šablon právníkem ano / ne — rozhodne Kryštof.
-- Rozpor „kód zůstává VIZEONu“ (vizeon.cz) proti cenovým pravidlům R-147 — sjednotit v SM01.
+- vizeon.cz („kód zůstává VIZEONu“, správa 480 Kč) neodpovídá Pravidlům: kód patří klientovi, VIZEONu jen práva k designu — úprava webu vizeon.cz.
 - Retence podepsaných smluv 10 let — ověřit s účetní. Do rozhodnutí se podepsané smlouvy nemažou nikdy (koncepty po 3 letech ano).
