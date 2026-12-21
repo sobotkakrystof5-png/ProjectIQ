@@ -1172,7 +1172,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   migrace 188 a 189 Reklamy, 190 Smlouvy. Nové závislosti `docx` a `mammoth` (ze Smluv) nainstalované podle lockfile. Ověřeno: `tsc`,
   celá sada 3474 prošlo, `npm run build:check`. **Na produkci** 2026-12-21 (`46cedd6`, `dpl_A1iX…` Ready, souhlas Kryštofa):
   `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200, `/dashboard/{reklamy,smlouvy}` 307, webhook leadů bez tokenu 403, kontext
-  rozborů bez klíče 401, bez běhových chyb. Migrace 188–190 na produkci ne, takže Reklamy a Smlouvy tam zatím nefungují.
+  rozborů bez klíče 401, bez běhových chyb.
+- **db** Migrace 188, 189 a 190 **aplikované na produkci** 2026-12-21 (souhlas Kryštofa) přes konektor Supabase jako `postgres`, každá celá
+  v jedné transakci s evidencí v `schema_migrations` (otisky jako běhoun; připojení vlastníka lokálně není). Ověřeno čtením: 25 tabulek,
+  `admin_app` na všech, `anon`/`authenticated` nic, `portal.ads_reports` jen `portal_app`, 3 triggery Smluv, `contract_send` ve frontě
+  odkladu, `admin_settings.ads_settings`. Výchozí práva dala `admin_app` i UPDATE a DELETE na `contract_signatures`, odebráno (AUDIT-LOG).
 ### 2026-12-21 (Reklamy RK07, R-206)
 - **feat** RK07: účet klienta u **zakázky** (Nastavení › Účty › Zakázka klienta, `setAdsAccountClient`), pohled **Klienti** s měsíční zprávou
   o reklamách (koncept jako živý náhled, Slovo od vás, Zveřejnit se Zpět = zmrazený snímek a zpráva v „Co se dělo" klienta, Stáhnout z prostoru),

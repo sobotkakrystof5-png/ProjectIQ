@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-21 — audit: práva po migracích 188–190 na produkci (Supabase)
+Spouštěč: migrace Reklam a Smluv na produkci (souhlas Kryštofa), přes konektor Supabase jako `postgres`, protože připojení vlastníka lokálně není
+Rozsah: 25 nových tabulek `ads_*`, `contract*`, `signature_assets`, funkce `portal.ads_reports`, omezení `admin_deferred_kind_check`
+Výsledek: 1 nález, opravený. `anon` ani `authenticated` k žádné nové tabulce ani funkci nemají přístup, `portal_app` funkci spustí, `anon` ne
+Nálezy: výchozí práva schématu `public` (z přesunu do Supabase, R-200) dávají `admin_app` `arwd` na každou novou tabulku, takže `admin_app` mohl měnit a mazat `contract_signatures` (záznam podpisu má být jen ke čtení a přidávání, #096); trigger šel obejít nastavením `zakaziq.contract_purge`
+Opraveno: `REVOKE UPDATE, DELETE, TRUNCATE ON contract_signatures FROM admin_app` na produkci, ověřeno čtením (INSERT ano, UPDATE a DELETE ne)
+Zůstává: REVOKE doplnit přímo do `migrations/190_smlouvy.sql` (sezení Smluv); každá budoucí tabulka s omezenými právy potřebuje výslovný REVOKE, výchozí práva jinak dají `admin_app` vše
+
 ## 2026-12-21 — review: Reklamy RK07, zprávy pro klienty a Conversions API (R-206)
 Spouštěč: nová funkce klientského prostoru a odesílání osobních údajů Metě před commitem (`web-security-review`)
 Rozsah: `migrations/189_reklamy_klienti.sql`, `lib/admin/ads/{capi,client-report-model,client-reports,accounts,meta-sync,journal-load}.ts`, `lib/portal/ads-reports.ts`, `app/ads-actions.ts`, `app/klient/projekt/[id]/page.tsx`, `components/{admin/ads,client-ads,portal}/…`
