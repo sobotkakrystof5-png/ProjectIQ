@@ -29,7 +29,7 @@ import { pgliteAdminDriver } from './helpers/admin-pglite'
 import { ADS_CRM_BASE } from './helpers/ads-crm-schema'
 
 /**
- * Reklamy RK04 (R-205): rozbory od AI a doporučení.
+ * Reklamy RK04 (R-206): rozbory od AI a doporučení.
  *
  * Hlídá: rozpoznání vloženého rozboru (blok ```json, priority, `tyka_se`,
  * skryté znaky, vadná doporučení); kontext pro AI obsahuje kampaně se

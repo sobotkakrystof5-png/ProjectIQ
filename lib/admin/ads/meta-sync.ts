@@ -11,7 +11,7 @@ import { pullRecentMetaLeads } from './lead-ads'
 import { sendCapiEvents } from './capi'
 
 /**
- * Synchronizace skutečných účtů Mety (R-205, RK05, plán oddíl 12).
+ * Synchronizace skutečných účtů Mety (R-206, RK05, plán oddíl 12).
  *
  * - Spouští ji minutový spouštěč (`/api/cron/meeting-reminders`, pg_cron)
  *   nejvýš jednou za `ADS_SYNC_EVERY_MINUTES` a tlačítko Synchronizovat teď.

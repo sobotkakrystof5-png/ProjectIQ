@@ -11,7 +11,7 @@ import { pgliteAdminDriver } from './helpers/admin-pglite'
 import { ADS_CRM_BASE } from './helpers/ads-crm-schema'
 
 /**
- * Reklamy (R-205, RK01) proti skutečnému Postgresu se SQL z migrace 188.
+ * Reklamy (R-206, RK01) proti skutečnému Postgresu se SQL z migrace 188.
  *
  * Hlídá: migrace jde pustit dvakrát; synchronizace uloží účet, strukturu
  * a denní čísla a druhý běh nic nezdvojí; položka, kterou zdroj už nevrátí,

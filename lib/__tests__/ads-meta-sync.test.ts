@@ -13,7 +13,7 @@ import { ADS_CRM_BASE } from './helpers/ads-crm-schema'
 import { fakeMetaGraph, META_ACCOUNT, META_SECRET, META_TOKEN, type FakeGraphOptions } from './helpers/fake-meta-graph'
 
 /**
- * Reklamy RK05 (R-205) proti Postgresu se SQL z migrace 188 a podvrženou Metou.
+ * Reklamy RK05 (R-206) proti Postgresu se SQL z migrace 188 a podvrženou Metou.
  *
  * Hlídá: připojit jde jen účet, který Meta vrátí, a připojení hned stáhne
  * čísla; hodinový zábor nepustí dva běhy; frekvence za 7 dní se uloží k reklamě;

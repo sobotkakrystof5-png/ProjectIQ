@@ -6,7 +6,7 @@ import { redactSourceError } from '@/lib/admin/ads/sync'
 import { fakeMetaGraph, META_ACCOUNT, META_SECRET, META_TOKEN } from './helpers/fake-meta-graph'
 
 /**
- * Zdroj dat z Marketing API Mety (R-205, RK05) proti podvržené Graph API.
+ * Zdroj dat z Marketing API Mety (R-206, RK05) proti podvržené Graph API.
  *
  * Hlídá: token jde jen v hlavičce a ke každému požadavku `appsecret_proof`;
  * adresa další stránky se pouští bez tokenu; rozpočty z haléřů na koruny;

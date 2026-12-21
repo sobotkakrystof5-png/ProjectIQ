@@ -3,7 +3,7 @@ import { getAdminSession } from '@/lib/auth'
 import { fetchAdPreview } from '@/lib/admin/ads/preview'
 
 /**
- * Náhled reklamy z Mety (R-205, RK05) pro přihlášeného admina. `proxy.ts`
+ * Náhled reklamy z Mety (R-206, RK05) pro přihlášeného admina. `proxy.ts`
  * na `/api` nesahá, přihlášení se proto ověřuje tady. Co se stahuje, určuje
  * jen záznam reklamy v databázi (`lib/admin/ads/preview.ts`).
  */

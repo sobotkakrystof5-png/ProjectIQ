@@ -1,7 +1,7 @@
 import { formatMoney } from '@/lib/money-currency'
 
 /**
- * Měsíční zpráva o reklamách pro klienta (R-205, RK07, plán oddíl 20).
+ * Měsíční zpráva o reklamách pro klienta (R-206, RK07, plán oddíl 20).
  * Čisté funkce bez databáze: sdílí je admin (náhled a zveřejnění) i klientský
  * prostor (zobrazení zmrazeného snímku).
  *

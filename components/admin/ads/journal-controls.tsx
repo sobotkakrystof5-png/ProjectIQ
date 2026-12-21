@@ -21,7 +21,7 @@ import { OUTCOME_LABELS, OUTCOMES, type AdsOutcome } from '@/lib/admin/ads/revie
 import { CHANGE_KIND_LABELS } from '@/lib/admin/ads/journal'
 import { ADS_LEVEL_LABELS, type AdsLevel } from '@/lib/admin/ads/model'
 
-/** Ovládání Deníku, poznatků a upozornění Reklam (R-205, RK03). Všechno se Zpět, kde to jde. */
+/** Ovládání Deníku, poznatků a upozornění Reklam (R-206, RK03). Všechno se Zpět, kde to jde. */
 
 const textareaClass = cn(inputClass, 'h-auto min-h-[88px] py-2.5 leading-relaxed')
 

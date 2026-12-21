@@ -25,7 +25,7 @@ export async function loadAdminCounts(): Promise<AdminCounts> {
     { text: unreadClientMessagesSql(), params: [] },
     // Cold calling (R-179, migrace 165): Zavolat znovu na dnešek a zmeškané.
     coldCallbacksCountQuery(),
-    // Reklamy (R-205, migrace 188): otevřená upozornění aktivních účtů.
+    // Reklamy (R-206, migrace 188): otevřená upozornění aktivních účtů.
     adsAlertsCountQuery(),
   ])
   const row = (base[0] ?? {}) as { leads?: number; notifications?: number }

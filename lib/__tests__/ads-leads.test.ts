@@ -11,7 +11,7 @@ import { pgliteAdminDriver } from './helpers/admin-pglite'
 import { ADS_CRM_BASE } from './helpers/ads-crm-schema'
 
 /**
- * Reklamy RK02 (R-205): leady z reklam a jejich cesta CRM proti Postgresu.
+ * Reklamy RK02 (R-206): leady z reklam a jejich cesta CRM proti Postgresu.
  *
  * Hlídá: nepřiřazená poptávka z webu i kontakt z webu; ruční přiřazení
  * ke kampani s časem vzniku poptávky, dvojí přiřazení odmítnuté, Zpět;

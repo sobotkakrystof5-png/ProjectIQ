@@ -8,7 +8,7 @@ import { plural } from '@/lib/ws/plural'
 import { cn } from '@/lib/utils'
 
 /**
- * Reklamy na Dnes (R-205, plán 5.8): upozornění, změny bez „proč",
+ * Reklamy na Dnes (R-206, plán 5.8): upozornění, změny bez „proč",
  * vyhodnocení po 7 dnech a doporučení k rozhodnutí. Bez nich se karta
  * nekreslí. Načítá se zvlášť, ať nezdrží zbytek Dnes.
  */

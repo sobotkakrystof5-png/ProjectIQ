@@ -1,6 +1,6 @@
 # Reklamy — plán
 
-> Zdroj pravdy pro sezení **RK01–RK07**. Rozhodnutí **R-205** (`memory/rozhodnuti.md`).
+> Zdroj pravdy pro sezení **RK01–RK07**. Rozhodnutí **R-206** (`memory/rozhodnuti.md`).
 > Vznikl 2026-12-20 z brainstormingu s Kryštofem, průzkumu kódu a skutečného reklamního účtu (Meta MCP).
 > Stav sezení se zapisuje do oddílu 15 po každém sezení. Oddíl 16 jsou otázky k dalšímu rozvoji.
 
@@ -30,7 +30,7 @@ Co Kryštof uvidí:
 
 ---
 
-## 2. Rozhodnutí (Kryštof 2026-12-20, zapsáno jako R-205)
+## 2. Rozhodnutí (Kryštof 2026-12-20, zapsáno jako R-206)
 
 | # | Rozhodnutí |
 |---|---|
@@ -361,7 +361,7 @@ sloupec, který čtou dotazy CRM (testovací Neon nemá migraci 184), ukážou s
 `admin_settings.ads_settings.costs_recorded` ve stejném příkazu jako zápis (smazaný náklad se nevrátí); zapisuje se až
 **3. den** dalšího měsíce (Meta mezitím dopočítá poslední dny) a jen měsíce **od připojení účtu** (starší mohly být zapsané
 ručně), kategorie Obecné. Hodinová synchronizace jede v `after()` minutového spouštěče, nový pg_cron není potřeba.
-Náhledy kreativ místo `img-src *.fbcdn.net` přes vlastní `/api/ads/nahled/<id>` (CSP beze změny, DECISIONS #096).
+Náhledy kreativ místo `img-src *.fbcdn.net` přes vlastní `/api/ads/nahled/<id>` (CSP beze změny, DECISIONS #097).
 Značka **Unavená** už bere i frekvenci za 7 dní od Mety (`ads_ads.raw.frequency7d`). Frekvence za celé období v Přehledu
 a Activity Log Mety zatím ne. Klienta (kontakt, zakázku) k účtu jde vybrat až v RK07, v Nastavení je zatím jen „Moje
 podnikání / Klient". Ostrý běh proti Metě neproběhl: token zatím neexistuje (oddíl 17); ověřeno testy proti podvržené
@@ -518,5 +518,5 @@ podpisem a lead si server vždy dočte z Mety.
    k měření a zlepšení reklam (oprávněný zájem, s možností námitky). Teprve pak v Nastavení zaškrtnout potvrzení a Zapnout.
 5. **Zkouška:** lead z reklamy se značkami → schůzka → v Events Manageru › Testovat události Lead a Schedule; v Nastavení „Za 7 dní odešlo".
 
-Únik tokenu datové sady: v Events Manageru zneplatnit, nový do Vercelu, záznam do AUDIT-LOG (DECISIONS #099).
+Únik tokenu datové sady: v Events Manageru zneplatnit, nový do Vercelu, záznam do AUDIT-LOG (DECISIONS #100).
 

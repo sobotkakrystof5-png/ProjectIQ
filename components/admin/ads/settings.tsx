@@ -5,7 +5,7 @@ import type { AdsSettingsScreen } from '@/lib/admin/ads/accounts'
 import { formatDateTime } from '@/lib/utils'
 
 /**
- * Reklamy › Nastavení › Účty (R-205, RK05). Připojené účty se stavem
+ * Reklamy › Nastavení › Účty (R-206, RK05). Připojené účty se stavem
  * synchronizace a účty, které systémový uživatel Mety vidí a ještě
  * připojené nejsou. U klientského účtu i zakázka, ke které patří (RK07).
  */

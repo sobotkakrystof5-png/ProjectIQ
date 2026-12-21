@@ -28,7 +28,7 @@ import { formatDate } from '@/lib/utils'
 const FORMAT_LABELS: Record<string, string> = { image: 'Obrázek', video: 'Video', carousel: 'Karusel' }
 
 /**
- * Panel kampaně, sady nebo reklamy (R-205, plán 5.2). Otevřený, dokud je
+ * Panel kampaně, sady nebo reklamy (R-206, plán 5.2). Otevřený, dokud je
  * v adrese `?polozka=`; zavření parametr odebere. Jen čtení: změny se dělají
  * v Ads Manageru (D-R4), proto je tu odkaz přímo na položku.
  */

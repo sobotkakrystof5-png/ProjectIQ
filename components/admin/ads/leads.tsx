@@ -11,7 +11,7 @@ import { formatDate } from '@/lib/utils'
 type Data = Extract<AdsLeadsScreen, { available: true }>
 
 /**
- * Leady z reklam (R-205, plán 5.4): kdo přišel z které reklamy a kam došel
+ * Leady z reklam (R-206, plán 5.4): kdo přišel z které reklamy a kam došel
  * v CRM, nepřiřazené poptávky z webů s ručním přiřazením ke kampani.
  */
 

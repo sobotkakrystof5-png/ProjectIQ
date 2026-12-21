@@ -271,7 +271,7 @@ export default async function TodayPage() {
           <Suspense fallback={null}>
             <ColdTodayCard nowIso={now.toISOString()} />
           </Suspense>
-          {/* Reklamy (R-205, RK03): upozornění, vyhodnocení změn a změny bez „proč". */}
+          {/* Reklamy (R-206, RK03): upozornění, vyhodnocení změn a změny bez „proč". */}
           <Suspense fallback={null}>
             <AdsTodayCard nowIso={now.toISOString()} />
           </Suspense>

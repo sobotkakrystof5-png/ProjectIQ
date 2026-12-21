@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * Reklamy RK07 (R-205): reklamy pro klienty a Conversions API.
+ * Reklamy RK07 (R-206): reklamy pro klienty a Conversions API.
  *
  * Hlídá: výpočet a věty měsíční zprávy, čtení zmrazeného snímku, měsíce;
  * migraci 189 dvakrát po sobě; účet klienta u zakázky; koncept, zveřejnění

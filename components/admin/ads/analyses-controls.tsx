@@ -15,7 +15,7 @@ import {
 } from '@/app/ads-analysis-actions'
 import type { AdsRecStatus } from '@/lib/admin/ads/analysis-format'
 
-/** Ovládání Rozborů reklam (R-205, RK04): podklady pro Claude, vložení rozboru, rozhodnutí se Zpět. */
+/** Ovládání Rozborů reklam (R-206, RK04): podklady pro Claude, vložení rozboru, rozhodnutí se Zpět. */
 
 const FIELD =
   'w-full rounded-chip border border-navy-100 bg-surface px-3 py-2.5 text-sm text-ink focus:border-navy-400 focus:outline-none focus:ring-2 focus:ring-navy-100'

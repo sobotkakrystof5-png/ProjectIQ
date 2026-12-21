@@ -6,7 +6,7 @@ import { cloudReviewSchema, parseRecommendations } from '@/lib/admin/ads/analysi
 import { saveAdsReview } from '@/lib/admin/ads/analyses'
 
 /**
- * Odevzdání týdenního rozboru reklam (R-205, RK04). Volá ho jen cloudová úloha
+ * Odevzdání týdenního rozboru reklam (R-206, RK04). Volá ho jen cloudová úloha
  * Claude Code s klíčem `ADS_REVIEW_API_KEY` (přidává ho prostředí).
  *
  * Tělo: `{ ucet, obdobi_od, obdobi_do, otisk?, souhrn, doporuceni: [...] }`

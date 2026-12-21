@@ -35,7 +35,7 @@ import { JOURNAL_SELECT, mapJournalEntry, type AdsJournalEntry } from './journal
 import { crmCountsBy, crmLeadsQuery, crmTotals, mapLeadRows, mapUnassigned, unassignedQuery, type AdsLeadRow, type AdsUnassignedLead } from './crm'
 
 /**
- * Načítání obrazovek Reklam (R-205). Každá obrazovka jedním požadavkem
+ * Načítání obrazovek Reklam (R-206). Každá obrazovka jedním požadavkem
  * (R-092): účet se vybere přímo v SQL (zvolený, jinak první vlastní, ukázkový
  * až nakonec). Chybějící migrace 188 = `available: false`, ne pád stránky.
  */

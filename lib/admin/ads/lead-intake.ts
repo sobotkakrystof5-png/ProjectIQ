@@ -5,7 +5,7 @@ import type { AdsTrackingInput } from '@/types/ads-tracking'
 import { adsTrackingFrom, EXT_RE } from './tracking'
 
 /**
- * Poptávka z webu s UTM → přiřazení k reklamě (R-205, RK06, plán oddíl 8).
+ * Poptávka z webu s UTM → přiřazení k reklamě (R-206, RK06, plán oddíl 8).
  *
  * Volá se z příjmu poptávek (`lib/web-leads.ts`) v `after()`, až když má
  * poptávka kontakt. Nikdy nevyhazuje: přiřazení je doplněk, poptávka už je

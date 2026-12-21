@@ -15,7 +15,7 @@ const formatRatio = (v: number): string => `${v.toLocaleString('cs-CZ', { maximu
 const dayMonth = (iso: string): string => `${Number(iso.slice(8, 10))}. ${Number(iso.slice(5, 7))}.`
 
 /**
- * Přehled Reklam (R-205, plán 5.1): čísla za období se změnou, trychtýř,
+ * Přehled Reklam (R-206, plán 5.1): čísla za období se změnou, trychtýř,
  * útrata po dnech a kampaně s útratou. Klik na kampaň otevře její panel.
  */
 export function AdsOverview({ data, itemHref, leadsHref }: { data: Data; itemHref: (externalId: string) => string; leadsHref: string }) {

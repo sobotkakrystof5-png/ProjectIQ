@@ -1,5 +1,5 @@
 /**
- * Vyhodnocení změny po 7 dnech (R-205, plán oddíl 4 a 9). Čisté funkce.
+ * Vyhodnocení změny po 7 dnech (R-206, plán oddíl 4 a 9). Čisté funkce.
  *
  * Porovná se 7 dní před dnem změny s dny po ní (bez dne změny, bez dneška,
  * který ještě není celý). Měří se:

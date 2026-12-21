@@ -66,7 +66,7 @@ const MIGRATION = fs.readFileSync(path.join(ROOT, 'migrations/156_gdpr_kontakt.s
 const COLD = ['165_cold_calling.sql', '167_cold_retence.sql'].map((f) => fs.readFileSync(path.join(ROOT, 'migrations', f), 'utf8'))
 // Síť kontaktů (R-199): 185 přepíše výmaz tak, aby bral i dřívější adresy.
 const NETWORK = fs.readFileSync(path.join(ROOT, 'migrations', '185_kontakty_sit.sql'), 'utf8')
-// Reklamy (R-205, RK06): přiřazení k reklamě nese fbclid a ID leadu z formuláře Mety.
+// Reklamy (R-206, RK06): přiřazení k reklamě nese fbclid a ID leadu z formuláře Mety.
 const ADS = fs.readFileSync(path.join(ROOT, 'migrations', '188_reklamy.sql'), 'utf8')
 
 async function one<T>(sql: string, params: unknown[] = []): Promise<T> {

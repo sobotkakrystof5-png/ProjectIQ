@@ -4,7 +4,7 @@ import { isMissingSchema } from '@/lib/admin/contact-sync'
 import { isMetaImageUrl } from './model'
 
 /**
- * Náhled kreativy z Mety přes náš server (R-205, RK05). CSP pouští obrázky
+ * Náhled kreativy z Mety přes náš server (R-206, RK05). CSP pouští obrázky
  * jen z vlastní domény (`img-src 'self' data: blob:`), takže prohlížeč na CDN
  * Facebooku nesahá a Meta nevidí, kdo a odkud se dívá. Server stáhne jen
  * adresu uloženou u reklamy synchronizací a jen z CDN Facebooku nebo

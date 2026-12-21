@@ -1,5 +1,5 @@
 /**
- * Výpočty Reklam (R-205, plán oddíl 6). Čisté funkce nad denními řádky,
+ * Výpočty Reklam (R-206, plán oddíl 6). Čisté funkce nad denními řádky,
  * bez databáze. Pravidla:
  *  - celek účtu = součet řádků **kampaní** (sady a reklamy by se načetly víckrát);
  *  - dosah a frekvence se přes dny nesčítají (stejný člověk se počítá každý den),

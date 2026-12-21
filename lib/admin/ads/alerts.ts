@@ -1,5 +1,5 @@
 /**
- * Upozornění Reklam (R-205, plán oddíl 7). Čisté funkce: z čísel a nastavení
+ * Upozornění Reklam (R-206, plán oddíl 7). Čisté funkce: z čísel a nastavení
  * spočítají, co právě platí. Ukládá a uklízí je `alerts-store.ts` po každé
  * synchronizaci; co přestalo platit, se samo vyřeší, skryté se 7 dní neopakuje.
  *

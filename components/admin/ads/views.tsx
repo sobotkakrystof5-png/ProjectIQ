@@ -57,7 +57,7 @@ import { tableHref } from '@/lib/admin-table'
 import { formatDateTime } from '@/lib/utils'
 
 /**
- * Obrazovky Reklam (R-205, plán docs/admin/REKLAMY-PLAN.md). Pohledy v adrese
+ * Obrazovky Reklam (R-206, plán docs/admin/REKLAMY-PLAN.md). Pohledy v adrese
  * (`?pohled=`): Přehled (výchozí), Kampaně, Reklamy, Leady, Rozbory od AI (RK04),
  * Deník a poznatky (RK03), Klienti (zprávy o reklamách pro klienty, RK07) a Nastavení
  * (účty Mety z RK05 se zakázkou klienta z RK07, cíle a upozornění z RK03, Conversions API z RK07).

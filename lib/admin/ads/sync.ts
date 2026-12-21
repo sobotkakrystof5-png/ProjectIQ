@@ -8,7 +8,7 @@ import { attributionBackfillQueries } from './lead-intake'
 import type { AdsSource, SourceAd, SourceAdset, SourceCampaign, SourceDailyRow } from './source'
 
 /**
- * Synchronizace Reklam (R-205, plán oddíl 12): zdroj → struktura účtu → denní
+ * Synchronizace Reklam (R-206, plán oddíl 12): zdroj → struktura účtu → denní
  * čísla. Všechno jedním požadavkem v jedné transakci: buď se uloží celý
  * snímek, nebo nic. Položky, které zdroj už nevrátil, dostanou `removed_at`
  * (nemažou se — čísla a deník na ně odkazují).

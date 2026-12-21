@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { deleteDemoAdsAction, loadDemoAdsAction, syncAdsNowAction, type AdsActionResult } from '@/app/ads-actions'
 
-/** Tlačítka Reklam (R-205, RK01): ukázková data a ruční synchronizace. */
+/** Tlačítka Reklam (R-206, RK01): ukázková data a ruční synchronizace. */
 
 function useAdsAction() {
   const router = useRouter()

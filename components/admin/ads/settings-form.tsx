@@ -11,7 +11,7 @@ import { saveAdsSettingsAction } from '@/app/ads-actions'
 import { ALERT_RULES, type AdsAlertRule, type AdsSettings } from '@/lib/admin/ads/settings'
 
 /**
- * Nastavení Reklam (R-205, plán 5.7), část pro RK03: cíle a vypínače
+ * Nastavení Reklam (R-206, plán 5.7), část pro RK03: cíle a vypínače
  * upozornění. Bez cílů některá upozornění nemají s čím porovnávat, proto
  * u nich stojí, co chybí. Účty přibudou s Marketing API (RK05), kontext
  * pro AI s rozbory (RK04).

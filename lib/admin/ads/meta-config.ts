@@ -1,7 +1,7 @@
 import 'server-only'
 
 /**
- * Přístup k Marketing API Mety (R-205, RK05, plán oddíl 12). Token
+ * Přístup k Marketing API Mety (R-206, RK05, plán oddíl 12). Token
  * systémového uživatele firmy Vizeon s oprávněním `ads_read` a tajný klíč
  * aplikace žijí jen na serveru (`.env.example`, Vercel Production). Bez nich
  * se sekce chová jako dřív: ukázková data mimo produkci, jinak prázdný stav.

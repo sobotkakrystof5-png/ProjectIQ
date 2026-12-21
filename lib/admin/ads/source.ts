@@ -1,5 +1,5 @@
 /**
- * Zdroj dat pro Reklamy (R-205, D-R5, plán oddíl 12). Synchronizace zná jen
+ * Zdroj dat pro Reklamy (R-206, D-R5, plán oddíl 12). Synchronizace zná jen
  * tohle rozhraní: do RK05 ji plní ukázkový zdroj, pak Marketing API Mety.
  * Rozhraní se při výměně zdroje nemění.
  *

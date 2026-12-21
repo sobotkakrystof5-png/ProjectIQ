@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * Nastavení Reklam (R-205, plán 5.7) v `admin_settings.ads_settings`: cíle
+ * Nastavení Reklam (R-206, plán 5.7) v `admin_settings.ads_settings`: cíle
  * a vypínače upozornění. Kontext podnikání pro AI přibude s rozbory (RK04).
  * Čisté funkce, aby šly použít v prohlížeči i v testech.
  */

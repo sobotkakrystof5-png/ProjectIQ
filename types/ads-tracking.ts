@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-// Značky z odkazu reklamy (R-205, RK06, plán oddíl 8): web je přečte z adresy,
+// Značky z odkazu reklamy (R-206, RK06, plán oddíl 8): web je přečte z adresy,
 // na kterou člověk z reklamy přišel, a pošle je s poptávkou beze změny. Všechny
 // jsou nepovinné, takže starší formuláře bez nich fungují dál.
 //

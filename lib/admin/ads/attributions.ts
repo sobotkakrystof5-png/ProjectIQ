@@ -4,7 +4,7 @@ import { adminDb } from '@/lib/admin/db'
 import { isMissingSchema } from '@/lib/admin/contact-sync'
 
 /**
- * Ruční přiřazení leadu ke kampani (R-205, plán oddíl 8, zdroj 3). Žije jen
+ * Ruční přiřazení leadu ke kampani (R-206, plán oddíl 8, zdroj 3). Žije jen
  * v `ads_attributions`; poptávky, kontakty ani Hovory se nemění. Čas leadu
  * je čas vzniku poptávky nebo kontaktu, ne čas kliknutí, aby se lead počítal
  * do správného období. Ručně se přiřazuje jen kampaň (sadu a reklamu ví až

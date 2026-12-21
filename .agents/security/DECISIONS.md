@@ -838,9 +838,9 @@ Revize: 2027-06-01.
 - Poslat shrnutí klientovi jedním kliknutím: `POST /api/voice/meetings/[id]/send` smí vynechat předmět a text, pak pošle zprávu z uloženého shrnutí. Přihlášení a shodný `Origin` beze změny; e-mail příjemce dál přes Zod. Stejný text na stejnou adresu do 24 h Resend znovu nepošle (klíč idempotence).
 - Přijaté riziko: zvuk schůzek (hlas klienta) je teď hlavně u OpenAI podle podmínek API (uchování až 30 dní kvůli zneužití, bez učení na datech), ne u Groq se Zero Data Retention. Kdo to nechce, nastaví `VOICE_MEETING_STT_PROVIDER=groq` (horší přepis, oddíl 12b plánu Voice).
 
-## 096 — Reklamy z Mety: token systémového uživatele jen na serveru, náhledy přes vlastní server (R-205, RK05)
+## 097 — Reklamy z Mety: token systémového uživatele jen na serveru, náhledy přes vlastní server (R-206, RK05)
 
-**Datum:** 2026-12-20 · **Revize:** při rozšíření oprávnění Mety (Lead Ads v RK06 → #098), při změně verze Graph API, nejpozději 2027-12-01
+**Datum:** 2026-12-20 · **Revize:** při rozšíření oprávnění Mety (Lead Ads v RK06 → #099), při změně verze Graph API, nejpozději 2027-12-01
 
 - Data z Mety čte jen server přes Marketing API (`lib/admin/ads/meta-source.ts`, `server-only`). Token systémového uživatele firmy Vizeon s jediným oprávněním `ads_read` (D-R4, aplikace v Metě nic nemění, všechny požadavky jsou GET, hlídá test) a tajný klíč aplikace leží jen v env (`META_SYSTEM_USER_TOKEN`, `META_APP_SECRET`), nikdy `NEXT_PUBLIC_`, nikdy v kontextu pro AI ani v logu.
 - Token jde v hlavičce `Authorization`, ne v adrese; ke každému požadavku `appsecret_proof` (HMAC-SHA256 tokenu tajným klíčem), takže samotný uniklý token bez klíče z jiného serveru neprojde (pokud je v aplikaci Mety zapnuté „Vyžadovat app secret"). Adresa další stránky od Mety se pouští jen na `graph.facebook.com`, token z ní se vždy odstraní. Chyby se před uložením k účtu (`sync_error`) a do logu zakrývají (`redactSourceError`: `access_token=`, `appsecret_proof=`, tokeny `EAA…`).
@@ -850,7 +850,7 @@ Revize: 2027-06-01.
 - Útrata vlastních účtů se zapisuje do Nákladů rolí `admin_app` (náklad + výdaj); značka zapsaného měsíce v `admin_settings.ads_settings.costs_recorded` ve stejném příkazu, takže se nic nezdvojí.
 - Přijaté riziko: token systémového uživatele nevyprší sám (nastavit „Nikdy" je pohodlné, ale únik platí, dokud se token nezruší). Únik = v Business Manageru token zneplatnit a vytvořit nový, zapsat do Vercelu a AUDIT-LOG. Hodinová synchronizace jede v `after()` minutového spouštěče (`MEETING_REMINDERS_SECRET`), kdo zná ten klíč, umí nejvýš spustit čtení z Mety jednou za hodinu (zábor v `cron_runs`).
 
-## 097 — Rozbory reklam od AI: kontext bez osobních údajů, odpověď jako nedůvěryhodný text (R-205, RK04)
+## 098 — Rozbory reklam od AI: kontext bez osobních údajů, odpověď jako nedůvěryhodný text (R-206, RK04)
 
 **Datum:** 2026-12-20 · **Revize:** při změně obsahu kontextu (třeba jména leadů), při přidání dalšího vstupu rozboru, nejpozději 2027-12-01
 
@@ -862,7 +862,7 @@ Revize: 2027-06-01.
 - Stejný otisk kontextu od úlohy do 2 dnů = už uložený rozbor (opakované odeslání nic nezdvojí).
 - Přijaté riziko: kdo zná `ADS_REVIEW_API_KEY`, přečte souhrnná čísla reklam a CRM (bez osobních údajů) a může vložit rozbor s doporučeními, která Kryštof uvidí a musí sám schválit. Únik = nový klíč ve Vercelu i v prostředí úlohy, záznam do AUDIT-LOG.
 
-## 098 — Leady z formulářů Mety přes webhook a značky z odkazu reklamy (R-205, RK06)
+## 099 — Leady z formulářů Mety přes webhook a značky z odkazu reklamy (R-206, RK06)
 
 **Datum:** 2026-12-21 · **Revize:** při změně oprávnění Mety, při Conversions API (RK07), nejpozději 2027-12-01
 
@@ -876,7 +876,7 @@ Revize: 2027-06-01.
 - Přijaté riziko: `fbclid` je pseudonymní identifikátor Mety; ukládá se jen u leadu, maže se s ním. Kdo zná `META_APP_SECRET`, umí podvrhnout doručení, ale lead si server stejně dočte z Mety tokenem, takže vymyšlený lead neprojde.
 
 
-## 099 — Zprávy o reklamách v klientském prostoru a Conversions API Mety (R-205, RK07)
+## 100 — Zprávy o reklamách v klientském prostoru a Conversions API Mety (R-206, RK07)
 
 **Datum:** 2026-12-21 · **Revize:** při zapnutí Conversions API naostro, při změně obsahu zprávy (třeba jména leadů), nejpozději 2027-12-01
 
@@ -884,5 +884,5 @@ Revize: 2027-06-01.
 - Zveřejnění zapíše zprávu do „Co se dělo" klienta (`project_activity`, `published`) ve stejné dávce; Zpět ji smaže a vrátí zprávu na koncept. Zpráva se vytváří jen pro účet s vybranou zakázkou klienta (ne osobní projekt, ne ukázkový účet).
 - **Conversions API posílá Metě osobní údaje** (e-mail a telefon leadu), proto: vypnuté, dokud ho Kryštof nezapne v Nastavení a nepotvrdí, že ho uvádějí zásady ochrany údajů na jeho webu (potvrzení se uloží s časem). Jen vlastní účty (`owner = 'self'`), nikdy klientské. E-mail a telefon jen jako SHA-256 otisk normalizované hodnoty (žádný čitelný údaj neodejde), k tomu `fbc` z `fbclid`, `lead_id` u formulářů Mety a `external_id` jako otisk ID kontaktu. Jen události za posledních 7 dní a od zapnutí; Purchase jen v CZK. V `ads_capi_sent` jen `event_id`, typ, čas a chyba, žádný osobní údaj.
 - Token datové sady (`META_CAPI_TOKEN`, smí jen posílat události) a ID datové sady jen v env serveru, nikdy `NEXT_PUBLIC_`. Token jde v těle POST, ne v adrese; s `META_APP_SECRET` i `appsecret_proof`. Chyba od Mety se ukládá zkrácená, zakrytá (`redactSourceError`) a s přesnou hodnotou tokenu nahrazenou `[skryto]` (test). Odeslání jednou podle `event_id` (Meta navíc ruší dvojice sama); selhané se zkusí v další hodinové synchronizaci.
-- Výmaz kontaktu (GDPR) smaže jeho přiřazení k reklamě (#098), takže se po výmazu už nic neodešle; co Metě odešlo dřív, maže Meta podle svých podmínek.
+- Výmaz kontaktu (GDPR) smaže jeho přiřazení k reklamě (#099), takže se po výmazu už nic neodešle; co Metě odešlo dřív, maže Meta podle svých podmínek.
 - Přijaté riziko: uniklý token datové sady umí do statistik Mety poslat vymyšlené události (zkreslí optimalizaci reklam), nic nečte. Únik = v Events Manageru token zneplatnit, nový do Vercelu, záznam do AUDIT-LOG.

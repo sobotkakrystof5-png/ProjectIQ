@@ -5,7 +5,7 @@ import { ADS_URL_TAGS } from '@/lib/admin/ads/tracking'
 import { formatDateTime } from '@/lib/utils'
 
 /**
- * Reklamy › Nastavení › Odkud se berou leady (R-205, RK06). Tři cesty, jak se
+ * Reklamy › Nastavení › Odkud se berou leady (R-206, RK06). Tři cesty, jak se
  * člověk z reklamy spojí s CRM: formulář v reklamě, poptávka z webu se značkami
  * z odkazu a ruční přiřazení. Co nastavit, je vidět na místě.
  */

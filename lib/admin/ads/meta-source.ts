@@ -15,7 +15,7 @@ import type {
 } from './source'
 
 /**
- * Zdroj dat z Marketing API Mety (R-205, RK05, plán oddíl 12). Jen čte
+ * Zdroj dat z Marketing API Mety (R-206, RK05, plán oddíl 12). Jen čte
  * (`ads_read`, D-R4): žádný požadavek tu nic v Metě nemění, všechno je GET.
  *
  * - Token jde v hlavičce `Authorization`, ne v adrese, a ke každému požadavku

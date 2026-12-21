@@ -1,5 +1,5 @@
 /**
- * Podvržená Graph API Mety pro testy Reklam (R-205, RK05). Tvar odpovědí
+ * Podvržená Graph API Mety pro testy Reklam (R-206, RK05). Tvar odpovědí
  * podle skutečného účtu Vizeon (podpořený příspěvek z Instagramu, 2026-12-20):
  * rozpočty v haléřích jako řetězec, útrata v korunách jako řetězec, výsledky
  * v poli `actions`, náhled kreativy na `*.fbcdn.net`.

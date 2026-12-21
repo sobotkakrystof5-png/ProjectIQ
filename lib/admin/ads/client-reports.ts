@@ -19,7 +19,7 @@ import {
 } from './client-report-model'
 
 /**
- * Reklamy pro klienty (R-205, RK07, plán oddíl 20).
+ * Reklamy pro klienty (R-206, RK07, plán oddíl 20).
  *
  * - Účet klienta se přiřadí k zakázce (`setAdsAccountClient`); kontakt se
  *   převezme ze zakázky, takže údaje klienta zůstávají na jednom místě (R-141).

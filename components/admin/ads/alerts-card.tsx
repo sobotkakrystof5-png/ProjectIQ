@@ -8,7 +8,7 @@ import type { AdsAlertView } from '@/lib/admin/ads/journal-load'
 import { cn } from '@/lib/utils'
 
 /**
- * Upozornění na Přehledu Reklam (R-205, plán oddíl 7). Bez upozornění se
+ * Upozornění na Přehledu Reklam (R-206, plán oddíl 7). Bez upozornění se
  * karta nekreslí. Co přestane platit, zmizí samo po další synchronizaci;
  * „Skrýt" ho schová na 7 dní (se Zpět).
  */

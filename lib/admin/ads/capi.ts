@@ -9,7 +9,7 @@ import { redactSourceError } from './sync'
 import { FAMILY } from './crm'
 
 /**
- * Conversions API (R-205, RK07, plán oddíl 20): co se s lidmi z reklam stalo
+ * Conversions API (R-206, RK07, plán oddíl 20): co se s lidmi z reklam stalo
  * v CRM, jde zpátky do Mety, aby reklamy hledaly lidi, kteří se opravdu stanou
  * klienty, ne jen ty, kdo kliknou.
  *

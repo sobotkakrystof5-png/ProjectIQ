@@ -25,7 +25,7 @@ import { REVIEW_FORMAT, REVIEW_TASK, targetTag } from './analysis-format'
 import { AI_CONTEXT_LIMIT as AI_CONTEXT_MAX, REC_STATUS_SQL } from './analyses'
 
 /**
- * Kontext pro rozbor reklam od AI (R-205, RK04, plán oddíl 10). Jeden text
+ * Kontext pro rozbor reklam od AI (R-206, RK04, plán oddíl 10). Jeden text
  * v Markdownu, složený jen z dat aplikace: cíle a kontext podnikání, souhrn
  * účtu, kampaně → sady → reklamy s čísly a texty, výsledky z CRM po kampaních
  * a reklamách (jen počty, žádná jména ani kontakty), deník, poznatky,

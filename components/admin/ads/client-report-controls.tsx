@@ -8,7 +8,7 @@ import { publishClientReportAction, saveClientReportNoteAction, unpublishClientR
 import { CLIENT_REPORT_NOTE_MAX } from '@/lib/admin/ads/client-report-model'
 
 /**
- * Reklamy › Klienti (R-205, RK07): slovo od vás ke zprávě, Zveřejnit
+ * Reklamy › Klienti (R-206, RK07): slovo od vás ke zprávě, Zveřejnit
  * v klientském prostoru (se Zpět) a stažení zveřejněné zprávy.
  */
 

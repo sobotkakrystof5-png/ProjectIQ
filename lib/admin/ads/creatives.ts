@@ -1,5 +1,5 @@
 /**
- * Galerie reklam (R-205, plán 5.3). Čisté funkce bez databáze: značky
+ * Galerie reklam (R-206, plán 5.3). Čisté funkce bez databáze: značky
  * Nejlepší / Unavená / Málo dat a řazení karet.
  *
  * - **Málo dat:** méně než `MIN_RESULTS` výsledků z Mety a zároveň méně než

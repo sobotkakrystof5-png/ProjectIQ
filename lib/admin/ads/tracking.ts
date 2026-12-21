@@ -1,7 +1,7 @@
 import type { AdsTrackingInput } from '@/types/ads-tracking'
 
 /**
- * Značky z odkazu reklamy (R-205, RK06, plán oddíl 8, zdroj 2). Čisté funkce,
+ * Značky z odkazu reklamy (R-206, RK06, plán oddíl 8, zdroj 2). Čisté funkce,
  * aby šly použít v prohlížeči (Nastavení, panel reklamy) i v testech.
  *
  * Poptávka z webu se k reklamě přiřadí, když přišla se značkou z Mety

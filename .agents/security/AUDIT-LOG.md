@@ -16,42 +16,42 @@ Zůstává: co zůstává a proč
 
 ---
 
-## 2026-12-21 — review: Reklamy RK07, zprávy pro klienty a Conversions API (R-205)
+## 2026-12-21 — review: Reklamy RK07, zprávy pro klienty a Conversions API (R-206)
 Spouštěč: nová funkce klientského prostoru a odesílání osobních údajů Metě před commitem (`web-security-review`)
 Rozsah: `migrations/189_reklamy_klienti.sql`, `lib/admin/ads/{capi,client-report-model,client-reports,accounts,meta-sync,journal-load}.ts`, `lib/portal/ads-reports.ts`, `app/ads-actions.ts`, `app/klient/projekt/[id]/page.tsx`, `components/{admin/ads,client-ads,portal}/…`
 Výsledek: 2 nálezy, opravené před commitem: (1) dotaz kandidátů pro Conversions API vkládal kus SQL jako parametr a padal (zachytil test, nic se neodesílalo); (2) chyba od Mety mohla obsahovat token v jiném tvaru, než hlídá `redactSourceError`, teď se nahrazuje i přesná hodnota (test). Jinak: oddělení dvou klientů pod rolí `portal_app` (test, cizí člen `P0002`), `portal_app` bez práv na tabulky reklam (test), zveřejnění a Zpět jednou dávkou, otisky místo e-mailu a telefonu (test, v těle požadavku ani v DB žádný čitelný údaj), klientský účet se neposílá (test), vypnuté bez potvrzení a bez env (test), token v těle, ne v adrese (test). Bez nové závislosti; nové env `META_CAPI_*`; CSP beze změny.
 Zůstává: migrace 189 neaplikovaná nikde; datová sada, token a zmínka v zásadách ochrany údajů na vizeon.cz (Kryštof, STATE).
 
-## 2026-12-21 — review: Reklamy RK06, leady z formulářů a značky z odkazu (R-205)
+## 2026-12-21 — review: Reklamy RK06, leady z formulářů a značky z odkazu (R-206)
 Spouštěč: nová veřejná route (webhook Mety) a rozšíření veřejného kontraktu poptávek před commitem (`web-security-review`)
 Rozsah: `app/api/public/reklamy/meta-leady/route.ts`, `lib/admin/ads/{lead-ads,lead-intake,tracking,lead-sources,contact-ad,meta-source,meta-sync,sync,source}.ts`, `types/{ads-tracking,web-lead,booking}.ts`, `lib/web-leads.ts`, `lib/admin/contact-gdpr.ts`, `components/admin/ads/{lead-sources,copy-text,contact-ad,entity-panel,views}.tsx`, karta kontaktu
 Výsledek: 1 nález, opravený před commitem: přiřazení poptávky z webu padalo na vyhrazeném slově `only` v SQL (zachytil nový test, poptávka sama se ukládala dál). Jinak: podpis i ověřovací token v konstantním čase (test), bez nastavení 503, `hub.challenge` jen jako text s omezenými znaky; z webhooku jen `leadgen_id`, data z Mety tokenem; idempotence i při souběhu (test); chyba Mety do logu zakrytá (test s tokenem v textu); odpovědi formuláře jako text, bez doplnění cizího kontaktu; nová pole kontraktu nepovinná s délkami; výmaz a export kontaktu včetně přiřazení přes Hovory podle e-mailu (test). Bez migrace a závislosti; nové env `META_WEBHOOK_VERIFY_TOKEN`; CSP beze změny.
 Zůstává: oprávnění `leads_retrieval`, webhook v aplikaci Mety a env nastaví Kryštof (STATE, plán oddíl 19); formulář vizeon.cz musí značky posílat (práce v repu webu).
 
-## 2026-12-20 — review: Reklamy RK04, rozbory od AI (R-205)
+## 2026-12-20 — review: Reklamy RK04, rozbory od AI (R-206)
 Spouštěč: nové veřejné routy a vstup od AI před commitem (`web-security-review`)
 Rozsah: `lib/admin/ads/{analysis-format,analyses,context}.ts`, `app/ads-analysis-actions.ts`, `app/api/public/reklamy/{kontext,rozbory}/route.ts`, `components/admin/ads/{analyses,analyses-controls,views}.tsx`, `.claude/skills/zakaziq-rozbor-reklam/SKILL.md`
 Výsledek: 0 nálezů. Routy za `verifyBearerApiKey` (bez proměnné odmítnou, test), limit, strop těla, Zod `strict` (test s polem navíc); akce za `requireAuth` se Zodem; SQL jen parametry, poddotaz účtu přes pevný text (REVIEWED v `sql-guard`); kontext bez jmen z CRM (test), volný text přes `cleanForPrompt`; text od AI bez HTML, doporučení ořezaná a `tyka_se` ověřené proti účtu (test s neexistující položkou); Zpět u rozhodnutí i smazání. Bez nové závislosti a migrace; nové env `ADS_REVIEW_API_KEY`.
 Zůstává: klíč a cloudovou úlohu nastaví Kryštof (STATE, Otevřené položky).
 
-## 2026-12-20 — review: Reklamy RK05, Marketing API (R-205)
+## 2026-12-20 — review: Reklamy RK05, Marketing API (R-206)
 Spouštěč: napojení na externí službu před commitem (`web-security-review`)
 Rozsah: `lib/admin/ads/{meta-config,meta-source,meta-sync,accounts,preview,sync,creatives,load,model}.ts`, `app/ads-actions.ts`, `app/api/ads/nahled/[id]/route.ts`, `app/api/cron/meeting-reminders/route.ts`, `components/admin/ads/{settings,account-controls,views,creatives,entity-panel}.tsx`
 Výsledek: 0 nálezů. Token a tajný klíč jen v env na serveru (`server-only`), token v hlavičce, `appsecret_proof`, token se odstraní i z adresy další stránky; chyby zakryté před uložením a logem (test s tokenem v textu chyby); jen GET (test); připojit jde jen účet z `/me/adaccounts`, ID přes Zod; akce za `requireAuth`; SQL jen parametry, bez skládání textu dotazu. Náhled obrázku: route za `getAdminSession`, stáhne jen adresu uloženou u reklamy z CDN Mety, bez přesměrování, typ a velikost hlídané (test s HTML odpovědí a cizím hostem), CSP `img-src` beze změny. Bez nové závislosti a migrace; nové env `META_SYSTEM_USER_TOKEN`, `META_APP_SECRET`.
-Zůstává: token nastaví Kryštof (STATE, Otevřené položky); token systémového uživatele bez expirace je přijaté riziko (DECISIONS #096).
-## 2026-12-20 — review: Reklamy RK03 (R-205)
+Zůstává: token nastaví Kryštof (STATE, Otevřené položky); token systémového uživatele bez expirace je přijaté riziko (DECISIONS #097).
+## 2026-12-20 — review: Reklamy RK03 (R-206)
 Spouštěč: deník, poznatky, upozornění a Nastavení před commitem (`web-security-review`)
 Rozsah: `lib/admin/ads/{journal,journal-store,journal-entry,journal-load,review,alerts,alerts-store,alerts-count,settings,manage,sync,load}.ts`, nové akce v `app/ads-actions.ts`, `components/admin/ads/{journal,journal-controls,alerts-card,settings-form,entity-extras,today-card,views,campaign-tree,entity-panel}.tsx`, odznak `lib/admin-counts.ts`, karta na Dnes.
 Výsledek: 1 nález, opravený. Upozornění „Lead bez reakce" ukládalo jméno kontaktu do `ads_alerts.detail` a výmaz kontaktu na žádost by ho tam nechal; teď se jméno neukládá a čte se z kontaktu při zobrazení (test). Jinak: všechny akce za `requireAuth` se Zodem (UUID, délky textů 300/500/1000, výsledek a druh z výčtu, částky kladné a se stropem), položka ručního záznamu musí v účtu existovat (tabulka z pevného výběru, REVIEWED v sql-guard), SQL jen parametry, nový text v dotazech je jen konstantní poddotaz účtu; Nastavení ukládá jen známé klíče a ostatní obsah `ads_settings` slučuje (`||`); texty deníku a poznatků React vykresluje jako text. Chyba upozornění ani deníku synchronizaci neshodí, chyba zdroje jde do upozornění už skrytá (`redactSourceError`). Bez nové routy, migrace, závislosti, env ani `NEXT_PUBLIC_`; CSP beze změny.
 Zůstává: poznatky a Proč jsou volný text, kontext pro AI (RK04) je musí předat jako nedůvěryhodný (`lib/ai/untrusted.ts`).
 
-## 2026-12-20 — review: Reklamy RK02 (R-205)
+## 2026-12-20 — review: Reklamy RK02 (R-206)
 Spouštěč: rozšíření sekce před commitem (`web-security-review`)
 Rozsah: `lib/admin/ads/{crm,creatives,attributions,load}.ts`, nové akce v `app/ads-actions.ts`, `components/admin/ads/{creatives,leads,lead-controls,overview,views}.tsx`
 Výsledek: 0 nálezů. Akce přiřazení, Zpět, zrušení a vrácení za `requireAuth` se Zodem (UUID, ID kampaně regexem); kampaň musí patřit aktivnímu účtu; zrušit jde jen ruční přiřazení (formulář Mety a UTM ne); SQL jen parametry, nový text v dotazu je jen konstantní poddotaz účtu (REVIEWED v sql-guard); jména kontaktů jako text, odkaz na kontakt jen z UUID; přiřazení k ukázkovým kampaním se maže s ukázkovými daty. Při chybějícím sloupci CRM na starší databázi se vypne jen ten dotaz a do logu jde jen text chyby.
 Zůstává: kontext pro AI (RK04) nesmí nést jména a kontakty z Leadů (plán oddíl 13).
 
-## 2026-12-20 — review: Reklamy RK01 (R-205)
+## 2026-12-20 — review: Reklamy RK01 (R-206)
 Spouštěč: nová sekce adminu před commitem (`web-security-review`)
 Rozsah: migrace 188 (tabulky `ads_*`), `lib/admin/ads/` (zdroj, ukázkový zdroj, synchronizace, výpočty, načítání), `app/ads-actions.ts`, `components/admin/ads/`, `app/dashboard/reklamy/`
 Výsledek: 0 chyb, 1 nález opravený. Stránka za `requireAdminPage`, akce za `requireAuth` a bez vstupu; parametry adresy jen ze seznamu povolených hodnot nebo regexem (`parseAdsItem`, UUID); SQL jen parametry (data ze zdroje jako jeden JSON parametr přes `jsonb_to_recordset`, poddotaz výběru účtu je konstantní text, zapsaný v REVIEWED sql-guard); žádné HTML z cizích dat, obrázek a odkaz kreativy jen přes `safeHttpsUrl`; tabulky jen pro `admin_app`. Ukázková data se na Vercel Production nenačtou (`demoAllowed`).

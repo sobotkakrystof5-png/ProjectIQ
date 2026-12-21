@@ -17,7 +17,7 @@ import {
 } from '@/lib/admin/ads/analyses'
 import type { AdsRecStatus } from '@/lib/admin/ads/analysis-format'
 
-// Rozbory reklam (R-205, RK04): vložený rozbor, rozhodnutí o doporučeních a kontext pro AI.
+// Rozbory reklam (R-206, RK04): vložený rozbor, rozhodnutí o doporučeních a kontext pro AI.
 
 const PATH = '/dashboard/reklamy'
 

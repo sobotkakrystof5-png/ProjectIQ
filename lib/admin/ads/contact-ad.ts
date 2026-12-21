@@ -4,7 +4,7 @@ import { isMissingSchema } from '@/lib/admin/contact-sync'
 import type { AdsLeadSource } from './crm'
 
 /**
- * „Přišel z reklamy" na kartě kontaktu (R-205, RK06, dluh z RK02). Přiřazení
+ * „Přišel z reklamy" na kartě kontaktu (R-206, RK06, dluh z RK02). Přiřazení
  * kontaktu, jeho sloučených, jeho řádků v Hovorech a poptávek z webu, a pro
  * ruční přiřazení kampaně účtu, který se synchronizoval naposledy. Jen čte,
  * jedním požadavkem. Bez migrace 188 se karta neukáže.

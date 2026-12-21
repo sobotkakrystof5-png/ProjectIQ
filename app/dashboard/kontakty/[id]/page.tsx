@@ -82,7 +82,7 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
     loadContactVat(id),
     // Síť kontaktů (R-199): všechny e-maily a telefony; bez migrace 185 prázdné.
     loadContactAddresses(id),
-    // Z které reklamy přišel (R-205, RK06); bez migrace 188 `null` a karta se neukáže.
+    // Z které reklamy přišel (R-206, RK06); bez migrace 188 `null` a karta se neukáže.
     loadContactAd(id),
   ])
   if (detail === null) notFound()

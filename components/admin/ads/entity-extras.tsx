@@ -6,7 +6,7 @@ import { OUTCOME_LABELS } from '@/lib/admin/ads/review'
 import type { AdsEntityDetail } from '@/lib/admin/ads/load'
 import { formatDate } from '@/lib/utils'
 
-/** Části panelu položky z RK03: čísla z CRM a změny z deníku (R-205, plán 5.2). */
+/** Části panelu položky z RK03: čísla z CRM a změny z deníku (R-206, plán 5.2). */
 
 export function AdsEntityCrm({ detail }: { detail: AdsEntityDetail }) {
   const currency = detail.account.currency

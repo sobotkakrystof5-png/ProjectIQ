@@ -10,7 +10,7 @@ import { formatCount, formatPct, type AdsTreeCampaign, type AdsTreeNode } from '
 import { EMPTY_CRM, type AdsCrmCounts } from '@/lib/admin/ads/creatives'
 
 /**
- * Kampaně (R-205, plán 5.2): kampaň → sada → reklama v jedné tabulce.
+ * Kampaně (R-206, plán 5.2): kampaň → sada → reklama v jedné tabulce.
  * Šipka rozbalí, název otevře panel (adresa `?polozka=`). Pod 640 px zůstanou
  * jen název, útrata a cena za výsledek, ostatní sloupce přibývají se šířkou.
  */

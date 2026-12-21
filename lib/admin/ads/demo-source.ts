@@ -1,5 +1,5 @@
 /**
- * Ukázkový zdroj dat pro Reklamy (R-205, D-R5). Vymyšlený účet se stejným
+ * Ukázkový zdroj dat pro Reklamy (R-206, D-R5). Vymyšlený účet se stejným
  * tvarem dat jako Meta, aby šlo postavit a vyzkoušet celou sekci dřív, než
  * se napojí Marketing API (RK05). Účet se uloží s `is_demo` a v rozhraní nese
  * štítek „Ukázková data"; na produkci se nenačítá (`demoAllowed`).

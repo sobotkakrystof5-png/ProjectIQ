@@ -5,7 +5,7 @@ import type { ContactAdData } from '@/lib/admin/ads/contact-ad'
 import { formatDate } from '@/lib/utils'
 
 /**
- * Karta kontaktu › Reklama (R-205, RK06). Z které reklamy člověk přišel
+ * Karta kontaktu › Reklama (R-206, RK06). Z které reklamy člověk přišel
  * (formulář Mety, web se značkami, ručně), a když z žádné, ruční přiřazení
  * ke kampani („viděl vás na Instagramu"). Ruční přiřazení jde zrušit se Zpět.
  */

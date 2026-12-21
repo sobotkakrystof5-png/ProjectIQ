@@ -1,7 +1,7 @@
 import { q, type AdminQuery } from '@/lib/admin/db'
 
 /**
- * Odznak Reklam v menu (R-205, plán 5): otevřená upozornění aktivních účtů
+ * Odznak Reklam v menu (R-206, plán 5): otevřená upozornění aktivních účtů
  * a k tomu účty mimo ukázku, které se přes 26 hodin nesynchronizovaly (to
  * upozornění se neukládá, synchronizace, která neběží, ho nemá kdo zapsat).
  * Samostatný soubor bez `server-only` závislostí, menu ho volá na každé stránce.

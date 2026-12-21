@@ -1,4 +1,4 @@
-# Zadání pro repo vizeon.cz: značky z reklam do poptávek (ZakazIQ R-205, RK06)
+# Zadání pro repo vizeon.cz: značky z reklam do poptávek (ZakazIQ R-206, RK06)
 
 Spusť v Claude Code v repozitáři webu vizeon.cz. Nic v ZakazIQ neměň.
 

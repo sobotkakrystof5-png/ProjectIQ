@@ -1,5 +1,5 @@
 /**
- * Deník změn Reklam (R-205, plán oddíl 9). Aplikace v Metě nic nemění (D-R4),
+ * Deník změn Reklam (R-206, plán oddíl 9). Aplikace v Metě nic nemění (D-R4),
  * takže změny pozná sama: synchronizace porovná nové nastavení kampaní, sad
  * a reklam s uloženým a rozdíl zapíše do deníku. Čisté funkce bez databáze.
  *

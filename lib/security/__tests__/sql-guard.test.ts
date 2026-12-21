@@ -120,7 +120,7 @@ const REVIEWED: Record<string, string[]> = {
   // Cold calling (R-179, CC02): `where` je konstantní podmínka s `$n` (filtry a hledání jdou v `params`,
   // LIKE přes `likeContains`), `params.orderBy` z `parseTableParams` (jen sloupce z COLD_FIRM_SORT),
   // `callsJson(n)` skládá jen kód a číslo, `Number(limit)` je číslo z konstanty v souboru.
-  // Reklamy (R-205): poddotaz výběru účtu je konstantní text s vlastním $1, hodnota jde v params.
+  // Reklamy (R-206): poddotaz výběru účtu je konstantní text s vlastním $1, hodnota jde v params.
   'lib/admin/ads/crm.ts': ['pick.text'],
   'lib/admin/ads/load.ts': ['pick.text'],
   // Poddotaz vybraného účtu: pevný text s $1, účet jde parametrem (`chosen()` z load.ts).

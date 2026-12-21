@@ -1,5 +1,5 @@
 /**
- * Nejmenší schéma CRM pro testy Reklam (R-205): jen sloupce, které čtou dotazy
+ * Nejmenší schéma CRM pro testy Reklam (R-206): jen sloupce, které čtou dotazy
  * `lib/admin/ads/crm.ts` a `attributions.ts`. Skutečné tabulky mají sloupců víc
  * (migrace 010, 051, 102, 104, 106, 107, 162, 184); tady jde o vazby a filtry.
  */

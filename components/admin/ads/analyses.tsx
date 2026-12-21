@@ -9,7 +9,7 @@ import { ADS_LEVEL_LABELS, type AdsLevel } from '@/lib/admin/ads/model'
 import { formatDate, formatDateTime } from '@/lib/utils'
 
 /**
- * Pohled Rozbory (R-205, RK04, plán 5.5). Podklady pro Claude a vložení
+ * Pohled Rozbory (R-206, RK04, plán 5.5). Podklady pro Claude a vložení
  * rozboru nahoře, pod tím rozbory od nejnovějšího a jejich doporučení jako
  * úkoly. Text od AI se vykresluje jen jako text (žádné HTML, plán oddíl 10).
  */

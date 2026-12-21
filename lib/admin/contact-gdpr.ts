@@ -15,7 +15,7 @@ import { deleteMeetingInGoogle } from '@/lib/admin/meetings/google'
  * se smaže celá i s hovory (i stav Nevolat), ve stejné transakci a dřív, než
  * zmizí vazby na kontakt a Hovory. Její čísla se předtím přičtou do souhrnu.
  *
- * Reklamy (R-205, RK06): přiřazení k reklamě se smaže ve stejné transakci před
+ * Reklamy (R-206, RK06): přiřazení k reklamě se smaže ve stejné transakci před
  * výmazem kontaktu (jinak by po smazaných Hovorech zůstalo s `fbclid`).
  *
  * Export čte tytéž tabulky. Každá skupina je samostatný dotaz v jedné dávce,
@@ -33,7 +33,7 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   let coldLeads = 0
   let adsAttributions = 0
   try {
-    // Reklamy (R-205, RK06): přiřazení k reklamě nese `fbclid` a ID leadu z formuláře Mety.
+    // Reklamy (R-206, RK06): přiřazení k reklamě nese `fbclid` a ID leadu z formuláře Mety.
     // Tabulka je až od migrace 188; bez ní se krok vynechá, ať výmaz funguje dál.
     const [hasAds] = await adminDb.batch([q`SELECT to_regclass('public.ads_attributions') IS NOT NULL AS ok`])
     const adsStep = hasAds[0]?.ok === true ? [adsAttributionsEraseQuery(contactId)] : []
@@ -206,7 +206,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
        WHERE r.outreach_lead_id IN (SELECT id FROM outreach_leads
               WHERE contact_id = ANY(${ids}::uuid[]) OR lower(email) = ANY(${emails}::text[]) OR phone = ANY(${phones}::text[]))
        ORDER BY r.sent_at`,
-    // Z které reklamy člověk přišel (R-205, RK06): kampaň, ID reklamy, značky z odkazu, ID leadu z formuláře Mety.
+    // Z které reklamy člověk přišel (R-206, RK06): kampaň, ID reklamy, značky z odkazu, ID leadu z formuláře Mety.
     q`SELECT jsonb_build_object('captured_at', a.captured_at, 'source', a.source, 'campaign', c.name, 'campaign_id', a.campaign_ext,
             'adset_id', a.adset_ext, 'ad_id', a.ad_ext, 'utm', a.utm, 'fbclid', a.fbclid, 'meta_lead_id', a.external_lead_id) AS row
         FROM ads_attributions a

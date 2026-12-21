@@ -10,7 +10,7 @@ import { ADS_BACKFILL_DAYS } from './meta-sync'
 import { PROJECT_LABEL_SQL } from './client-reports'
 
 /**
- * Reklamy › Nastavení › Účty (R-205, RK05). Připojit jde jen účet, který
+ * Reklamy › Nastavení › Účty (R-206, RK05). Připojit jde jen účet, který
  * systémový uživatel Mety opravdu vidí (seznam se pokaždé načte z Mety, ID
  * z formuláře se jen porovná). Odpojení účet skryje a zastaví synchronizaci,
  * čísla zůstanou (Zpět ho vrátí).

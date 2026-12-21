@@ -2,7 +2,7 @@ import 'server-only'
 import { portalDb, pq, type PortalRow } from './db'
 import { parseClientReport, type ClientReportData } from '@/lib/admin/ads/client-report-model'
 
-// Zprávy o reklamách v klientském prostoru (R-205, RK07, migrace 189). Úzká
+// Zprávy o reklamách v klientském prostoru (R-206, RK07, migrace 189). Úzká
 // funkce portal.ads_reports vrátí členovi zveřejněné snímky jeho zakázek —
 // jen čísla, věty a poznámku od Kryštofa, nic o lidech. Bez migrace se sekce
 // neukáže.

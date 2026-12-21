@@ -1,4 +1,4 @@
--- Migrace 189: Reklamy pro klienty a Conversions API (R-205, plán docs/admin/REKLAMY-PLAN.md, sezení RK07)
+-- Migrace 189: Reklamy pro klienty a Conversions API (R-206, plán docs/admin/REKLAMY-PLAN.md, sezení RK07)
 --
 -- Co migrace dělá:
 --  1. `ads_client_reports` — měsíční zpráva o reklamách pro klienta. Účet klienta

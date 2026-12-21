@@ -12,7 +12,7 @@ import {
   setAdsAccountOwnerAction,
 } from '@/app/ads-actions'
 
-/** Tlačítka Nastavení › Účty (R-205, RK05, RK07): připojit, odpojit se Zpět, čí je účet a ke které zakázce klienta patří. */
+/** Tlačítka Nastavení › Účty (R-206, RK05, RK07): připojit, odpojit se Zpět, čí je účet a ke které zakázce klienta patří. */
 
 export function ConnectAdsAccountButton({ externalId, name, again = false }: { externalId: string; name: string; again?: boolean }) {
   const router = useRouter()

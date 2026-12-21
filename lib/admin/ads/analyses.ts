@@ -14,7 +14,7 @@ import {
 } from './analysis-format'
 
 /**
- * Rozbory reklam a doporučení (R-205, RK04, plán 5.5 a D-R7). Doporučení se
+ * Rozbory reklam a doporučení (R-206, RK04, plán 5.5 a D-R7). Doporučení se
  * jen schvaluje jako úkol: Udělám to / Zamítnout / Později, vše se Zpět.
  * „Provedeno" se nezapisuje zvlášť: přijaté doporučení s položkou se ukáže
  * jako provedené, jakmile deník (RK03) zachytí změnu té položky po

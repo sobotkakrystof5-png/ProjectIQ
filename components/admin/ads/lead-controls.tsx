@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { assignLeadAction, removeAttributionAction, restoreAttributionAction, undoAssignLeadAction } from '@/app/ads-actions'
 
-/** Ruční přiřazení poptávky ke kampani a jeho zrušení, obojí se Zpět (R-205, RK02). */
+/** Ruční přiřazení poptávky ke kampani a jeho zrušení, obojí se Zpět (R-206, RK02). */
 
 export function AssignLeadForm({
   accountId,

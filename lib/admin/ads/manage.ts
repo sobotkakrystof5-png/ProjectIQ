@@ -8,7 +8,7 @@ import { OUTCOMES } from './review'
 import { adsSettingsSchema, type AdsSettings } from './settings'
 
 /**
- * Úpravy deníku, poznatků, upozornění a nastavení Reklam (R-205, RK03).
+ * Úpravy deníku, poznatků, upozornění a nastavení Reklam (R-206, RK03).
  * Každá funkce ověří vstup Zodem a vrátí výsledek, nikdy nevyhodí chybu do UI.
  * Co jde vrátit, vrací i to, co bylo předtím (pro „Zpět").
  */

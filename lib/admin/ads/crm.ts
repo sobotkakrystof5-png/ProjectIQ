@@ -3,7 +3,7 @@ import { EMPTY_CRM, type AdsCrmCounts } from './creatives'
 import type { AdsLevel } from './model'
 
 /**
- * Leady z reklam a jejich cesta CRM (R-205, plán oddíl 6 a 8). Jeden řádek
+ * Leady z reklam a jejich cesta CRM (R-206, plán oddíl 6 a 8). Jeden řádek
  * na lead: přiřazení z `ads_attributions` ve sledovaném období, a když jich
  * jeden člověk (kořen sloučených kontaktů) má víc, platí poslední (last click).
  *

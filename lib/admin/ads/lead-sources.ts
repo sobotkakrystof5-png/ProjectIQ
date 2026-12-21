@@ -6,7 +6,7 @@ import { metaConfigured } from './meta-config'
 import { urlTagsState } from './tracking'
 
 /**
- * Reklamy › Nastavení › Odkud se berou leady (R-205, RK06). Stav tří zdrojů
+ * Reklamy › Nastavení › Odkud se berou leady (R-206, RK06). Stav tří zdrojů
  * přiřazení: formuláře Mety (webhook), web se značkami z odkazu a ruční.
  * Jen čte, jedním požadavkem.
  */

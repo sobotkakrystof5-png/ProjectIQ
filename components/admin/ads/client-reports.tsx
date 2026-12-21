@@ -10,7 +10,7 @@ import type { ClientReportsScreen } from '@/lib/admin/ads/client-reports'
 import { cn, formatDateTime } from '@/lib/utils'
 
 /**
- * Reklamy › Klienti (R-205, RK07): účty klientů, měsíce a zpráva o reklamách.
+ * Reklamy › Klienti (R-206, RK07): účty klientů, měsíce a zpráva o reklamách.
  * Koncept je živý náhled z čísel Mety, zveřejněná zpráva je zmrazený snímek,
  * který klient vidí v detailu projektu ve svém prostoru.
  */

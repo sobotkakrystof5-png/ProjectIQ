@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * Reklamy RK06 (R-205): leady z formulářů Mety a poptávky z webu se značkami.
+ * Reklamy RK06 (R-206): leady z formulářů Mety a poptávky z webu se značkami.
  *
  * Hlídá: rozpoznání značek z reklamy (a co z reklamy není), stav značek
  * u odkazu; podpis webhooku, výběr `leadgen_id`, odpovědi formuláře; zápis

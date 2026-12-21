@@ -12,7 +12,7 @@ import { describeReview, OUTCOME_LABELS, type ReviewState } from '@/lib/admin/ad
 import { formatDate } from '@/lib/utils'
 
 /**
- * Deník a poznatky Reklam (R-205, plán 5.6 a 9). Změny ze synchronizace
+ * Deník a poznatky Reklam (R-206, plán 5.6 a 9). Změny ze synchronizace
  * i ruční, u každé Proč a Co čekám, po 7 dnech návrh výsledku z čísel
  * a potvrzení jedním klikem. Poznatky s důkazem a jistotou, archiv.
  */

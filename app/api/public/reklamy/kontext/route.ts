@@ -6,7 +6,7 @@ import { REVIEW_FORMAT } from '@/lib/admin/ads/analysis-format'
 import type { AdsPeriod } from '@/lib/admin/ads/model'
 
 /**
- * Kontext pro týdenní rozbor reklam (R-205, RK04, plán oddíl 10). Volá ho jen
+ * Kontext pro týdenní rozbor reklam (R-206, RK04, plán oddíl 10). Volá ho jen
  * cloudová úloha Claude Code se skillem `zakaziq-rozbor-reklam`; klíč
  * `ADS_REVIEW_API_KEY` přidává cloudové prostředí (network secret), úloha
  * ho nevidí. Prohlížeč sem nechodí, takže žádné CORS.

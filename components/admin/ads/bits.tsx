@@ -5,7 +5,7 @@ import { adsStatusLabel, adsStatusTone, type AdsStatusTone } from '@/lib/admin/a
 import { changePct, formatChange, formatPct, type AdsDaySeries } from '@/lib/admin/ads/metrics'
 import { formatDayShort } from '@/lib/ws/time'
 
-/** Drobnosti sekce Reklamy (R-205): štítek stavu, číslo se změnou, graf po dnech. */
+/** Drobnosti sekce Reklamy (R-206): štítek stavu, číslo se změnou, graf po dnech. */
 
 const TONE_BADGE: Record<AdsStatusTone, 'confirmed' | 'neutral' | 'danger' | 'outline'> = {
   running: 'confirmed',

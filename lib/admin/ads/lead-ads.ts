@@ -9,7 +9,7 @@ import type { MetaLead } from './meta-source'
 import { redactSourceError } from './sync'
 
 /**
- * Leady z formulářů Mety (Lead Ads) → Kontakty a Hovory (R-205, RK06, plán
+ * Leady z formulářů Mety (Lead Ads) → Kontakty a Hovory (R-206, RK06, plán
  * oddíl 8, zdroj 1, a oddíl 13).
  *
  * - Webhook `POST /api/public/reklamy/meta-leady` přinese jen `leadgen_id`;

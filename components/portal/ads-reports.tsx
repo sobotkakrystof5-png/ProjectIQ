@@ -3,7 +3,7 @@ import { reportMonthLabel } from '@/lib/admin/ads/client-report-model'
 import type { ClientAdsReport } from '@/lib/portal/ads-reports'
 
 /**
- * Reklamy v detailu projektu klienta (R-205, RK07): nejnovější měsíční zpráva
+ * Reklamy v detailu projektu klienta (R-206, RK07): nejnovější měsíční zpráva
  * celá, starší pod rozbalením. Bez JavaScriptu (`details`).
  */
 export function ProjectAdsReports({ reports }: { reports: ClientAdsReport[] }) {

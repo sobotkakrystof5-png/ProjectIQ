@@ -14,7 +14,7 @@ import type { AdsLevel } from './model'
 import type { ReviewState } from './review'
 
 /**
- * Načítání Deníku, upozornění, Nastavení a karty na Dnes (R-205, RK03).
+ * Načítání Deníku, upozornění, Nastavení a karty na Dnes (R-206, RK03).
  * Každá obrazovka jedním požadavkem (R-092); bez migrace 188 `available: false`.
  */
 

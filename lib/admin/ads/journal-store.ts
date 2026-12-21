@@ -9,7 +9,7 @@ import { mapRow } from './load'
 import type { SourceStructure } from './source'
 
 /**
- * Deník změn v databázi (R-205, plán oddíl 9). Synchronizace si před zápisem
+ * Deník změn v databázi (R-206, plán oddíl 9). Synchronizace si před zápisem
  * přečte uložený stav účtu (`journalSnapshotQuery`), porovná ho se zdrojem
  * a do stejné transakce jako zápis čísel přidá `journalInsertQuery`. Změna
  * u položky, ke které je přijaté doporučení, se k němu připojí a doporučení

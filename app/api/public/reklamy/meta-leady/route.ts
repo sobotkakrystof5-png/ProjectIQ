@@ -7,7 +7,7 @@ import { MetaApiSource } from '@/lib/admin/ads/meta-source'
 import { handleLeadgenWebhook, notifyAdsLead, verifyToken } from '@/lib/admin/ads/lead-ads'
 
 /**
- * Webhook Mety pro leady z formulářů (Lead Ads, R-205, RK06, plán oddíl 8
+ * Webhook Mety pro leady z formulářů (Lead Ads, R-206, RK06, plán oddíl 8
  * a 13). Odběr pole `leadgen` stránky nastavuje Kryštof v aplikaci Mety
  * (plán oddíl 19); aplikace v Metě nic nemění (D-R4).
  *

@@ -1,6 +1,6 @@
 ---
 name: zakaziq-rozbor-reklam
-description: Postup týdenní cloudové úlohy Claude Code „Rozbor reklam" (sekce Reklamy v adminu ZakazIQ, R-205, RK04). Vyzvedne z adminu kontext reklamního účtu (čísla z Mety, výsledky z CRM, deník, poznatky, dřívější doporučení), udělá rozbor s doporučeními v daném tvaru a odešle ho zpátky do ZakazIQ. Použij jen v té úloze, nebo když Kryštof chce rozbor reklam pustit ručně.
+description: Postup týdenní cloudové úlohy Claude Code „Rozbor reklam" (sekce Reklamy v adminu ZakazIQ, R-206, RK04). Vyzvedne z adminu kontext reklamního účtu (čísla z Mety, výsledky z CRM, deník, poznatky, dřívější doporučení), udělá rozbor s doporučeními v daném tvaru a odešle ho zpátky do ZakazIQ. Použij jen v té úloze, nebo když Kryštof chce rozbor reklam pustit ručně.
 ---
 
 # Rozbor reklam pro admin ZakazIQ

@@ -1,4 +1,4 @@
--- Migrace 188: Reklamy (R-205, plán docs/admin/REKLAMY-PLAN.md, sezení RK01)
+-- Migrace 188: Reklamy (R-206, plán docs/admin/REKLAMY-PLAN.md, sezení RK01)
 --
 -- Sekce Reklamy čte kampaně, sady reklam, reklamy a denní čísla z Mety
 -- (Marketing API, jen ke čtení, D-R4) a spojuje je s CRM. Do RK05 je plní

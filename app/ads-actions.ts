@@ -32,7 +32,7 @@ import {
   type ManageResult,
 } from '@/lib/admin/ads/manage'
 
-// Reklamy (R-205): ukázková data, synchronizace a účty Mety (RK05). Aplikace v Metě nic nemění (D-R4).
+// Reklamy (R-206): ukázková data, synchronizace a účty Mety (RK05). Aplikace v Metě nic nemění (D-R4).
 
 export type AdsActionResult = { ok: true; message: string } | { ok: false; error: string }
 

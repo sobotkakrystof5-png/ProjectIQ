@@ -2,7 +2,7 @@ import { reportMonthLabel, reportMoney, type ClientReportData } from '@/lib/admi
 import { cn } from '@/lib/utils'
 
 /**
- * Měsíční zpráva o reklamách pro klienta (R-205, RK07). Sdílí ji admin
+ * Měsíční zpráva o reklamách pro klienta (R-206, RK07). Sdílí ji admin
  * (náhled v Reklamy › Klienti) i klientský prostor (detail projektu), takže
  * klient vidí přesně to, co Kryštof zveřejnil. Jen čísla a věty, žádná jména.
  * Bez JavaScriptu.

@@ -65,7 +65,7 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
   {
-    // Reklamy z Mety jen ke čtení, trychtýř až po klienta (R-205).
+    // Reklamy z Mety jen ke čtení, trychtýř až po klienta (R-206).
     label: 'Marketing',
     items: [{ href: '/dashboard/reklamy', label: 'Reklamy', icon: 'ads', count: 'adsAlerts' }],
   },

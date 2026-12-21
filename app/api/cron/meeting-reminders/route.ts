@@ -94,7 +94,7 @@ async function run(req: NextRequest) {
         console.error('[cron] meeting-reminders: novinky z repozitáře selhaly', (err as Error).message)
         return null
       })
-    // Reklamy z Mety (R-205, RK05): nejvýš jednou za hodinu (zábor v cron_runs),
+    // Reklamy z Mety (R-206, RK05): nejvýš jednou za hodinu (zábor v cron_runs),
     // až po odpovědi, ať připomínky nečekají na Metu. Rozpočet 35 s se vejde
     // do limitu funkce i po pomalém běhu výš; nedokončený účet vezme další hodina.
     after(() =>

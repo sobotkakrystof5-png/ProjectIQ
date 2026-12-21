@@ -3,7 +3,7 @@ import { stripHidden } from '@/lib/ai/untrusted'
 import type { AdsLevel } from './model'
 
 /**
- * Rozbory reklam (R-205, RK04, plán oddíl 10): tvar odpovědi od AI a jeho
+ * Rozbory reklam (R-206, RK04, plán oddíl 10): tvar odpovědi od AI a jeho
  * rozpoznání. Čisté funkce bez databáze, aby šly testovat a použít v prohlížeči.
  *
  * Rozbor přichází dvěma cestami: vložený text z Claude Code (Markdown, na konci

@@ -1,5 +1,5 @@
 /**
- * Reklamy (R-205, plán docs/admin/REKLAMY-PLAN.md): typy, popisky a období.
+ * Reklamy (R-206, plán docs/admin/REKLAMY-PLAN.md): typy, popisky a období.
  * Čisté funkce bez databáze, aby šly testovat a použít v prohlížeči.
  */
 

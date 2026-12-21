@@ -8,7 +8,7 @@ import { formatCount, formatPct } from '@/lib/admin/ads/metrics'
 import { BADGE_LABELS, type AdsCreativeBadge, type AdsCreativeCard } from '@/lib/admin/ads/creatives'
 
 /**
- * Galerie reklam (R-205, plán 5.3). Karta = náhled, text, výzva, čísla
+ * Galerie reklam (R-206, plán 5.3). Karta = náhled, text, výzva, čísla
  * z Mety a z CRM a značky. Klik na název otevře panel reklamy.
  */
 

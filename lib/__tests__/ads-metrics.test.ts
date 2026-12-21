@@ -13,7 +13,7 @@ import { buildTree, changePct, dailySeries, derive, formatChange, funnel, hideRe
 import { DemoAdsSource } from '@/lib/admin/ads/demo-source'
 
 /**
- * Reklamy (R-205, RK01): výpočty, období, popisky a ukázkový zdroj.
+ * Reklamy (R-206, RK01): výpočty, období, popisky a ukázkový zdroj.
  * Hlídá hlavně, že se celek nepočítá víckrát (kampaň + sady + reklamy),
  * že dělení nulou nedá nekonečno a že ukázková data drží součty jako Meta.
  */

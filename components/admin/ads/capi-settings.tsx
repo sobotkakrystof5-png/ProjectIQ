@@ -10,7 +10,7 @@ import type { CapiStatus } from '@/lib/admin/ads/capi'
 import { formatDateTime } from '@/lib/utils'
 
 /**
- * Reklamy › Nastavení › Výsledky zpátky do Mety (R-205, RK07, Conversions API).
+ * Reklamy › Nastavení › Výsledky zpátky do Mety (R-206, RK07, Conversions API).
  * Vypnuté, dokud ho Kryštof nezapne a nepotvrdí, že předávání Metě uvádí
  * ochrana osobních údajů na jeho webu. Bez přístupu na serveru jen vysvětlí,
  * co chybí.

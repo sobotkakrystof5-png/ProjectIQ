@@ -8,7 +8,7 @@ import { bumpReviewQuery, dueChangeRowsQuery, dueChangesQuery, evaluateDue, mapD
 import { parseAdsSettings, type AdsSettings } from './settings'
 
 /**
- * Ukládání upozornění (R-205, plán oddíl 7). Po každé úspěšné synchronizaci
+ * Ukládání upozornění (R-206, plán oddíl 7). Po každé úspěšné synchronizaci
  * `refreshAdsAlerts` spočítá, co platí, a jedním zápisem:
  * - přidá nová upozornění (stejné otevřené nebo do 7 dní skryté se neopakuje),
  * - u otevřených obnoví čísla,
