@@ -122,7 +122,8 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
   - hodnoty Pravidel po tématech,
   - osnova článků tří šablon,
   - číslování `S2026001`,
-  - vzorové smlouvy,
+  - ~~vzorové smlouvy~~ (uložené 2026-12-21),
+  - podpis: nahrát připravené SVG v Profilu › Podpis na smlouvy,
   - kontrola právníkem ano/ne,
   - lhůta uchování podepsaných smluv (s účetní).
 - [ ] **Workspace, ceny služeb v šablonách oborů:** teď 0 Kč. Doplníš, nebo nechat ruční?

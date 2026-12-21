@@ -135,6 +135,24 @@ describe('smlouvy — vzory a Pravidla bez vymyšlených hodnot', () => {
     expect(EMPTY_TEMPLATE_FIELDS.every((f) => f.optional)).toBe(true)
   })
 
+  it('dílo a správa mají články ze skutečných smluv a klíče článků se neopakují', () => {
+    const { dilo, sprava } = DEFAULT_TEMPLATES
+    for (const t of [dilo, sprava]) {
+      const keys = t.articles.map((a) => a.key)
+      expect(new Set(keys).size, t.kind).toBe(keys.length)
+      for (const k of ['odpovednost', 'provoz', 'osobni_udaje', 'vyssi_moc']) expect(keys, `${t.kind}: ${k}`).toContain(k)
+      const all = t.articles.map((a) => a.body).join('\n')
+      expect(all).toMatch(/neposkytuje záruku na konkrétní obchodní/i)
+      expect(all).toContain('postačí e-mail')
+      expect(all).toContain('hesla a API klíče')
+      expect(all).toContain('úplnou dohodu stran')
+      expect(all).toContain('zpracovatel ve smyslu GDPR')
+    }
+    const predani = dilo.articles.find((a) => a.key === 'predani')!.body
+    expect(predani).toContain('nejpozději však do {{lhuta_prevzeti}}')
+    expect(defaultRulesBody()).toContain('do 10 pracovních dnů od výzvy k převzetí')
+  })
+
   it('prázdná Pravidla mají všechna témata a v každém [DOPLNIT]', () => {
     const body = emptyRulesBody()
     for (const t of RULES_TOPICS) expect(body).toContain(t.title)
