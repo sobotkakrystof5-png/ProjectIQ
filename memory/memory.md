@@ -1178,6 +1178,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   `lib/admin/meetings/call-later.ts`, `app/calendar-actions.ts` (`callLaterInsteadOfMeeting`, `undoCallLaterInsteadOfMeeting`),
   `components/admin/meeting-reschedule.tsx`, test `admin-schuzky-jednotne` (+3). Bez migrace. Ověřeno: `tsc`, testy schůzek,
   bezpečnosti a `components/admin` (198). V prohlížeči neověřeno. Větev `admin/zavolat-pozdeji` sloučená do `main`.
+### 2026-12-21 (Smlouvy SM05–SM07, Pravidla a R-207 v main)
+- **chore** Zbytek `admin/smlouvy` (SM05–SM07, Pravidla SM01, R-207, opravy práv v migraci 190) sloučený do `main` na pokyn Kryštofa.
+  Při slučování opraveno zdvojení názvů sekcí v exportu GDPR (`lib/admin/contact-gdpr.ts`: názvy cold callingu dvakrát posunuly sekce
+  Reklam a Smluv, zachytil test `admin-gdpr-kontakt`). Ověřeno: `tsc`, celá sada 3495 prošlo (1 časový limit `voice-rozbor-schuzek`
+  pod zátěží, samostatně 6/6), `npm run build:check`. Migraci 190 ve verzi `9424765a` pouští na produkci sezení Smluv; kód `/klient`
+  bez nových funkcí 190 nespadne (`lib/portal/contracts.ts` toleruje 42883).
+
 ### 2026-12-21 (Reklamy a Smlouvy v main)
 - **chore** `admin/smlouvy` (SM01–SM04 a rozpracované SM05–SM06 tak, jak je sezení Smluv commitnulo) a `admin/reklamy` (RK01–RK07) sloučené
   do `main` na pokyn Kryštofa. Kolize čísel: Reklamy přečíslované na **R-206** a DECISIONS **#097–#100** (R-205 a #096 zůstaly Smlouvám),
