@@ -41,7 +41,7 @@ worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kon
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Smlouvy (R-205, plán 2026-12-20):** `docs/admin/SMLOUVY-PLAN.md`, sezení SM01–SM07, větev `admin/smlouvy` (worktree `.claude/worktrees/smlouvy`).
-SM01 rozpracované: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`) v kódu (neaplikovaná), čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla. SM02–SM07 v kódu 2026-12-21 (stav v plánu, oddíl 9), za přihlášením nic neověřené; čeká Pravidla od Kryštofa, migrace 190 a ostrý průchod.
+SM01 rozpracované: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`) v kódu (neaplikovaná), čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla. SM02–SM07 v kódu 2026-12-21 (stav v plánu, oddíl 9), za přihlášením nic neověřené; čeká Pravidla od Kryštofa a ostrý průchod. Migrace 190 na produkci 2026-12-21 ve verzi do SM06 (otisk `0f63d263`); verzi se SM07 a REVOKE je třeba pustit znovu po sloučení (idempotentní).
 
 **Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), v `main`
 od 2026-12-18. EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
@@ -432,8 +432,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
-- [ ] **Smlouvy SM01–SM07 (R-205) — Pravidla, migrace a průchod:** kód celý na větvi `admin/smlouvy`, migrace 190 nikde neaplikovaná
-  (ověřená jen nad PGlite). Kryštof: hodnoty Pravidel po tématech (Platby, Kola úprav, Autorská práva a kód, Součinnost, Záruka,
+- [ ] **Smlouvy SM01–SM07 (R-205) — Pravidla, migrace a průchod:** kód celý na větvi `admin/smlouvy`; migrace 190 na produkci 2026-12-21
+  jen ve verzi do SM06 (`0f63d263`, bez funkcí pro `/klient`, GDPR a `client_reminded_for`), po sloučení SM07 ji pustit znovu. Kryštof: hodnoty Pravidel po tématech (Platby, Kola úprav, Autorská práva a kód, Součinnost, Záruka,
   Odstoupení, Správa webu, NDA, Rozhodné právo, Styl), schválit osnovu článků tří šablon, číslování `S2026001`, podpis (nakreslit
   v Profilu), vzorové smlouvy, kontrola právníkem ano/ne, lhůta uchování podepsaných smluv s účetní. Pak se souhlasem migrace 190,
   sloučení do `main` a nasazení; ostrý průchod: nová smlouva z nabídky → AI doplnit → chat → podpis → odeslání na vlastní e-mail → `/klient`
@@ -1117,8 +1117,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (Smlouvy, práva podpisu)
+- **db** Migrace 190: `REVOKE UPDATE, DELETE, TRUNCATE ON contract_signatures FROM admin_app`. Výchozí práva databáze z přesunu (R-200) daly `admin_app` na novou tabulku i UPDATE a DELETE; na produkci to odebralo souběžné sezení ručně, teď je to v souboru. Test `smlouvy-schema` (+1, napodobí výchozí práva). Aplikována: ne (produkce má ruční REVOKE).
+
 ### 2026-12-21 (Smlouvy SM07)
-- **feat** SM07 v kódu: klient v `/klient` › zakázka vidí kartu Smlouvy (podepsané a viditelné smlouvy, Stáhnout PDF, „Co máte ze smlouvy na starosti“), funkce `portal.contracts`, `portal.contract_obligations`, `portal.contract_pdf` v migraci 190 (jen EXECUTE pro `portal_app`), routa `/api/klient/smlouvy/[id]`; připomínka klientovi e-mailem (přepínač v kartě Povinnosti se Zpět, sloupec `client_reminded_for`); GDPR: export kontaktu se sekcemi `smlouvy` a `povinnosti_ze_smluv`, výmaz smaže koncepty a AI chat a podepsané nechá (`admin_erase_contracts_for_contact`), retence konceptů po 3 letech (`purge_contract_drafts`, cron `client-retention`). Soubory: `lib/portal/contracts.ts`, `components/portal/contracts.tsx`, `app/api/klient/smlouvy/[id]/route.ts`, `lib/admin/contracts/{gdpr,obligations,obligations-model,daily}.ts`, `lib/admin/contact-gdpr.ts`, novinka `novinky/2026-12-21-smlouvy-u-zakazky.md`. Migrace 190 rozšířená (aplikována: ne). Test `smlouvy-portal` (8). Ověřeno: `tsc`, 274 testů dotčených sad, `npm run build:check`, vzhled karty na dočasné stránce 390 a 1280 px. DECISIONS #096 doplněné, AUDIT-LOG.
+- **feat** SM07 v kódu: klient v `/klient` › zakázka vidí kartu Smlouvy (podepsané a viditelné smlouvy, Stáhnout PDF, „Co máte ze smlouvy na starosti“), funkce `portal.contracts`, `portal.contract_obligations`, `portal.contract_pdf` v migraci 190 (jen EXECUTE pro `portal_app`), routa `/api/klient/smlouvy/[id]`; připomínka klientovi e-mailem (přepínač v kartě Povinnosti se Zpět, sloupec `client_reminded_for`); GDPR: export kontaktu se sekcemi `smlouvy` a `povinnosti_ze_smluv`, výmaz smaže koncepty a AI chat a podepsané nechá (`admin_erase_contracts_for_contact`), retence konceptů po 3 letech (`purge_contract_drafts`, cron `client-retention`). Soubory: `lib/portal/contracts.ts`, `components/portal/contracts.tsx`, `app/api/klient/smlouvy/[id]/route.ts`, `lib/admin/contracts/{gdpr,obligations,obligations-model,daily}.ts`, `lib/admin/contact-gdpr.ts`, novinka `novinky/2026-12-21-smlouvy-u-zakazky.md`. Migrace 190 rozšířená (aplikována: produkce jen verze do SM06; tahle ne). Test `smlouvy-portal` (8). Ověřeno: `tsc`, 274 testů dotčených sad, `npm run build:check`, vzhled karty na dočasné stránce 390 a 1280 px. DECISIONS #096 doplněné, AUDIT-LOG.
 
 ### 2026-12-21 (Smlouvy SM06)
 - **feat** SM06 v kódu (`ac2f052`): povinnosti ze smluv (návrhy z etap zakázky a z článků přes levný model, potvrdit, upravit, zahodit, Hotovo se Zpět, opakované se posunou), konec platnosti a poslední den výpovědi po podpisu, importu a změně platnosti, zvonek `contract_obligation_due` týden a den předem (denní cron `send-reminders`), ranní přehled „Ze smluv“, Dnes „Ze smlouvy“, přidání do Efektivity. Soubory: `lib/admin/contracts/{obligations,obligations-model,daily}.ts`, `app/contract-obligation-actions.ts`, `components/admin/contracts/obligations-card.tsx`, `lib/admin/briefing/{load,model}.ts`. Testy +7 (`smlouvy-store`, `smlouvy-model`). Bez nové migrace (tabulka v 190). V prohlížeči neověřené.

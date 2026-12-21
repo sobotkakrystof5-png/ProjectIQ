@@ -588,8 +588,11 @@ BEGIN
       contracts, contract_versions, contract_files, contract_obligations, contract_chat,
       contract_ai_calls, signature_assets
       TO admin_app;
-    -- Záznam podpisu: jen číst a přidávat.
+    -- Záznam podpisu: jen číst a přidávat. Výchozí práva databáze (ALTER DEFAULT
+    -- PRIVILEGES z přesunu, R-200) dávají admin_app na každou novou tabulku i UPDATE
+    -- a DELETE, proto je výslovně odebrat.
     GRANT SELECT, INSERT ON contract_signatures TO admin_app;
+    REVOKE UPDATE, DELETE, TRUNCATE ON contract_signatures FROM admin_app;
     GRANT EXECUTE ON FUNCTION admin_erase_contracts_for_contact(uuid), purge_contract_drafts() TO admin_app;
   END IF;
 END
