@@ -17,7 +17,7 @@ import {
   type ContractFieldDef,
 } from '@/lib/admin/contracts/model'
 import { DEFAULT_TEMPLATES, EMPTY_TEMPLATE_FIELDS } from '@/lib/admin/contracts/templates'
-import { RULES_TOPICS, defaultRulesBody, rulesProgress } from '@/lib/admin/contracts/rules-text'
+import { RULES_TOPICS, defaultRulesBody, emptyRulesBody, rulesProgress } from '@/lib/admin/contracts/rules-text'
 import { buildPrefill, counterpartyFrom, ourPartyFrom, type PrefillData } from '@/lib/admin/contracts/prefill-model'
 import { sanitizeSignature } from '@/lib/admin/contracts/signature'
 import { cleanSuggestions, contractDeadlines, dueText, nextDue, nextMonthly, phaseObligations, shouldRemind } from '@/lib/admin/contracts/obligations-model'
@@ -135,13 +135,21 @@ describe('smlouvy — vzory a Pravidla bez vymyšlených hodnot', () => {
     expect(EMPTY_TEMPLATE_FIELDS.every((f) => f.optional)).toBe(true)
   })
 
-  it('výchozí Pravidla mají všechna témata a v každém [DOPLNIT]', () => {
-    const body = defaultRulesBody()
+  it('prázdná Pravidla mají všechna témata a v každém [DOPLNIT]', () => {
+    const body = emptyRulesBody()
     for (const t of RULES_TOPICS) expect(body).toContain(t.title)
     const p = rulesProgress(body)
     expect(p.filled).toBe(0)
     expect(p.missing).toHaveLength(RULES_TOPICS.length)
     expect(p.total).toBe(RULES_TOPICS.length)
+  })
+
+  it('výchozí Pravidla z dialogu SM01: všechna témata vyplněná, úrok z prodlení otevřený', () => {
+    const body = defaultRulesBody()
+    expect(rulesProgress(body)).toMatchObject({ filled: RULES_TOPICS.length, missing: [] })
+    expect(body).toContain('Záloha 50 %')
+    expect(body).toContain('Splatnost faktur je 7 dní')
+    expect(body).toMatch(/Úrok z prodlení[^\n]*\[DOPLNIT\]/)
   })
 })
 

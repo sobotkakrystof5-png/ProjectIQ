@@ -3,8 +3,8 @@ import type { ContractArticle, ContractFieldDef, ContractKind, TemplateKind } fr
 /**
  * Výchozí šablony tří druhů smluv a vlastní smlouvy (R-205, D-SM1).
  *
- * NÁVRH OSNOVY K ODSOUHLASENÍ (SM01): Kryštof vzory zatím neposlal, takže
- * tohle je navržená osnova článků. Žádná obchodní hodnota (procento zálohy,
+ * Osnova článků podle dialogu o Pravidlech (SM01, 2026-12-21); vzorové
+ * smlouvy Kryštof zatím neposlal. Žádná obchodní hodnota (procento zálohy,
  * splatnost, počet kol, záruka, výpovědní doba, pokuta, autorská práva…)
  * tu napsaná není: všechny jsou kolonky se zdrojem `rules` a doplní je AI
  * z Pravidel (SM03), nebo Kryštof ručně. Dokud chybí, smlouva ukazuje
@@ -33,7 +33,7 @@ export const ROLE_LABELS: Record<ContractKind, { us: string; them: string }> = {
 }
 
 /** Verze výchozích šablon v kódu. Zvyšuje se, když se osnova změní, a do DB jde nová verze. */
-export const DEFAULT_TEMPLATES_VERSION = 1
+export const DEFAULT_TEMPLATES_VERSION = 2
 
 const rules = (key: string, label: string, type: ContractFieldDef['type'], hint?: string): ContractFieldDef => ({
   key,
@@ -63,14 +63,35 @@ const closingExtra: ContractFieldDef = {
   optional: true,
 }
 
-function closing(us: string): ContractArticle {
+const channelField: ContractFieldDef = {
+  key: 'komunikacni_kanal',
+  label: 'Komunikační kanál',
+  type: 'text',
+  required: true,
+  source: 'manual',
+  hint: 'Vyberte u každé smlouvy, např. „e-mail“, „WhatsApp“, „SMS“ nebo „písemně“.',
+}
+
+const disputesField = rules('spory', 'Rozhodné právo a spory', 'longtext', 'Z Pravidel › Rozhodné právo a spory.')
+
+/** Komunikace (Pravidla › Rozhodné právo a spory): kanál se volí u každé smlouvy. */
+const communication: ContractArticle = {
+  key: 'komunikace',
+  title: 'Komunikace',
+  body:
+    'Strany spolu komunikují přes: {{komunikacni_kanal}}, na kontaktech uvedených v záhlaví smlouvy. ' +
+    'Potvrzení postupu, podkladů a jednotlivých fází v tomto kanálu jsou pro obě strany závazná a slouží jako doklad.',
+}
+
+function closing(us: string, disputes = true): ContractArticle {
   return {
     key: 'zaver',
     title: 'Závěrečná ustanovení',
     body:
       `Smlouva nabývá platnosti a účinnosti dnem podpisu oběma stranami. Měnit ji lze jen písemnými dodatky podepsanými oběma stranami.\n\n` +
-      `Práva a povinnosti, které smlouva neupravuje, se řídí zákonem č. 89/2012 Sb., občanský zákoník.\n\n` +
-      `${us} smlouvu podepisuje elektronicky; každá strana dostane její PDF.\n\n{{zaver_doplnek}}`,
+      `Práva a povinnosti, které smlouva neupravuje, se řídí zákonem č. 89/2012 Sb., občanský zákoník.` +
+      (disputes ? '\n\n{{spory}}' : '') +
+      `\n\n${us} smlouvu podepisuje elektronicky; každá strana dostane její PDF.\n\n{{zaver_doplnek}}`,
   }
 }
 
@@ -136,13 +157,14 @@ const DILO: TemplateDefinition = {
     {
       key: 'zaruka',
       title: 'Záruka a vady',
-      body: 'Vady díla, které se projeví do {{zarucni_doba}} od převzetí, zhotovitel odstraní bezplatně.\n\n{{zaruka_vyjimky}}',
+      body: 'Vady díla, které se projeví do {{zarucni_doba}}, zhotovitel odstraní bezplatně.\n\n{{zaruka_vyjimky}}',
     },
     {
       key: 'odstoupeni',
       title: 'Odstoupení od smlouvy',
       body: '{{odstoupeni}}',
     },
+    communication,
     closing('Zhotovitel'),
   ],
   fields: [
@@ -157,14 +179,16 @@ const DILO: TemplateDefinition = {
     rules('splatnost_dni', 'Splatnost faktur (dní)', 'number', 'Z Pravidel › Platby.'),
     rules('prodleni', 'Prodlení s platbou', 'longtext', 'Z Pravidel › Platby: úrok nebo pokuta, co když klient neplatí.'),
     rules('pocet_kol_uprav', 'Kola připomínek v ceně', 'number', 'Z Pravidel › Kola úprav.'),
-    rules('cena_dalsiho_kola', 'Cena dalšího kola', 'money', 'Z Pravidel › Kola úprav.'),
+    rules('cena_dalsiho_kola', 'Cena dalšího kola', 'text', 'Z Pravidel › Kola úprav, např. „individuálně podle rozsahu“.'),
     rules('soucinnost_lhuta', 'Lhůta na podklady', 'text', 'Z Pravidel › Součinnost klienta, např. „10 dnů“.'),
     rules('soucinnost_nasledky', 'Když klient podklady nedodá', 'longtext', 'Z Pravidel › Součinnost klienta.'),
     rules('lhuta_prevzeti', 'Lhůta na vyjádření k dílu', 'text', 'Např. „7 dnů“.'),
     rules('autorska_prava', 'Autorská práva a kód', 'longtext', 'Z Pravidel › Autorská práva a kód.'),
-    rules('zarucni_doba', 'Záruční doba', 'text', 'Z Pravidel › Záruka, např. „3 měsíců“.'),
+    rules('zarucni_doba', 'Záruční doba', 'text', 'Z Pravidel › Záruka, např. „14 dnů od spuštění webu“.'),
     rules('zaruka_vyjimky', 'Co se za vadu nepovažuje', 'longtext', 'Z Pravidel › Záruka.'),
     rules('odstoupeni', 'Odstoupení', 'longtext', 'Z Pravidel › Odstoupení: rozpracovaná práce, záloha.'),
+    channelField,
+    disputesField,
     closingExtra,
   ],
 }
@@ -188,7 +212,7 @@ const SPRAVA: TemplateDefinition = {
     {
       key: 'reakce',
       title: 'Reakční doba',
-      body: 'Na chybu webu nahlášenou objednatelem poskytovatel zareaguje do {{reakcni_doba}}.',
+      body: 'Chybu webu nahlášenou objednatelem a úpravu v rámci správy poskytovatel vyřeší do {{reakcni_doba}}.',
     },
     {
       key: 'cena',
@@ -215,12 +239,13 @@ const SPRAVA: TemplateDefinition = {
       title: 'Odpovědnost',
       body: '{{odpovednost}}',
     },
+    communication,
     closing('Poskytovatel'),
   ],
   fields: [
     { key: 'web_adresa', label: 'Adresa webu', type: 'text', required: true, source: 'project.url' },
     rules('co_obsahuje', 'Co je v měsíční ceně', 'longtext', 'Z Pravidel › Správa webu: aktualizace, zálohy, hodiny úprav.'),
-    rules('cena_prace_navic', 'Cena práce nad rozsah', 'text', 'Např. hodinová sazba.'),
+    rules('cena_prace_navic', 'Cena práce nad rozsah', 'text', 'Z Pravidel › Správa webu, např. „individuálně podle rozsahu“.'),
     rules('reakcni_doba', 'Reakční doba', 'text', 'Z Pravidel › Správa webu.'),
     { key: 'cena_mesicne', label: 'Cena za měsíc', type: 'money', required: true, source: 'offer.management' },
     vatField,
@@ -231,6 +256,8 @@ const SPRAVA: TemplateDefinition = {
     rules('doba_trvani', 'Na jak dlouho', 'text', 'Např. „na dobu neurčitou“.'),
     rules('vypovedni_doba', 'Výpovědní doba', 'text', 'Z Pravidel › Správa webu.'),
     rules('odpovednost', 'Odpovědnost', 'longtext', 'Z Pravidel › Správa webu.'),
+    channelField,
+    disputesField,
     closingExtra,
   ],
 }
@@ -266,7 +293,7 @@ const NDA: TemplateDefinition = {
     {
       key: 'trvani',
       title: 'Doba trvání',
-      body: 'Povinnost mlčenlivosti trvá {{doba_mlcenlivosti}} od podpisu dohody.',
+      body: 'Povinnost mlčenlivosti trvá {{doba_mlcenlivosti}}.',
     },
     {
       key: 'pokuta',
@@ -278,8 +305,9 @@ const NDA: TemplateDefinition = {
   fields: [
     { key: 'ucel', label: 'Účel (o čem jednáte)', type: 'longtext', required: true, source: 'project.subject' },
     rules('rozsah_mlcenlivosti', 'Kdo mlčí (jednostranná / oboustranná)', 'longtext', 'Z Pravidel › NDA.'),
-    rules('doba_mlcenlivosti', 'Jak dlouho', 'text', 'Z Pravidel › NDA, např. „3 roky“.'),
+    rules('doba_mlcenlivosti', 'Jak dlouho', 'text', 'Z Pravidel › NDA, např. „po dobu spolupráce a jeden rok po jejím skončení“.'),
     rules('smluvni_pokuta', 'Smluvní pokuta', 'longtext', 'Z Pravidel › NDA: výše, nebo že pokuta není.'),
+    disputesField,
     closingExtra,
   ],
 }
@@ -289,7 +317,7 @@ const VLASTNI: TemplateDefinition = {
   title: 'Smlouva',
   articles: [
     { key: 'predmet', title: 'Předmět smlouvy', body: '{{predmet}}' },
-    closing('Dodavatel'),
+    closing('Dodavatel', false),
   ],
   fields: [
     { key: 'predmet', label: 'Předmět smlouvy', type: 'longtext', required: true, source: 'manual' },

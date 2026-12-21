@@ -41,7 +41,7 @@ worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kon
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Smlouvy (R-205, plán 2026-12-20):** `docs/admin/SMLOUVY-PLAN.md`, sezení SM01–SM07, větev `admin/smlouvy` (worktree `.claude/worktrees/smlouvy`).
-SM01 rozpracované: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`) v kódu (neaplikovaná), čeká dialog o Pravidlech, vzory, šablony a stránka Pravidla. SM02–SM07 v kódu 2026-12-21 (stav v plánu, oddíl 9), za přihlášením nic neověřené; čeká Pravidla od Kryštofa a ostrý průchod. Migrace 190 na produkci 2026-12-21 ve verzi do SM06 (otisk `0f63d263`); verzi se SM07 a REVOKE je třeba pustit znovu po sloučení (idempotentní).
+SM01 rozpracované: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`) v kódu (neaplikovaná), Pravidla nadiktovaná 2026-12-21 (chybí úrok z prodlení a vzorové smlouvy). SM02–SM07 v kódu 2026-12-21 (stav v plánu, oddíl 9), za přihlášením nic neověřené; čeká Pravidla od Kryštofa a ostrý průchod. Migrace 190 na produkci 2026-12-21 ve verzi do SM06 (otisk `0f63d263`); verzi se SM07 a REVOKE je třeba pustit znovu po sloučení (idempotentní).
 
 **Efektivita — deník a úkolníček (R-189, od 2026-12-09):** plán `docs/admin/EFEKTIVITA-PLAN.md` (EF01–EF04), v `main`
 od 2026-12-18. EF01 v kódu 2026-12-09: `/dashboard/efektivita` (Dnes a Plánovat
@@ -1117,6 +1117,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (Smlouvy SM01 — Pravidla)
+- **feat** Pravidla smluv podle dialogu s Kryštofem (všech 10 témat): výchozí text první verze v `lib/admin/contracts/rules-text.ts` (`defaultRulesBody`, prázdná varianta `emptyRulesBody`), přehled v plánu oddíl 3. Vzory verze 2 (`templates.ts`): článek Komunikace s kolonkou Komunikační kanál (volí se u smlouvy), věta o sporech z Pravidel v závěru (dílo, správa, NDA), záruka bez „od převzetí“, NDA bez „od podpisu“, u správy bez hodinové sazby, cena dalšího kola jako text. Test `smlouvy-model` (+1). Otevřené: úrok z prodlení, rozpor Pravidel s nabídkami (záloha 50 %, splatnost 7 dní, správa) — plán oddíl 10.
+
 ### 2026-12-21 (Smlouvy, práva podpisu)
 - **db** Migrace 190: `REVOKE UPDATE, DELETE, TRUNCATE ON contract_signatures FROM admin_app`. Výchozí práva databáze z přesunu (R-200) daly `admin_app` na novou tabulku i UPDATE a DELETE; na produkci to odebralo souběžné sezení ručně, teď je to v souboru. Test `smlouvy-schema` (+1, napodobí výchozí práva). Aplikována: ne (produkce má ruční REVOKE).
 
