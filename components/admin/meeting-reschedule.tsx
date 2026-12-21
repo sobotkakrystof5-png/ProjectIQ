@@ -12,6 +12,7 @@ import {
 } from '@/app/calendar-actions'
 import { SECTION_LABEL } from '@/components/admin/card'
 import { whatsappMeetingHref } from '@/lib/admin/meetings/whatsapp'
+import { sendMeetingWhatsapp } from '@/app/whatsapp-actions'
 import { toast } from '@/components/ui/toast'
 import { isoToPragueDateAndTime, parsePragueDatetimeLocalToISO } from '@/lib/prague-time'
 import { cn } from '@/lib/utils'
@@ -78,8 +79,8 @@ export function MeetingReschedule({
   consultation?: boolean
   /** Po změně: znovu načíst kalendář a zavřít detail. */
   onChanged: () => void
-  /** Host s telefonem: po přesunu a zrušení nabídnout zprávu přes WhatsApp (R-208). */
-  whatsapp?: { phone: string; meetUrl: string | null } | null
+  /** Host s telefonem: po přesunu a zrušení nabídnout zprávu přes WhatsApp (R-208, R-209). */
+  whatsapp?: { phone: string; guestId: string; meetUrl: string | null; api: boolean } | null
 }) {
   const future = startsAt.getTime() > Date.now()
   const channels =
@@ -100,10 +101,32 @@ export function MeetingReschedule({
 
   const tell = canNotify && notify
 
-  function whatsappLink(kind: 'moved' | 'cancelled', at: string) {
-    if (!whatsapp) return undefined
-    const href = whatsappMeetingHref(whatsapp.phone, kind, { startsAt: at, meetUrl: whatsapp.meetUrl, consultation })
-    return href ? { label: 'Napsat klientovi přes WhatsApp', href } : undefined
+  /** Bez API odkaz na ruční zprávu; s API tlačítko, které hotovou zprávu pošle. */
+  function whatsappOffer(kind: 'moved' | 'cancelled', at: string) {
+    if (!whatsapp) return {}
+    if (whatsapp.api) {
+      const wa = whatsapp
+      return {
+        action: {
+          label: 'Poslat klientovi přes WhatsApp',
+          onClick: () => {
+            const payload =
+              kind === 'moved'
+                ? { eventId, guestId: wa.guestId, kind }
+                : { kind, phone: wa.phone, startsAt: at }
+            void sendMeetingWhatsapp(payload)
+              .then((r) =>
+                r.ok
+                  ? toast.success(kind === 'moved' ? 'Zpráva o přesunu odešla přes WhatsApp.' : 'Zpráva o zrušení odešla přes WhatsApp.')
+                  : toast.error(r.error),
+              )
+              .catch(() => toast.error('Zprávu přes WhatsApp se nepodařilo odeslat.'))
+          },
+        },
+      }
+    }
+    const href = whatsappMeetingHref(whatsapp.phone, kind, { startsAt: at, meetUrl: whatsapp.meetUrl })
+    return href ? { link: { label: 'Napsat klientovi přes WhatsApp', href } } : {}
   }
 
   async function move(newStartIso: string) {
@@ -115,7 +138,7 @@ export function MeetingReschedule({
       onChanged()
       if (res.warning) toast.warning(res.warning)
       toast.success(`Přesunuto na ${whenLabel(res.startsAt)}`, {
-        link: whatsappLink('moved', res.startsAt),
+        ...whatsappOffer('moved', res.startsAt),
         description: res.noticeQueued
           ? `Klientovi za chvíli odejde ${channels === 'SMS' ? 'SMS' : 'zpráva'} s novým časem.`
           : undefined,
@@ -198,7 +221,7 @@ export function MeetingReschedule({
       }
       const clientKnew = snapshot.meeting?.invite_status === 'sent'
       toast.success(consultation ? 'Konzultace je zrušená.' : 'Schůzka je zrušená.', {
-        link: future ? whatsappLink('cancelled', startsAt.toISOString()) : undefined,
+        ...(future ? whatsappOffer('cancelled', startsAt.toISOString()) : {}),
         description: snapshot.clientNotice
           ? `Klientovi za chvíli odejde ${channels === 'SMS' ? 'SMS' : 'zpráva'} o zrušení.`
           : consultation

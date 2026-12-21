@@ -66,6 +66,15 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
   - `ADS_REVIEW_API_KEY` do Vercel Production,
   - cloudová úloha „Rozbor reklam" na claude.ai/code se stejným klíčem jako network secret (oddíl 18).
 
+### Meta (WhatsApp u schůzek, R-209)
+- [ ] Podle `docs/admin/WHATSAPP-API.md`:
+  - WhatsApp účet ve Vizeonu, telefonní číslo a platební metoda,
+  - pět šablon (Utility, čeština, text přesně z návodu), počkat na schválení,
+  - token systémového uživatele jen s `whatsapp_business_messaging`,
+  - do Vercel Production `WHATSAPP_TOKEN` a `WHATSAPP_PHONE_NUMBER_ID`,
+  - zmínka o Metě (WhatsApp) jako zpracovateli v zásadách ochrany údajů VIZEONu.
+- [ ] Dovolit agentovi pustit migraci 191 na produkci.
+
 ### Vercel (Production)
 - [ ] `PRVOTKA_API_KEY`: náhodný řetězec, stejná hodnota na server webu prvotka.cz (rezervace hovoru, R-183).
 - [ ] `PRVOTKA_LEAD_WEBHOOK_SECRET`: totéž pro formulář Prvotky (bez něj endpoint vše odmítá).

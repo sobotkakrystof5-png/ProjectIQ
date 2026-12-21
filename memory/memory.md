@@ -443,13 +443,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-205** · Smlouvy v adminu: generování podle Pravidel, AI chat, podpis SVG, archiv a povinnosti (2026-12-20)
 - **R-206** · Reklamy: Meta jen ke čtení, měřítko je cena za klienta a tržby (2026-12-20)
 - **R-207** · Nabídky a faktury podle Pravidel smluv: záloha 50 %, splatnost 7 dní, správa s hodinou úprav (2026-12-21)
-- **R-208** · Zprávy o schůzce přes WhatsApp připraví admin, odešle Kryštof ručně (2026-12-21)
+- **R-208** · Zprávy o schůzce přes WhatsApp připraví admin, odešle Kryštof ručně (2026-12-21) · upřesněno R-209
+- **R-209** · Zprávy o schůzce přes WhatsApp Business API, odchází až po schválení v adminu (2026-12-21)
 
 ---
 
 ## 3. Otevřené problémy
 
-- [ ] **Schůzky přes WhatsApp (R-208) — projít:** kód na produkci od 2026-12-21 (`0a00929`), bez migrace. Projít přihlášený: panel schůzky › host s telefonem › Napsat přes WhatsApp → volba zprávy, úprava, Otevřít WhatsApp (na Macu i v telefonu otevře chat s číslem a textem, odkazy klikací); Posunout o 30 min → upozornění s odkazem; Zrušit → zpráva o zrušení; Dnes › Připomenout; 390 a 1280 px · od 2026-12-21
+- [ ] **WhatsApp Business API (R-209) — nastavit, migrace 191 a projít:** kód v `main` 2026-12-21 (ruční cesta R-208 na produkci od `0a00929`). Kryštof podle `docs/admin/WHATSAPP-API.md`: WhatsApp účet a číslo ve Vizeonu, platba, 5 šablon (Utility, cs, text přesně z návodu) schválených, token jen s `whatsapp_business_messaging`, `WHATSAPP_TOKEN` a `WHATSAPP_PHONE_NUMBER_ID` do Vercel Production, Meta v zásadách ochrany údajů; migrace 191 na produkci (agent se souhlasem). Projít: panel schůzky › host s vlastním telefonem › Poslat přes WhatsApp › Odeslat → zpráva do minuty, u hosta „WhatsApp: … odešla", druhé kliknutí do 2 min odmítnuto; Upravit a poslat ručně; Posunout → Poslat klientovi přes WhatsApp; Zrušit → zpráva o zrušení; Dnes › Připomenout › Odeslat; 390 a 1280 px. Ověřeno jen testy proti podvržené Metě · od 2026-12-21
 - [ ] **Postavit a poslat znovu (R-193) — nasadit a projít:** kód na produkci od 2026-12-21 (`59b2cef`) (sloučená `admin/ukazka-postavit-znovu`, bez migrace a nové env).
   Zbývá push autopilota `claude/zakaziq-postavit-znovu` na `main` (= nasazení Pages, Kryštof), pak push ZakazIQ. Projít u firmy se souhlasem
   bez e-mailu: karta Ukázka → Postavit a poslat znovu → e-mail → „Ukázka se připravuje", do ~10 min ukázka a e-mail klientovi; 390 a 1280 px.
@@ -1157,6 +1158,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (WhatsApp Business API, R-209)
+- **feat** Zprávy o schůzce přes WhatsApp Business API po schválení: panel schůzky u hosta s telefonem „Poslat přes WhatsApp" (náhled šablony, Odeslat, Upravit a poslat ručně, „WhatsApp: … odešla"), po přesunu a zrušení v potvrzení „Poslat klientovi přes WhatsApp", Dnes › Připomenout otevře okno s náhledem. Bez `WHATSAPP_TOKEN` a `WHATSAPP_PHONE_NUMBER_ID` vše jako R-208 (ruční `wa.me`). Texty jako pět šablon Mety (`WHATSAPP_TEMPLATES`), proměnné skládá server z dat schůzky, pojistka proti dvojímu odeslání do 2 min. Soubory: `lib/admin/meetings/whatsapp.ts`, `lib/admin/whatsapp-api.ts`, `app/whatsapp-actions.ts`, `app/meeting-actions.ts` (`whatsappApi`, `whatsappSent`), `components/admin/meetings/{whatsapp-compose,meeting-panel}.tsx`, `components/admin/today/{whatsapp-reminder,upcoming-list}.tsx`, `components/admin/meeting-reschedule.tsx`, `components/ui/toast.tsx` (`action`), `lib/admin-today{,-queries}.ts`, `app/dashboard/page.tsx`, migrace 191 (aplikována: ne; ověřena v PGlite dvakrát po sobě, `SET NULL`, práva), test `admin-schuzka-whatsapp` (12), návod `docs/admin/WHATSAPP-API.md`, env v `.env.example` a referenci, DECISIONS #101, STATE.
+
 ### 2026-12-21 (schůzky přes WhatsApp, R-208)
 - **feat** Panel schůzky: u hosta s telefonem „Napsat přes WhatsApp" (Pozvánka, Připomínka, Začínáme, Přesun; předvybraná podle času, text jde upravit, „Otevřít WhatsApp" = `wa.me` s číslem hosta a odkazem Potvrdit účast). Po přesunu a zrušení nabídne upozornění „Napsat klientovi přes WhatsApp", na Dnes má schůzka do 36 h „Připomenout". Odesílá Kryštof ručně, nic se neplatí ani neukládá. Soubory: `lib/admin/meetings/whatsapp.ts`, `components/admin/meetings/{whatsapp-compose,meeting-panel}.tsx`, `components/admin/meeting-reschedule.tsx`, `components/ui/toast.tsx` (`link`), `app/meeting-actions.ts`, `lib/admin-today{,-queries}.ts`, `components/admin/today/upcoming-list.tsx`, test `admin-schuzka-whatsapp` (7). Bez migrace. Ověřeno: `tsc`, celá sada 3517 prošlo (1 časový limit `pripominky-faktur` pod zátěží, samostatně 26/26), `npm run build`, skládání zprávy na dočasné stránce 390 a 1280 px. Za přihlášením a ve skutečném WhatsAppu neověřeno. Větev `admin/whatsapp-schuzky`. **Na produkci** 2026-12-21 (`0a00929`, `dpl_Cyyk…` Ready): `/`, `/login`, `/w/prihlaseni` 200, `/dashboard/schuzky` 307, bez běhových chyb. SMS přes Odorik zůstávají (Kryštof).
 

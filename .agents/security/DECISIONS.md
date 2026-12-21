@@ -900,6 +900,17 @@ Revize: 2027-06-01.
 - Token datové sady (`META_CAPI_TOKEN`, smí jen posílat události) a ID datové sady jen v env serveru, nikdy `NEXT_PUBLIC_`. Token jde v těle POST, ne v adrese; s `META_APP_SECRET` i `appsecret_proof`. Chyba od Mety se ukládá zkrácená, zakrytá (`redactSourceError`) a s přesnou hodnotou tokenu nahrazenou `[skryto]` (test). Odeslání jednou podle `event_id` (Meta navíc ruší dvojice sama); selhané se zkusí v další hodinové synchronizaci.
 - Výmaz kontaktu (GDPR) smaže jeho přiřazení k reklamě (#099), takže se po výmazu už nic neodešle; co Metě odešlo dřív, maže Meta podle svých podmínek.
 - Přijaté riziko: uniklý token datové sady umí do statistik Mety poslat vymyšlené události (zkreslí optimalizaci reklam), nic nečte. Únik = v Events Manageru token zneplatnit, nový do Vercelu, záznam do AUDIT-LOG.
+## 101 — Zprávy o schůzce přes WhatsApp Business API po schválení v adminu (R-209)
+
+**Datum:** 2026-12-21 · **Revize:** při prvním ostrém odeslání, při přidání webhooku stavů doručení, nejpozději 2027-12-01
+
+- **Odchází jen po kliknutí** přihlášeného admina (`requireAuth`), nic automaticky. Server action `sendMeetingWhatsapp` přijme jen id schůzky, id hosta a druh zprávy (Zod, `strict`); telefon, termín a odkazy načte server z databáze, text je pevná šablona schválená v Metě. Výjimka je zrušení: schůzka už neexistuje, takže telefon a termín přijdou z panelu (normalizace telefonu, ISO čas). Riziko = přihlášený admin pošle šablonu o zrušení na jiné číslo; přijato, admin je jeden (R-001).
+- **Token** systémového uživatele (`WHATSAPP_TOKEN`) je samostatný jen s `whatsapp_business_messaging`, token Reklam (`ads_read`, #097) se nerozšiřuje. Jen server, nikdy `NEXT_PUBLIC_`; v hlavičce `Authorization`, nikdy v adrese; volitelně `appsecret_proof` (`WHATSAPP_APP_SECRET`). Chyby od Mety se převádějí na české věty podle kódu; token ani tělo požadavku se do chyby, logu ani databáze nedostanou (test).
+- **Odkazy ve zprávě jen https** (Meet, Potvrdit účast z R-174); bez nich šablona přes API nejde. Proměnné bez nových řádků a tabulátorů, nejvýš 1 000 znaků.
+- **Data:** `whatsapp_messages` (migrace 191) nese jen vazbu na schůzku a hosta, druh, název šablony, stav, id zprávy od Mety a chybu; telefon ani text ne. Vazby `ON DELETE SET NULL`, takže výmaz kontaktu nebo smazání schůzky osobní údaj nezanechá. `admin_app` jen SELECT a INSERT, `anon` a `authenticated` nic. Pojistka proti dvojímu odeslání: stejná zpráva stejnému hostovi do 2 minut se odmítne.
+- **Zpracovatel:** Meta (WhatsApp) dostane telefon klienta a text zprávy. Zmínka do zásad ochrany údajů VIZEONu a seznamu zpracovatelů je úkol pro Kryštofa před prvním odesláním (UKOLY-KRYSTOF).
+- Únik tokenu: Business Manager › Systémoví uživatelé › token zneplatnit, nový do Vercelu, záznam do AUDIT-LOG. Útočník s tokenem umí posílat schválené šablony z čísla VIZEONu na cizí čísla (náklady, pověst), nic nečte.
+
 ## 088 — Postavit a poslat znovu: ZakazIQ spouští stavbu ukázky v Growth OS (R-193, D-167 v autopilotu)
 
 **Datum:** 2026-12-10 · **Revize:** při změně klíče, rozsahu dat nebo když vstup začne volat něco jiného než admin
