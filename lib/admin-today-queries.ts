@@ -4,9 +4,10 @@ import { invoiceSql } from '@/lib/invoice-status'
 import { projectPath } from '@/lib/lead-origins'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { calculateTax } from '@/lib/tax'
-import { STALE_AFTER_DAYS, type MonthMoney, type TodayData, type UnpaidInvoiceLine } from '@/lib/admin-today'
+import { STALE_AFTER_DAYS, type MonthMoney, type TodayData, type TodayWhatsapp, type UnpaidInvoiceLine } from '@/lib/admin-today'
 import { mapVoiceToday, voiceTodayQuery, type VoiceToday } from '@/lib/admin/voice/queries'
 import { mapMeetingList, meetingListQueries, type MeetingListItem } from '@/lib/admin/meetings'
+import { suggestedWhatsappKind } from '@/lib/admin/meetings/whatsapp'
 
 const iso = (value: Date | string): string => new Date(value).toISOString()
 
@@ -120,6 +121,23 @@ function meetingDetail(m: MeetingListItem): string | null {
   return m.contactName
 }
 
+/** Připomínka přes WhatsApp prvnímu hostovi s telefonem, jen do 36 hodin před začátkem (R-208, R-209). */
+function meetingWhatsapp(m: MeetingListItem, now: Date): TodayWhatsapp | null {
+  const kind = suggestedWhatsappKind(m.startsAt, now)
+  if (kind !== 'h24' && kind !== 'soon') return null
+  const guest = m.guests.find((g) => g.phone)
+  if (!guest?.phone) return null
+  return {
+    eventId: m.id,
+    guestId: guest.id,
+    phone: guest.phone,
+    name: guest.name?.trim() || m.contactName || guest.phone,
+    startsAt: m.startsAt,
+    meetUrl: m.meetUrl,
+    kind,
+  }
+}
+
 function mapToday([requests, drafts, invoices, slots, calls, stale, deposits = [], meetEvents = [], meetGuests = []]: AdminRow[][], now: Date = new Date()): TodayData {
   const meetings = mapMeetingList([meetEvents, meetGuests]).filter((m) => Date.parse(m.endsAt) > now.getTime())
   return {
@@ -160,6 +178,7 @@ function mapToday([requests, drafts, invoices, slots, calls, stale, deposits = [
         detail: meetingDetail(m),
         href: '/dashboard/schuzky',
         joinUrl: m.meetUrl,
+        whatsapp: meetingWhatsapp(m, now),
       })),
       ...(slots as { id: string; at: string; client_name: string; project_id: string }[]).map((s) => ({
         id: `slot-${s.id}`,

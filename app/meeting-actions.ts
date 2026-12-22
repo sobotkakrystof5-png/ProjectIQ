@@ -34,6 +34,9 @@ import { disconnectGoogle, googleStatus } from '@/lib/admin/google/oauth'
 import { vizeonMailConfigured } from '@/lib/admin/vizeon-mail'
 import { smsConfigured } from '@/lib/admin/sms'
 import { adminDb } from '@/lib/admin/db'
+import { attendanceUrl } from '@/lib/admin/attendance'
+import { whatsappConfigured } from '@/lib/admin/whatsapp-api'
+import type { WhatsappKind, WhatsappSent } from '@/lib/admin/meetings/whatsapp'
 import { normalizePhone } from '@/lib/contacts/normalize'
 import { findPhoneByEmail, type FoundPhone } from '@/lib/admin/contact-phone'
 import { pragueWallClockToISO } from '@/lib/prague-time'
@@ -362,6 +365,12 @@ export async function domluvitSchuzku(raw: unknown): Promise<MeetingFormActionRe
 export type MeetingPanelData = MeetingListItem & {
   /** Proběhla? Po schůzce se hosté nepřidávají a ukazuje se nahrávka. */
   past: boolean
+  /** Odkaz „Potvrdit účast" podle id hosta, do zprávy přes WhatsApp (R-208). */
+  attendanceUrls: Record<string, string>
+  /** WhatsApp Business API nastavené: zprávu jde odeslat z adminu (R-209). */
+  whatsappApi: boolean
+  /** Poslední zpráva přes WhatsApp API podle id hosta. */
+  whatsappSent: Record<string, WhatsappSent>
 }
 
 /** Panel schůzky: čas, Meet, hosté s účastí, zakázka, kontakt, nahrávky. `null` = není to schůzka. */
@@ -370,7 +379,43 @@ export async function getMeetingPanel(eventId: string): Promise<MeetingPanelData
   if (!UUID.test(eventId)) return null
   const [meeting] = await listMeetings({ from: '1970-01-01T00:00:00Z', to: '9999-01-01T00:00:00Z', eventId })
   if (!meeting) return null
-  return { ...meeting, past: new Date(meeting.endsAt).getTime() <= Date.now() }
+  const past = new Date(meeting.endsAt).getTime() <= Date.now()
+  const attendanceUrls: Record<string, string> = {}
+  const whatsappSent: Record<string, WhatsappSent> = {}
+  if (!past && meeting.guests.some((g) => g.phone)) {
+    const [rows] = await adminDb.batch([
+      {
+        text: `SELECT id::text AS id, attendance_token::text AS token FROM meeting_guests
+                WHERE event_id = $1 AND removed_at IS NULL AND attendance_token IS NOT NULL`,
+        params: [eventId],
+      },
+    ])
+    for (const r of rows as { id: string; token: string }[]) attendanceUrls[r.id] = attendanceUrl(r.token)
+    try {
+      const [sent] = await adminDb.batch([
+        {
+          text: `SELECT DISTINCT ON (guest_id) guest_id::text AS guest_id, kind, status, error, created_at
+                   FROM whatsapp_messages
+                  WHERE event_id = $1 AND guest_id IS NOT NULL
+                  ORDER BY guest_id, created_at DESC`,
+          params: [eventId],
+        },
+      ])
+      for (const r of sent as { guest_id: string; kind: WhatsappKind; status: string; error: string | null; created_at: string | Date }[]) {
+        whatsappSent[r.guest_id] = {
+          kind: r.kind,
+          at: new Date(r.created_at).toISOString(),
+          ok: r.status === 'sent',
+          error: r.error,
+        }
+      }
+    } catch (err) {
+      // Bez migrace 191 se jen neukáže, co odešlo.
+      const code = (err as { code?: string })?.code
+      if (code !== '42P01' && code !== '42501') throw err
+    }
+  }
+  return { ...meeting, past, attendanceUrls, whatsappApi: whatsappConfigured(), whatsappSent }
 }
 
 /** Podklady pro sekci v panelu schůzky (R-191, RP02); načtou se až po rozbalení. */

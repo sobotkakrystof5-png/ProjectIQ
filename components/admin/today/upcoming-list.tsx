@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { Video } from 'lucide-react'
+import { WhatsappReminderButton } from '@/components/admin/today/whatsapp-reminder'
 import type { TodayEvent } from '@/lib/admin-today'
 import { cn, formatDateTime } from '@/lib/utils'
 
@@ -10,7 +11,7 @@ const rowClass = 'flex min-h-[44px] items-center justify-between gap-3 rounded-c
  * řádku „Připojit se" (nová karta); na telefonu jen ikona s popiskem pro
  * čtečku, plocha 44 px.
  */
-export function UpcomingList({ events }: { events: TodayEvent[] }) {
+export function UpcomingList({ events, whatsappApi = false }: { events: TodayEvent[]; whatsappApi?: boolean }) {
   return (
     <ul>
       {events.slice(0, 5).map((e) => (
@@ -22,6 +23,7 @@ export function UpcomingList({ events }: { events: TodayEvent[] }) {
             </span>
             <span className="shrink-0 font-num text-xs text-quiet">{formatDateTime(e.at)}</span>
           </Link>
+          {e.whatsapp && <WhatsappReminderButton data={e.whatsapp} label={e.label} api={whatsappApi} />}
           {e.joinUrl && (
             <a
               href={e.joinUrl}

@@ -30,6 +30,10 @@ export type ToastOptions = {
   /** Místo potvrzovacích dialogů: akce se provede hned a toast nabídne „Zpět" (AGENTS.md → B9). */
   undo?: () => void
   undoLabel?: string
+  /** Odkaz pod textem, otevře se v nové kartě (např. zpráva přes WhatsApp). */
+  link?: { label: string; href: string }
+  /** Další akce pod textem (např. Poslat přes WhatsApp); toast po kliknutí zmizí. */
+  action?: { label: string; onClick: () => void }
   duration?: number
 }
 
@@ -62,6 +66,28 @@ function show(tone: Tone, title: string, opts: ToastOptions = {}) {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold leading-5">{title}</p>
             {opts.description && <p className="mt-0.5 text-sm leading-5 text-quiet">{opts.description}</p>}
+            {opts.link && (
+              <a
+                href={opts.link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="-mx-1 mt-1 inline-flex min-h-11 items-center rounded-full px-1 text-sm font-semibold text-navy-700 underline-offset-4 hover:underline dark:text-navy-200"
+              >
+                {opts.link.label}
+              </a>
+            )}
+            {opts.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  opts.action?.onClick()
+                  sonner.dismiss(id)
+                }}
+                className="-mx-1 mt-1 inline-flex min-h-11 items-center rounded-full px-1 text-sm font-semibold text-navy-700 underline-offset-4 hover:underline dark:text-navy-200"
+              >
+                {opts.action.label}
+              </button>
+            )}
           </div>
           {opts.undo && (
             <button

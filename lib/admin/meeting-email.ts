@@ -160,7 +160,7 @@ function shortWhen(startsAt: string, now: Date): string {
 }
 
 /** „za hodinu", „za 25 minut", „právě teď" — nad 10 minut zaokrouhleno na 5. */
-function minutesUntil(startsAt: string, now: Date): string {
+export function minutesUntil(startsAt: string, now: Date): string {
   const min = Math.round((new Date(startsAt).getTime() - now.getTime()) / 60_000)
   if (min >= 50) return 'za hodinu'
   if (min <= 2) return 'právě teď'

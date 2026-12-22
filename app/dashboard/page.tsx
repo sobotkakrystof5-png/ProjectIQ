@@ -15,6 +15,7 @@ import { Card, SECTION_LABEL } from '@/components/admin/card'
 import { EmptyState } from '@/components/ws/brand'
 import { VoiceTodayCard } from '@/components/admin/voice/today-card'
 import { UpcomingList } from '@/components/admin/today/upcoming-list'
+import { whatsappConfigured } from '@/lib/admin/whatsapp-api'
 import { WorkTodayCard } from '@/components/admin/process/today-card'
 import { SummaryTodayCard } from '@/components/admin/client-summary/today-card'
 import { ColdTodayCard } from '@/components/admin/cold/today-card'
@@ -233,7 +234,7 @@ export default async function TodayPage() {
 
             {data.upcoming.length > 0 && (
               <Section title="Nejbližší schůzky a hovory" icon={<CalendarClock size={16} strokeWidth={1.5} aria-hidden="true" />}>
-                <UpcomingList events={data.upcoming} />
+                <UpcomingList events={data.upcoming} whatsappApi={whatsappConfigured()} />
               </Section>
             )}
 

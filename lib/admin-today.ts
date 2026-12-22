@@ -29,6 +29,16 @@ export interface TodayInvoice {
   currency: string
 }
 
+export interface TodayWhatsapp {
+  eventId: string
+  guestId: string
+  phone: string
+  name: string
+  startsAt: string
+  meetUrl: string
+  kind: 'h24' | 'soon'
+}
+
 export interface TodayEvent {
   id: string
   at: string
@@ -37,6 +47,8 @@ export interface TodayEvent {
   href: string
   /** Odkaz na Google Meet: řádek dostane „Připojit se". */
   joinUrl?: string | null
+  /** Připomínka přes WhatsApp prvnímu hostovi s telefonem (R-208, R-209). */
+  whatsapp?: TodayWhatsapp | null
 }
 
 export interface TodayStaleProject {

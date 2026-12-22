@@ -16,6 +16,8 @@ import {
 import { MeetingReschedule } from '@/components/admin/meeting-reschedule'
 import { PrepSection } from '@/components/admin/meetings/prep-section'
 import { RecordingSend, meetingSummaryRecipients } from '@/components/admin/meetings/recording-send'
+import { WhatsappCompose } from '@/components/admin/meetings/whatsapp-compose'
+import type { WhatsappMeeting, WhatsappSent } from '@/lib/admin/meetings/whatsapp'
 import { ContactPicker } from '@/components/admin/contact-picker'
 import { SECTION_LABEL } from '@/components/admin/card'
 import { Badge } from '@/components/ui/badge'
@@ -237,7 +239,18 @@ function AddGuest({ eventId, onAdded }: { eventId: string; onAdded: () => void }
 
 // ─── Host ────────────────────────────────────────────────────────────────────
 
-function GuestRow({ guest, past, onChanged }: { guest: Guest; past: boolean; onChanged: () => void }) {
+function GuestRow({
+  guest,
+  past,
+  whatsapp,
+  onChanged,
+}: {
+  guest: Guest
+  past: boolean
+  /** Schůzka pro zprávu přes WhatsApp (R-208, R-209); jen před koncem a s telefonem. */
+  whatsapp: { meeting: WhatsappMeeting; api: boolean; lastSent: WhatsappSent | null } | null
+  onChanged: () => void
+}) {
   const [busy, setBusy] = useState<'remove' | 'resend' | null>(null)
   const mark = attendanceMarkOf({ attendance: guest.attendance, inviteStatus: guest.inviteStatus, endsAt: past ? '1970-01-01T00:00:00Z' : '9999-01-01T00:00:00Z' })
   const invite = inviteLabel(guest, past)
@@ -319,6 +332,18 @@ function GuestRow({ guest, past, onChanged }: { guest: Guest; past: boolean; onC
             Poslat znovu
           </button>
         )}
+        {whatsapp && guest.phone && (
+          <WhatsappCompose
+            eventId={guest.eventId}
+            guestId={guest.id}
+            phone={guest.phone}
+            name={name}
+            meeting={whatsapp.meeting}
+            api={whatsapp.api}
+            lastSent={whatsapp.lastSent}
+            onSent={onChanged}
+          />
+        )}
       </div>
       {!past && (
         <button
@@ -389,7 +414,25 @@ export function MeetingPanelBody({
         ) : (
           <ul className="divide-y divide-navy-100">
             {data.guests.map((g) => (
-              <GuestRow key={g.id} guest={g} past={past} onChanged={onChanged} />
+              <GuestRow
+                key={g.id}
+                guest={g}
+                past={past}
+                whatsapp={
+                  past
+                    ? null
+                    : {
+                        meeting: {
+                          startsAt: data.startsAt,
+                          meetUrl: data.meetUrl,
+                          attendanceUrl: data.attendanceUrls?.[g.id] ?? null,
+                        },
+                        api: data.whatsappApi,
+                        lastSent: data.whatsappSent?.[g.id] ?? null,
+                      }
+                }
+                onChanged={onChanged}
+              />
             ))}
           </ul>
         )}
@@ -403,6 +446,12 @@ export function MeetingPanelBody({
           meeting={rescheduleInfo(data.guests)}
           consultation={data.consultation}
           onChanged={onClosed}
+          whatsapp={(() => {
+            const guest = data.guests.find((g) => g.phone)
+            return guest?.phone
+              ? { phone: guest.phone, guestId: guest.id, meetUrl: data.meetUrl, api: data.whatsappApi }
+              : null
+          })()}
         />
       )}
 
