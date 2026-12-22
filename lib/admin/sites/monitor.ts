@@ -4,7 +4,19 @@ import { createNotification } from '@/lib/notifications'
 import { sendSms, smsConfigured } from '@/lib/admin/sms'
 import { normalizePhone } from '@/lib/contacts/normalize'
 import { isSitesReady } from './queries'
-import { checkDomain, checkSsl, checkUptime, daysUntil, expiryLevel, type CheckDeps, type UptimeResult } from './checks'
+import {
+  PAGESPEED_EVERY_MS,
+  PAGESPEED_RETRY_MS,
+  checkDomain,
+  checkPageSpeed,
+  checkSsl,
+  checkUptime,
+  daysUntil,
+  expiryLevel,
+  pagespeedKey,
+  type CheckDeps,
+  type UptimeResult,
+} from './checks'
 import { formatMinutes } from './model'
 
 /**
@@ -23,6 +35,8 @@ export type MonitorDeps = CheckDeps & {
   sms?: (input: { to: string; text: string }) => Promise<{ ok: boolean }>
   /** Telefon pro SMS o výpadku (jinak `ADMIN_PHONE`). */
   phone?: string | null
+  /** Klíč PageSpeed (jinak `PAGESPEED_API_KEY`); `null` = měření přeskočit. */
+  pagespeedKey?: string | null
 }
 
 export type MonitorSummary = {
@@ -33,6 +47,8 @@ export type MonitorSummary = {
   sms: number
   warnings: number
   skipped: number
+  /** Změřené weby v PageSpeed (nejvýš 1 za běh). */
+  pagespeed: number
 }
 
 type DueSite = {
@@ -66,7 +82,7 @@ export async function runSiteChecks(
   const clock = deps.now ?? Date.now
   const started = clock()
   const budget = opts.budgetMs ?? 45_000
-  const summary: MonitorSummary = { checked: 0, down: 0, opened: 0, recovered: 0, sms: 0, warnings: 0, skipped: 0 }
+  const summary: MonitorSummary = { checked: 0, down: 0, opened: 0, recovered: 0, sms: 0, warnings: 0, skipped: 0, pagespeed: 0 }
 
   const due = await adminDb<DueSite>`
     SELECT s.id::text, s.name, s.url, s.domain, s.consecutive_fails, s.fail_since::text, s.monitor_sms,
@@ -94,7 +110,15 @@ export async function runSiteChecks(
       }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, due.length) }, worker))
+  // PageSpeed (SW03): nejvýš jeden web za běh, souběžně s dostupností. Měření trvá
+  // desítky sekund, při 96 bězích za den stačí na týdenní rytmus i pro desítky webů.
+  const key = deps.pagespeedKey !== undefined ? deps.pagespeedKey : pagespeedKey()
+  const pagespeed = key
+    ? measureOnePageSpeed(key, deps, summary).catch((err) => {
+        console.error('[správa] PageSpeed selhal:', err instanceof Error ? err.message : 'unknown')
+      })
+    : Promise.resolve()
+  await Promise.all([...Array.from({ length: Math.min(CONCURRENCY, due.length) }, worker), pagespeed])
   return summary
 }
 
@@ -221,6 +245,50 @@ async function recordUptime(
   await adminDb`
     UPDATE site_incidents SET notified_at = ${nowIso}::timestamptz, sms_sent_at = ${smsSent ? nowIso : null}::timestamptz
      WHERE id = ${incidentId}::uuid`
+}
+
+/**
+ * Zabere jeden web, kterému PageSpeed propadl (nikdy, nebo `nextAt` už nastal), změří ho
+ * a uloží. Zábor posune `nextAt` o hodinu, aby ho souběžný běh nevzal podruhé.
+ */
+async function measureOnePageSpeed(key: string, deps: MonitorDeps, summary: MonitorSummary): Promise<void> {
+  const nowMs = (deps.now ?? Date.now)()
+  const nowIso = new Date(nowMs).toISOString()
+  const claimed = await adminDb<{ id: string; url: string }>`
+    UPDATE managed_sites SET last_pagespeed = coalesce(last_pagespeed, '{}'::jsonb)
+           || jsonb_build_object('nextAt', ${new Date(nowMs + 3600_000).toISOString()}::text)
+     WHERE id = (
+       SELECT id FROM managed_sites
+        WHERE status = 'active' AND url IS NOT NULL
+          AND (last_pagespeed->>'nextAt' IS NULL OR (last_pagespeed->>'nextAt')::timestamptz <= ${nowIso}::timestamptz)
+        ORDER BY last_pagespeed->>'nextAt' NULLS FIRST
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED)
+    RETURNING id::text, url`
+  const site = claimed[0]
+  if (!site) return
+  const run = await checkPageSpeed(site.url, key, deps)
+  const doneMs = (deps.now ?? Date.now)()
+  const doneIso = new Date(doneMs).toISOString()
+  const scores = { mobile: run.mobile, desktop: run.desktop }
+  await adminDb.batch([
+    {
+      text: `INSERT INTO site_checks (site_id, checked_at, kind, ok, detail) VALUES ($1::uuid, $2::timestamptz, 'pagespeed', $3, $4::jsonb)`,
+      params: [site.id, doneIso, run.ok, JSON.stringify(scores)],
+    },
+    run.ok
+      ? {
+          text: `UPDATE managed_sites SET last_pagespeed = $2::jsonb WHERE id = $1::uuid`,
+          params: [site.id, JSON.stringify({ at: doneIso, nextAt: new Date(doneMs + PAGESPEED_EVERY_MS).toISOString(), ...scores })],
+        }
+      : {
+          // Nepovedlo se: předchozí čísla zůstanou, zkusí se zítra.
+          text: `UPDATE managed_sites SET last_pagespeed = coalesce(last_pagespeed, '{}'::jsonb)
+                   || jsonb_build_object('nextAt', $2::text, 'failedAt', $3::text) WHERE id = $1::uuid`,
+          params: [site.id, new Date(doneMs + PAGESPEED_RETRY_MS).toISOString(), doneIso],
+        },
+  ])
+  if (run.ok) summary.pagespeed += 1
 }
 
 const EXPIRY_LABEL = { ssl: 'Certifikát SSL', domain: 'Doména' } as const

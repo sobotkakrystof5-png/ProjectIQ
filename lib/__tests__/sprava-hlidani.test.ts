@@ -185,6 +185,7 @@ describe('výpadky, upozornění a SMS (migrace 193)', () => {
         return { ok: true }
       },
       phone: '420777000111',
+      pagespeedKey: null,
       ...extra,
     }
   }
@@ -207,6 +208,12 @@ describe('výpadky, upozornění a SMS (migrace 193)', () => {
         day_of_month integer NOT NULL DEFAULT 1, client_email text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now());
       CREATE TABLE invoice_drafts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), recurring_id uuid, period text, status text NOT NULL DEFAULT 'draft',
         invoice_id uuid, created_at timestamptz NOT NULL DEFAULT now());
+    `)
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS project_web_keys (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        prefix text NOT NULL DEFAULT 'x', revoked_at timestamptz);
+      CREATE TABLE IF NOT EXISTS project_web_events (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        kind text NOT NULL, is_test boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now());
     `)
     for (const f of ['192_sprava_webu.sql', '192_sprava_webu.sql', '193_sprava_hlidani.sql', '193_sprava_hlidani.sql']) await db.exec(read(f))
     setAdminDbForTests(pgliteAdminDriver(db))

@@ -180,6 +180,12 @@ describe('správa webů nad databází (migrace 192)', () => {
     await db.exec(read('117_faktury_koncepty.sql'))
     for (const name of ['136_navrhovac_rozbor.sql', '137_navrhovac_fronta.sql', '142_navrhovac_nabidky.sql']) await db.exec(read(name))
     // Idempotence: 192 a 193 dvakrát po sobě.
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS project_web_keys (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        prefix text NOT NULL DEFAULT 'x', revoked_at timestamptz);
+      CREATE TABLE IF NOT EXISTS project_web_events (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        kind text NOT NULL, is_test boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now());
+    `)
     await db.exec(read('192_sprava_webu.sql'))
     await db.exec(read('192_sprava_webu.sql'))
     await db.exec(read('193_sprava_hlidani.sql'))

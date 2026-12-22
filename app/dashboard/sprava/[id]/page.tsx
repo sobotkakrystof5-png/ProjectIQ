@@ -4,6 +4,7 @@ import { PageShell } from '@/components/ws/app/page-header'
 import { SITE_TABS, SiteDetailView, type SiteTab } from '@/components/admin/sites/site-detail'
 import { requireAdminPage } from '@/lib/auth'
 import { getSite } from '@/lib/admin/sites/queries'
+import { pagespeedKey } from '@/lib/admin/sites/checks'
 import { getPragueTodayISO } from '@/lib/prague-time'
 
 export const metadata: Metadata = { title: 'Web ve správě' }
@@ -32,7 +33,7 @@ export default async function SitePage({
 
   return (
     <PageShell width="default">
-      <SiteDetailView site={site} tab={tab} today={today} nowMs={Date.now()} />
+      <SiteDetailView site={site} tab={tab} today={today} nowMs={Date.now()} pagespeedOn={pagespeedKey() !== null} />
     </PageShell>
   )
 }

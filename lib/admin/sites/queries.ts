@@ -2,6 +2,9 @@ import 'server-only'
 import { adminDb, type AdminQuery } from '@/lib/admin/db'
 import { likeContains } from '@/lib/security/sql'
 import { getPragueTodayISO } from '@/lib/prague-time'
+import { buildWebLeadStats, type WebLeadStats } from '@/lib/client-web/stats'
+import { pagespeedPoints, type PageSpeedPoint, type UptimeDayRow } from './charts'
+import type { PageSpeedScore } from './checks'
 import {
   SITE_VIEWS,
   SITE_VIEW_STATUSES,
@@ -237,17 +240,26 @@ export type SiteDetail = SiteSummary & {
   invoices: SiteInvoice[]
   /** Posledních 10 výpadků. */
   incidents: { id: string; startedAt: string; endedAt: string | null; cause: string | null; smsSent: boolean }[]
+  /** Kontroly dostupnosti po pražských dnech, 90 dní (SW03). */
+  uptimeRows: UptimeDayRow[]
+  /** Poslední PageSpeed: změřeno, kdy se nepovedlo, skóre. `null` = zatím nikdy. */
+  pagespeed: { at: string | null; failedAt: string | null; mobile: PageSpeedScore | null; desktop: PageSpeedScore | null } | null
+  /** PageSpeed za 12 týdnů pro graf. */
+  pagespeedHistory: PageSpeedPoint[]
+  /** Poptávky z webu přes zakázku webu (KP17). `null` = web nemá zakázku. */
+  webLeads: { stats: WebLeadStats; hasKey: boolean } | null
 }
 
 /** Detail webu: údaje, deník (posledních 13 měsíců) a faktury správy. Jedno kolo. */
 export async function getSite(id: string, month = getPragueTodayISO().slice(0, 7)): Promise<SiteDetail | null> {
   if (!(await isSitesReady())) return null
-  const [base, extra, work, invoices, incidents] = await adminDb.batch([
+  const [base, extra, work, invoices, incidents, uptime, psHistory, leadMonths] = await adminDb.batch([
     { text: `${SUMMARY_SELECT} WHERE s.id = $2::uuid`, params: [month, id] },
     {
       text: `SELECT coalesce(s.note, '') AS note, s.report_email, c.email AS contact_email, c.phone AS contact_phone,
                     p.project_url, r.id::text AS r_id, r.active AS r_active, r.day_of_month AS r_day,
-                    r.client_email AS r_email, r.label AS r_label
+                    r.client_email AS r_email, r.label AS r_label, s.last_pagespeed,
+                    EXISTS (SELECT 1 FROM project_web_keys k WHERE k.project_id = s.project_id AND k.revoked_at IS NULL) AS web_key
                FROM managed_sites s
                JOIN contacts c ON c.id = s.contact_id
                LEFT JOIN projects p ON p.id = s.project_id
@@ -277,6 +289,35 @@ export async function getSite(id: string, month = getPragueTodayISO().slice(0, 7
     {
       text: `SELECT i.id::text, i.started_at::text, i.ended_at::text, i.cause, i.sms_sent_at IS NOT NULL AS sms
                FROM site_incidents i WHERE i.site_id = $1::uuid ORDER BY i.started_at DESC LIMIT 10`,
+      params: [id],
+    },
+    {
+      // Dostupnost po pražských dnech (91 dní, ať je celý i nejstarší den grafu).
+      text: `SELECT to_char((c.checked_at AT TIME ZONE 'Europe/Prague')::date, 'YYYY-MM-DD') AS day,
+                    count(*)::int AS total, (count(*) FILTER (WHERE c.ok))::int AS ok
+               FROM site_checks c
+              WHERE c.site_id = $1::uuid AND c.kind = 'uptime' AND c.checked_at >= now() - interval '91 days'
+              GROUP BY 1`,
+      params: [id],
+    },
+    {
+      text: `SELECT to_char(c.checked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at, c.detail
+               FROM site_checks c
+              WHERE c.site_id = $1::uuid AND c.kind = 'pagespeed' AND c.ok AND c.checked_at >= now() - interval '84 days'
+              ORDER BY c.checked_at
+              LIMIT 60`,
+      params: [id],
+    },
+    {
+      // Poptávky z webu přes zakázku webu, 12 měsíců (jako karta v detailu zakázky).
+      text: `SELECT to_char(date_trunc('month', e.created_at AT TIME ZONE 'Europe/Prague'), 'YYYY-MM') AS month,
+                    (count(*) FILTER (WHERE e.kind = 'poptavka'))::int AS poptavky,
+                    (count(*) FILTER (WHERE e.kind = 'objednavka'))::int AS objednavky
+               FROM managed_sites s
+               JOIN project_web_events e ON e.project_id = s.project_id
+              WHERE s.id = $1::uuid AND NOT e.is_test
+                AND e.created_at >= ((date_trunc('month', now() AT TIME ZONE 'Europe/Prague') - interval '11 months') AT TIME ZONE 'Europe/Prague')
+              GROUP BY 1`,
       params: [id],
     },
   ])
@@ -323,7 +364,25 @@ export async function getSite(id: string, month = getPragueTodayISO().slice(0, 7
       cause: (i.cause as string | null) ?? null,
       smsSent: i.sms === true,
     })),
+    uptimeRows: (uptime as Record<string, unknown>[]).map((u) => ({ day: String(u.day), total: Number(u.total), ok: Number(u.ok) })),
+    pagespeed: toPageSpeed(x.last_pagespeed),
+    pagespeedHistory: pagespeedPoints(psHistory as { at: string; detail: unknown }[]),
+    webLeads: row.project_id
+      ? {
+          stats: buildWebLeadStats(leadMonths as { month: unknown; poptavky: unknown; objednavky: unknown }[], month),
+          hasKey: x.web_key === true,
+        }
+      : null,
   }
+}
+
+function toPageSpeed(raw: unknown): SiteDetail['pagespeed'] {
+  if (!raw || typeof raw !== 'object') return null
+  const j = raw as { at?: unknown; failedAt?: unknown; mobile?: unknown; desktop?: unknown }
+  const text = (v: unknown) => (typeof v === 'string' ? v : null)
+  const score = (v: unknown) => (v && typeof v === 'object' ? (v as PageSpeedScore) : null)
+  const out = { at: text(j.at), failedAt: text(j.failedAt), mobile: score(j.mobile), desktop: score(j.desktop) }
+  return out.at || out.failedAt ? out : null
 }
 
 /** Weby kontaktu (i jeho sloučených) nebo zakázky — pro karty na kontaktu a zakázce. */

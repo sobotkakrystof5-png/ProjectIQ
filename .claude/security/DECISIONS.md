@@ -917,3 +917,11 @@ Zvažované alternativy: placená služba hlídání (další zpracovatel a měs
 Přijaté riziko: ověření certifikátu pro čtení data konce běží s `rejectUnauthorized: false` (jen čte datum, nic neposílá); kontrola prozradí cílovému serveru IP Vercelu a User-Agent `ZakazIQ-sprava/1.0`. Uniklý `SITE_CHECKS_SECRET` umí jen spustit kontrolu (nejvýš 40 webů, 1 SMS na web a den).
 Revize: při přesunu z Vercelu (R-135) nebo když weby ve správě přesáhnou 40 (víc běhů za 15 minut).
 
+## 103 — PageSpeed Insights u webů ve správě (R-212)
+Datum: 2026-12-21
+Rozhodnutí: hlídací běh posílá adresu webu ve správě do Google PageSpeed Insights API (`https://www.googleapis.com/pagespeedonline/v5/runPagespeed`) s klíčem `PAGESPEED_API_KEY` v adrese (API jiný způsob nemá). Jen https adresa už uložená u webu, nejvýš jeden web za běh, limit 40 s, odpověď jen jako čísla (skóre, LCP, CLS, INP); chyba se neloguje s adresou, takže klíč se nedostane do logu. Stránku stahuje Google, ne náš server, proto tu SSRF stráž není potřeba.
+Důvod: týdenní rychlost webu pro správu (D-SW8), bezplatný limit API stačí.
+Zvažované alternativy: bez klíče (sdílený limit, chyby 429), vlastní Lighthouse v Chromiu na Vercelu (pomalé, drahé na Hobby).
+Přijaté riziko: Google vidí adresy webů ve správě (veřejné weby klientů). Uniklý klíč umí jen volat PageSpeed na náš účet; v Google Cloud ho omezit jen na PageSpeed Insights API.
+Revize: když přibude jiné volání Google API se stejným klíčem.
+

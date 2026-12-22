@@ -236,3 +236,101 @@ export function expiryLevel(validTo: string | null, today: string): 30 | 7 | nul
   if (days <= 30) return 30
   return null
 }
+
+// ─── PageSpeed (SW03, D-SW8) ─────────────────────────────────────────────────
+
+/** Google PageSpeed Insights. Klíč jde v adrese (tak to API chce), proto se adresa nikdy nevypisuje. */
+const PSI_ENDPOINT = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed'
+/** Měření v Lighthouse trvá desítky sekund; obě strategie běží souběžně. */
+export const PAGESPEED_TIMEOUT_MS = 40_000
+/** Po úspěchu znovu za týden, po chybě za den (ať se nezahltí limit u nefunkčního webu). */
+export const PAGESPEED_EVERY_MS = 7 * 86_400_000
+export const PAGESPEED_RETRY_MS = 86_400_000
+
+export type PageSpeedScore = {
+  /** Skóre výkonu 0–100. */
+  score: number | null
+  lcpMs: number | null
+  cls: number | null
+  /** INP z dat skutečných návštěvníků (Chrome UX Report); malé weby ho nemají. */
+  inpMs: number | null
+}
+
+export type PageSpeedRun = {
+  ok: boolean
+  mobile: PageSpeedScore | null
+  desktop: PageSpeedScore | null
+}
+
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null)
+
+/** Odpověď PSI → čísla. `null`, když v ní není skóre (chyba měření, nedostupný web). */
+export function parsePageSpeed(json: unknown): PageSpeedScore | null {
+  if (!json || typeof json !== 'object') return null
+  const j = json as {
+    lighthouseResult?: {
+      runtimeError?: { code?: string }
+      categories?: { performance?: { score?: unknown } }
+      audits?: Record<string, { numericValue?: unknown } | undefined>
+    }
+    loadingExperience?: { metrics?: Record<string, { percentile?: unknown } | undefined> }
+    originLoadingExperience?: { metrics?: Record<string, { percentile?: unknown } | undefined> }
+  }
+  const lh = j.lighthouseResult
+  if (!lh || (lh.runtimeError?.code && lh.runtimeError.code !== 'NO_ERROR')) return null
+  const raw = num(lh.categories?.performance?.score)
+  if (raw === null || raw > 1) return null
+  const inp =
+    num(j.loadingExperience?.metrics?.INTERACTION_TO_NEXT_PAINT?.percentile) ??
+    num(j.originLoadingExperience?.metrics?.INTERACTION_TO_NEXT_PAINT?.percentile)
+  const lcp = num(lh.audits?.['largest-contentful-paint']?.numericValue)
+  const cls = num(lh.audits?.['cumulative-layout-shift']?.numericValue)
+  return {
+    score: Math.round(raw * 100),
+    lcpMs: lcp === null ? null : Math.round(lcp),
+    cls: cls === null ? null : Math.round(cls * 1000) / 1000,
+    inpMs: inp === null ? null : Math.round(inp),
+  }
+}
+
+/** Klíč PageSpeed z prostředí; bez něj se měření přeskočí. */
+export function pagespeedKey(): string | null {
+  const key = process.env.PAGESPEED_API_KEY?.trim()
+  return key ? key : null
+}
+
+/**
+ * Změří web na telefonu i počítači. Adresa musí být https (u webu ve správě
+ * vždy je); stránku stahuje Google, ne náš server. Chyba sítě nebo API = `ok: false`
+ * bez textu chyby, ať se klíč z adresy nikam nedostane.
+ */
+export async function checkPageSpeed(
+  rawUrl: string,
+  key: string,
+  deps: Pick<CheckDeps, 'fetch'> = {},
+): Promise<PageSpeedRun> {
+  let target: URL
+  try {
+    target = new URL(rawUrl)
+  } catch {
+    return { ok: false, mobile: null, desktop: null }
+  }
+  if (target.protocol !== 'https:') return { ok: false, mobile: null, desktop: null }
+  const fetchImpl = deps.fetch ?? fetch
+  const one = async (strategy: 'mobile' | 'desktop'): Promise<PageSpeedScore | null> => {
+    const q = new URLSearchParams({ url: target.toString(), strategy, category: 'performance', key })
+    try {
+      const res = await fetchImpl(`${PSI_ENDPOINT}?${q.toString()}`, {
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(PAGESPEED_TIMEOUT_MS),
+        cache: 'no-store',
+      })
+      if (!res.ok) return null
+      return parsePageSpeed(await res.json())
+    } catch {
+      return null
+    }
+  }
+  const [mobile, desktop] = await Promise.all([one('mobile'), one('desktop')])
+  return { ok: mobile !== null || desktop !== null, mobile, desktop }
+}

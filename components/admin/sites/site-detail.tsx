@@ -8,6 +8,7 @@ import { InvoiceBadge, SiteStatusBadge, displayUrl, priceLine } from './site-bit
 import { CreateRecurringButton, SiteEditToggle, SiteStatusActions } from './site-actions'
 import { WorkLogForm, WorkLogList } from './work-log'
 import { MonitorCard } from './monitor-card'
+import { PageSpeedCard, UptimeCard, WebLeadsCard } from './charts'
 import type { SiteDetail } from '@/lib/admin/sites/queries'
 import { BILLING_LABEL, articlesLine, formatMinutes } from '@/lib/admin/sites/model'
 import { periodLabel } from '@/lib/admin/invoice-draft-schema'
@@ -37,7 +38,20 @@ function Meter({ value, max, label }: { value: number; max: number; label: strin
   )
 }
 
-export function SiteDetailView({ site, tab, today, nowMs }: { site: SiteDetail; tab: SiteTab; today: string; nowMs: number }) {
+export function SiteDetailView({
+  site,
+  tab,
+  today,
+  nowMs,
+  pagespeedOn = false,
+}: {
+  site: SiteDetail
+  tab: SiteTab
+  today: string
+  nowMs: number
+  /** Je nastavený klíč PageSpeed? */
+  pagespeedOn?: boolean
+}) {
   const base = `/dashboard/sprava/${site.id}`
   const overMinutes = site.monthMinutes > site.includedMinutes
   const overArticles = site.monthArticles > site.includedArticles
@@ -93,9 +107,8 @@ export function SiteDetailView({ site, tab, today, nowMs }: { site: SiteDetail; 
 
       {tab === 'prehled' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <div className="lg:col-span-2">
-            <MonitorCard site={site} today={today} nowMs={nowMs} />
-          </div>
+          <MonitorCard site={site} today={today} nowMs={nowMs} />
+          <UptimeCard rows={site.uptimeRows} today={today} active={site.status === 'active'} />
           <Card>
             <CardHead
               title={`Tento měsíc · ${periodLabel(today.slice(0, 7))}`}
@@ -171,6 +184,8 @@ export function SiteDetailView({ site, tab, today, nowMs }: { site: SiteDetail; 
               />
             </div>
           </Card>
+          <PageSpeedCard site={site} configured={pagespeedOn} />
+          <WebLeadsCard site={site} />
         </div>
       )}
 

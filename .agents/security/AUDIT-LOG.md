@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-21 — review: Správa webů SW03, PageSpeed a grafy (R-212)
+Spouštěč: nové odchozí volání Google API s klíčem a nové čtení v detailu webu (`web-security-review`)
+Rozsah: `lib/admin/sites/{checks,monitor,charts,queries}.ts`, `components/admin/sites/charts.tsx`, `app/dashboard/sprava/[id]/page.tsx`
+Výsledek: 0 nálezů. Klíč jen ze serverové env, v adrese API (jiný způsob API nemá), chyba volání se nepropisuje do logu ani odpovědi (test s chybou obsahující klíč). Do PSI jde jen uložená https adresa webu. SQL jen parametry, `sql-guard` prošel. Grafy vykreslují jen čísla a data z databáze, žádný cizí text.
+Nálezy: žádné
+Opraveno: —
+Zůstává: `PAGESPEED_API_KEY` v Google Cloud omezit jen na PageSpeed Insights API (SW05); DECISIONS #103.
+
 ## 2026-12-21 — review: Správa webů SW02, hlídání (R-211)
 Spouštěč: nové odchozí požadavky na adresy zadané uživatelem a nová route před commitem (`web-security-review`)
 Rozsah: `migrations/193_sprava_hlidani.sql`, `lib/admin/sites/{checks,monitor}.ts`, `app/api/cron/sprava-kontrola/route.ts`, `components/admin/sites/{monitor-card,sms-toggle,today-card}.tsx`, `app/sites-actions.ts` (`setSiteSmsAction`)

@@ -38,7 +38,7 @@ Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA 
 větev `admin/ranni-prehled`, worktree `.claude/worktrees/ranni-prehled`): ranní e-mail a blok na Dnes; migrace 176 na produkci od 2026-12-10. **RP02 v kódu 2026-12-10** (R-191): podklady ke schůzce v panelu,
 na stránce a e-mailem hodinu předem. **Obojí na produkci od 2026-12-10 (`c93e696`, migrace 176 a 177)**; chybí jen pg_cron v Supabase (Otevřené problémy). **NA01 v kódu 2026-12-10** (R-202, větev `admin/naklady-ai`,
 worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kontrole, řádek na Dnes; **v `main` a migrace 179 na produkci od 2026-12-18**. **SW01 v kódu 2026-12-21** (R-210, větev `admin/sprava-webu`, worktree `.claude/worktrees/sprava-webu`): Správa v menu, výpis, detail, deník prací, roční
-nebo měsíční pravidelná faktura, web z nabídky se správou; migrace 192 neaplikovaná, za přihlášením neověřené. **SW02 v kódu 2026-12-21** (R-211): hlídání dostupnosti každých 15 min, výpadek po 2 neúspěších se zvonkem a SMS, SSL a doména denně, migrace 193 neaplikovaná, pg_cron neregistrovaný. Dál SW03–SW04 na téže větvi, SW05 (nasazení) se souhlasem. Čísla přečíslovaná kvůli WhatsAppu (`admin/whatsapp-api` drží R-208, R-209 a migraci 191): Správa je R-210, R-211 a migrace 192, 193.
+nebo měsíční pravidelná faktura, web z nabídky se správou; migrace 192 neaplikovaná, za přihlášením neověřené. **SW02 v kódu 2026-12-21** (R-211): hlídání dostupnosti každých 15 min, výpadek po 2 neúspěších se zvonkem a SMS, SSL a doména denně, migrace 193 neaplikovaná, pg_cron neregistrovaný. **SW03 v kódu 2026-12-21** (R-212): PageSpeed jednou týdně, grafy dostupnosti 30/90 dní a PageSpeed 12 týdnů, poptávky z webu v detailu; bez migrace. Dál SW04 na téže větvi, SW05 (nasazení) se souhlasem. Čísla přečíslovaná kvůli WhatsAppu (`admin/whatsapp-api` drží R-208, R-209 a migraci 191): Správa je R-210, R-211 a migrace 192, 193.
 PV nezačaté; rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Smlouvy (R-205, plán 2026-12-20):** `docs/admin/SMLOUVY-PLAN.md`, sezení SM01–SM07, větev `admin/smlouvy` (worktree `.claude/worktrees/smlouvy`).
@@ -446,6 +446,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-207** · Nabídky a faktury podle Pravidel smluv: záloha 50 %, splatnost 7 dní, správa s hodinou úprav (2026-12-21)
 - **R-210** · Správa webů: vlastní záznam webu, tarif hodina úprav a 4 články, platba měsíčně nebo ročně (2026-12-21)
 - **R-211** · Hlídání webů ve správě: každých 15 minut, výpadek po 2 neúspěších, SSL a doména denně (2026-12-21)
+- **R-212** · PageSpeed u webů ve správě jednou týdně, grafy dostupnosti a poptávky z webu v detailu (2026-12-21)
 
 ---
 
@@ -1166,6 +1167,10 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-21 (Správa webů SW03, R-212)
+- **decision** R-212: PageSpeed jednou týdně (D-SW8), grafy dostupnosti a PageSpeed a poptávky z webu v detailu webu.
+- **feat** `checkPageSpeed`/`parsePageSpeed` (`lib/admin/sites/checks.ts`), měření nejvýš jednoho webu za běh hlídání (`measureOnePageSpeed`, zábor `SKIP LOCKED`, po chybě za den), `lib/admin/sites/charts.ts` (dostupnost v % po pražských dnech, body PageSpeed), karty Dostupnost (30/90 dní), Rychlost a Poptávky z webu v Přehledu detailu (`components/admin/sites/charts.tsx`). Bez migrace, env `PAGESPEED_API_KEY`, test `sprava-pagespeed` (12). DECISIONS #103, AUDIT-LOG 2026-12-21. Admin nemá tmavý režim, grafy ověřené ve světlém na 390 a 1280 px (dočasná stránka).
+
 ### 2026-12-21 (Správa webů SW02, R-211)
 - **decision** R-211: hlídání webů ve správě podle D-SW6 a D-SW7 (15 min, výpadek po 2 neúspěších, SMS 1× za den, SSL a doména denně).
 - **feat** Hlídání: `lib/admin/sites/checks.ts` (dostupnost s ověřením adresy a pinningem IP, bez přesměrování, 10 s; SSL z TLS; doména z RDAP), `monitor.ts` (`runSiteChecks`, výpadky `site_incidents`, zvonek `site_down`/`site_up`/`site_expiry`, SMS na `ADMIN_PHONE`), route `/api/cron/sprava-kontrola` (`SITE_CHECKS_SECRET` nebo `CRON_SECRET`), retence 13 měsíců v `client-retention`, karta Hlídání se SMS přepínačem, štítky ve výpisu, karta na Dnes. Migrace 193 (aplikována: ne), env `SITE_CHECKS_SECRET`, test `sprava-hlidani` (12). DECISIONS #102, AUDIT-LOG 2026-12-21.
