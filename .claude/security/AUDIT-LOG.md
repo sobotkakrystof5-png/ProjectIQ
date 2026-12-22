@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-22 — deploy: Správa webů SW01–SW04 na produkci
+Spouštěč: nasazení `29cd2ac` (`dpl_59YM…`) s migracemi 192–194 a úlohou pg_cron `zakaziq-sprava-kontrola`
+Rozsah: veřejné odpovědi nových rout, práva nových tabulek a funkcí `portal`, klíč spouštěče
+Výsledek: 0 nálezů. `/zprava/<nesmysl>` 404, `/klient/sprava` a `/dashboard/sprava` bez přihlášení 307, `/api/cron/sprava-kontrola` bez klíče 401, s klíčem 200. Tabulky jen `admin_app`, `anon`/`authenticated` nic, funkce `portal` jen `portal_app` (a vlastník). `SITE_CHECKS_SECRET` jen ve Vercel Production (sensitive), Klíčence a Vaultu, nikde vypsaný. Vercel 40 min bez běhových chyb.
+Nálezy: žádné
+Opraveno: —
+Zůstává: `PAGESPEED_API_KEY` (omezit v Google Cloud jen na PageSpeed Insights API); ostrý průchod za přihlášením.
+
 ## 2026-12-22 — review: Správa webů SW04, měsíční zpráva (R-213)
 Spouštěč: nová veřejná stránka s tokenem, nové funkce `portal` a e-mail klientovi před commitem (`web-security-review`)
 Rozsah: `migrations/194_sprava_zpravy.sql`, `lib/admin/sites/{reports,report-model,report-token}.ts`, `app/zprava/[token]/page.tsx`, `app/klient/sprava/page.tsx`, `lib/portal/managed-sites.ts`, `components/{sites,portal,admin/sites}/*`, `app/sites-actions.ts`, `lib/admin/{deferred,deferred-jobs,contact-gdpr}.ts`, `next.config.mjs`

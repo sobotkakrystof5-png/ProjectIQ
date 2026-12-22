@@ -78,6 +78,8 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
 ### Vercel (Production)
 - [ ] `PRVOTKA_API_KEY`: náhodný řetězec, stejná hodnota na server webu prvotka.cz (rezervace hovoru, R-183).
 - [ ] `PRVOTKA_LEAD_WEBHOOK_SECRET`: totéž pro formulář Prvotky (bez něj endpoint vše odmítá).
+- [ ] `PAGESPEED_API_KEY` (Správa webů, R-212): v Google Cloud vytvořit klíč omezený jen na PageSpeed Insights API, dát do
+  Vercel Production a Redeploy. Do té doby se rychlost webů ve správě neměří, hlídání dostupnosti běží.
 - [ ] Smazat nepoužívané `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `VIZEON_GMAIL_USER`, `VIZEON_GMAIL_APP_PASSWORD`
   a zbylé `CLERK_*`.
 - [ ] Po každé změně proměnných nové nasazení (Redeploy).
@@ -175,6 +177,10 @@ Skoro nic od listopadu za přihlášením na produkci nikdo neviděl. Buď projd
 dovol projít admin v prohlížeči s tvým přihlášením. U každé položky je v `memory/memory.md` přesný postup.
 
 Pořadí podle důležitosti:
+
+0. [ ] **Správa webů (R-210–R-213, na produkci od 2026-12-22):** Zakázky › Správa › převést jednu skutečnou zakázku
+   do správy, zkušební web s nefunkční adresou (po 30 min zvonek a SMS, pak oprava), Zprávy › Připravit zprávu › Poslat
+   na vlastní e-mail, odkaz na telefonu, `/klient/sprava`.
 
 1. [ ] **Admin po přesunu do Supabase:**
    - Dnes, Zakázky, Kontakty,
