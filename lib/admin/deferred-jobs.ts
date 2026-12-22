@@ -18,6 +18,7 @@ import { decryptSecret, encryptSecret } from '@/lib/admin/google/crypto'
 import { deleteMeetingInGoogle } from '@/lib/admin/meetings/google'
 import { sendMeetingCancellation, type CancellationNotice } from '@/lib/admin/meeting-reminders'
 import { sendGuestInvite } from '@/lib/admin/meetings/guests'
+import { sendReportNow } from '@/lib/admin/sites/reports'
 import { sendContractNow } from '@/lib/admin/contracts/send'
 import { prepareProjectDoneDraft } from '@/lib/admin/invoice-drafts'
 import { sendPhaseEmailIfDue } from '@/lib/admin/phase-email'
@@ -107,6 +108,9 @@ export const DEFERRED_HANDLERS: DeferredHandlers = {
 
   // Podepsaná smlouva klientovi (R-205): stav čte znovu, Zpět ji zastaví i bez zrušení záměru.
   contract_send: async (job) => sendContractNow(job.refId),
+
+  // Zpráva o webu klientovi (R-213): zabere koncept s `send_to`, Zpět ho vymaže, takže nic nepošle.
+  site_report_send: async (job) => sendReportNow(job.refId),
 
   project_email: projectEmail,
 
@@ -230,11 +234,13 @@ const KIND_LABELS: Record<DeferredKind, string> = {
   meeting_cancel_notice: 'Zpráva klientovi o zrušení schůzky',
   meeting_invite: 'Pozvánka na schůzku',
   contract_send: 'Smlouva klientovi',
+  site_report_send: 'Zpráva o webu klientovi',
 }
 
 function failureLink(job: DeferredJob): string {
   if (job.kind === 'detractor_alert') return '/dashboard/profil'
   if (job.kind === 'contract_send') return `/dashboard/smlouvy/${job.refId}`
+  if (job.kind === 'site_report_send') return '/dashboard/sprava'
   if (job.kind === 'google_event_delete' || job.kind === 'meeting_cancel_notice' || job.kind === 'meeting_invite') {
     return '/dashboard/calendar'
   }

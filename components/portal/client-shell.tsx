@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowLeftRight, CalendarDays, LayoutGrid, ListChecks, MessagesSquare, Phone, Receipt } from 'lucide-react'
+import { ArrowLeftRight, CalendarDays, Globe, LayoutGrid, ListChecks, MessagesSquare, Phone, Receipt } from 'lucide-react'
 import { signOutClient } from '@/app/klient/actions'
 import { touchThread } from '@/app/klient/zpravy/actions'
 import { Logo } from '@/components/ws/brand'
@@ -9,6 +9,7 @@ import { listClientThreads, totalUnread } from '@/lib/portal/chat'
 import { getPortalContext, type PortalContext } from '@/lib/portal/context'
 import { loadStudio } from '@/lib/portal/studio'
 import { loadClientWorkItems } from '@/lib/portal/process'
+import { loadClientSites } from '@/lib/portal/managed-sites'
 import { countClientTurn } from '@/lib/process/model'
 import { StudioAvatar } from '@/components/portal/studio-avatar'
 import { telHref } from '@/lib/contacts/href'
@@ -25,7 +26,7 @@ import { cn } from '@/lib/utils'
  * obrazovku. Sekce `konzultace` je od KP18 v menu „Kalendář" (adresa zůstala).
  */
 
-export type ClientSection = 'zpravy' | 'prehled' | 'faktury' | 'konzultace' | 'proces'
+export type ClientSection = 'zpravy' | 'prehled' | 'faktury' | 'konzultace' | 'proces' | 'sprava'
 
 const NAV: { section: ClientSection; href: string; label: string; icon: typeof LayoutGrid }[] = [
   { section: 'prehled', href: '/klient', label: 'Přehled', icon: LayoutGrid },
@@ -34,6 +35,9 @@ const NAV: { section: ClientSection; href: string; label: string; icon: typeof L
   { section: 'proces', href: '/klient/proces', label: 'Proces', icon: ListChecks },
   { section: 'faktury', href: '/klient/faktury', label: 'Faktury', icon: Receipt },
 ]
+
+// Web ve správě (R-213): položka jen pro klienta, který web ve správě má.
+const SITE_NAV = { section: 'sprava' as const, href: '/klient/sprava', label: 'Web', icon: Globe }
 
 export async function ClientShell({
   ctx,
@@ -52,11 +56,13 @@ export async function ClientShell({
   threads?: ChatThreadSummary[]
   children: React.ReactNode
 }) {
-  const [threads, studio, workItems] = await Promise.all([
+  const [threads, studio, workItems, sites] = await Promise.all([
     given ?? listClientThreads(ctx.clientId).catch(() => []),
     loadStudio(ctx.clientId).catch(() => null),
     loadClientWorkItems(ctx.clientId).catch(() => []),
+    loadClientSites(ctx.clientId, ctx.memberId).catch(() => []),
   ])
+  const nav = sites.length > 0 || section === 'sprava' ? [...NAV.slice(0, 4), SITE_NAV, ...NAV.slice(4)] : NAV
   const unread = totalUnread(threads)
   const onTurn = countClientTurn(workItems)
   const badge = (n: ClientSection) => (n === 'zpravy' ? unread : n === 'proces' ? onTurn : 0)
@@ -85,7 +91,7 @@ export async function ClientShell({
           )}
         </div>
         <nav className="px-2 py-2" aria-label="Klientský prostor">
-          {NAV.filter((n) => n.section !== 'zpravy').map((n) => (
+          {nav.filter((n) => n.section !== 'zpravy').map((n) => (
             <Link
               key={n.section}
               href={n.href}
@@ -145,7 +151,7 @@ export async function ClientShell({
           className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-navy-100 bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
           aria-label="Klientský prostor"
         >
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <Link
               key={n.section}
               href={n.href}

@@ -15,6 +15,7 @@ import { sendOverdueInvites } from '@/lib/admin/meetings'
 import { finishUnfinishedConsultations } from '@/lib/admin/consultations'
 import { processDueReminders, warnIfTriggerStopped } from '@/lib/admin/meeting-reminders'
 import { prepareRecurringDrafts } from '@/lib/admin/invoice-drafts'
+import { prepareMonthlyReports } from '@/lib/admin/sites/reports'
 import { flushPhaseEmails } from '@/lib/admin/phase-email'
 import { processDueDeferredJobs } from '@/lib/admin/deferred-jobs'
 import { purgeDoneDeferred } from '@/lib/admin/deferred'
@@ -123,6 +124,24 @@ export async function GET(req: NextRequest) {
       .catch((err) => {
         console.error('[cron] Nabídky selhaly:', err instanceof Error ? err.message.slice(0, 120) : 'unknown')
         return null
+      }),
+    // Správa webů (R-213): koncepty měsíčních zpráv za minulý měsíc, jednou na web.
+    // Nic neodchází — koncept čeká v detailu webu, odešle se až kliknutím (D-SW9).
+    prepareMonthlyReports()
+      .then(async (created) => {
+        if (created > 0) {
+          await createNotification({
+            type: 'site_report',
+            title: created === 1 ? 'Zpráva o webu čeká na odeslání' : `Zprávy o webech čekají na odeslání: ${created}`,
+            body: 'Koncepty za minulý měsíc jsou ve Správě. Zkontrolujte je a pošlete klientům.',
+            link: '/dashboard/sprava',
+          })
+        }
+        return created
+      })
+      .catch((err) => {
+        console.error('[cron] Zprávy o webech selhaly:', err instanceof Error ? err.message.slice(0, 120) : 'unknown')
+        return 0
       }),
     // Smlouvy (R-205): stav podle data a připomínky povinností. Chyba nezastaví zbytek.
     runDailyContracts().catch((err) => {

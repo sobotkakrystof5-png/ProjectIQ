@@ -19,6 +19,17 @@ import {
   type SiteResult,
   type StatusSnapshot,
 } from '@/lib/admin/sites/service'
+import {
+  REPORT_SEND_DELAY_MS,
+  cancelReportSend,
+  markReportForSend,
+  prepareSiteReport,
+  readyDraftIds,
+  refreshReportData,
+  saveReportIntro,
+} from '@/lib/admin/sites/reports'
+import { isPeriod } from '@/lib/admin/sites/report-model'
+import { deferAfterUndo } from '@/lib/admin/deferred-jobs'
 
 // Správa webů (R-210, SW01): weby ve správě, stav, deník prací a pravidelná faktura.
 
@@ -193,3 +204,102 @@ export async function setSiteSmsAction(id: unknown, on: unknown): Promise<SiteRe
     return failed(err, 'SMS při výpadku')
   }
 }
+
+// ─── Měsíční zprávy (R-213, SW04) ────────────────────────────────────────────
+
+export async function prepareSiteReportAction(siteId: unknown): Promise<SiteResult<{ id: string }>> {
+  await requireAuth()
+  const id = idSchema.safeParse(siteId)
+  if (!id.success) return fail('Web nenalezen.')
+  try {
+    const res = await prepareSiteReport(id.data)
+    if (res.ok) refresh(id.data)
+    return res
+  } catch (err) {
+    return failed(err, 'Příprava zprávy')
+  }
+}
+
+export async function saveReportIntroAction(reportId: unknown, siteId: unknown, intro: unknown): Promise<SiteResult> {
+  await requireAuth()
+  const id = idSchema.safeParse(reportId)
+  const site = idSchema.safeParse(siteId)
+  const text = z.string().max(2000, 'Úvod je moc dlouhý (nejvýš 2000 znaků).').safeParse(intro)
+  if (!id.success || !site.success) return fail('Zpráva nenalezena.')
+  if (!text.success) return fail(firstIssue(text.error))
+  try {
+    const res = await saveReportIntro(id.data, text.data)
+    if (res.ok) refresh(site.data)
+    return res
+  } catch (err) {
+    return failed(err, 'Uložení úvodu')
+  }
+}
+
+export async function refreshReportAction(reportId: unknown, siteId: unknown): Promise<SiteResult> {
+  await requireAuth()
+  const id = idSchema.safeParse(reportId)
+  const site = idSchema.safeParse(siteId)
+  if (!id.success || !site.success) return fail('Zpráva nenalezena.')
+  try {
+    const res = await refreshReportData(id.data)
+    if (res.ok) refresh(site.data)
+    return res
+  } catch (err) {
+    return failed(err, 'Načtení čísel')
+  }
+}
+
+/** Poslat: zapíše komu a pošle po 15 s, pokud nepřijde Zpět. */
+export async function sendReportAction(reportId: unknown, siteId: unknown): Promise<SiteResult<{ to: string }>> {
+  await requireAuth()
+  const id = idSchema.safeParse(reportId)
+  const site = idSchema.safeParse(siteId)
+  if (!id.success || !site.success) return fail('Zpráva nenalezena.')
+  try {
+    const marked = await markReportForSend(id.data)
+    if (!marked.ok) return marked
+    await deferAfterUndo({ kind: 'site_report_send', refId: id.data, delayMs: REPORT_SEND_DELAY_MS })
+    refresh(site.data)
+    return marked
+  } catch (err) {
+    return failed(err, 'Odeslání zprávy')
+  }
+}
+
+/** Zpět u jedné i u hromadného odeslání. */
+export async function cancelReportSendAction(reportIds: unknown, siteId?: unknown): Promise<SiteResult<{ stopped: number }>> {
+  await requireAuth()
+  const ids = z.array(idSchema).min(1).max(200).safeParse(Array.isArray(reportIds) ? reportIds : [reportIds])
+  if (!ids.success) return fail('Zpráva nenalezena.')
+  try {
+    let stopped = 0
+    for (const id of ids.data) if ((await cancelReportSend(id)).stopped) stopped += 1
+    const site = idSchema.safeParse(siteId)
+    refresh(site.success ? site.data : undefined)
+    return { ok: true, stopped }
+  } catch (err) {
+    return failed(err, 'Zastavení zprávy')
+  }
+}
+
+/** Poslat všechny připravené koncepty za měsíc najednou (jedno Zpět pro všechny). */
+export async function sendAllReportsAction(period: unknown): Promise<SiteResult<{ ids: string[] }>> {
+  await requireAuth()
+  if (!isPeriod(period)) return fail('Neplatný měsíc.')
+  try {
+    const ids: string[] = []
+    for (const id of await readyDraftIds(period)) {
+      const marked = await markReportForSend(id)
+      if (!marked.ok) continue
+      await deferAfterUndo({ kind: 'site_report_send', refId: id, delayMs: REPORT_SEND_DELAY_MS })
+      ids.push(id)
+    }
+    if (ids.length === 0) return fail('Žádná zpráva k odeslání. Zkontrolujte, že weby mají e-mail.')
+    refresh()
+    return { ok: true, ids }
+  } catch (err) {
+    return failed(err, 'Hromadné odeslání zpráv')
+  }
+}
+

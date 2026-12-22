@@ -343,6 +343,12 @@ schválení `answerApproval`; přečteno `touchThread`; obnovení `GET /api/klie
 požadavky jsou ve vlákně. Sdílené: `lib/chat/`, `components/chat/`. Env `SUPABASE_SERVICE_ROLE_KEY`
 (jen server) a soukromý bucket `chat-prilohy`. Bezpečnost DECISIONS #044.
 
+**Web ve správě (SW04, migrace 194, R-213).** `/klient/sprava` ukazuje web klienta ve správě (karta Web běží / nejde /
+pozastavená, dostupnost za měsíc) a odeslané měsíční zprávy; položka Web je v menu prostoru jen u klienta, který web ve správě má.
+Čte `portal.managed_sites_for(member)` a `portal.site_reports_for(member)` (`lib/portal/managed-sites.ts`). Táž zpráva je
+bez přihlášení na `/zprava/<token>` (v DB jen otisk tokenu, noindex, 404 po ukončení správy). Admin a popis v
+`docs/admin/AGENTS-ADMIN.md` › Správa webů. Bezpečnost DECISIONS #104.
+
 **Přehled klienta (KP16, migrace 125, R-128).** `/klient` (Přehled) nahoře ukazuje „Čeká na vás"
 v pořadí schválení návrhu, úkol z nehotové etapy („Mám hotovo" rovnou v řádku), nepřečtené zprávy,
 faktura po splatnosti, hodnocení; pod tím kartu každé zakázky (etapa s termínem, peníze, nejbližší

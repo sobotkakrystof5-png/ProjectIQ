@@ -183,7 +183,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     'pozadavky', 'zpravy_o_praci', 'faktury', 'od_ai_asistenta', 'hovory_ai_asistenta',
     'ai_leady', 'schuzky_voice', 'rozbory_firmy', 'nabidky', 'pamet',
     'cold_calling_firmy', 'cold_calling_hovory', 'ukazka_poslana_znovu', 'reklamy',
-    'smlouvy', 'povinnosti_ze_smluv', 'weby_ve_sprave', 'denik_spravy',
+    'smlouvy', 'povinnosti_ze_smluv', 'weby_ve_sprave', 'denik_spravy', 'zpravy_o_webu',
   ] as const
   const results = await batchTolerant([
     q`SELECT to_jsonb(l) AS row FROM client_leads l
@@ -285,6 +285,11 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     q`SELECT jsonb_build_object('web', s.name, 'done_on', w.done_on, 'kind', w.kind, 'text', w.text, 'minutes', w.minutes) AS row
         FROM site_work_log w JOIN managed_sites s ON s.id = w.site_id
        WHERE s.contact_id = ANY(${ids}::uuid[]) ORDER BY w.done_on`,
+    // Měsíční zprávy o webu (R-213, migrace 194); bez otisku tokenu.
+    q`SELECT jsonb_build_object('web', s.name, 'period', r.period, 'status', r.status, 'intro', r.intro,
+            'sent_at', r.sent_at, 'sent_to', r.sent_to, 'data', r.data) AS row
+        FROM site_reports r JOIN managed_sites s ON s.id = r.site_id
+       WHERE s.contact_id = ANY(${ids}::uuid[]) ORDER BY r.period`,
   ])
 
   const sections: Record<string, AdminRow[]> = { vsechny_adresy: (addressRows ?? []).map((r) => r.row as AdminRow) }

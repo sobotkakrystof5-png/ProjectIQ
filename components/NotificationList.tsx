@@ -53,6 +53,7 @@ const TYPE_META: Record<NotificationType, { icon: React.ElementType; color: stri
   site_down:             { icon: Globe,             color: ICON, label: 'Web nejde' },
   site_up:               { icon: Globe,             color: ICON, label: 'Web zase běží' },
   site_expiry:           { icon: CalendarClock,     color: ICON, label: 'Konec SSL nebo domény' },
+  site_report:           { icon: Globe,             color: ICON, label: 'Zpráva o webu' },
   offer_research_done:   { icon: Search,            color: ICON, label: 'Rozbor firmy' },
   offer_research_failed: { icon: SearchX,           color: ICON, label: 'Rozbor firmy se nepovedl' },
   offer_research_skipped:{ icon: SearchX,           color: ICON, label: 'Rozbor firmy se nespustil' },

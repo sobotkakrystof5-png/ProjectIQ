@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Globe } from 'lucide-react'
 import { Card, SECTION_LABEL } from '@/components/admin/card'
 import { loadSitesToday, type SitesToday } from '@/lib/admin/sites/queries'
+import { draftReportCount } from '@/lib/admin/sites/reports'
 import { cn } from '@/lib/utils'
 import { czDay, downFor } from './site-bits'
 
@@ -10,12 +11,12 @@ import { czDay, downFor } from './site-bits'
  * či doména končí do 7 dní. Jinak se karta nekreslí. Vlastní dotaz v Suspense.
  */
 export async function SitesTodayCard({ nowIso, today }: { nowIso: string; today: string }) {
-  const data = await loadSitesToday(today).catch(() => null)
-  if (!data) return null
-  return <SitesTodayView data={data} nowMs={Date.parse(nowIso)} />
+  const [problems, drafts] = await Promise.all([loadSitesToday(today).catch(() => null), draftReportCount().catch(() => 0)])
+  if (!problems && drafts === 0) return null
+  return <SitesTodayView data={problems ?? { down: [], expiring: [] }} drafts={drafts} nowMs={Date.parse(nowIso)} />
 }
 
-export function SitesTodayView({ data, nowMs }: { data: SitesToday; nowMs: number }) {
+export function SitesTodayView({ data, drafts = 0, nowMs }: { data: SitesToday; drafts?: number; nowMs: number }) {
   const rowClass = '-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-chip px-2 py-1.5 hover:bg-navy-50'
   return (
     <Card className="min-w-0 p-5">
@@ -44,6 +45,16 @@ export function SitesTodayView({ data, nowMs }: { data: SitesToday; nowMs: numbe
             </Link>
           </li>
         ))}
+        {drafts > 0 && (
+          <li>
+            <Link href="/dashboard/sprava" className={rowClass}>
+              <span className="min-w-0 text-sm text-ink">
+                {drafts === 1 ? 'Zpráva o webu čeká na odeslání' : 'Zprávy o webech čekají na odeslání'}
+              </span>
+              <span className="shrink-0 font-num text-sm text-quiet">{drafts}</span>
+            </Link>
+          </li>
+        )}
       </ul>
     </Card>
   )

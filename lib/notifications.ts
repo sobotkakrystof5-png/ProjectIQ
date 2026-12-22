@@ -81,6 +81,7 @@ export type NotificationType =
   | 'site_down'
   | 'site_up'
   | 'site_expiry'
+  | 'site_report'
 
 export async function createNotification(params: {
   type: NotificationType

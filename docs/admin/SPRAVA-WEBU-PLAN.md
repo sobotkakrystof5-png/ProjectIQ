@@ -21,7 +21,7 @@ od rozpracovaných i dokončených zakázek:
 
 Správa tak ukazuje, za co klient platí, a podporuje prodej tarifu 999 Kč (NABIDKY-PLAN.md:125).
 
-## 2. Rozhodnutí (potvrzeno 2026-12-21 → R-210; D-SW6 a D-SW7 → R-211; D-SW8 → R-212)
+## 2. Rozhodnutí (potvrzeno 2026-12-21 → R-210; D-SW6 a D-SW7 → R-211; D-SW8 → R-212; D-SW9 a D-SW11 → R-213)
 
 | # | Návrh | Proč |
 |---|---|---|
@@ -164,7 +164,7 @@ a `/klient/sprava`; 390 a 1280 px.
 | SW01 | v kódu | 2026-12-21 | migrace 192 (neaplikovaná), Správa v menu, výpis, detail (Přehled, Deník prací, Platby), nový web a Převést do správy, karty u kontaktu a zakázky, roční pravidelná faktura, web z nabídky se správou (NZ) čeká na spuštění, GDPR; testy `sprava-webu` (16) a `admin-gdpr-kontakt` (+1), vzhled na dočasné stránce 390–1440 px. Adresa může chybět jen u čekajícího webu. Za přihlášením neověřeno |
 | SW02 | v kódu | 2026-12-21 | migrace 193 (neaplikovaná), `checks.ts` (dostupnost s pinningem IP, SSL z TLS, doména z RDAP), `monitor.ts` (výpadek po 2 neúspěších, zvonek, SMS 1× za den, obnovení, varování 30 a 7 dní), route `/api/cron/sprava-kontrola` (`SITE_CHECKS_SECRET`), karta Hlídání se SMS přepínačem, štítky ve výpisu, karta na Dnes, retence 13 měsíců; test `sprava-hlidani` (12); pg_cron až v SW05 |
 | SW03 | v kódu | 2026-12-21 | bez migrace; PageSpeed jednou týdně v hlídacím běhu (nejvýš 1 web, po chybě za den, bez klíče nic), karty Dostupnost 30/90 dní, Rychlost s grafem 12 týdnů a Poptávky z webu přes zakázku; test `sprava-pagespeed` (12); admin bez tmavého režimu, grafy ověřené ve světlém |
-| SW04 | nezačato | | |
+| SW04 | v kódu | 2026-12-22 | migrace 194 (neaplikovaná), koncept zprávy 1. den v měsíci ze `send-reminders` se zmrazenými čísly, detail › Zprávy (úvod, náhled, Poslat se Zpět 15 s přes frontu odkladu), Poslat všechny připravené, počet na Dnes, odkaz `/zprava/<token>` (otisk tokenu, noindex), `/klient/sprava` s kartou Web běží a zprávami, `portal.managed_sites_for` a `portal.site_reports_for`, GDPR export; odchylka: e-mail osobním dopisem `sendPlainEmailWithId` místo `sendBrandedEmail`; test `sprava-zpravy` (10); vzhled na dočasné stránce 390 a 1280 px, za přihlášením neověřené |
 | SW05 | nezačato | | |
 
 ## 10. Hotovo celé, když

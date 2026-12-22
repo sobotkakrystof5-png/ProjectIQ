@@ -9,6 +9,10 @@ import { inputClass } from '@/components/ui/input'
 import { requireAdminPage } from '@/lib/auth'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { listSites } from '@/lib/admin/sites/queries'
+import { isReportsReady, readyDraftIds } from '@/lib/admin/sites/reports'
+import { periodName, previousPeriod } from '@/lib/admin/sites/report-model'
+import { Card } from '@/components/admin/card'
+import { SendAllReportsButton } from '@/components/admin/sites/reports-panel'
 import { SITE_VIEWS, SITE_VIEW_LABEL, parseSiteView } from '@/lib/admin/sites/model'
 import { cn } from '@/lib/ws/utils'
 
@@ -30,6 +34,9 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
   const view = parseSiteView(one(params.pohled))
   const query = (one(params.q) ?? '').slice(0, 100)
   const screen = await listSites({ view, query })
+  const period = previousPeriod(getPragueTodayISO())
+  // Koncepty měsíčních zpráv (R-213), které jde poslat hned. Bez migrace 194 nic.
+  const ready = screen.available && (await isReportsReady()) ? await readyDraftIds(period) : []
 
   const href = (next: Partial<{ pohled: string; q: string }>) => {
     const sp = new URLSearchParams()
@@ -99,6 +106,16 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
               </button>
             </form>
           </div>
+
+          {ready.length > 0 && (
+            <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold text-ink">Zprávy za {periodName(period)} čekají na odeslání</p>
+                <p className="text-sm text-quiet">Projděte je v detailu webu (Zprávy), nebo je pošlete všechny najednou. Odejdou za 15 s, do té doby jde dát Zpět.</p>
+              </div>
+              <SendAllReportsButton period={period} count={ready.length} />
+            </Card>
+          )}
 
           {screen.items.length === 0 ? (
             <EmptyState

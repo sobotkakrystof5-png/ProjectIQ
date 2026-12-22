@@ -925,3 +925,11 @@ Zvažované alternativy: bez klíče (sdílený limit, chyby 429), vlastní Ligh
 Přijaté riziko: Google vidí adresy webů ve správě (veřejné weby klientů). Uniklý klíč umí jen volat PageSpeed na náš účet; v Google Cloud ho omezit jen na PageSpeed Insights API.
 Revize: když přibude jiné volání Google API se stejným klíčem.
 
+## 104 — Měsíční zpráva o webu: odkaz s tokenem a nové funkce `portal` (R-213)
+Datum: 2026-12-22
+Rozhodnutí: odeslaná zpráva má veřejný odkaz `/zprava/<token>` bez přihlášení. Token 32 náhodných bajtů (base64url, 43 znaků) vzniká až při odeslání, v `site_reports.token_hash` je jen SHA-256; stránka nejdřív ověří tvar, pak hledá podle otisku, jen odeslanou zprávu webu, který není ukončený (jinak 404). Noindex v `next.config.mjs` i v meta, `referrer` no-referrer, CSP beze změny. Úvod od Kryštofa se vykresluje jako text (`whitespace-pre-line`), žádné HTML. V klientském prostoru dvě funkce SECURITY DEFINER `portal.managed_sites_for(member)` a `portal.site_reports_for(member)` (jen weby zakázek klienta přes `portal.projects` a `portal.members`, jen aktivní a pozastavené, jen odeslané zprávy), role `portal_app` má jen EXECUTE. E-mail klientovi odchází jen po klepnutí, přes frontu odkladu (Zpět 15 s), na adresu webu nebo kontaktu, ne ze vstupu.
+Důvod: zpráva musí dojít i klientovi bez prostoru (D-SW9); stejný vzor jako nabídka (#060) a potvrzení účasti (#075).
+Zvažované alternativy: zpráva jen v prostoru (klienti bez prostoru by ji neviděli), PDF v příloze (nejde zpětně stáhnout ani ukázat v prostoru).
+Přijaté riziko: kdo má odkaz, vidí zprávu (název webu, dostupnost, práci za měsíc, počet poptávek), dokud správa neskončí; žádné kontaktní údaje ani částky v ní nejsou. Odkaz nejde zneplatnit jinak než ukončením správy.
+Revize: když zpráva začne nést citlivější údaje (ceny, faktury) nebo klient požádá o zneplatnění odkazu.
+

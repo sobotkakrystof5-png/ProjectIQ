@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-22 — review: Správa webů SW04, měsíční zpráva (R-213)
+Spouštěč: nová veřejná stránka s tokenem, nové funkce `portal` a e-mail klientovi před commitem (`web-security-review`)
+Rozsah: `migrations/194_sprava_zpravy.sql`, `lib/admin/sites/{reports,report-model,report-token}.ts`, `app/zprava/[token]/page.tsx`, `app/klient/sprava/page.tsx`, `lib/portal/managed-sites.ts`, `components/{sites,portal,admin/sites}/*`, `app/sites-actions.ts`, `lib/admin/{deferred,deferred-jobs,contact-gdpr}.ts`, `next.config.mjs`
+Výsledek: 0 nálezů. Token z `randomBytes(32)`, v DB jen otisk (test), unikátní; neznámý token, koncept i ukončená správa 404 (test). Stránka noindex, bez nedůvěryhodného HTML, CSP beze změny. Funkce `portal` vrací jen weby a zprávy klienta (test oddělení dvou klientů jako `portal_app`), `portal_app` nemá přístup k tabulkám (test). Akce po `requireAuth`, Zod s délkami, SQL jen parametry, `sql-guard` prošel. Nic neodejde bez klepnutí, Zpět ruší odeslání (test). Export GDPR bez otisku tokenu.
+Nálezy: žádné
+Opraveno: —
+Zůstává: migrace 194 a průchod naostro v SW05 se souhlasem; DECISIONS #104.
+
 ## 2026-12-21 — review: Správa webů SW03, PageSpeed a grafy (R-212)
 Spouštěč: nové odchozí volání Google API s klíčem a nové čtení v detailu webu (`web-security-review`)
 Rozsah: `lib/admin/sites/{checks,monitor,charts,queries}.ts`, `components/admin/sites/charts.tsx`, `app/dashboard/sprava/[id]/page.tsx`

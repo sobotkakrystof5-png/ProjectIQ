@@ -9,6 +9,9 @@ import { CreateRecurringButton, SiteEditToggle, SiteStatusActions } from './site
 import { WorkLogForm, WorkLogList } from './work-log'
 import { MonitorCard } from './monitor-card'
 import { PageSpeedCard, UptimeCard, WebLeadsCard } from './charts'
+import { ReportsPanel } from './reports-panel'
+import type { SiteReport } from '@/lib/admin/sites/reports'
+import { previousPeriod } from '@/lib/admin/sites/report-model'
 import type { SiteDetail } from '@/lib/admin/sites/queries'
 import { BILLING_LABEL, articlesLine, formatMinutes } from '@/lib/admin/sites/model'
 import { periodLabel } from '@/lib/admin/invoice-draft-schema'
@@ -20,9 +23,9 @@ import { cn } from '@/lib/utils'
  * Grafy dostupnosti a PageSpeed přibudou v SW02 a SW03, zprávy v SW04.
  */
 
-export const SITE_TABS = ['prehled', 'denik', 'platby'] as const
+export const SITE_TABS = ['prehled', 'denik', 'zpravy', 'platby'] as const
 export type SiteTab = (typeof SITE_TABS)[number]
-const TAB_LABEL: Record<SiteTab, string> = { prehled: 'Přehled', denik: 'Deník prací', platby: 'Platby' }
+const TAB_LABEL: Record<SiteTab, string> = { prehled: 'Přehled', denik: 'Deník prací', zpravy: 'Zprávy', platby: 'Platby' }
 
 function czDate(iso: string | null): string {
   if (!iso) return '—'
@@ -44,6 +47,7 @@ export function SiteDetailView({
   today,
   nowMs,
   pagespeedOn = false,
+  reports = null,
 }: {
   site: SiteDetail
   tab: SiteTab
@@ -51,6 +55,8 @@ export function SiteDetailView({
   nowMs: number
   /** Je nastavený klíč PageSpeed? */
   pagespeedOn?: boolean
+  /** Záložka Zprávy: zprávy a komu jdou; `null` = migrace 194 chybí nebo jiná záložka. */
+  reports?: { reports: SiteReport[]; recipient: string | null } | null
 }) {
   const base = `/dashboard/sprava/${site.id}`
   const overMinutes = site.monthMinutes > site.includedMinutes
@@ -205,6 +211,21 @@ export function SiteDetailView({
           </Card>
         </div>
       )}
+
+      {tab === 'zpravy' &&
+        (reports ? (
+          <ReportsPanel
+            siteId={site.id}
+            reports={reports.reports}
+            recipient={reports.recipient}
+            lastPeriod={previousPeriod(today)}
+            canPrepare={site.status === 'active' && !reports.reports.some((x) => x.period === previousPeriod(today))}
+          />
+        ) : (
+          <Card>
+            <p className="text-sm text-quiet">Zprávy čekají na nastavení databáze (migrace 194).</p>
+          </Card>
+        ))}
 
       {tab === 'platby' && (
         <Card>
