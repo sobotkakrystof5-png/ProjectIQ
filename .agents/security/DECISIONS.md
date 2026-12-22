@@ -804,7 +804,7 @@ Revize: 2027-06-01.
 - Soubor jde do privátního bucketu `chat-prilohy` pod `naklady/<rok>/<uuid>.<přípona>`; jméno souboru od uživatele se do cesty nedostane, drží se jen v `original_name`. Stažení `GET /api/costs/documents/[id]` jen za přihlášením, id ověřené jako UUID, hlavičky `attachmentHeaders` (`nosniff`, obrázek inline, ostatní příloha, jméno přes `filename*`).
 - Čtení modelem: text dokladu je nedůvěryhodný (systémový pokyn podle `lib/ai/untrusted.ts`, hlídá `prompt-guard`), výstup jen strukturovaný přes Zod a pak `cleanExtract` (skryté znaky pryč, IČO 8 číslic, data v rozsahu, částka nezáporná). Model nic nezapisuje: náklad vznikne až klepnutím na Uložit náklad (`requireAuth`, Zod v `app/cost-docs-actions.ts`).
 - Náklady na API hlídá denní strop `COSTS_AI_DAILY_LIMIT` (výchozí 40); razítko `ai_read_at` se zapíše před voláním, takže ani opakované nahrávání strop nepřekoná. Stejný soubor (`sha256`) se znovu nečte.
-- Přijaté riziko: doklady (jména dodavatelů, částky, u fyzických osob i adresa) jdou ke zpracování Anthropicu v USA (stejně jako dnešní čtení PDF faktur, SCC). Soubory se drží 10 let od vystavení (`retain_until`, § 35 zákona o účetnictví); úklid zahozených a prošlých doplní NA02.
+- Přijaté riziko: doklady (jména dodavatelů, částky, u fyzických osob i adresa) jdou ke zpracování Anthropicu v USA (stejně jako dnešní čtení PDF faktur, SCC). Soubory se drží 10 let od vystavení (`retain_until`, § 35 zákona o účetnictví); úklid zahozených a prošlých doplní NA02 (#104).
 
 ## 093 — Pevná cesta schémat u funkcí, čtyři SQL funkce záměrně bez ní (R-200, migrace 187)
 
@@ -919,3 +919,14 @@ Revize: 2027-06-01.
 - Do Growth OS jde jen `external_id` firmy a e-mail (Zod, max 254 znaků). Volá jen akce za `requireAuth`; id firmy ověřené tvarem UUID, firma se čte z databáze (stav, ukázka, nevolat), ne z prohlížeče.
 - Growth OS: vstup odmítne žádost s hlavičkou Origin (403), bez klíče (401), velké tělo (413); nejvýš 10 žádostí za hodinu, stejná firma do 15 minut jen jednou; firma bez hovoru se souhlasem 404, nevolat nebo adresa ze seznamu nevolat 409. Shrnutí hovoru jde do stavby stejně jako po hovoru (Claude ho bere jako data, ochrana stavby beze změny).
 - Přijaté riziko: s ukradeným klíčem jde spustit stavbu a e-mail s ukázkou na libovolnou adresu u firmy, která s ukázkou souhlasila. Limit 10 za hodinu a seznam nevolat to drží v mezích; klíč se otáčí stejně jako u #061.
+
+## 104 — Doklady k nákladům z e-mailu (n8n), export za rok a retence (R-202, NA02)
+
+**Datum:** 2026-12-22 · **Revize:** při změně klíče, stropu souboru, lhůty uchování dokladů (ověření s účetní) nebo při přechodu z Vercelu (R-135)
+
+- Nová veřejná route `POST /api/public/naklady` pro n8n: pořadí limit požadavků (20/min na IP, `api_request_log`) → Bearer `COSTS_API_KEY` v konstantním čase (`verifyBearerApiKey`, bez env vše 401) → strop těla `readJsonLimited` (base64 souboru do 3 MB + 3 % na zalomení řádků) → Zod (`filename` do 200 znaků, `file_base64`) → kontrola base64 → typ z prvních bajtů (`sniffCostDocMime`, `mime` z požadavku se nevěří) → stejná cesta jako ruční nahrání (`uploadCostDocument`, `source = 'email'`). Náklad nezakládá; doklad čeká Ke kontrole na člověka (D-NA1). Stejný soubor vrátí id prvního, takže opakovaný běh n8n nic nezdvojí.
+- Strop 3 MB místo 4 MB u ručního nahrání: base64 (+4/3) v JSONu musí projít limit těla Vercelu 4,5 MB. Větší příloha dostane 413 s radou nahrát ručně.
+- Klíč dostane jen n8n jako credential *Header Auth*; v textu uzlu ani v logu nemá být. Kdo klíč získá, může do Ke kontrole posílat soubory (nejvýš 20/min, jen PDF a fotky, nic se samo neuloží jako náklad, AI je pod denním stropem). Přijaté riziko; při úniku klíč otočit ve Vercelu a v n8n.
+- Export `GET /api/costs/export` jen za přihlášením, jen čtení, `Cache-Control: private, no-store`, `nosniff`, `Content-Disposition: attachment` s pevným jménem z čísla roku, `sandbox` CSP. Rok jen čtyři číslice 2000 až příští rok, část jen kladné celé číslo. CSV přes `toCsv` (apostrof před `=`, `+`, `-`, `@` proti vzorcům v Excelu). Názvy souborů v ZIP se skládají jen z písmen, číslic a pomlček (bez cest a diakritiky), takže ZIP nejde použít k zápisu mimo složku.
+- Retence: cron `client-retention` maže doklad i soubor po `retain_until` (10 let, D-NA6, `[DOPLNIT]` lhůta s účetní) a zahozený doklad po 30 dnech. Bez úložiště nemaže nic, aby nevznikly soubory bez záznamu. CSP beze změny, žádná nová závislost.
+

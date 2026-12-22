@@ -21,6 +21,13 @@ export const COST_DOC_AI_DAILY_DEFAULT = 40
 export const COST_DOC_UNDO_SECONDS = 60
 /** Doklad se drží 10 let od konce roku vystavení (D-NA6). */
 export const COST_DOC_RETAIN_YEARS = 10
+/**
+ * Doklad z e-mailu (n8n) chodí v base64 (+4/3) uvnitř JSONu a tělo musí
+ * projít strop Vercelu 4,5 MB, proto nejvýš 3 MB. Větší se nahraje ručně.
+ */
+export const COST_DOC_EMAIL_MAX_BYTES = 3 * 1024 * 1024
+/** Zahozený doklad se smaže i se souborem po 30 dnech (NA02). */
+export const COST_DOC_REJECTED_KEEP_DAYS = 30
 
 export type CostDocMime = 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/webp' | 'image/heic'
 

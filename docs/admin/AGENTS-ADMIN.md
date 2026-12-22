@@ -498,6 +498,8 @@ Strom výše ukazuje jádro. **Úplný seznam** souborů server actions, rout a 
 | `GET /api/outreach/leads/[id]/nahled` | session | Náhled ukázky přes náš server: jen https z `navrhy.vizeon.cz` (`lib/admin/outreach-demo.ts`), bez přesměrování, jen PNG/JPEG/WebP do 2 MB |
 | `POST /api/public/outreach/reports` | Bearer `GROWTH_OS_API_KEY` | Denní reporty hovorů z Growth OS (R-118): čísla dne + řádek za hovor, přepis jen u spojených → `outreach_reports`, `outreach_calls` (migrace 116). Tělo 2 MB, 30 požadavků/min, upsert podle dne a kola / `external_id`, starší report novější nepřepíše, bez migrace 116 vrací 503. Kontrakt `types/outreach-report.ts` |
 | `POST /api/public/invoices` | Bearer `INVOICES_API_KEY` | Zakládání faktur zvenčí (n8n) |
+| `POST /api/public/naklady` | Bearer `COSTS_API_KEY` | Doklad k nákladu přeposlaný e-mailem (n8n, R-202, NA02): JSON `{ filename, mime?, file_base64 }`, soubor nejvýš 3 MB (base64 v JSONu musí projít strop Vercelu 4,5 MB), typ podle obsahu, 20 požadavků/min na IP. Doklad skončí Ke kontrole se zdrojem `email`; stejný soubor vrátí 200 a `duplicate: true` s id prvního, nový 201. Kódy 401, 413 (`TOO_LARGE`), 415 (`UNSUPPORTED_FILE`), 429, 503 (`NOT_READY`: úložiště nebo migrace 179). Náklad nezakládá |
+| `GET /api/costs/export` | session | Export nákladů za rok (NA02): `?co=prehled[&rok=]` JSON pro dialog, `?co=csv&rok=` přehled výdajů (CSV, středník, BOM, desetinná čárka, součty po měnách), `?co=doklady&rok=&cast=N` jedna část ZIP s doklady do 4 MB. Jen čtení, `no-store` |
 | `POST /api/invoices/parse` | session | AI přepis PDF faktury (nic neukládá) |
 | `POST /api/invoices/archiv` | session + shodný `Origin` | Uložení faktury do archivu i s PDF do 4 MB (`createInvoice`, s polem `id` `updateInvoice`). Server actions mají strop 1 MB, proto PDF chodí sem (Z4, F5). |
 | `POST /api/projects/nova` | session + shodný `Origin` | Nová zakázka i s fakturou a PDF (`createProjectRecord`); `payload` a `closeExtra` jako JSON v témže formuláři (Z4, F5). |
@@ -523,7 +525,7 @@ Veřejná API: vždy `lib/api-auth.ts` (constant-time porovnání klíče, fail-
 | `/api/cron/ranni-prehled` | **v 7:00 Praha z Supabase** — úloha pg_cron `zakaziq-ranni-prehled` (registrace v RP02, `docs/admin/RANNI-PREHLED-PLAN.md` oddíl 12) | Ranní přehled Kryštofovi (R-190, `lib/admin/briefing/`): schůzky dne, komu volat, nabídky, peníze, požadavky, včerejší cold calling. Jen od 7:00, nejvýš jednou za pražský den (`cron_runs` řádek `morning-brief`), jen se zapnutým vypínačem (`admin_settings.briefing`, migrace 176), prázdný den nic. Bearer `MORNING_BRIEF_SECRET` (projde i `CRON_SECRET`), GET i POST. |
 | `/api/cron/invoice-reminders` | denně 7:00 (dopoledne v Praze, Hobby spustí kdykoli během hodiny) | Připomínka splatnosti faktury den předem (R-194, `lib/admin/invoice-reminders/send.ts`): nezaplacená, nestornovaná, odeslaná faktura se splatností zítra (po výpadku ještě dnes) dostane e-mail s PDF. Nejvýš jednou na fakturu a splatnost (`invoice_reminders`, migrace 180), nejvýš 3 pokusy, přerušené odeslání se samo neopakuje. Vlastní route kvůli Chromiu (`next.config.mjs`). Jen `CRON_SECRET`. |
 | `/api/cron/tax-news` | pondělí 5:00 | Stažení legislativních novinek (`ON CONFLICT DO NOTHING`) |
-| `/api/cron/client-retention` | denně 3:30 | Retence D-K10 (R-076, migrace 098): `public.purge_client_retention(3)` — dokončená zakázka (`done`/`paid`) bez pohybu 3 roky přijde o aktivitu, požadavky (`client_requests`, `portal.requests`), zprávy a slovní hodnocení; zakázka, cena a číselné hodnocení zůstávají. Pozvánky 90 dní po použití/zrušení/vypršení. `lib/client-retention.ts` |
+| `/api/cron/client-retention` | denně 3:30 | Retence D-K10 (R-076, migrace 098): `public.purge_client_retention(3)` — dokončená zakázka (`done`/`paid`) bez pohybu 3 roky přijde o aktivitu, požadavky (`client_requests`, `portal.requests`), zprávy a slovní hodnocení; zakázka, cena a číselné hodnocení zůstávají. Pozvánky 90 dní po použití/zrušení/vypršení. `lib/client-retention.ts`. Od NA02 i doklady k nákladům po `retain_until` a zahozené po 30 dnech (`purgeCostDocuments`) |
 
 ---
 
@@ -1029,6 +1031,29 @@ dokladu, nebo jméno + částka + datum) chce „Uložit i tak". **Patří k fix
 k existujícímu nákladu, výdaj nezakládá. Výpis Nákladů má u řádku sponku s odkazem na soubor
 (`GET /api/costs/documents/[id]`, za přihlášením). Řádek na Dnes jen, když nějaký doklad čeká.
 Bez migrace 179 se tlačítko neukáže a výpis jede postaru (`isCostDocsReady`).
+
+**Doklad z e-mailu (NA02).** `POST /api/public/naklady` volá n8n a doklad skončí ve stejném Ke kontrole jako nahraný
+ručně (`uploadCostDocument` se `source = 'email'`), náklad dál vzniká jen po potvrzení. Nastavení v n8n:
+1. Trigger **Gmail Trigger** (účet, kam chodí faktury) s filtrem štítku `Náklady` a volbou stáhnout přílohy
+   (*Download Attachments*). Štítek dává Kryštof ručně nebo filtrem v Gmailu (např. od dodavatelů hostingu).
+2. **Split Out** / smyčka přes binární přílohy `attachment_0…`; přeskočit vložené obrázky menší než 10 kB (podpisy).
+3. **HTTP Request**: `POST https://www.zakaziq.cz/api/public/naklady`, hlavička `Authorization: Bearer {{ COSTS_API_KEY }}`
+   (credential *Header Auth*, ne text v uzlu), tělo JSON
+   `{ "filename": "{{ $binary.attachment_0.fileName }}", "mime": "{{ $binary.attachment_0.mimeType }}", "file_base64": "{{ $binary.attachment_0.data }}" }`.
+   V n8n s ukládáním binárních dat na disk je base64 potřeba získat uzlem **Extract from File → Move File to Base64 String**.
+4. Odpověď 201 = nový doklad, 200 s `duplicate: true` = už ho máme (opakované spuštění nic nezdvojí), 413 = příloha
+   nad 3 MB (nahrát ručně), 415 = příloha není PDF ani fotka (n8n ji může ignorovat). Na 429 a 503 zopakovat později.
+
+**Export za rok (NA02).** Náklady › **Export za rok**: rok, **Stáhnout přehled (CSV)** = výdaje z nákladů ve
+`finance_transactions` s datem v roce (fixní náklad tolikrát, kolikrát se zapsal), sloupec „Doklad v ZIP" s názvem
+souboru, na konci součet za každou měnu zvlášť. **Doklady** = uložené doklady vystavené v roce (bez data vystavení
+podle dne uložení), v ZIP po částech do 4 MB (`splitExportParts`), názvy `datum_dodavatel_číslo.pdf` bez diakritiky.
+Soubor, který v úložišti chybí, je vypsaný v `chybi.txt`. Logika `lib/admin/cost-docs/export{,-model}.ts`, CSV a ZIP
+přes `lib/ws/csv.ts` a `lib/ws/zip.ts` (čisté funkce, bez kopie).
+
+**Retence (NA02).** Cron `client-retention` volá `purgeCostDocuments`: doklad po `retain_until` (konec 10. roku po
+vystavení, D-NA6, `[DOPLNIT]` ověření lhůty s účetní) a zahozený doklad po 30 dnech se smaže i se souborem, nejvýš
+500 za běh. Náklad zůstává, jen bez dokladu (`costs.document_id` → NULL). Bez úložiště nemaže nic.
 
 ### AI asistent koná sám, člověk vrací (R-111, plán `docs/admin/ASISTENT-PLAN.md`)
 

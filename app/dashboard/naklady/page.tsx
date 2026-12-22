@@ -7,6 +7,7 @@ import { Paperclip } from 'lucide-react'
 import { CostRowActions, NewCostButton } from '@/components/admin/costs/cost-dialog'
 import { CostDocsDropZone, UploadCostDocsButton } from '@/components/admin/costs/cost-docs-upload'
 import { CostDocsReview } from '@/components/admin/costs/cost-docs-review'
+import { CostsExportButton } from '@/components/admin/costs/costs-export'
 import { loadCostDocsState } from '@/lib/admin/cost-docs/documents'
 import { Badge } from '@/components/ui/badge'
 import { Money } from '@/components/ws/brand'
@@ -140,9 +141,13 @@ export default async function NakladyPage(props: {
             <div className="flex flex-wrap gap-2">
               <UploadCostDocsButton />
               <NewCostButton variant="outline" />
+              <CostsExportButton />
             </div>
           ) : (
-            <NewCostButton />
+            <div className="flex flex-wrap gap-2">
+              <NewCostButton />
+              {docs.ready && <CostsExportButton />}
+            </div>
           )
         }
       />

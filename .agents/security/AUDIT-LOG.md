@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-22 — review: doklady k nákladům z e-mailu, export a retence (R-202, NA02)
+Spouštěč: nová veřejná route a export před commitem (`web-security-review`)
+Rozsah: `app/api/public/naklady/route.ts`, `app/api/costs/export/route.ts`, `lib/admin/cost-docs/{export,export-model,documents,model}.ts`, `components/admin/costs/costs-export.tsx`, `app/api/cron/client-retention/route.ts`
+Výsledek: 0 nálezů. Veřejná route: limit 20/min na IP před klíčem, Bearer `COSTS_API_KEY` v konstantním čase (bez env 401), strop těla před parsováním, Zod s délkami, kontrola base64, typ z bajtů (HTML → 415), jméno souboru čistí `cleanFilename` a do cesty v úložišti se nedostane; náklad nevzniká bez člověka (test). Export: session, jen GET bez zápisu, `no-store`, `nosniff`, `sandbox`, jméno souboru jen z čísla roku, rok a část validované (test `2026' OR 1=1` → 400), CSV přes `toCsv` s apostrofem proti vzorcům (test), názvy v ZIP jen `[A-Za-z0-9-]`. SQL jen tagged template s parametry (`= ANY($1::uuid[])`), `sql-guard` a `prompt-guard` prošly. UI bez `dangerouslySetInnerHTML`. Bez nové závislosti a `NEXT_PUBLIC_`; nová env `COSTS_API_KEY`; CSP beze změny
+Nálezy: žádný
+Opraveno: nic
+Zůstává: `COSTS_API_KEY` do Vercel Production a credential v n8n (Kryštof, se souhlasem); lhůta uchování dokladů s účetní (`[DOPLNIT]`, DECISIONS #104)
+
 ## 2026-12-21 — audit: práva po migracích 188–190 na produkci (Supabase)
 Spouštěč: migrace Reklam a Smluv na produkci (souhlas Kryštofa), přes konektor Supabase jako `postgres`, protože připojení vlastníka lokálně není
 Rozsah: 25 nových tabulek `ads_*`, `contract*`, `signature_assets`, funkce `portal.ads_reports`, omezení `admin_deferred_kind_check`

@@ -13,6 +13,7 @@ import {
   COST_DOC_EXT,
   COST_DOC_FILE_ERROR,
   COST_DOC_MAX_BYTES,
+  COST_DOC_REJECTED_KEEP_DAYS,
   COST_DOC_SIZE_ERROR,
   COST_DOC_UNDO_SECONDS,
   costNameFor,
@@ -413,4 +414,40 @@ export async function costDocumentFile(id: string): Promise<{ storage_path: stri
     if (TOLERATED.has(pgCode(err) ?? '')) return null
     throw err
   }
+}
+
+// ─── Retence (NA02) ──────────────────────────────────────────────────────────
+
+export type CostDocPurge = { expired: number; rejected: number }
+
+/**
+ * Denní úklid v cronu `client-retention`: doklady po `retain_until` (10 let od
+ * konce roku vystavení, D-NA6, `[DOPLNIT]` ověření s účetní) a zahozené
+ * doklady po `COST_DOC_REJECTED_KEEP_DAYS`. Smaže soubor i řádek; náklad
+ * zůstane, jen bez dokladu (`costs.document_id` → NULL přes FK). Bez
+ * úložiště nemaže nic, aby v něm nezůstaly soubory bez záznamu.
+ */
+export async function purgeCostDocuments(deps: Pick<CostDocDeps, 'remove' | 'storageReady' | 'today'> = {}): Promise<CostDocPurge | null> {
+  if (!(deps.storageReady ?? chatStorageConfigured())) return null
+  const today = deps.today ?? getPragueTodayISO()
+  let rows: { id: string; storage_path: string; expired: boolean }[]
+  try {
+    rows = await adminDb<{ id: string; storage_path: string; expired: boolean }>`
+      SELECT id::text, storage_path, (retain_until IS NOT NULL AND retain_until < ${today}::date) AS expired
+      FROM cost_documents
+      WHERE (retain_until IS NOT NULL AND retain_until < ${today}::date)
+         OR (status = 'rejected' AND rejected_at < ${today}::date - ${COST_DOC_REJECTED_KEEP_DAYS}::int)
+      ORDER BY created_at
+      LIMIT 500
+    `
+  } catch (err) {
+    if (TOLERATED.has(pgCode(err) ?? '')) return null
+    throw err
+  }
+  if (rows.length === 0) return { expired: 0, rejected: 0 }
+  await (deps.remove ?? deleteStoredFiles)(rows.map((r) => r.storage_path))
+  const ids = rows.map((r) => r.id)
+  await adminDb`DELETE FROM cost_documents WHERE id = ANY(${ids}::uuid[])`
+  const expired = rows.filter((r) => r.expired).length
+  return { expired, rejected: rows.length - expired }
 }

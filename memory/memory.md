@@ -37,7 +37,7 @@ Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA 
 (R-188, větev `admin/nabidka-zakazka` sloučená do `main`), **na produkci od 2026-12-09 (`da5a388`, migrace 174)**; zbývá ostrý průchod (Otevřené problémy). **RP01 v kódu 2026-12-10** (R-190,
 větev `admin/ranni-prehled`, worktree `.claude/worktrees/ranni-prehled`): ranní e-mail a blok na Dnes; migrace 176 na produkci od 2026-12-10. **RP02 v kódu 2026-12-10** (R-191): podklady ke schůzce v panelu,
 na stránce a e-mailem hodinu předem. **Obojí na produkci od 2026-12-10 (`c93e696`, migrace 176 a 177)**; chybí jen pg_cron v Supabase (Otevřené problémy). **NA01 v kódu 2026-12-10** (R-202, větev `admin/naklady-ai`,
-worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kontrole, řádek na Dnes; **v `main` a migrace 179 na produkci od 2026-12-18**. Ostatní oblasti nezačaté;
+worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kontrole, řádek na Dnes; **v `main` a migrace 179 na produkci od 2026-12-18**. **NA02 v kódu 2026-12-22** (větev `admin/naklady-ai`, týž worktree): doklad z e-mailu přes n8n, export za rok, retence; bez migrace, čeká `COSTS_API_KEY` a n8n. Ostatní oblasti nezačaté;
 doporučené pořadí NZ → RP → NA → SW → PV, rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Smlouvy (R-205, plán 2026-12-20):** `docs/admin/SMLOUVY-PLAN.md`, sezení SM01–SM07, větev `admin/smlouvy` (worktree `.claude/worktrees/smlouvy`).
@@ -479,8 +479,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   (ani testovací Neon), ověřená jen nad PGlite. Kryštof: datová sada a token Conversions API do Vercel Production, zmínka v zásadách ochrany
   údajů na vizeon.cz, pak Zapnout v Nastavení (plán oddíl 21, STATE). Projít přihlášený: Nastavení › účet Klient › Zakázka klienta; Klienti ›
   měsíc › Slovo od vás › Zveřejnit a Zpět, Stáhnout z prostoru; klient v `/klient` › projekt › Reklamy a zpráva v Co se dělo; Dnes od 3. dne
-  „Poslat klientům zprávu"; Výsledky zpátky do Mety (Testovat události v Events Manageru); 390 a 1280 px. Opuštěný worktree
-  `.claude/worktrees/reklamy-rk07` (větev `admin/reklamy-rk07`, nic necommitnuto) po kontrole smazat (Kryštof) · od 2026-12-21
+  „Poslat klientům zprávu"; Výsledky zpátky do Mety (Testovat události v Events Manageru); 390 a 1280 px. · od 2026-12-21
 - [ ] **Reklamy RK03 (R-206) — projít:** sloučeno do `admin/reklamy` 2026-12-20. Projít přihlášený: Načíst ukázková data → Deník (Ke kontrole › Potvrdit návrh a Zpět, Doplnit
   proč, Zapsat změnu, Zapsat poznatek, Potvrdilo se znovu, Archivovat a Zpět), Nastavení (nejvyšší cena za lead 1 Kč → Synchronizovat
   teď → upozornění Drahý lead na Přehledu, odznak v menu, karta na Dnes, Skrýt a Zpět), Kampaně se sloupci Leady a Klienti, panel se
@@ -525,6 +524,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   `COSTS_AI_DAILY_LIMIT` volitelná (bez ní 40). Model ověřen jen s podvrženou odpovědí; Kryštof dodá skutečnou fakturu, pak změřit tokeny a cenu
   (odhad ~0,015 Kč za doklad na Haiku 5.5) a zapsat do plánu. Projít: Nahrát doklady (PDF, fotka z telefonu, HEIC) → Ke kontrole → Uložit náklad → Zpět;
   stejný soubor podruhé; duplicita „Uložit i tak"; Patří k fixnímu nákladu; sponka ve výpisu; řádek na Dnes; 390 a 1280 px · od 2026-12-10
+- [ ] **Doklady z e-mailu a export (R-202, NA02) — nastavit a projít:** kód na větvi `admin/naklady-ai` 2026-12-22, bez migrace, nesloučené.
+  Kryštof (se souhlasem): `COSTS_API_KEY` do Vercel Production, v n8n Gmail Trigger se štítkem „Náklady" → HTTP Request na
+  `/api/public/naklady` s credential Header Auth (postup `docs/admin/AGENTS-ADMIN.md` → Doklady k nákladům), lhůtu uchování dokladů ověřit
+  s účetní (`[DOPLNIT]`, 10 let). Projít: e-mail s PDF do 3 MB se štítkem → do pár minut v Ke kontrole, druhé spuštění nic nezdvojí,
+  příloha nad 3 MB → 413; Náklady › Export za rok › CSV v Excelu (čárka, součty po měnách), ZIP po částech; první běh retence v cronu
+  (`costDocuments` ve výstupu); 390 a 1280 px. Dialog exportu ověřen jen na dočasné stránce s podvrženými čísly · od 2026-12-22
 - [ ] **Práce › Proces (tabule s akcemi) — projít naostro:** kód na `main` od 2026-12-18. Projít přihlášený: požadavek klienta → Přijmout na tabuli → karta v Přijato; Začít → pruh stopek → Hotovo; Poslat
   ke kontrole; „…" → Odložit s důvodem; filtr podle klienta; Zapsat práci → stopky u zakázky bez položky → Hotovo → v detailu
   zakázky „Práce bez položky"; výkaz (týden, graf, sazby) na 390 a 1280 px. Vzhled ověřen jen na dočasné stránce · od 2026-12-12
@@ -1158,6 +1163,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-22 (NA02 — doklady z e-mailu, export a retence, R-202)
+- **feat** Doklad k nákladu přeposlaný e-mailem: `POST /api/public/naklady` pro n8n (Bearer `COSTS_API_KEY`, 20/min na IP, soubor do 3 MB, typ z bajtů) skončí v Ke kontrole se zdrojem `email`, stejný soubor vrátí ten první. Náklady › **Export za rok**: přehled výdajů v CSV (desetinná čárka, součty po měnách) a doklady v ZIP po částech do 4 MB (`GET /api/costs/export`). Cron `client-retention` maže doklady po `retain_until` a zahozené po 30 dnech i se souborem. Soubory: `app/api/public/naklady/route.ts`, `app/api/costs/export/route.ts`, `lib/admin/cost-docs/{export,export-model,documents,model}.ts`, `components/admin/costs/costs-export.tsx`, `app/dashboard/naklady/page.tsx`, `app/api/cron/client-retention/route.ts`, env `COSTS_API_KEY`, test `naklady-email-export` (15), DECISIONS #104, plán oddíl 9.2. Bez migrace. Ověřeno: `tsc`, celá sada 3537 prošlo (1 časový limit `pripominky-faktur` pod zátěží, samostatně 26/26), `npm run build:check`, dialog na dočasné stránce 390 a 1280 px (bez přetečení, plochy ≥ 44 px, Escape, konzole čistá). Naostro a za přihlášením neověřeno.
+
 ### 2026-12-22 (WhatsApp Business API na produkci)
 - **chore** **Na produkci** 2026-12-22: `admin/whatsapp-api` rychlým posunutím na `main` a push `fbcc495..4d261e1` (souhlas Kryštofa), nasazení `dpl_E3gW…` Ready: `/`, `/login`, `/w/prihlaseni` 200, `/dashboard` a `/dashboard/schuzky` 307, bez běhových chyb. Migrace 191 na produkci (viz zápis z 2026-12-21). Klíče Mety ve Vercelu zatím nejsou, platí ruční cesta R-208.
 

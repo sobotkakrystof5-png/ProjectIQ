@@ -102,8 +102,8 @@ uložit, export.
 | # | Stav | Datum | Poznámka |
 |---|---|---|---|
 | plán | hotovo | 2026-12-09 | tento dokument |
-| NA01 | v kódu | 2026-12-10 | R-202, migrace 179 neaplikovaná; odchylky a cena v oddílu 9.1; skutečný doklad dodá Kryštof |
-| NA02 | nezačato | | |
+| NA01 | v kódu | 2026-12-10 | R-202, migrace 179 na produkci od 2026-12-18; odchylky a cena v oddílu 9.1; skutečný doklad dodá Kryštof |
+| NA02 | v kódu | 2026-12-22 | doklad z e-mailu (n8n), export za rok, retence; bez migrace, DECISIONS #104; odchylky v oddílu 9.2; čeká `COSTS_API_KEY`, n8n a průchod naostro |
 
 ### 9.1 Odchylky NA01 a cena
 
@@ -113,8 +113,18 @@ uložit, export.
 - `costs.currency` (CZK/EUR): výdaje ve Financích umí jen tyto dvě (migrace 109). Doklad v jiné měně ukáže nápovědu a uloží se v korunách podle výpisu. Součty v Nákladech sčítají jen CZK.
 - Navíc „Patří k fixnímu nákladu": přiloží doklad k opakovanému nákladu bez nového výdaje (jinak by měsíční předplatné bylo dvakrát).
 - Zpět 60 s místo 10 s (stejně jako jiné peněžní akce v adminu); výdaj má datum vystavení dokladu.
-- Úklid zahozených dokladů a výmaz po `retain_until` patří do NA02.
+- Úklid zahozených dokladů a výmaz po `retain_until` patří do NA02 (hotové, oddíl 9.2).
 - **Cena (odhad):** doklad ~5 000 vstupních a ~300 výstupních tokenů na Haiku 5.5 ($0,10 / $0,50 za MTok) ≈ $0,00065, tedy asi 0,015 Kč; druhý pokus na Sonnet 5.5 ≈ 0,3 Kč. Strop 40 dokladů denně drží horní mez kolem 12 Kč. Ověřit skutečným dokladem (spotřeba se píše do logu `[naklady-ai] tokeny`).
+
+### 9.2 Odchylky NA02
+
+- Doklad z e-mailu nejvýš **3 MB** (ruční nahrání 4 MB): base64 v JSONu je o třetinu větší a tělo musí projít strop Vercelu 4,5 MB. Větší příloha dostane 413 s radou nahrát ručně.
+- Export po částech: přehled CSV je samostatný soubor, doklady v ZIP po částech do 4 MB (`splitExportParts`), protože Vercel nepošle odpověď větší než 4,5 MB. Dialog ukáže, kolik částí a jak velkých.
+- Přehled v CSV = výdaje z nákladů ve Financích s datem v roce (fixní náklad tolikrát, kolikrát se zapsal); doklady v ZIP = uložené doklady vystavené v roce. Částka s desetinnou čárkou, součet za každou měnu zvlášť.
+- CSV a ZIP přes `lib/ws/csv.ts` a `lib/ws/zip.ts` přímo, ne kopií do `lib/admin/` (jsou to čisté funkce bez vazby na Workspace).
+- Zahozený doklad se smaže i se souborem po **30 dnech** (`COST_DOC_REJECTED_KEEP_DAYS`), doklad po `retain_until` (10 let, `[DOPLNIT]` lhůta s účetní). Náklad zůstane, jen bez dokladu. Nejvýš 500 za běh cronu.
+- Upozornění do zvonku pro doklad z e-mailu není; čekající doklad ukáže řádek na Dnes a seznam Ke kontrole (NA01).
+- Nastavení n8n krok za krokem je v `docs/admin/AGENTS-ADMIN.md` → Doklady k nákladům.
 
 ## 10. Hotovo celé, když
 
