@@ -13,7 +13,7 @@ import type { WorkEntry } from '@/lib/admin/sites/queries'
 import { cn } from '@/lib/utils'
 
 /**
- * Deník prací webu (R-208, D-SW10): co se udělalo, kdy a kolik minut. Článek
+ * Deník prací webu (R-210, D-SW10): co se udělalo, kdy a kolik minut. Článek
  * se počítá kusem, ne časem. Smazání se provede hned, toast nabídne Zpět.
  */
 

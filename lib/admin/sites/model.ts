@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * Správa webů (R-208, SW01): stavy, tarif, deník prací a ověření vstupů.
+ * Správa webů (R-210, SW01): stavy, tarif, deník prací a ověření vstupů.
  * Bez databáze, aby to šlo použít v prohlížeči i v testech.
  */
 

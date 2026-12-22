@@ -19,6 +19,7 @@ import { WorkTodayCard } from '@/components/admin/process/today-card'
 import { SummaryTodayCard } from '@/components/admin/client-summary/today-card'
 import { ColdTodayCard } from '@/components/admin/cold/today-card'
 import { AdsTodayCard } from '@/components/admin/ads/today-card'
+import { SitesTodayCard } from '@/components/admin/sites/today-card'
 import { CostDocsTodayCard } from '@/components/admin/costs/today-card'
 import { BriefingTodayCard } from '@/components/admin/today/briefing-card'
 import { DiaryTodayCard } from '@/components/admin/diary/today-card'
@@ -274,6 +275,10 @@ export default async function TodayPage() {
           {/* Reklamy (R-206, RK03): upozornění, vyhodnocení změn a změny bez „proč". */}
           <Suspense fallback={null}>
             <AdsTodayCard nowIso={now.toISOString()} />
+          </Suspense>
+          {/* Správa webů (R-211): jen když web nejde nebo končí SSL či doména. */}
+          <Suspense fallback={null}>
+            <SitesTodayCard nowIso={now.toISOString()} today={today} />
           </Suspense>
           <Suspense fallback={null}>
             <CostDocsTodayCard />

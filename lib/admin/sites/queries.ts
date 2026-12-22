@@ -13,16 +13,20 @@ import {
 } from './model'
 
 /**
- * Čtení Správy webů (R-208, SW01). Výpis i detail jsou jedna dávka (R-092).
- * Bez migrace 191 se sekce ukáže jako „čeká na nastavení" a karty u kontaktu
+ * Čtení Správy webů (R-210, SW01). Výpis i detail jsou jedna dávka (R-092).
+ * Bez migrací 192 a 193 se sekce ukáže jako „čeká na nastavení" a karty u kontaktu
  * a zakázky se nekreslí.
  */
 
 let sitesReady: boolean | null = null
 
+/**
+ * Správa jede, až jsou v databázi všechny její migrace (192 model, 193 hlídání);
+ * nasazují se spolu (SW05). Zjišťuje se podle poslední tabulky.
+ */
 export async function isSitesReady(): Promise<boolean> {
   if (sitesReady) return true
-  const rows = await adminDb`SELECT to_regclass('public.managed_sites') IS NOT NULL AS ok`
+  const rows = await adminDb`SELECT to_regclass('public.site_incidents') IS NOT NULL AS ok`
   sitesReady = (rows[0] as { ok: boolean } | undefined)?.ok === true
   return sitesReady
 }
@@ -58,6 +62,14 @@ export type SiteSummary = {
   recurringActive: boolean | null
   /** Poslední faktura správy: období a stav. */
   lastInvoice: { period: string; state: InvoiceState } | null
+  /** Hlídání (SW02): otevřený výpadek od, poslední kontrola, SSL a doména do. */
+  downSince: string | null
+  failCause: string | null
+  consecutiveFails: number
+  lastCheckedAt: string | null
+  sslValidTo: string | null
+  domainValidTo: string | null
+  monitorSms: boolean
 }
 
 const SUMMARY_SELECT = `
@@ -73,7 +85,11 @@ const SUMMARY_SELECT = `
          (SELECT count(*) FROM site_work_log w
            WHERE w.site_id = s.id AND w.kind = 'article' AND to_char(w.done_on, 'YYYY-MM') = $1)::int AS month_articles,
          s.invoice_recurring_id::text AS recurring_id, r.active AS recurring_active,
-         last.period AS last_period, last.state AS last_state
+         last.period AS last_period, last.state AS last_state,
+         (SELECT i.started_at::text FROM site_incidents i WHERE i.site_id = s.id AND i.ended_at IS NULL LIMIT 1) AS down_since,
+         s.last_fail_cause, s.consecutive_fails, s.last_checked_at::text,
+         to_char(s.ssl_valid_to, 'YYYY-MM-DD') AS ssl_valid_to, to_char(s.domain_valid_to, 'YYYY-MM-DD') AS domain_valid_to,
+         s.monitor_sms
     FROM managed_sites s
     JOIN contacts c ON c.id = s.contact_id
     LEFT JOIN projects p ON p.id = s.project_id
@@ -113,6 +129,13 @@ type SummaryRow = {
   recurring_active: boolean | null
   last_period: string | null
   last_state: InvoiceState | null
+  down_since: string | null
+  last_fail_cause: string | null
+  consecutive_fails: number
+  last_checked_at: string | null
+  ssl_valid_to: string | null
+  domain_valid_to: string | null
+  monitor_sms: boolean
 }
 
 function toSummary(row: SummaryRow): SiteSummary {
@@ -137,6 +160,13 @@ function toSummary(row: SummaryRow): SiteSummary {
     recurringId: row.recurring_id,
     recurringActive: row.recurring_active,
     lastInvoice: row.last_period && row.last_state ? { period: row.last_period, state: row.last_state } : null,
+    downSince: row.down_since,
+    failCause: row.last_fail_cause,
+    consecutiveFails: Number(row.consecutive_fails ?? 0),
+    lastCheckedAt: row.last_checked_at,
+    sslValidTo: row.ssl_valid_to,
+    domainValidTo: row.domain_valid_to,
+    monitorSms: row.monitor_sms !== false,
   }
 }
 
@@ -205,12 +235,14 @@ export type SiteDetail = SiteSummary & {
   recurring: { id: string; active: boolean; dayOfMonth: number; email: string; label: string } | null
   work: WorkEntry[]
   invoices: SiteInvoice[]
+  /** Posledních 10 výpadků. */
+  incidents: { id: string; startedAt: string; endedAt: string | null; cause: string | null; smsSent: boolean }[]
 }
 
 /** Detail webu: údaje, deník (posledních 13 měsíců) a faktury správy. Jedno kolo. */
 export async function getSite(id: string, month = getPragueTodayISO().slice(0, 7)): Promise<SiteDetail | null> {
   if (!(await isSitesReady())) return null
-  const [base, extra, work, invoices] = await adminDb.batch([
+  const [base, extra, work, invoices, incidents] = await adminDb.batch([
     { text: `${SUMMARY_SELECT} WHERE s.id = $2::uuid`, params: [month, id] },
     {
       text: `SELECT coalesce(s.note, '') AS note, s.report_email, c.email AS contact_email, c.phone AS contact_phone,
@@ -240,6 +272,11 @@ export async function getSite(id: string, month = getPragueTodayISO().slice(0, 7
               WHERE s.id = $1::uuid
               ORDER BY d.period DESC NULLS LAST, d.created_at DESC
               LIMIT 24`,
+      params: [id],
+    },
+    {
+      text: `SELECT i.id::text, i.started_at::text, i.ended_at::text, i.cause, i.sms_sent_at IS NOT NULL AS sms
+               FROM site_incidents i WHERE i.site_id = $1::uuid ORDER BY i.started_at DESC LIMIT 10`,
       params: [id],
     },
   ])
@@ -278,6 +315,13 @@ export async function getSite(id: string, month = getPragueTodayISO().slice(0, 7
       invoiceId: (d.invoice_id as string | null) ?? null,
       invoiceNumber: (d.invoice_number as string | null) ?? null,
       amount: d.amount === null || d.amount === undefined ? null : Number(d.amount),
+    })),
+    incidents: (incidents as Record<string, unknown>[]).map((i) => ({
+      id: String(i.id),
+      startedAt: String(i.started_at),
+      endedAt: (i.ended_at as string | null) ?? null,
+      cause: (i.cause as string | null) ?? null,
+      smsSent: i.sms === true,
     })),
   }
 }
@@ -342,4 +386,41 @@ export async function loadSitePrefill(projectId: string): Promise<SitePrefill | 
     contactPhone: String(row.client_phone ?? ''),
     existingSiteId: row.site_id ?? null,
   }
+}
+
+export type SitesToday = {
+  down: { id: string; domain: string; since: string }[]
+  expiring: { id: string; domain: string; kind: 'ssl' | 'domain'; validTo: string }[]
+}
+
+/** Problémy webů ve správě pro Dnes (R-211): výpadky a SSL nebo doména do 7 dní. Jedno kolo. */
+export async function loadSitesToday(today: string): Promise<SitesToday | null> {
+  if (!(await isSitesReady())) return null
+  const [down, expiring] = await adminDb.batch([
+    {
+      text: `SELECT s.id::text, coalesce(s.domain, s.name) AS domain, i.started_at::text AS since
+               FROM site_incidents i JOIN managed_sites s ON s.id = i.site_id
+              WHERE i.ended_at IS NULL AND s.status = 'active'
+              ORDER BY i.started_at LIMIT 10`,
+      params: [],
+    },
+    {
+      text: `SELECT s.id::text, coalesce(s.domain, s.name) AS domain, x.kind, to_char(x.valid_to, 'YYYY-MM-DD') AS valid_to
+               FROM managed_sites s
+               CROSS JOIN LATERAL (VALUES ('ssl', s.ssl_valid_to), ('domain', s.domain_valid_to)) AS x(kind, valid_to)
+              WHERE s.status = 'active' AND x.valid_to IS NOT NULL AND x.valid_to <= $1::date + 7
+              ORDER BY x.valid_to LIMIT 10`,
+      params: [today],
+    },
+  ])
+  const result: SitesToday = {
+    down: (down as { id: string; domain: string; since: string }[]).map((r) => ({ id: r.id, domain: r.domain, since: r.since })),
+    expiring: (expiring as { id: string; domain: string; kind: 'ssl' | 'domain'; valid_to: string }[]).map((r) => ({
+      id: r.id,
+      domain: r.domain,
+      kind: r.kind,
+      validTo: r.valid_to,
+    })),
+  }
+  return result.down.length + result.expiring.length > 0 ? result : null
 }

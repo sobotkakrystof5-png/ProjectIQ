@@ -187,7 +187,7 @@ export const CONTRACT_STATUS_TONE = {
 } as const satisfies Record<'draft' | 'signed' | 'active' | 'ended' | 'terminated' | 'replaced', AdminTone>
 
 /**
- * Web ve správě (R-208): čekající na spuštění chce vaši akci, běžící je v pořádku,
+ * Web ve správě (R-210): čekající na spuštění chce vaši akci, běžící je v pořádku,
  * pozastavený a ukončený nic nechce. Výpadek (SW02) bude `danger`.
  */
 export const SITE_STATUS_TONE = {

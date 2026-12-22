@@ -908,3 +908,12 @@ Revize: 2027-06-01.
 - Do Growth OS jde jen `external_id` firmy a e-mail (Zod, max 254 znaků). Volá jen akce za `requireAuth`; id firmy ověřené tvarem UUID, firma se čte z databáze (stav, ukázka, nevolat), ne z prohlížeče.
 - Growth OS: vstup odmítne žádost s hlavičkou Origin (403), bez klíče (401), velké tělo (413); nejvýš 10 žádostí za hodinu, stejná firma do 15 minut jen jednou; firma bez hovoru se souhlasem 404, nevolat nebo adresa ze seznamu nevolat 409. Shrnutí hovoru jde do stavby stejně jako po hovoru (Claude ho bere jako data, ochrana stavby beze změny).
 - Přijaté riziko: s ukradeným klíčem jde spustit stavbu a e-mail s ukázkou na libovolnou adresu u firmy, která s ukázkou souhlasila. Limit 10 za hodinu a seznam nevolat to drží v mezích; klíč se otáčí stejně jako u #061.
+
+## 102 — Hlídání webů ve správě: odchozí požadavky na cizí adresy (R-211)
+Datum: 2026-12-21
+Rozhodnutí: server každých 15 minut otevírá adresy webů ve správě (`lib/admin/sites/checks.ts`), jednou denně čte jejich certifikát TLS a dotazuje RDAP (rdap.nic.cz, data.iana.org a registr podle IANA). Adresu zadává jen přihlášený admin (jen https, bez IP, portu a přihlašovacích údajů), před každou kontrolou ji znovu ověří `assertPublicHttpsUrl` (DNS → všechny adresy veřejné) a `https.request` se spojí jen s ověřenou IP (pinning přes `lookup`, proti DNS rebinding). Přesměrování se nesleduje, tělo odpovědi se nečte, limit 10 s, nejvýš 40 webů za běh a 5 souběžně. Route `/api/cron/sprava-kontrola` jen s `SITE_CHECKS_SECRET` nebo `CRON_SECRET` (Bearer, `timingSafeEqual`), volá ji pg_cron s klíčem z Vault. SMS o výpadku jen na `ADMIN_PHONE`, nejvýš 1 na web a den.
+Důvod: hlídání dostupnosti je jádro správy webů (D-SW6, D-SW7); bez pinningu by se adresa mohla po kontrole přeložit dovnitř sítě.
+Zvažované alternativy: placená služba hlídání (další zpracovatel a měsíční cena), `fetch` s `redirect: 'manual'` (neumí pinning IP, rebinding by prošel).
+Přijaté riziko: ověření certifikátu pro čtení data konce běží s `rejectUnauthorized: false` (jen čte datum, nic neposílá); kontrola prozradí cílovému serveru IP Vercelu a User-Agent `ZakazIQ-sprava/1.0`. Uniklý `SITE_CHECKS_SECRET` umí jen spustit kontrolu (nejvýš 40 webů, 1 SMS na web a den).
+Revize: při přesunu z Vercelu (R-135) nebo když weby ve správě přesáhnou 40 (víc běhů za 15 minut).
+

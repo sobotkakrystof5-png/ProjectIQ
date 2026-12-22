@@ -4,7 +4,7 @@ import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Calendar, Star, ClipboardList, Inbox, ArrowRightLeft, Bell,
-  CheckCheck, ExternalLink, Sparkles, FileText, MessageSquarePlus, PhoneCall, MailWarning, ListChecks, Mic, Search, SearchX, Eye, Tag, BarChart3, Timer, Paperclip, CalendarClock,
+  CheckCheck, ExternalLink, Sparkles, FileText, MessageSquarePlus, PhoneCall, MailWarning, ListChecks, Mic, Search, SearchX, Eye, Tag, BarChart3, Timer, Paperclip, CalendarClock, Globe,
 } from 'lucide-react'
 import { markNotificationRead, markAllNotificationsRead } from '@/app/notification-actions'
 import { cn } from '@/lib/utils'
@@ -50,6 +50,9 @@ const TYPE_META: Record<NotificationType, { icon: React.ElementType; color: stri
   demo_undelivered:      { icon: MailWarning,       color: ICON, label: 'Ukázka nedorazila' },
   meeting_attendance:    { icon: CalendarClock,     color: ICON, label: 'Účast na schůzce' },
   contract_obligation_due: { icon: CalendarClock,    color: ICON, label: 'Povinnost ze smlouvy' },
+  site_down:             { icon: Globe,             color: ICON, label: 'Web nejde' },
+  site_up:               { icon: Globe,             color: ICON, label: 'Web zase běží' },
+  site_expiry:           { icon: CalendarClock,     color: ICON, label: 'Konec SSL nebo domény' },
   offer_research_done:   { icon: Search,            color: ICON, label: 'Rozbor firmy' },
   offer_research_failed: { icon: SearchX,           color: ICON, label: 'Rozbor firmy se nepovedl' },
   offer_research_skipped:{ icon: SearchX,           color: ICON, label: 'Rozbor firmy se nespustil' },

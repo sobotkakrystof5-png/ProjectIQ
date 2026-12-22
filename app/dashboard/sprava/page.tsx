@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ws/brand'
 import { SitesList } from '@/components/admin/sites/sites-list'
 import { inputClass } from '@/components/ui/input'
 import { requireAdminPage } from '@/lib/auth'
+import { getPragueTodayISO } from '@/lib/prague-time'
 import { listSites } from '@/lib/admin/sites/queries'
 import { SITE_VIEWS, SITE_VIEW_LABEL, parseSiteView } from '@/lib/admin/sites/model'
 import { cn } from '@/lib/ws/utils'
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: 'Správa webů' }
 export const dynamic = 'force-dynamic'
 
 /**
- * Správa webů (R-208, SW01): weby, o které se stará, oddělené od rozpracovaných
+ * Správa webů (R-210, SW01): weby, o které se stará, oddělené od rozpracovaných
  * i dokončených zakázek. U každého klient, tarif, práce v měsíci a poslední faktura.
  */
 
@@ -63,7 +64,7 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
         <EmptyState
           size="large"
           title="Správa webů čeká na nastavení"
-          description="V databázi chybí tabulky Správy webů (migrace 191). Po jejím spuštění tu uvidíte weby, o které se staráte."
+          description="V databázi chybí tabulky Správy webů (migrace 192 a 193). Po jejím spuštění tu uvidíte weby, o které se staráte."
         />
       ) : (
         <>
@@ -116,7 +117,7 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
               }
             />
           ) : (
-            <SitesList items={screen.items} />
+            <SitesList items={screen.items} today={getPragueTodayISO()} nowMs={Date.now()} />
           )}
         </>
       )}

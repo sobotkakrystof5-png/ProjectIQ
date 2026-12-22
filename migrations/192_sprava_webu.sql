@@ -1,4 +1,4 @@
--- Migrace 191 (SW01, R-208): Správa webů
+-- Migrace 192 (SW01, R-210): Správa webů
 --
 -- Web ve správě je vlastní záznam, ne stav zakázky (D-SW1). Patří vždy ke kontaktu,
 -- zakázka, ze které vznikl, je volitelná. Model podle docs/admin/SPRAVA-WEBU-PLAN.md, oddíl 4:

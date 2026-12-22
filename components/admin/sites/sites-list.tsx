@@ -1,10 +1,10 @@
 import Link from 'next/link'
 import { Card } from '@/components/admin/card'
 import type { SiteSummary } from '@/lib/admin/sites/queries'
-import { SiteStatusBadge, UsageLine, displayUrl, lastInvoiceText, priceLine } from './site-bits'
+import { MonitorBadge, SiteStatusBadge, UsageLine, displayUrl, lastInvoiceText, priceLine } from './site-bits'
 
-/** Výpis webů ve správě (R-208): web, klient, tarif, poslední faktura, práce v měsíci a stav. */
-export function SitesList({ items }: { items: SiteSummary[] }) {
+/** Výpis webů ve správě (R-210): web, klient, tarif, poslední faktura, práce v měsíci a stav. */
+export function SitesList({ items, today, nowMs }: { items: SiteSummary[]; today: string; nowMs: number }) {
   return (
     <Card className="p-0 sm:p-0">
       <ul className="divide-y divide-navy-100">
@@ -28,6 +28,7 @@ export function SitesList({ items }: { items: SiteSummary[] }) {
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-3">
                   {s.status === 'active' && <UsageLine site={s} />}
+                  <MonitorBadge site={s} today={today} nowMs={nowMs} />
                   <SiteStatusBadge status={s.status} />
                 </div>
               </Link>

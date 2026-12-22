@@ -9,7 +9,7 @@ import { getPragueTodayISO } from '@/lib/prague-time'
 export const metadata: Metadata = { title: 'Web ve správě' }
 export const dynamic = 'force-dynamic'
 
-/** Detail webu ve správě (R-208, SW01). Vykreslení je v `components/admin/sites/site-detail.tsx`. */
+/** Detail webu ve správě (R-210, SW01). Vykreslení je v `components/admin/sites/site-detail.tsx`. */
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -32,7 +32,7 @@ export default async function SitePage({
 
   return (
     <PageShell width="default">
-      <SiteDetailView site={site} tab={tab} today={today} />
+      <SiteDetailView site={site} tab={tab} today={today} nowMs={Date.now()} />
     </PageShell>
   )
 }

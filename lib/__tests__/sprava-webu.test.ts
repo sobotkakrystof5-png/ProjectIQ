@@ -4,8 +4,8 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * Správa webů (R-208, SW01) proti skutečnému Postgresu (PGlite): migrace faktur
- * (053, 107, 117), navrhovače (136, 137, 142) a nová 191 dvakrát po sobě.
+ * Správa webů (R-210, SW01) proti skutečnému Postgresu (PGlite): migrace faktur
+ * (053, 107, 117), navrhovače (136, 137, 142) a nové 192 a 193 dvakrát po sobě.
  */
 
 const ROOT = path.resolve(__dirname, '../..')
@@ -144,7 +144,7 @@ async function recurringOf(siteId: string) {
   ).rows[0]
 }
 
-describe('správa webů nad databází (migrace 191)', () => {
+describe('správa webů nad databází (migrace 192)', () => {
   beforeAll(async () => {
     db = new PGlite()
     await db.exec(`
@@ -179,9 +179,11 @@ describe('správa webů nad databází (migrace 191)', () => {
     await db.exec(read('107_fakturace_vystavovani.sql'))
     await db.exec(read('117_faktury_koncepty.sql'))
     for (const name of ['136_navrhovac_rozbor.sql', '137_navrhovac_fronta.sql', '142_navrhovac_nabidky.sql']) await db.exec(read(name))
-    // Idempotence: 191 dvakrát po sobě.
-    await db.exec(read('191_sprava_webu.sql'))
-    await db.exec(read('191_sprava_webu.sql'))
+    // Idempotence: 192 a 193 dvakrát po sobě.
+    await db.exec(read('192_sprava_webu.sql'))
+    await db.exec(read('192_sprava_webu.sql'))
+    await db.exec(read('193_sprava_hlidani.sql'))
+    await db.exec(read('193_sprava_hlidani.sql'))
 
     const inner = pgliteAdminDriver(db)
     const counting: AdminDriver = {

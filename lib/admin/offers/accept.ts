@@ -183,7 +183,7 @@ export async function acceptOfferToProject(proposalId: string): Promise<AcceptRe
     console.error('[nabídka → zakázka] koncept zálohy se nepodařilo připravit:', err instanceof Error ? err.name : 'unknown')
   }
 
-  // 3. Správa webu (R-208): web čeká na spuštění u stejného kontaktu a zakázky.
+  // 3. Správa webu (R-210): web čeká na spuštění u stejného kontaktu a zakázky.
   let siteReady = false
   if (offer.chosen_management) {
     try {

@@ -11,6 +11,7 @@ import {
   deleteWork,
   restoreSiteStatus,
   restoreWork,
+  setSiteSms,
   setSiteStatus,
   setWorkVisibility,
   updateSite,
@@ -19,7 +20,7 @@ import {
   type StatusSnapshot,
 } from '@/lib/admin/sites/service'
 
-// Správa webů (R-208, SW01): weby ve správě, stav, deník prací a pravidelná faktura.
+// Správa webů (R-210, SW01): weby ve správě, stav, deník prací a pravidelná faktura.
 
 const idSchema = z.string().uuid()
 const fail = (error: string) => ({ ok: false as const, error })
@@ -177,5 +178,18 @@ export async function setWorkVisibilityAction(workId: unknown, siteId: unknown, 
     return res
   } catch (err) {
     return failed(err, 'viditelnost záznamu')
+  }
+}
+
+export async function setSiteSmsAction(id: unknown, on: unknown): Promise<SiteResult> {
+  await requireAuth()
+  const parsed = z.object({ id: idSchema, on: z.boolean() }).safeParse({ id, on })
+  if (!parsed.success) return fail('Web nenalezen.')
+  try {
+    const res = await setSiteSms(parsed.data.id, parsed.data.on)
+    if (res.ok) refresh(parsed.data.id)
+    return res
+  } catch (err) {
+    return failed(err, 'SMS při výpadku')
   }
 }

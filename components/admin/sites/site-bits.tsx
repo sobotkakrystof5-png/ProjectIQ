@@ -5,7 +5,7 @@ import { periodLabel } from '@/lib/admin/invoice-draft-schema'
 import type { InvoiceState, SiteSummary } from '@/lib/admin/sites/queries'
 import { cn } from '@/lib/utils'
 
-/** Drobnosti Správy webů sdílené výpisem, detailem a kartami (R-208). */
+/** Drobnosti Správy webů sdílené výpisem, detailem a kartami (R-210). */
 
 export function SiteStatusBadge({ status }: { status: SiteStatus }) {
   return <Badge variant={toneVariant(SITE_STATUS_TONE[status])}>{SITE_STATUS_LABEL[status]}</Badge>
@@ -50,4 +50,39 @@ export function lastInvoiceText(site: SiteSummary): string | null {
 /** Adresa bez https:// pro zobrazení. */
 export function displayUrl(url: string | null): string {
   return url ? url.replace(/^https:\/\//, '') : 'Adresa zatím není'
+}
+
+/** Čas v Praze „14:20" z ISO. */
+export function pragueTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('cs-CZ', { timeZone: 'Europe/Prague', hour: '2-digit', minute: '2-digit' })
+}
+
+/** Datum „3. 1. 2027" z `YYYY-MM-DD`. */
+export function czDay(iso: string): string {
+  return `${Number(iso.slice(8, 10))}. ${Number(iso.slice(5, 7))}. ${iso.slice(0, 4)}`
+}
+
+/** Jak dlouho web nejde: „40 min", „2 h 5 min". */
+export function downFor(since: string, nowMs: number): string {
+  return formatMinutes(Math.max(1, Math.round((nowMs - Date.parse(since)) / 60_000)))
+}
+
+function daysBetween(validTo: string, today: string): number {
+  return Math.round((Date.parse(`${validTo}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
+}
+
+/**
+ * Štítek hlídání (R-211): výpadek `danger`, SSL nebo doména do 7 dní `signal`
+ * (R-091, R-103). Když je všechno v pořádku, nekreslí se nic.
+ */
+export function MonitorBadge({ site, today, nowMs }: { site: SiteSummary; today: string; nowMs: number }) {
+  if (site.status !== 'active') return null
+  if (site.downSince) return <Badge variant={toneVariant('danger')}>Nejde {downFor(site.downSince, nowMs)}</Badge>
+  if (site.sslValidTo && daysBetween(site.sslValidTo, today) <= 7) {
+    return <Badge variant={toneVariant('signal')}>SSL do {czDay(site.sslValidTo).slice(0, -5)}</Badge>
+  }
+  if (site.domainValidTo && daysBetween(site.domainValidTo, today) <= 7) {
+    return <Badge variant={toneVariant('signal')}>Doména do {czDay(site.domainValidTo).slice(0, -5)}</Badge>
+  }
+  return null
 }

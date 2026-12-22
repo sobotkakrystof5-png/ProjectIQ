@@ -56,7 +56,7 @@ export function resetDraftsReadyForTests(): void {
 
 let yearlyReady: boolean | null = null
 
-/** Umí databáze roční pravidelné faktury (migrace 191)? Bez ní platí jen měsíční. */
+/** Umí databáze roční pravidelné faktury (migrace 192)? Bez ní platí jen měsíční. */
 async function isYearlyReady(): Promise<boolean> {
   if (yearlyReady) return true
   const rows = await adminDb`
@@ -411,7 +411,7 @@ function projectDescription(label: string | null): string {
  * Jednou denně (cron `send-reminders`): každá aktivní pravidelná faktura,
  * jejíž den v měsíci už nastal, dostane koncept za tento měsíc. Nejvýš
  * jeden za měsíc — hlídá to unikátní index, takže opakovaný běh nic nezdvojí.
- * Roční (migrace 191) jen ve svém měsíci, tedy jednou za rok.
+ * Roční (migrace 192) jen ve svém měsíci, tedy jednou za rok.
  *
  * Šablona založená až po svém dni v měsíci začne příštím měsícem (roční
  * příštím rokem) — jinak by vznikl koncept za období, které už skoro skončilo.
@@ -527,7 +527,7 @@ export async function saveRecurring(id: string | null, fields: RecurringFields):
     fields.dueDays,
     fields.dayOfMonth,
   ]
-  // Interval jen s migrací 191. Bez hodnoty se u uložené šablony nemění (formulář
+  // Interval jen s migrací 192. Bez hodnoty se u uložené šablony nemění (formulář
   // Pravidelných faktur ho neposílá, takže roční správa webu zůstane roční).
   const yearly = await isYearlyReady()
   const every = fields.everyMonths ?? null

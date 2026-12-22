@@ -10,7 +10,7 @@ import type { SiteStatus } from '@/lib/admin/sites/model'
 import { SiteForm, type SiteFormValues } from './site-form'
 
 /**
- * Akce webu v detailu (R-208): jedna hlavní podle stavu (spustit, obnovit),
+ * Akce webu v detailu (R-210): jedna hlavní podle stavu (spustit, obnovit),
  * ostatní tiché. Změna stavu se provede hned a toast nabídne Zpět (B9).
  */
 

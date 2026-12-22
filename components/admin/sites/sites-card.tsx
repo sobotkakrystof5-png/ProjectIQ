@@ -5,8 +5,8 @@ import { isSitesReady, sitesFor } from '@/lib/admin/sites/queries'
 import { SiteStatusBadge, displayUrl, priceLine } from './site-bits'
 
 /**
- * Weby ve správě u kontaktu a u zakázky (R-208, D-SW2). Vlastní dotaz
- * v Suspense, ať nebrzdí zbytek stránky; bez migrace 191 se nekreslí.
+ * Weby ve správě u kontaktu a u zakázky (R-210, D-SW2). Vlastní dotaz
+ * v Suspense, ať nebrzdí zbytek stránky; bez migrací 192 a 193 se nekreslí.
  * U zakázky bez webu ve správě nabídne „Převést do správy".
  */
 export async function SitesCard({ contactId, projectId }: { contactId?: string; projectId?: string }) {

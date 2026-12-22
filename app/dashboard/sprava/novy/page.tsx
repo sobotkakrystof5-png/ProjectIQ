@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: 'Přidat web do správy' }
 export const dynamic = 'force-dynamic'
 
 /**
- * Nový web ve správě (R-208): ručně, ze zakázky (`?zakazka=`, „Převést do správy")
+ * Nový web ve správě (R-210): ručně, ze zakázky (`?zakazka=`, „Převést do správy")
  * nebo z karty kontaktu (`?kontakt=`). Ze zakázky se předvyplní adresa, klient
  * a název; když už web ve správě je, stránka na něj odkáže místo druhého záznamu.
  */
@@ -44,7 +44,7 @@ export default async function NewSitePage({ searchParams }: { searchParams: Prom
         <EmptyState
           size="large"
           title="Správa webů čeká na nastavení"
-          description="V databázi chybí tabulky Správy webů (migrace 191). Po jejím spuštění tu web převezmete do správy."
+          description="V databázi chybí tabulky Správy webů (migrace 192 a 193). Po jejím spuštění tu web převezmete do správy."
         />
       </PageShell>
     )

@@ -41,7 +41,7 @@ export const ADMIN_NAV: NavGroup[] = [
     label: 'Práce',
     items: [
       { href: '/dashboard/zakazky', label: 'Zakázky', icon: 'projects', also: ['/dashboard/new'], patterns: [/^\/dashboard\/[0-9a-f]{8}-[0-9a-f-]{27}(\/|$)/i] },
-      // Weby, o které se stará (R-208): vlastní záznam, ne stav zakázky.
+      // Weby, o které se stará (R-210): vlastní záznam, ne stav zakázky.
       { href: '/dashboard/sprava', label: 'Správa', icon: 'sites' },
       // Hotové a zaplacené zakázky odděleně od rozpracovaných (R-109).
       { href: '/dashboard/zakazky/dokoncene', label: 'Dokončené', icon: 'done' },

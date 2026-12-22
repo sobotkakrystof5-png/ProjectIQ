@@ -98,7 +98,7 @@ export const recurringFieldsSchema = z.object({
   dueDays: z.number().int().min(0).max(90),
   dayOfMonth: z.number().int().min(1, 'Den v měsíci je 1 až 28.').max(28, 'Den v měsíci je 1 až 28.'),
   /**
-   * Jednou za měsíc, nebo jednou za rok (správa webu placená předem, migrace 191).
+   * Jednou za měsíc, nebo jednou za rok (správa webu placená předem, migrace 192).
    * Bez hodnoty se u uložené šablony interval nemění a nová je měsíční.
    */
   everyMonths: z.union([z.literal(1), z.literal(12)]).optional(),

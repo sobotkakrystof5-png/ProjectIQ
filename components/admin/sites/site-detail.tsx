@@ -7,13 +7,14 @@ import { Card, CardHead, SECTION_LABEL } from '@/components/admin/card'
 import { InvoiceBadge, SiteStatusBadge, displayUrl, priceLine } from './site-bits'
 import { CreateRecurringButton, SiteEditToggle, SiteStatusActions } from './site-actions'
 import { WorkLogForm, WorkLogList } from './work-log'
+import { MonitorCard } from './monitor-card'
 import type { SiteDetail } from '@/lib/admin/sites/queries'
 import { BILLING_LABEL, articlesLine, formatMinutes } from '@/lib/admin/sites/model'
 import { periodLabel } from '@/lib/admin/invoice-draft-schema'
 import { cn } from '@/lib/utils'
 
 /**
- * Detail webu ve správě (R-208, SW01): Přehled (tarif proti práci v měsíci,
+ * Detail webu ve správě (R-210, SW01): Přehled (tarif proti práci v měsíci,
  * klient, zakázka), Deník prací a Platby (pravidelná faktura a koncepty).
  * Grafy dostupnosti a PageSpeed přibudou v SW02 a SW03, zprávy v SW04.
  */
@@ -36,7 +37,7 @@ function Meter({ value, max, label }: { value: number; max: number; label: strin
   )
 }
 
-export function SiteDetailView({ site, tab, today }: { site: SiteDetail; tab: SiteTab; today: string }) {
+export function SiteDetailView({ site, tab, today, nowMs }: { site: SiteDetail; tab: SiteTab; today: string; nowMs: number }) {
   const base = `/dashboard/sprava/${site.id}`
   const overMinutes = site.monthMinutes > site.includedMinutes
   const overArticles = site.monthArticles > site.includedArticles
@@ -92,6 +93,9 @@ export function SiteDetailView({ site, tab, today }: { site: SiteDetail; tab: Si
 
       {tab === 'prehled' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div className="lg:col-span-2">
+            <MonitorCard site={site} today={today} nowMs={nowMs} />
+          </div>
           <Card>
             <CardHead
               title={`Tento měsíc · ${periodLabel(today.slice(0, 7))}`}

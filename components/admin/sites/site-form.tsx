@@ -11,7 +11,7 @@ import { BILLINGS, BILLING_LABEL, DEFAULT_PLAN, type SiteBilling } from '@/lib/a
 import { cn } from '@/lib/utils'
 
 /**
- * Formulář webu ve správě (R-208): nový web (ručně, nebo „Převést do správy"
+ * Formulář webu ve správě (R-210): nový web (ručně, nebo „Převést do správy"
  * ze zakázky s předvyplněním) i úprava. Tarif má výchozí hodnoty podle
  * Pravidel smluv (R-207): 999 Kč, hodina úprav a až 4 články měsíčně.
  */

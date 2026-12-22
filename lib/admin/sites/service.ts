@@ -20,7 +20,7 @@ import {
 } from './model'
 
 /**
- * Zápisy Správy webů (R-208, SW01). Výsledek `{ ok, … }` bez výjimky do UI;
+ * Zápisy Správy webů (R-210, SW01). Výsledek `{ ok, … }` bez výjimky do UI;
  * kolize domény (unikátní index) se převede na českou větu.
  *
  * Pravidelná faktura (R-117) jede s webem: aktivní jen u webu ve správě,
@@ -30,7 +30,7 @@ import {
 
 export type SiteResult<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
-const NOT_READY = 'Správa webů čeká na nastavení databáze (migrace 191).'
+const NOT_READY = 'Správa webů čeká na nastavení databáze (migrace 192 a 193).'
 const BAD_URL = 'Adresa webu nevypadá jako veřejný web. Napište ji třeba jako kavarna.cz.'
 
 function isUniqueViolation(err: unknown): boolean {
@@ -427,4 +427,11 @@ export async function setWorkVisibility(id: string, visible: boolean): Promise<S
   if (!(await isSitesReady())) return { ok: false, error: NOT_READY }
   const rows = await adminDb`UPDATE site_work_log SET visible_to_client = ${visible} WHERE id = ${id}::uuid RETURNING id`
   return rows.length > 0 ? { ok: true } : { ok: false, error: 'Záznam nenalezen.' }
+}
+
+/** SMS při výpadku zapnout nebo vypnout (cena SMS, plán oddíl 8). Zvonek chodí vždy. */
+export async function setSiteSms(id: string, on: boolean): Promise<SiteResult> {
+  if (!(await isSitesReady())) return { ok: false, error: NOT_READY }
+  const rows = await adminDb`UPDATE managed_sites SET monitor_sms = ${on}, updated_at = now() WHERE id = ${id}::uuid RETURNING id`
+  return rows.length > 0 ? { ok: true } : { ok: false, error: 'Web nenalezen.' }
 }

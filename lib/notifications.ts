@@ -77,6 +77,10 @@ export type NotificationType =
   /** Lead z formuláře Mety (Reklamy, RK06). */
   | 'ads_lead'
   | 'contract_obligation_due'
+  // Správa webů (R-211): výpadek, obnovení, konec SSL nebo domény.
+  | 'site_down'
+  | 'site_up'
+  | 'site_expiry'
 
 export async function createNotification(params: {
   type: NotificationType

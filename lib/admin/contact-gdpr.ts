@@ -52,7 +52,7 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
       q`SELECT to_regclass('public.managed_sites') IS NOT NULL AS ok`,
     ])
     const adsStep = hasAds[0]?.ok === true ? [adsAttributionsEraseQuery(contactId)] : []
-    // Správa webů (R-208, migrace 191): weby a deník odejdou s kontaktem kaskádou,
+    // Správa webů (R-210, migrace 192): weby a deník odejdou s kontaktem kaskádou,
     // pravidelnou fakturu webu a její neodeslané koncepty (nesou jméno a adresu) smaže tenhle krok.
     const sitesStep = hasSites[0]?.ok === true ? sitesEraseQueries(contactId) : []
     const results = await adminDb.batch([
@@ -122,7 +122,7 @@ function adsAttributionsEraseQuery(contactId: string) {
 }
 
 /**
- * Weby ve správě (R-208): počet pro souhrn, pak neodeslané koncepty a pravidelná
+ * Weby ve správě (R-210): počet pro souhrn, pak neodeslané koncepty a pravidelná
  * faktura webů kontaktu a jeho sloučených. Weby samy a deník smaže kaskáda s řádkem kontaktu.
  */
 function sitesEraseQueries(contactId: string) {
@@ -277,7 +277,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
           OR lower(c.counterparty->>'email') = ANY(${emails}::text[])
           OR c.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[])))
        ORDER BY o.due_on NULLS LAST`,
-    // Správa webů (R-208, migrace 191): weby a co se na nich dělalo.
+    // Správa webů (R-210, migrace 192): weby a co se na nich dělalo.
     q`SELECT jsonb_build_object('name', s.name, 'url', s.url, 'status', s.status, 'monthly_price', s.monthly_price,
             'billing', s.billing, 'started_on', s.started_on, 'ended_on', s.ended_on, 'note', s.note,
             'report_email', s.report_email) AS row

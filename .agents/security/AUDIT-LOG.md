@@ -16,13 +16,21 @@ Zůstává: co zůstává a proč
 
 ---
 
-## 2026-12-21 — review: Správa webů SW01 (R-208)
+## 2026-12-21 — review: Správa webů SW02, hlídání (R-211)
+Spouštěč: nové odchozí požadavky na adresy zadané uživatelem a nová route před commitem (`web-security-review`)
+Rozsah: `migrations/193_sprava_hlidani.sql`, `lib/admin/sites/{checks,monitor}.ts`, `app/api/cron/sprava-kontrola/route.ts`, `components/admin/sites/{monitor-card,sms-toggle,today-card}.tsx`, `app/sites-actions.ts` (`setSiteSmsAction`)
+Výsledek: 0 nálezů. SSRF: adresa se před každou kontrolou ověří znovu (DNS, všechny adresy veřejné), spojení jen na ověřenou IP, přesměrování se nesleduje (test: 3xx na 127.0.0.1 neotevře druhý požadavek, localhost, 10/8, 192.168/16, ::1 a 169.254.169.254 se neotevřou). Route bez klíče 401 (test). SQL jen parametry, `sql-guard` prošel. Text příčiny výpadku je pevný český text z kódu, ne odpověď serveru. Tabulky jen `admin_app`, `anon`/`authenticated` výslovně REVOKE.
+Nálezy: žádné
+Opraveno: —
+Zůstává: pg_cron a `SITE_CHECKS_SECRET` až v SW05 se souhlasem; DECISIONS #102.
+
+## 2026-12-21 — review: Správa webů SW01 (R-210)
 Spouštěč: nové tabulky s osobními údaji a nové server actions před commitem (`web-security-review`)
-Rozsah: `migrations/191_sprava_webu.sql`, `lib/admin/sites/{model,queries,service}.ts`, `app/sites-actions.ts`, `app/dashboard/sprava/`, `components/admin/sites/`, `lib/admin/contact-gdpr.ts`, `lib/admin/invoice-drafts.ts`
+Rozsah: `migrations/192_sprava_webu.sql`, `lib/admin/sites/{model,queries,service}.ts`, `app/sites-actions.ts`, `app/dashboard/sprava/`, `components/admin/sites/`, `lib/admin/contact-gdpr.ts`, `lib/admin/invoice-drafts.ts`
 Výsledek: 0 nálezů. Akce jen po `requireAuth`, stránky po `requireAdminPage`, vstupy přes Zod s délkami, SQL jen parametry (hledání přes `likeContains`, do textu dotazu jdou jen pevné kusy), adresa webu jen veřejné https (kód odmítne IP, localhost, port a přihlašovací údaje, DB `CHECK url ~ '^https://'`), odkaz na web s `rel="noopener noreferrer"`, texty deníku vykresluje React jako text
 Nálezy: žádné
 Opraveno: —
-Zůstává: tabulky dostanou práva pro `admin_app`, `anon` a `authenticated` výslovně nic (migrace 191, REVOKE kvůli výchozím právům z R-200). Výmaz kontaktu smaže weby, deník i pravidelnou fakturu webu, export je obsahuje (test `admin-gdpr-kontakt`). Odchozí kontroly cizích adres přijdou až v SW02 a dostanou vlastní záznam
+Zůstává: tabulky dostanou práva pro `admin_app`, `anon` a `authenticated` výslovně nic (migrace 192, REVOKE kvůli výchozím právům z R-200). Výmaz kontaktu smaže weby, deník i pravidelnou fakturu webu, export je obsahuje (test `admin-gdpr-kontakt`). Odchozí kontroly cizích adres přijdou až v SW02 a dostanou vlastní záznam
 
 ## 2026-12-21 — audit: práva po migracích 188–190 na produkci (Supabase)
 Spouštěč: migrace Reklam a Smluv na produkci (souhlas Kryštofa), přes konektor Supabase jako `postgres`, protože připojení vlastníka lokálně není

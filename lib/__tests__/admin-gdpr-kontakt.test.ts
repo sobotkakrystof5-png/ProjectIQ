@@ -68,8 +68,9 @@ const COLD = ['165_cold_calling.sql', '167_cold_retence.sql'].map((f) => fs.read
 const NETWORK = fs.readFileSync(path.join(ROOT, 'migrations', '185_kontakty_sit.sql'), 'utf8')
 // Reklamy (R-206, RK06): přiřazení k reklamě nese fbclid a ID leadu z formuláře Mety.
 const ADS = fs.readFileSync(path.join(ROOT, 'migrations', '188_reklamy.sql'), 'utf8')
-// Správa webů (R-208): weby a deník kontaktu, pravidelná faktura webu (117 zjednodušeně).
-const SITES = fs.readFileSync(path.join(ROOT, 'migrations', '191_sprava_webu.sql'), 'utf8')
+// Správa webů (R-210): weby a deník kontaktu, pravidelná faktura webu (117 zjednodušeně).
+const SITES = fs.readFileSync(path.join(ROOT, 'migrations', '192_sprava_webu.sql'), 'utf8')
+const SITE_WATCH = fs.readFileSync(path.join(ROOT, 'migrations', '193_sprava_hlidani.sql'), 'utf8')
 const RECURRING = `
 CREATE TABLE invoice_recurring (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), label text NOT NULL,
   project_id uuid REFERENCES projects(id) ON DELETE SET NULL, counterparty jsonb NOT NULL, client_email text NOT NULL DEFAULT '',
@@ -150,6 +151,7 @@ beforeAll(async () => {
   await db.exec(ADS)
   await db.exec(RECURRING)
   await db.exec(SITES)
+  await db.exec(SITE_WATCH)
   setAdminDbForTests(pgliteAdminDriver(db))
 })
 afterAll(async () => {
@@ -235,7 +237,7 @@ describe('Výmaz kontaktu na žádost (Z3)', () => {
     expect((await db.query(`SELECT fbclid FROM ads_attributions`)).rows).toEqual([{ fbclid: 'IwAR-petr' }])
   })
 
-  it('správa webů: web sloučeného kontaktu, deník, pravidelná faktura a koncept pryč, cizí web zůstane (R-208)', async () => {
+  it('správa webů: web sloučeného kontaktu, deník, pravidelná faktura a koncept pryč, cizí web zůstane (R-210)', async () => {
     const rec = (await one<{ id: string }>(`INSERT INTO invoice_recurring (label, counterparty) VALUES ('Správa webu jana.cz', '{"name":"Jana Smazaná"}') RETURNING id`)).id
     await db.query(`INSERT INTO invoice_drafts (recurring_id, counterparty, status) VALUES ($1, '{"name":"Jana Smazaná"}', 'draft')`, [rec])
     const site = (await one<{ id: string }>(`INSERT INTO managed_sites (contact_id, name, url, domain, invoice_recurring_id)

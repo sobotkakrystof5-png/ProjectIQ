@@ -37,8 +37,8 @@ Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA 
 (R-188, větev `admin/nabidka-zakazka` sloučená do `main`), **na produkci od 2026-12-09 (`da5a388`, migrace 174)**; zbývá ostrý průchod (Otevřené problémy). **RP01 v kódu 2026-12-10** (R-190,
 větev `admin/ranni-prehled`, worktree `.claude/worktrees/ranni-prehled`): ranní e-mail a blok na Dnes; migrace 176 na produkci od 2026-12-10. **RP02 v kódu 2026-12-10** (R-191): podklady ke schůzce v panelu,
 na stránce a e-mailem hodinu předem. **Obojí na produkci od 2026-12-10 (`c93e696`, migrace 176 a 177)**; chybí jen pg_cron v Supabase (Otevřené problémy). **NA01 v kódu 2026-12-10** (R-202, větev `admin/naklady-ai`,
-worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kontrole, řádek na Dnes; **v `main` a migrace 179 na produkci od 2026-12-18**. **SW01 v kódu 2026-12-21** (R-208, větev `admin/sprava-webu`, worktree `.claude/worktrees/sprava-webu`): Správa v menu, výpis, detail, deník prací, roční
-nebo měsíční pravidelná faktura, web z nabídky se správou; migrace 191 neaplikovaná, za přihlášením neověřené. Dál SW02–SW04 na téže větvi, SW05 (nasazení) se souhlasem.
+worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kontrole, řádek na Dnes; **v `main` a migrace 179 na produkci od 2026-12-18**. **SW01 v kódu 2026-12-21** (R-210, větev `admin/sprava-webu`, worktree `.claude/worktrees/sprava-webu`): Správa v menu, výpis, detail, deník prací, roční
+nebo měsíční pravidelná faktura, web z nabídky se správou; migrace 192 neaplikovaná, za přihlášením neověřené. **SW02 v kódu 2026-12-21** (R-211): hlídání dostupnosti každých 15 min, výpadek po 2 neúspěších se zvonkem a SMS, SSL a doména denně, migrace 193 neaplikovaná, pg_cron neregistrovaný. Dál SW03–SW04 na téže větvi, SW05 (nasazení) se souhlasem. Čísla přečíslovaná kvůli WhatsAppu (`admin/whatsapp-api` drží R-208, R-209 a migraci 191): Správa je R-210, R-211 a migrace 192, 193.
 PV nezačaté; rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Smlouvy (R-205, plán 2026-12-20):** `docs/admin/SMLOUVY-PLAN.md`, sezení SM01–SM07, větev `admin/smlouvy` (worktree `.claude/worktrees/smlouvy`).
@@ -444,14 +444,18 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-205** · Smlouvy v adminu: generování podle Pravidel, AI chat, podpis SVG, archiv a povinnosti (2026-12-20)
 - **R-206** · Reklamy: Meta jen ke čtení, měřítko je cena za klienta a tržby (2026-12-20)
 - **R-207** · Nabídky a faktury podle Pravidel smluv: záloha 50 %, splatnost 7 dní, správa s hodinou úprav (2026-12-21)
-- **R-208** · Správa webů: vlastní záznam webu, tarif hodina úprav a 4 články, platba měsíčně nebo ročně (2026-12-21)
+- **R-210** · Správa webů: vlastní záznam webu, tarif hodina úprav a 4 články, platba měsíčně nebo ročně (2026-12-21)
+- **R-211** · Hlídání webů ve správě: každých 15 minut, výpadek po 2 neúspěších, SSL a doména denně (2026-12-21)
 
 ---
 
 ## 3. Otevřené problémy
 
-- [ ] **Správa webů SW01 (R-208) — průchod a nasazení:** kód na větvi `admin/sprava-webu` 2026-12-21, migrace 191 nikde neaplikovaná (ověřená nad PGlite).
-  Nasazení až se SW05 a souhlasem Kryštofa (migrace 191 před kódem: bez ní Pravidelné faktury jedou postaru, Správa ukáže „čeká na nastavení“).
+- [ ] **Správa webů SW02 (R-211) — hlídání naostro:** kód na větvi `admin/sprava-webu` 2026-12-21, migrace 193 nikde neaplikovaná, ověřeno testy s podvrženou sítí (`sprava-hlidani`, 12).
+  V SW05 se souhlasem: `SITE_CHECKS_SECRET` do Vercelu a Vaultu, úloha `zakaziq-sprava-kontrola` (postup `docs/admin/AGENTS-ADMIN.md` › Správa webů). Pak: web ve správě s chybnou adresou → po 30 min zvonek a SMS, oprava → „zase běží";
+  karta Hlídání (SSL do, Doména do, SMS přepínač), štítek ve výpisu, karta na Dnes; 390 a 1280 px. Skutečné HTTPS, TLS a RDAP z Vercelu nikdo nezkusil · od 2026-12-21
+- [ ] **Správa webů SW01 (R-210) — průchod a nasazení:** kód na větvi `admin/sprava-webu` 2026-12-21, migrace 192 nikde neaplikovaná (ověřená nad PGlite).
+  Nasazení až se SW05 a souhlasem Kryštofa (migrace 192 před kódem: bez ní Pravidelné faktury jedou postaru, Správa ukáže „čeká na nastavení“).
   Projít přihlášený: zakázka s adresou › Převést do správy (předvyplnění, Převzít do správy) → detail; Deník prací (úprava, článek, skrýt před klientem, Smazat a Zpět);
   Pozastavit a Zpět, Ukončit; Platby › Připravit pravidelnou fakturu, roční správa (koncept v měsíci začátku); karta na kontaktu; přijatá nabídka se správou → Čeká na spuštění;
   390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-21
@@ -1162,15 +1166,20 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
-### 2026-12-21 (Správa webů SW01, R-208)
-- **decision** R-208: Správa webů podle plánu, tarif hodina úprav a 4 články (R-207), platba u webu měsíčně nebo ročně předem, SW01–SW04 v kódu a nasazení zvlášť.
+### 2026-12-21 (Správa webů SW02, R-211)
+- **decision** R-211: hlídání webů ve správě podle D-SW6 a D-SW7 (15 min, výpadek po 2 neúspěších, SMS 1× za den, SSL a doména denně).
+- **feat** Hlídání: `lib/admin/sites/checks.ts` (dostupnost s ověřením adresy a pinningem IP, bez přesměrování, 10 s; SSL z TLS; doména z RDAP), `monitor.ts` (`runSiteChecks`, výpadky `site_incidents`, zvonek `site_down`/`site_up`/`site_expiry`, SMS na `ADMIN_PHONE`), route `/api/cron/sprava-kontrola` (`SITE_CHECKS_SECRET` nebo `CRON_SECRET`), retence 13 měsíců v `client-retention`, karta Hlídání se SMS přepínačem, štítky ve výpisu, karta na Dnes. Migrace 193 (aplikována: ne), env `SITE_CHECKS_SECRET`, test `sprava-hlidani` (12). DECISIONS #102, AUDIT-LOG 2026-12-21.
+- **chore** Přečíslování kvůli WhatsAppu (`admin/whatsapp-api`: R-208, R-209, migrace 191): Správa webů R-208 → R-210, migrace 191 → 192; commit SW01 má ve zprávě ještě R-208.
+
+### 2026-12-21 (Správa webů SW01, R-210)
+- **decision** R-210: Správa webů podle plánu, tarif hodina úprav a 4 články (R-207), platba u webu měsíčně nebo ročně předem, SW01–SW04 v kódu a nasazení zvlášť.
 - **feat** Práce › Správa (`/dashboard/sprava`): výpis s pohledy a hledáním, detail se záložkami Přehled (práce v měsíci proti tarifu, údaje, Upravit), Deník prací
   (zápis, skrýt před klientem, Smazat a Zpět) a Platby (pravidelná faktura a koncepty), nový web ručně, z karty kontaktu i ze zakázky (Převést do správy s předvyplněním),
   karta Weby ve správě na kontaktu a u zakázky. Stav webu se Zpět, pravidelná faktura běží jen u webu ve správě. Přijatá nabídka se správou založí web „Čeká na spuštění“.
   Pravidelné faktury umí jednou za rok (`every_months`, `month_of_year`), formulář Pravidelných faktur interval nemění. Výmaz kontaktu smaže weby, deník
   i pravidelnou fakturu webu, export je obsahuje. Soubory: `lib/admin/sites/{model,queries,service}.ts`, `app/sites-actions.ts`, `app/dashboard/sprava/`,
   `components/admin/sites/`, `lib/admin/{invoice-drafts,invoice-draft-schema,contact-gdpr}.ts`, `lib/admin/offers/accept.ts`, `lib/admin-nav.ts`,
-  migrace 191 (aplikována: ne), testy `sprava-webu` (16), `admin-gdpr-kontakt` (+1). AUDIT-LOG 2026-12-21.
+  migrace 192 (aplikována: ne), testy `sprava-webu` (16), `admin-gdpr-kontakt` (+1). AUDIT-LOG 2026-12-21.
 ### 2026-12-21 (úklid a drobné opravy z otevřených problémů)
 - **chore** **Na produkci** 2026-12-21 (`59b2cef`, `dpl_6d2t…` Ready, souhlas Kryštofa): `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200,
   `/dashboard` 307, `/api/cron/ranni-prehled` bez klíče 401, 15 min bez běhových chyb. Za přihlášením neověřeno.
