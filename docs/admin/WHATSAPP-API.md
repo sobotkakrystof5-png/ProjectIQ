@@ -44,7 +44,7 @@ hlídá, že náhled a odeslané proměnné dávají stejný text.
 6. **Do Vercel Production:** `WHATSAPP_TOKEN` (token z bodu 5), `WHATSAPP_PHONE_NUMBER_ID` (WhatsApp Manager ›
    Telefonní čísla › ID telefonního čísla, ne samotné číslo). Pokud má aplikace zapnuté „Vyžadovat app secret",
    i `WHATSAPP_APP_SECRET` (tajný klíč té aplikace). Pak nové nasazení.
-7. **Migrace 191** na produkci (agent se souhlasem). Bez ní zprávy odcházejí, jen admin neukáže, co odešlo,
+7. **Migrace 191** na produkci (hotovo 2026-12-22). Bez ní zprávy odcházejí, jen admin neukáže, co odešlo,
    a nehlídá dvojí odeslání.
 8. **Zkouška:** schůzka s vlastním telefonem jako hostem › panel › Poslat přes WhatsApp › Odeslat. Zpráva má
    přijít do minuty a u hosta se objeví „WhatsApp: … odešla".

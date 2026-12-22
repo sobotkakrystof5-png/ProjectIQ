@@ -73,7 +73,7 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
   - token systémového uživatele jen s `whatsapp_business_messaging`,
   - do Vercel Production `WHATSAPP_TOKEN` a `WHATSAPP_PHONE_NUMBER_ID`,
   - zmínka o Metě (WhatsApp) jako zpracovateli v zásadách ochrany údajů VIZEONu.
-- [ ] Dovolit agentovi pustit migraci 191 na produkci.
+- [x] ~~Dovolit agentovi pustit migraci 191 na produkci.~~ (2026-12-22)
 
 ### Vercel (Production)
 - [ ] `PRVOTKA_API_KEY`: náhodný řetězec, stejná hodnota na server webu prvotka.cz (rezervace hovoru, R-183).
