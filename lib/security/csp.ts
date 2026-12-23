@@ -23,7 +23,7 @@ export type CspMode = 'enforce' | 'report-only'
 type Directives = Record<string, string[]>
 
 /** Cesty Workspace s profilem `workspace` (DECISIONS.md #003). */
-const WORKSPACE_PREFIXES = ['/w', '/r', '/z', '/klient'] as const
+const WORKSPACE_PREFIXES = ['/w', '/r', '/z', '/klient', '/tym'] as const
 
 /**
  * Landing page a její právní stránky — profil `workspace` jako přesné cesty (DECISIONS.md #007).

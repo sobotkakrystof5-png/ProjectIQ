@@ -1,0 +1,24 @@
+import { notFound } from 'next/navigation'
+import { TeamProjectView } from '@/components/team/project-detail'
+import { TeamShell } from '@/components/team/team-shell'
+import { requireTeam } from '@/lib/team/context'
+import { TEAM_PROJECTS_PATH } from '@/lib/team/paths'
+import { loadTeamProject } from '@/lib/team/projects'
+import { pragueToday } from '@/lib/ws/time'
+
+export const metadata = { title: 'Zakázka' }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export default async function TeamProjectPage(props: { params: Promise<{ id: string }> }) {
+  const { id } = await props.params
+  if (!UUID_RE.test(id)) notFound()
+  const ctx = await requireTeam(`${TEAM_PROJECTS_PATH}/${id}`)
+  const bundle = await loadTeamProject(ctx.memberId, id)
+  if (!bundle) notFound()
+  return (
+    <TeamShell ctx={ctx} section="zakazky">
+      <TeamProjectView bundle={bundle} today={pragueToday()} />
+    </TeamShell>
+  )
+}

@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-23 — review: Tým TM02, přihlášení, Zakázky a Profil (R-214)
+Spouštěč: nové přihlášení, proxy, routy se soubory a migrace 196 před commitem (`web-security-review`)
+Rozsah: `app/tym/**`, `app/api/tym/{dokumenty,media,foto}`, `lib/team/{context,paths,marker,auth-limits,projects}.ts`, `lib/supabase/{proxy,team-marker}.ts`, `proxy.ts`, `lib/security/csp.ts`, `components/team/*`, `migrations/196_tym_zakazky.sql`, `scripts/team-grants.sql`
+Výsledek: 1 nález, opravený. Žádný secret v prohlížeči (klíč service role jen v `lib/supabase/team-marker.ts` na serveru), vstupy přes Zod s délkami, SQL jen parametry, funkce `team.*` SECURITY DEFINER s pevnou cestou a dynamickým SQL jen s `USING`, žádné HTML z cizího textu, odkaz na web klienta jen http(s), návrat po přihlášení jen v `/tym`, limity pokusů u přihlášení i rout. Testy: `tym-zakazky` (oddělení dvou lidí v detailu, obrázcích a dokumentech, smlouva a skrytý soubor nevydané, vypnutý nevidí nic, fotka jen do vlastní složky, kontrola názvů sloupců bez peněz), `tym-pristup` (proxy pro admina, klienta a člověka z týmu, `requireTeam` včetně vypnutého a bez druhého faktoru).
+Nálezy: `/api/tym/foto` četlo tělo přes `req.formData()` bez stropu (chunkovaný požadavek by načetl celé tělo do paměti).
+Opraveno: `readFormDataLimited` se stropem 2 MB + 64 kB.
+Zůstává: migrace 196 a role `team_app` nikde neaplikované; průchod pozvánka → heslo → ověřovací aplikace → Zakázky naostro; DECISIONS #106.
+
 ## 2026-12-22 — deploy: Správa webů SW01–SW04 na produkci
 Spouštěč: nasazení `29cd2ac` (`dpl_59YM…`) s migracemi 192–194 a úlohou pg_cron `zakaziq-sprava-kontrola`
 Rozsah: veřejné odpovědi nových rout, práva nových tabulek a funkcí `portal`, klíč spouštěče

@@ -4,6 +4,7 @@ import type { NextRequest, NextResponse } from 'next/server'
 import { isAdminUser, supabaseConfigured, supabasePublishableKey, supabaseUrl } from './config'
 import { hardenedCookieOptions } from './cookies'
 import { sessionTooOld } from './session-age'
+import { hasTeamMarker } from '@/lib/team/marker'
 
 export type AdminClaims = { email: string; userId: string; aal: string | null }
 
@@ -78,19 +79,30 @@ export async function checkAdminSession(request: NextRequest): Promise<AdminSess
 export type UserSessionCheck = {
   /** Id přihlášeného v Supabase, nebo `null`. O přístupu rozhoduje až stránka. */
   userId: string | null
+  /** Session patří adminovi (e-mail a připnuté id, R-001). Jen pro směrování, ne pro práva. */
+  admin: boolean
+  /** Účet týmu podle značky v app_metadata (R-214, TM02). Jen pro směrování. */
+  team: boolean
   cookiesToSet: SetCookie[]
 }
 
 /**
- * Obnoví session kohokoli přihlášeného (klientský prostor, R-107). Neříká nic
- * o oprávnění: členství firmy ověřuje `requireClient()` na stránce.
+ * Obnoví session kohokoli přihlášeného (klientský prostor R-107, Workspace R-154,
+ * Tým R-214). Neříká nic o oprávnění: členství ověřuje `requireClient()`,
+ * `requireWorkspace()` a `requireTeam()` na stránce.
  */
 export async function checkUserSession(request: NextRequest): Promise<UserSessionCheck> {
-  if (!supabaseConfigured()) return { userId: null, cookiesToSet: [] }
+  if (!supabaseConfigured()) return { userId: null, admin: false, team: false, cookiesToSet: [] }
   const cookiesToSet: SetCookie[] = []
   const claims = await readClaims(sessionClient(request, cookiesToSet))
   const userId = typeof claims?.sub === 'string' && claims.sub.length > 0 ? claims.sub : null
-  return { userId, cookiesToSet }
+  const email = typeof claims?.email === 'string' ? claims.email : null
+  return {
+    userId,
+    admin: Boolean(userId && isAdminUser(email, userId)),
+    team: Boolean(userId && hasTeamMarker(claims as Record<string, unknown> | null)),
+    cookiesToSet,
+  }
 }
 
 export function applyCookies(response: NextResponse, cookiesToSet: SetCookie[]): NextResponse {

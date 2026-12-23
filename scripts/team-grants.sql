@@ -1,5 +1,5 @@
--- Práva role team_app na schéma team (R-214, TM01). Idempotentní, pouští se po
--- migraci 195+ rolí, která migrace pouští (vlastník tabulek):
+-- Práva role team_app na schéma team (R-214, TM01, TM02). Idempotentní, pouští se po
+-- migraci 196+ rolí, která migrace pouští (vlastník tabulek):
 --   node scripts/team-create-role.js
 --
 -- team_app nedostává NIC ve schématu public a žádnou tabulku ve schématu team.
@@ -16,4 +16,15 @@ GRANT EXECUTE ON FUNCTION team.redeem_invite(text, text, text) TO team_app;
 GRANT EXECUTE ON FUNCTION team.me() TO team_app;
 GRANT EXECUTE ON FUNCTION team.my_projects() TO team_app;
 GRANT EXECUTE ON FUNCTION team.project(uuid) TO team_app;
-GRANT EXECUTE ON FUNCTION team.log(text, uuid, jsonb) TO team_app
+GRANT EXECUTE ON FUNCTION team.log(text, uuid, jsonb) TO team_app;
+
+-- TM02 (migrace 196): profil, fotka a detail přidělené zakázky.
+GRANT EXECUTE ON FUNCTION team.update_profile(text, text) TO team_app;
+GRANT EXECUTE ON FUNCTION team.set_photo(text, text) TO team_app;
+GRANT EXECUTE ON FUNCTION team.my_photo() TO team_app;
+GRANT EXECUTE ON FUNCTION team.project_phases(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.project_work_items(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.project_media(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.project_documents(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.document_file(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.media_file(uuid) TO team_app

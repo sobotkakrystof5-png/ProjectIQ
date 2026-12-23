@@ -4,7 +4,7 @@
 //   node scripts/team-create-role.js            založí roli (pokud není) + práva + kontrola
 //   node scripts/team-create-role.js --rotate   nastaví nové heslo (např. po úniku)
 //
-// Pouští se po migraci 195 s DATABASE_URL_OWNER (vlastník tabulek) z .env.local.
+// Pouští se po migracích 195 a 196 s DATABASE_URL_OWNER (vlastník tabulek) z .env.local.
 //
 // Proč skript a ne Neon konzole: role založené v konzoli dostanou členství
 // v neon_superuser, který má BYPASSRLS — Row Level Security by pro ně
@@ -78,7 +78,7 @@ async function main() {
       EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'team_app') AS has_role
   `
   if (!state.has_schema) {
-    console.error('Schéma team neexistuje. Nejdřív pusťte migraci 195.')
+    console.error('Schéma team neexistuje. Nejdřív pusťte migrace 195 a 196.')
     process.exit(1)
   }
 

@@ -7,7 +7,8 @@ import { createHmac, randomBytes } from 'crypto'
 // a jen pro e-mail, na který zní (team.redeem_invite v migraci 195).
 
 export const TEAM_INVITE_VALID_DAYS = 7
-export const TEAM_INVITE_PATH = '/tym/pozvanka'
+import { TEAM_INVITE_PATH } from './paths'
+export { TEAM_INVITE_PATH }
 const CODE_RE = /^zt_[A-Za-z0-9]{32}$/
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
 

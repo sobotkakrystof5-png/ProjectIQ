@@ -6,6 +6,7 @@ import { frontGate } from '@/lib/security/front-gate'
 import { embedOriginsForSlug, orderSlugFromPath } from '@/lib/ws/intake/embed-origins'
 import { WS_PUBLIC_PATHS, WS_SIGN_IN_PATH } from '@/lib/ws/paths'
 import { PORTAL_PUBLIC_PATHS, PORTAL_SIGN_IN_PATH } from '@/lib/portal/paths'
+import { isTeamPath, teamProxyDecision, type TeamProxyDecision } from '@/lib/team/paths'
 
 /**
  * Jediný proxy (dřív middleware) celého repa; od Next 16 běží na Node runtime. Pořadí:
@@ -17,7 +18,10 @@ import { PORTAL_PUBLIC_PATHS, PORTAL_SIGN_IN_PATH } from '@/lib/portal/paths'
  *      obnovuje, veřejné jsou jen přihlášení, registrace, pozvánka a obnova
  *      hesla, zbytek chce přihlášení. Účet a roli hlídá `requireWorkspace()`,
  *      členství firmy `requireClient()` — samotná session do nich nepustí.
- *   3. CSP s nonce pro každou stránku (`lib/security/csp.ts`).
+ *   3. Tým (`/tym`, R-214) — Supabase Auth jako klientský prostor. Admin do `/tym`
+ *      nesmí, účet týmu (značka v app_metadata) nesmí do `/klient` a `/w`.
+ *      Členství, druhý faktor a vypnutí hlídá `requireTeam()` na každé stránce.
+ *   4. CSP s nonce pro každou stránku (`lib/security/csp.ts`).
  * Statické hlavičky (HSTS, nosniff, X-Frame-Options…) jsou v `next.config.mjs`.
  * Stav a důvody: `.claude/security/STATE.md`.
  */
@@ -34,7 +38,7 @@ const WS_PATHS = ['/w', '/api/ws'] as const
  * `/api/resend`), hook přihlášení a crony sem záměrně nepatří:
  * posílá je jedna platforma z mála adres a 429 by je zbytečně opakovalo.
  */
-const GATE_ONLY = ['/api/public', '/api/klient', '/embed'] as const
+const GATE_ONLY = ['/api/public', '/api/klient', '/api/tym', '/embed'] as const
 
 /**
  * Workspace (R-154): Supabase session jako klientský prostor. API Workspace si
@@ -43,7 +47,10 @@ const GATE_ONLY = ['/api/public', '/api/klient', '/embed'] as const
  */
 async function workspace(req: NextRequest): Promise<NextResponse> {
   const { pathname, search } = req.nextUrl
-  const { userId, cookiesToSet } = await checkUserSession(req)
+  const session = await checkUserSession(req)
+  const { userId, cookiesToSet } = session
+  const teamRedirect = teamResponse(req, teamProxyDecision(pathname, search, session))
+  if (teamRedirect) return applyCookies(teamRedirect, cookiesToSet)
   if (hasPrefix(pathname, '/api/ws')) return applyCookies(NextResponse.next(), cookiesToSet)
   if (!userId && !WS_PUBLIC_PATHS.some((p) => hasPrefix(pathname, p))) {
     const url = req.nextUrl.clone()
@@ -57,7 +64,10 @@ async function workspace(req: NextRequest): Promise<NextResponse> {
 /** Klientský prostor (R-107): Supabase session. */
 async function portal(req: NextRequest): Promise<NextResponse> {
   const { pathname, search } = req.nextUrl
-  const { userId, cookiesToSet } = await checkUserSession(req)
+  const session = await checkUserSession(req)
+  const { userId, cookiesToSet } = session
+  const teamRedirect = teamResponse(req, teamProxyDecision(pathname, search, session))
+  if (teamRedirect) return applyCookies(teamRedirect, cookiesToSet)
   if (!userId && !PORTAL_PUBLIC_PATHS.some((p) => hasPrefix(pathname, p))) {
     const url = req.nextUrl.clone()
     url.pathname = PORTAL_SIGN_IN_PATH
@@ -65,6 +75,25 @@ async function portal(req: NextRequest): Promise<NextResponse> {
     return applyCookies(NextResponse.redirect(url), cookiesToSet)
   }
   return applyCookies(await withCsp(req), cookiesToSet)
+}
+
+/** Odpověď podle rozhodnutí pro tým, nebo `null` = pokračovat. */
+function teamResponse(req: NextRequest, decision: TeamProxyDecision): NextResponse | null {
+  if (!decision) return null
+  if ('status' in decision) return new NextResponse(null, { status: decision.status })
+  const [path, query = ''] = decision.redirect.split('?')
+  const url = req.nextUrl.clone()
+  url.pathname = path
+  url.search = query ? `?${query}` : ''
+  return NextResponse.redirect(url)
+}
+
+/** Tým (R-214): Supabase session, admin pryč, bez přihlášení na přihlášení. */
+async function team(req: NextRequest): Promise<NextResponse> {
+  const { pathname, search } = req.nextUrl
+  const session = await checkUserSession(req)
+  const res = teamResponse(req, teamProxyDecision(pathname, search, session))
+  return applyCookies(res ?? (await withCsp(req)), session.cookiesToSet)
 }
 
 export default async function proxy(req: NextRequest) {
@@ -80,6 +109,8 @@ export default async function proxy(req: NextRequest) {
   if (GATE_ONLY.some((p) => hasPrefix(pathname, p))) return NextResponse.next()
 
   if (hasPrefix(pathname, '/klient')) return portal(req)
+
+  if (isTeamPath(pathname)) return team(req)
 
   if (WS_PATHS.some((p) => hasPrefix(pathname, p))) return workspace(req)
 
@@ -147,6 +178,7 @@ export const config = {
     // Jen brána na IP (GATE_ONLY): veřejná API, API klientského prostoru a widget.
     '/api/public/:path*',
     '/api/klient/:path*',
+    '/api/tym/:path*',
     '/embed/:path*',
   ],
 }

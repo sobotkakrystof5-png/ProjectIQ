@@ -102,6 +102,11 @@ Změna: do obou profilů (admin i workspace) přidané `report-uri /api/public/c
 Kvůli: SP04 hlídání provozu — porušení CSP v produkci dosud nikdo neviděl. Routa `app/api/public/csp-report/route.ts` (tělo do 16 kB, 30 hlášení za minutu na IP v paměti, brána v `proxy.ts`) ukládá jen denní agregát do `csp_reports` (migrace 148, bez IP, cesta bez dotazu, id → `:id`, zdroj jen origin nebo klíčové slovo, rozšíření prohlížeče se zahazují). Počty jdou do denního souhrnu provozu.
 Ověřeno: `npm run build` + `next start` lokálně — `/` vrací obě direktivy a `Reporting-Endpoints`, POST hlášení 204, neplatný JSON 400; testy `lib/security/__tests__/csp.test.ts`, `app/api/public/csp-report/__tests__/route.test.ts`. Skutečné hlášení z prohlížeče na produkci zatím neověřené.
 
+## v13 — 2026-12-23
+Změna: `/tym` přidané do `WORKSPACE_PREFIXES` v `lib/security/csp.ts`, tedy do vynuceného profilu `workspace` s nonce (stejně jako `/klient`). Žádná direktiva se nemění.
+Kvůli: prostor Tým (R-214, TM02, DECISIONS #106). Přihlášení běží v server actions, prohlížeč mluví jen se `'self'`; QR kód ověřovací aplikace je `data:` obrázek, který `img-src` už povoluje; obrázky a dokumenty zakázky jdou z vlastních rout `/api/tym/*`.
+Ověřeno: `npm run build:check`; dev server s dočasnou stránkou s vymyšlenými daty (390 a 1280 px) bez chyb v konzoli. Přihlášená cesta naostro neověřená.
+
 ## Čeká (zapsat jako vN při přidání)
 - Přihlášení přes Google (pokud se zavede): přesměrování na Supabase a Google je navigace, ne `connect-src`; kdyby redirect po odeslání formuláře narazil na `form-action`, přidat jen to, co ukáže konzole.
 - S08 Stripe Checkout: přesměrování, pravděpodobně nic; kdyby redirect po odeslání formuláře narazil na `form-action`, přidat `https://checkout.stripe.com`.
