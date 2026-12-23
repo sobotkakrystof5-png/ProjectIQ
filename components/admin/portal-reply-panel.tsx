@@ -7,10 +7,14 @@ import { cn, formatDateTime } from '@/lib/utils'
 
 export interface PortalThreadMessage {
   id: string
-  author: 'client' | 'admin'
+  author: 'client' | 'admin' | 'team'
+  /** Jméno v době odeslání; u člověka z týmu (R-214, TM03) se ukáže místo „Klient". */
+  authorName?: string | null
   body: string
   createdAt: string
 }
+
+const who = (m: PortalThreadMessage) => (m.author === 'admin' ? 'Vy' : m.author === 'team' ? `${m.authorName ?? 'Tým'} (tým)` : 'Klient')
 
 /** Vlákno zpráv s klientem v jeho prostoru; odpověď se mu ukáže na /klient. */
 export function PortalReplyPanel({ projectId, messages }: { projectId: string; messages: PortalThreadMessage[] }) {
@@ -39,11 +43,11 @@ export function PortalReplyPanel({ projectId, messages }: { projectId: string; m
       ) : (
         <ul className="space-y-2">
           {messages.map((m) => (
-            <li key={m.id} className={cn('flex', m.author === 'admin' ? 'justify-end' : 'justify-start')}>
-              <div className={cn('max-w-[85%] rounded-chip px-4 py-2.5', m.author === 'admin' ? 'bg-navy-50' : 'border border-navy-100 bg-surface')}>
+            <li key={m.id} className={cn('flex', m.author === 'client' ? 'justify-start' : 'justify-end')}>
+              <div className={cn('max-w-[85%] rounded-chip px-4 py-2.5', m.author === 'client' ? 'border border-navy-100 bg-surface' : 'bg-navy-50')}>
                 <p className="whitespace-pre-wrap text-sm text-ink">{m.body}</p>
                 <p className="mt-1 text-[11px] text-quiet">
-                  {m.author === 'admin' ? 'Vy' : 'Klient'} · {formatDateTime(m.createdAt)}
+                  {who(m)} · {formatDateTime(m.createdAt)}
                 </p>
               </div>
             </li>

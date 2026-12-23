@@ -26,6 +26,8 @@ export interface AdminThreadInfo {
   deadline: string | null
   /** Kdy byl kdokoli z klienta naposledy v prostoru (D-K19, vidí jen admin). */
   clientLastSeen: string | null
+  /** Kdo z týmu má zakázku na starost (R-214, D-T8), jinak `null`. */
+  teamMemberName: string | null
 }
 
 export interface AdminThread {
@@ -85,6 +87,7 @@ export async function loadAdminThread(projectId: string): Promise<AdminThread | 
   ])
   const state = (side: string) => stateRows.find((s) => s.side === side)
   const at = (v: unknown) => (v ? new Date(v as string).toISOString() : null)
+  const teamMemberName = await loadTeamMemberName(projectId)
   return {
     info: {
       projectId,
@@ -94,6 +97,7 @@ export async function loadAdminThread(projectId: string): Promise<AdminThread | 
       progress: Number(h.progress ?? 0),
       deadline: pgDate(h.deadline),
       clientLastSeen: at(h.client_seen),
+      teamMemberName,
     },
     messages: toChatMessages(messageRows, requestRows),
     reads: {
@@ -116,7 +120,7 @@ export async function adminChatStamp(): Promise<string> {
     {
       text: `SELECT count(*)::int AS r FROM portal.messages m
              JOIN portal.thread_state ts ON ts.project_id = m.project_id AND ts.side = 'client'
-             WHERE m.author = 'admin' AND m.created_at <= ts.last_read_at`,
+             WHERE m.author <> 'client' AND m.created_at <= ts.last_read_at`,
       params: [],
     },
   ])
@@ -130,6 +134,35 @@ export function unreadClientMessagesSql(): string {
     LEFT JOIN portal.thread_state ts ON ts.project_id = m.project_id AND ts.side = 'admin'
     WHERE m.author = 'client' AND m.created_at > COALESCE(ts.last_read_at, '-infinity'::timestamptz)
   `
+}
+
+/** Jméno člověka z týmu na zakázce. Bez schématu team (migrace 195) nikdo. */
+async function loadTeamMemberName(projectId: string): Promise<string | null> {
+  try {
+    const rows = await adminDb<{ name: string }>`
+      SELECT COALESCE(NULLIF(btrim(m.chat_name), ''), m.name) AS name
+      FROM projects p JOIN team.members m ON m.id = p.team_member_id
+      WHERE p.id = ${projectId}
+    `
+    return rows[0]?.name ?? null
+  } catch (err) {
+    if (missing(err)) return null
+    throw err
+  }
+}
+
+/** Člověk z týmu, kterému přijde upozornění na zprávu klienta (jen aktivní). */
+async function loadTeamRecipient(projectId: string): Promise<{ id: string; email: string } | null> {
+  try {
+    const rows = await adminDb<{ id: string; email: string }>`
+      SELECT m.id::text, m.email FROM projects p JOIN team.members m ON m.id = p.team_member_id
+      WHERE p.id = ${projectId} AND m.status = 'active'
+    `
+    return rows[0] ?? null
+  } catch (err) {
+    if (missing(err)) return null
+    throw err
+  }
 }
 
 function missing(err: unknown): boolean {
@@ -146,16 +179,23 @@ const preview = (body: string, attachments: number) =>
 
 type Deps = { send?: typeof sendVizeonMail; sendAdmin?: typeof sendBrandedEmail; notify?: typeof createNotification }
 
+/** Podpis e-mailu klientovi: Kryštof, nebo člověk z týmu jménem a „VIZEON" (D-T12). */
+function signatureFor(author: 'admin' | 'team', authorName: string | null): string[] {
+  return author === 'team' && authorName ? [authorName, 'VIZEON'] : SIGNATURE
+}
+
 /**
  * Upozornění druhé straně po nové zprávě (R-122): e-mail jen když vlákno nemá
  * otevřené (poslední návštěva před víc než minutou) a nejvýš jednou za hodinu
  * — rozhodne `portal_thread_claim_notify` jedním příkazem. Kryštofovi navíc
- * zvonek u každé zprávy klienta. Selhání nic nevrací zpět.
+ * zvonek u každé zprávy klienta, člověku z týmu na zakázce taky (R-214, TM03).
+ * Zpráva od člověka z týmu jde klientovi stejně jako Kryštofova, jen podepsaná
+ * jeho jménem. Selhání nic nevrací zpět.
  */
 export async function notifyNewMessage(
   projectId: string,
-  author: 'client' | 'admin',
-  message: { body: string; attachments: number },
+  author: 'client' | 'admin' | 'team',
+  message: { body: string; attachments: number; authorName?: string | null },
   deps: Deps = {},
 ): Promise<void> {
   const rows = await adminDb`
@@ -173,6 +213,9 @@ export async function notifyNewMessage(
       body: text,
       link: `/dashboard/zpravy/${projectId}`,
     })
+    await notifyTeamMember(projectId, `Nová zpráva — ${String(p.client_name)}`, text, deps).catch((err: unknown) =>
+      console.error('[chat] upozornění týmu selhalo:', err instanceof Error ? err.name : 'unknown'),
+    )
     const [claim] = await adminDb`SELECT portal_thread_claim_notify(${projectId}, 'admin') AS ok`
     const to = adminEmail()
     if (!claim?.ok || !to) return
@@ -194,12 +237,13 @@ export async function notifyNewMessage(
     WHERE client_id = ${String(p.client_id)} AND removed_at IS NULL AND email IS NOT NULL
   `
   const link = `${appUrl()}/klient/zpravy/${projectId}`
-  const plain = ['Dobrý den,', '', `u zakázky ${String(p.name)} máte novou zprávu:`, '', text, '', `Odpovědět můžete tady: ${link}`, '', ...SIGNATURE].join('\n')
+  const signature = signatureFor(author, message.authorName ?? null)
+  const plain = ['Dobrý den,', '', `u zakázky ${String(p.name)} máte novou zprávu:`, '', text, '', `Odpovědět můžete tady: ${link}`, '', ...signature].join('\n')
   const html = `<!doctype html><html lang="cs"><body style="margin:0;padding:24px;font-family:'Instrument Sans',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#0c1a36">
 <div style="max-width:560px"><p>Dobrý den,</p><p>u zakázky ${esc(String(p.name))} máte novou zprávu:</p>
 <blockquote style="margin:0 0 16px;padding:10px 14px;border-left:3px solid #dce7f7;white-space:pre-wrap">${esc(text)}</blockquote>
 <p><a href="${esc(link)}" style="display:inline-block;background:#23478b;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:999px">Otevřít zprávy</a></p>
-<p style="margin-top:18px">${SIGNATURE.map(esc).join('<br>')}</p></div></body></html>`
+<p style="margin-top:18px">${signature.map(esc).join('<br>')}</p></div></body></html>`
   for (const m of members) {
     const res = await (deps.send ?? sendVizeonMail)({
       to: m.email,
@@ -209,6 +253,36 @@ export async function notifyNewMessage(
     }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : 'unknown' }))
     if (!res.ok) console.error('[chat] e-mail klientovi neodešel:', res.error)
   }
+}
+
+/**
+ * Člověku z týmu na zakázce (R-214, TM03): zvonek v /tym vždy, e-mail jen když
+ * chat nemá otevřený a nejvýš jednou za hodinu (strana `team`). Bez člověka
+ * nebo bez migrace 197 nic.
+ */
+async function notifyTeamMember(projectId: string, title: string, text: string, deps: Deps): Promise<void> {
+  const member = await loadTeamRecipient(projectId)
+  if (!member) return
+  const link = `/tym/zpravy/${projectId}`
+  try {
+    await adminDb`
+      INSERT INTO team.notifications (member_id, type, title, body, link, project_id)
+      VALUES (${member.id}, 'client_message', ${title.slice(0, 200)}, ${text.slice(0, 400) || null}, ${link}, ${projectId})
+    `
+  } catch (err) {
+    if (missing(err)) return
+    throw err
+  }
+  const [claim] = await adminDb`SELECT portal_thread_claim_notify(${projectId}, 'team') AS ok`
+  if (!claim?.ok) return
+  await (deps.sendAdmin ?? sendBrandedEmail)({
+    to: member.email,
+    subject: title.slice(0, 150),
+    heading: 'Nová zpráva od klienta',
+    intro: 'Klient napsal u zakázky, kterou máte na starost.',
+    fields: [{ label: 'Zpráva', value: text }],
+    ctas: [{ label: 'Otevřít zprávy', href: `${appUrl()}${link}` }],
+  }).catch((err: unknown) => console.error('[chat] e-mail týmu neodešel:', err instanceof Error ? err.name : 'unknown'))
 }
 
 /**

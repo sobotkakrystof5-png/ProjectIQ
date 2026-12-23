@@ -1696,3 +1696,16 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
 - Accepted: token vypnutého člověka žije do vypršení, databáze nic nevrátí (DECISIONS #105).
 - Left open: stránky `/tym` a přihlášení s povinným druhým faktorem (TM02); migrace 195 a role `team_app` nikde neaplikované.
 
+## 2026-12-23 — web-security-review: Tým TM03, chat s klientem jménem (R-214)
+
+- Scope: `migrations/197_tym_chat.sql`, `scripts/{team,portal}-grants.sql`, `lib/team/{chat,unanswered}.ts`, `lib/chat/{map,types}.ts`, `lib/portal/chat.ts`,
+  `lib/admin/chat.ts` (`notifyNewMessage`, jméno člověka), `app/api/tym/{zpravy,zpravy/stav,prilohy/[id],transcribe}`, `app/api/klient/tym-foto/[id]`,
+  `app/tym/{zpravy,upozorneni}`, `components/chat/{chat-thread,thread-list}.tsx`, `components/team/team-shell.tsx`, `next.config.mjs` (Permissions-Policy, noindex).
+- Findings: žádný zneužitelný. Odeslání stejný původ + `getTeamContext()` + Zod + limit; databáze znovu ověří přidělení, druh zprávy, limity a složku přílohy;
+  soubor podle bajtů. SQL jen parametry (kontrola 24 h je pevný text). Text zpráv, jména a upozornění React escapuje, odkazy ve zprávách jen http(s)
+  (`splitLinks`), odkaz upozornění jen `/tym/…`. E-mail klientovi escapuje jméno člověka v podpisu. Test `tym-chat` (16): `team_app` nečte tabulky zpráv
+  ani upozornění, `anon`/`authenticated` nic nespustí, cizí zakázka a cizí příloha nic, vypnutý nic, po přeřazení starý nic a nový celou historii,
+  žádná funkce `team.*` nevrací peníze, fotku dostane jen klient, kterému člověk psal.
+- Fixed: migrace výslovně odebírá `anon` a `authenticated` i u `portal_thread_claim_notify` (Supabase dává výchozí právo na nové funkce).
+- Accepted: částka napsaná v textu zprávy (DECISIONS #107).
+- Left open: migrace 197 nikde neaplikovaná, chat naostro neprošel.

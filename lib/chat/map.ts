@@ -7,9 +7,12 @@ import type { ChatAttachment, ChatAuthor, ChatKind, ChatMessage, ChatThreadSumma
  * text dotazu je tentýž, liší se jen spojení.
  */
 
-/** Zprávy jednoho vlákna, nejnovější první ($1 = client_id, $2 = project_id). */
+/**
+ * Zprávy jednoho vlákna, nejnovější první ($1 = client_id, $2 = project_id).
+ * `team_member_id` (migrace 197) přes `to_jsonb`, ať dotaz projde i bez ní.
+ */
 export const THREAD_MESSAGES_SQL = `
-  SELECT m.id::text, m.author, m.author_name, m.kind, m.body, m.created_at,
+  SELECT m.id::text, m.author, m.author_name, (to_jsonb(m) ->> 'team_member_id') AS team_member_id, m.kind, m.body, m.created_at,
          m.approval_state, m.approval_url, m.request_status,
          r.id::text AS reply_id, r.author_name AS reply_author, left(r.body, 200) AS reply_body,
          COALESCE((
@@ -31,6 +34,7 @@ export const THREAD_REQUESTS_SQL = `
 `
 
 const iso = (v: unknown): string => new Date(v as string).toISOString()
+const authorOf = (v: unknown): ChatAuthor => (v === 'admin' || v === 'team' ? v : 'client')
 const KINDS = new Set(['text', 'voice', 'approval', 'approval_answer'])
 const APPROVAL = new Set(['pending', 'approved', 'changes'])
 const REQUEST = new Set(['new', 'done', 'dismissed'])
@@ -49,8 +53,9 @@ function attachmentsOf(raw: unknown): ChatAttachment[] {
 export function toChatMessages(messageRows: Record<string, unknown>[], requestRows: Record<string, unknown>[] = []): ChatMessage[] {
   const messages: ChatMessage[] = messageRows.map((r) => ({
     id: String(r.id),
-    author: (r.author === 'admin' ? 'admin' : 'client') as ChatAuthor,
+    author: authorOf(r.author),
     authorName: (r.author_name as string | null) ?? null,
+    teamMemberId: r.author === 'team' && typeof r.team_member_id === 'string' ? r.team_member_id : null,
     kind: (KINDS.has(String(r.kind)) ? r.kind : 'text') as ChatKind,
     body: String(r.body ?? ''),
     createdAt: iso(r.created_at),
@@ -66,6 +71,7 @@ export function toChatMessages(messageRows: Record<string, unknown>[], requestRo
     id: `pozadavek-${String(r.id)}`,
     author: 'client',
     authorName: null,
+    teamMemberId: null,
     kind: 'request',
     body: String(r.body ?? ''),
     createdAt: iso(r.created_at),
@@ -87,7 +93,8 @@ export function toThreadSummary(r: Record<string, unknown>, subtitle: string | n
     subtitle,
     lastMessage: hasLast
       ? {
-          author: r.last_author === 'admin' ? 'admin' : 'client',
+          author: authorOf(r.last_author),
+          ...(typeof r.last_mine === 'boolean' ? { mine: r.last_mine } : {}),
           body: String(r.last_body ?? '') || (attachments > 0 ? 'Příloha' : ''),
           createdAt: iso(r.last_at),
         }

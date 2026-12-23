@@ -27,4 +27,17 @@ GRANT EXECUTE ON FUNCTION team.project_work_items(uuid) TO team_app;
 GRANT EXECUTE ON FUNCTION team.project_media(uuid) TO team_app;
 GRANT EXECUTE ON FUNCTION team.project_documents(uuid) TO team_app;
 GRANT EXECUTE ON FUNCTION team.document_file(uuid) TO team_app;
-GRANT EXECUTE ON FUNCTION team.media_file(uuid) TO team_app
+GRANT EXECUTE ON FUNCTION team.media_file(uuid) TO team_app;
+
+-- TM03 (migrace 197): chat s klientem jménem a zvonek.
+GRANT EXECUTE ON FUNCTION team.chat_threads() TO team_app;
+GRANT EXECUTE ON FUNCTION team.chat_head(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.chat_messages(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.chat_requests(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.post_message(uuid, text, text, uuid, jsonb) TO team_app;
+GRANT EXECUTE ON FUNCTION team.touch_thread(uuid, boolean) TO team_app;
+GRANT EXECUTE ON FUNCTION team.attachment_file(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.chat_stamp() TO team_app;
+GRANT EXECUTE ON FUNCTION team.badges() TO team_app;
+GRANT EXECUTE ON FUNCTION team.my_notifications() TO team_app;
+GRANT EXECUTE ON FUNCTION team.read_notifications() TO team_app

@@ -3,7 +3,8 @@
  * i schránka Zprávy v adminu — jedna komponenta vlákna pro obě strany.
  */
 
-export type ChatAuthor = 'client' | 'admin'
+/** `team` = člověk z týmu VIZEONu (R-214, TM03); píše klientovi svým jménem. */
+export type ChatAuthor = 'client' | 'admin' | 'team'
 export type ChatKind = 'text' | 'voice' | 'approval' | 'approval_answer' | 'request'
 
 export interface ChatAttachment {
@@ -17,6 +18,8 @@ export interface ChatMessage {
   id: string
   author: ChatAuthor
   authorName: string | null
+  /** Kdo z týmu psal (jen u `team`); fotka u zprávy pro klienta (D-T12). */
+  teamMemberId: string | null
   kind: ChatKind
   body: string
   createdAt: string
@@ -41,7 +44,8 @@ export interface ChatThreadSummary {
   projectId: string
   title: string
   subtitle: string | null
-  lastMessage: { author: ChatAuthor; body: string; createdAt: string } | null
+  /** `mine` = poslední zprávu psal ten, kdo seznam čte (tým: jen vlastní, ne kolegy). */
+  lastMessage: { author: ChatAuthor; mine?: boolean; body: string; createdAt: string } | null
   unread: number
 }
 

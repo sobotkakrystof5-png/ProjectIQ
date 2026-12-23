@@ -14,16 +14,25 @@ import { splitLinks } from '@/lib/security/html'
 import { shrinkImage } from '@/lib/client-files/shrink-image'
 
 /**
- * Vlákno chatu u zakázky (KP15, R-122, R-123) — stejné pro klienta
- * i schránku Zprávy v adminu. Bubliny, oddělovače dnů, nejnovější dole,
- * pole přilepené dole. U vlastní zprávy jedna fajfka = odesláno, dvě =
- * přečteno; po klepnutí „Přečteno 14:32 · jméno". Text klienta je jen text.
+ * Vlákno chatu u zakázky (KP15, R-122, R-123) — stejné pro klienta,
+ * schránku Zprávy v adminu i Zprávy v prostoru Tým (R-214, TM03). Bubliny,
+ * oddělovače dnů, nejnovější dole, pole přilepené dole. U vlastní zprávy
+ * jedna fajfka = odesláno, dvě = přečteno; po klepnutí „Přečteno 14:32 ·
+ * jméno". Text klienta je jen text. U každé cizí zprávy je jméno pisatele;
+ * klient u člověka z týmu vidí i fotku a „VIZEON" (D-T12), Kryštof a tým
+ * mají zprávy kolegy v jemně modré bublině.
  */
 
 type Result = { success: boolean; error?: string }
 
+export type ChatViewer = 'client' | 'admin' | 'team'
+
 export type ChatThreadProps = {
-  viewer: 'client' | 'admin'
+  viewer: ChatViewer
+  /** Tým: kdo čte (vlastní zprávy vpravo; zprávy předchůdce po přeřazení jsou cizí). */
+  selfTeamMemberId?: string
+  /** Klient: odkud brát fotku člověka z týmu (`/api/klient/tym-foto`). */
+  teamPhotoBase?: string
   projectId: string
   messages: ChatMessage[]
   reads: ChatReads
@@ -69,10 +78,13 @@ export function ChatThread(props: ChatThreadProps) {
   const [notice, setNotice] = useState<string | null>(null)
   const [openTicks, setOpenTicks] = useState<string | null>(null)
 
+  const selfTeam = props.selfTeamMemberId ?? null
+  const mine = (m: ChatMessage) => (viewer === 'team' ? m.author === 'team' && m.teamMemberId === selfTeam : m.author === viewer)
+
   const firstNew = useMemo(() => {
-    const other = viewer === 'client' ? 'admin' : 'client'
-    return messages.find((m) => m.author === other && (!firstReadAt || m.createdAt > firstReadAt))?.id ?? null
-  }, [messages, firstReadAt, viewer])
+    const own = (m: ChatMessage) => (viewer === 'team' ? m.author === 'team' && m.teamMemberId === selfTeam : m.author === viewer)
+    return messages.find((m) => !own(m) && (!firstReadAt || m.createdAt > firstReadAt))?.id ?? null
+  }, [messages, firstReadAt, viewer, selfTeam])
 
   // Nejnovější dole: posune se jen vlákno, ne celá stránka.
   useEffect(() => {
@@ -80,9 +92,21 @@ export function ChatThread(props: ChatThreadProps) {
     if (el) el.scrollTop = el.scrollHeight
   }, [messages.length])
 
-  const mine = (m: ChatMessage) => m.author === viewer
-  const nameOf = (m: ChatMessage) =>
-    m.authorName ?? (m.author === 'admin' ? (viewer === 'admin' ? 'Vy' : otherName) : viewer === 'client' ? 'Vy' : otherName)
+  const nameOf = (m: ChatMessage) => {
+    if (m.authorName) return m.authorName
+    if (mine(m)) return 'Vy'
+    if (m.author === 'client') return viewer === 'client' ? 'Vy' : otherName
+    return viewer === 'client' ? otherName : 'VIZEON'
+  }
+  // Štítek za jménem: klient u člověka z týmu „VIZEON" (D-T12), Kryštof „z týmu".
+  const tagOf = (m: ChatMessage): string | null => {
+    if (m.author !== 'team') return null
+    if (viewer === 'client') return 'VIZEON'
+    if (viewer === 'admin') return 'z týmu'
+    return null
+  }
+  // Zpráva kolegy ze stejné strany (Kryštof ↔ člověk z týmu): jemně modrá bublina.
+  const colleague = (m: ChatMessage) => viewer !== 'client' && m.author !== 'client' && !mine(m)
   const read = (m: ChatMessage) => Boolean(reads.otherReadAt && reads.otherReadAt >= m.createdAt)
   const selectable = (m: ChatMessage) =>
     viewer === 'admin' && m.author === 'client' && m.kind !== 'request' && m.kind !== 'approval' && !m.requestStatus
@@ -128,7 +152,7 @@ export function ChatThread(props: ChatThreadProps) {
         {messages.length === 0 && (
           <li className="py-10 text-center text-sm text-quiet">
             {viewer === 'client'
-              ? 'Zatím tu nic není. Napište, co potřebujete — odpovím co nejdřív.'
+              ? 'Zatím tu nic není. Napište, co potřebujete — odpovíme co nejdřív.'
               : 'Zatím žádné zprávy. Napište klientovi první.'}
           </li>
         )}
@@ -163,14 +187,22 @@ export function ChatThread(props: ChatThreadProps) {
                   </label>
                 )}
                 {own && m.kind !== 'request' && <ReplyButton onClick={() => setReplyTo(m)} />}
+                {!own && viewer === 'client' && m.author === 'team' && props.teamPhotoBase && (
+                  <TeamAvatar name={nameOf(m)} src={m.teamMemberId ? `${props.teamPhotoBase}/${m.teamMemberId}` : null} />
+                )}
                 <div
                   className={cn(
                     'max-w-[85%] rounded-box px-3.5 py-2.5 sm:max-w-[70%]',
-                    own ? 'bg-navy-700 text-white' : 'border border-navy-100 bg-surface text-ink',
+                    own ? 'bg-navy-700 text-white' : colleague(m) ? 'border border-navy-100 bg-navy-50 text-ink' : 'border border-navy-100 bg-surface text-ink',
                     m.kind === 'approval' && !own && 'border-navy-300',
                   )}
                 >
-                  {!own && <p className="mb-0.5 text-xs font-semibold text-navy-700">{nameOf(m)}</p>}
+                  {!own && (
+                    <p className="mb-0.5 text-xs font-semibold text-navy-700">
+                      {nameOf(m)}
+                      {tagOf(m) && <span className="font-normal text-quiet"> · {tagOf(m)}</span>}
+                    </p>
+                  )}
                   {m.kind === 'approval' && (
                     <p className={cn('mb-1 inline-flex items-center gap-1 text-xs font-semibold', own ? 'text-navy-100' : 'text-navy-700')}>
                       <ClipboardCheck size={13} strokeWidth={1.5} aria-hidden="true" /> Ke schválení
@@ -275,6 +307,27 @@ export function ChatThread(props: ChatThreadProps) {
   )
 }
 
+/** Fotka člověka z týmu u jeho zprávy (D-T12). Bez fotky (404) iniciály. */
+function TeamAvatar({ name, src }: { name: string; src: string | null }) {
+  const [failed, setFailed] = useState(false)
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('')
+  return (
+    <span className="mb-1 inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-navy-100 text-xs font-semibold text-navy-800" aria-hidden="true">
+      {src && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element -- fotka jde přes naši routu s kontrolou klienta
+        <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setFailed(true)} />
+      ) : (
+        initials || 'V'
+      )}
+    </span>
+  )
+}
+
 function ReplyButton({ onClick }: { onClick: () => void }) {
   return (
     <button
@@ -295,7 +348,7 @@ function ApprovalState({
   onAnswer,
 }: {
   message: ChatMessage
-  viewer: 'client' | 'admin'
+  viewer: ChatViewer
   onAnswer?: ChatThreadProps['onAnswerApproval']
 }) {
   const [mode, setMode] = useState<'idle' | 'changes'>('idle')
@@ -306,7 +359,7 @@ function ApprovalState({
 
   if (message.approvalState === 'approved') return <p className="mt-2 text-sm font-semibold">Schváleno</p>
   if (message.approvalState === 'changes') return <p className="mt-2 text-sm font-semibold">Klient chce změny</p>
-  if (viewer === 'admin' || !onAnswer) return <p className="mt-2 text-xs opacity-80">Čeká na odpověď klienta</p>
+  if (viewer !== 'client' || !onAnswer) return <p className="mt-2 text-xs opacity-80">Čeká na odpověď klienta</p>
 
   const answer = (decision: 'approved' | 'changes') =>
     start(async () => {

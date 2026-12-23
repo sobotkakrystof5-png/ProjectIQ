@@ -11,6 +11,7 @@ import { sendDuePrepEmails } from '@/lib/admin/meetings/prep-send'
 import { sendBriefingEmail } from '@/lib/email'
 import { syncRepoNews } from '@/lib/novinky/sync'
 import { syncMetaAccounts } from '@/lib/admin/ads/meta-sync'
+import { warnUnansweredClients } from '@/lib/team/unanswered'
 
 // Připomínky schůzek e-mailem a SMS (R-137). Volá ho **každou minutu úloha
 // pg_cron `zakaziq-meeting-reminders` v Supabase** (projekt zakaziq, pg_net),
@@ -86,6 +87,12 @@ async function run(req: NextRequest) {
       console.error('[cron] meeting-reminders: podklady ke schůzce selhaly', (err as Error).message)
       return null
     })
+    // Klientovi u zakázky s člověkem z týmu nikdo neodpověděl 24 h (R-214, TM03):
+    // Kryštofovi jeden zvonek ke každé zprávě klienta bez odpovědi.
+    const unanswered = await warnUnansweredClients().catch((err) => {
+      console.error('[cron] meeting-reminders: hlídání odpovědí týmu selhalo', (err as Error).message)
+      return 0
+    })
     // Novinky ke změnám z Claude Code (novinky/*.md, R-195): po nasazení se
     // do minuty zapíšou a zveřejní. Na běžící instanci jen jednou.
     const news = await syncRepoNews()
@@ -104,7 +111,7 @@ async function run(req: NextRequest) {
         })
         .catch((err) => console.error('[cron] meeting-reminders: synchronizace reklam selhala', (err as Error).message)),
     )
-    return NextResponse.json({ success: true, ...reminders, invites, timers, summaries, deferred, adopted, upcoming, unconfirmed, prep, news })
+    return NextResponse.json({ success: true, ...reminders, invites, timers, summaries, deferred, adopted, upcoming, unconfirmed, prep, unanswered, news })
   } catch (e) {
     console.error('cron.meeting-reminders: odeslání selhalo', { error: e instanceof Error ? e.message : 'unknown' })
     return NextResponse.json({ success: false, error: 'Reminders failed' }, { status: 500 })

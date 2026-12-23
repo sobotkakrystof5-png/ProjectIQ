@@ -117,3 +117,8 @@ GRANT EXECUTE ON FUNCTION portal.product_news(integer) TO portal_app;
 -- portal.ads_reports(uuid) dává sama migrace 189 (funkce existuje jen vedle
 -- tabulek reklam z migrace 188). Po novém založení role ji pusťte znovu, nebo:
 -- GRANT EXECUTE ON FUNCTION portal.ads_reports(uuid) TO portal_app
+
+-- Fotka člověka z týmu u jeho zpráv (R-214, TM03, migrace 197): právo na
+-- portal.team_photo(uuid) dává sama migrace 197 (funkce čte schéma team).
+-- Po novém založení role ji pusťte znovu, nebo:
+-- GRANT EXECUTE ON FUNCTION portal.team_photo(uuid) TO portal_app

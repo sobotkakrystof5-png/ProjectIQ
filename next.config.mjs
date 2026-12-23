@@ -21,7 +21,7 @@ const securityHeaders = [
     key: 'Permissions-Policy',
     value:
       // Zakázané je všechno, co aplikace nepoužívá (web-security-setup → baseline).
-      // Výjimka `microphone=(self)` jen na /p, /klient a /dashboard, viz portalPermissionsPolicy.
+      // Výjimka `microphone=(self)` jen na /p, /klient, /dashboard a /tym, viz portalPermissionsPolicy.
       // `publickey-credentials-get` tu schválně NENÍ zakázané — blokovalo by WebAuthn,
       // kterým může jednou vzniknout dvoufázové ověření adminu (otevřená položka).
       'accelerometer=(), autoplay=(), bluetooth=(), browsing-topics=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()',
@@ -41,9 +41,9 @@ const portalPermissionsPolicy = securityHeaders
 const notEmbeddable = '/((?!r/|r$|embed/|api/public/v1/).*)'
 
 // Do vyhledávačů smí jen landing page a právní stránky (S05). Aplikace, admin, API,
-// objednávací stránky klientů, widget a portály (/z, /p, /h, /nabidka, /schuzka, /zprava — odkazy s tokenem) dostanou
+// objednávací stránky klientů, widget, prostor Tým a portály (/z, /p, /h, /nabidka, /schuzka, /zprava — odkazy s tokenem) dostanou
 // noindex hlavičkou: funguje i pro soubory a přesměrování, kde meta značka není.
-const notIndexed = '/:area(w|r|z|klient|embed|api|dashboard|alteno|hub|login|p|h|nabidka|schuzka|zprava)/:path*'
+const notIndexed = '/:area(w|r|z|klient|tym|embed|api|dashboard|alteno|hub|login|p|h|nabidka|schuzka|zprava)/:path*'
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -123,6 +123,12 @@ const nextConfig = {
       {
         // Klientský prostor (KP07): stejná výjimka pro mikrofon jako /p.
         source: '/klient/:path*',
+        headers: [{ key: 'Permissions-Policy', value: portalPermissionsPolicy }],
+      },
+      {
+        // Člověk z týmu diktuje zprávu klientovi (R-214, TM03): stejná výjimka jako /klient.
+        // `/:path*` pokryje i samotné `/tym`. DECISIONS.md #107.
+        source: '/tym/:path*',
         headers: [{ key: 'Permissions-Policy', value: portalPermissionsPolicy }],
       },
       {

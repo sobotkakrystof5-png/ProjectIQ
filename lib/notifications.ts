@@ -37,6 +37,8 @@ export type NotificationType =
   | 'consultation_meet_failed'
   /** Nová zpráva od klienta v chatu u zakázky (KP15, R-122). */
   | 'client_message'
+  /** Klientovi u zakázky s člověkem z týmu nikdo neodpověděl 24 h (R-214, TM03). */
+  | 'team_unanswered'
   /** Klient v Procesu navrhl položku, nebo vrátil hotovou práci k úpravě (KP19, R-162). */
   | 'work_item'
   /** Stopky u položky Procesu běží déle než 4 h (KP20, R-162). */

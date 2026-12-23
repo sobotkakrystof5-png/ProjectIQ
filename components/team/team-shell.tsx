@@ -1,35 +1,60 @@
 import Link from 'next/link'
-import { FolderKanban, LayoutGrid, LogOut, UserRound } from 'lucide-react'
+import { Bell, FolderKanban, LayoutGrid, LogOut, MessagesSquare, UserRound } from 'lucide-react'
 import { signOutTeam } from '@/app/tym/actions'
 import { Logo } from '@/components/ws/brand'
-import { TEAM_HOME_PATH, TEAM_PROFILE_PATH, TEAM_PROJECTS_PATH } from '@/lib/team/paths'
+import { TEAM_HOME_PATH, TEAM_MESSAGES_PATH, TEAM_NOTIFICATIONS_PATH, TEAM_PROFILE_PATH, TEAM_PROJECTS_PATH } from '@/lib/team/paths'
 import type { TeamContext } from '@/lib/team/context'
+import { loadTeamBadges, type TeamBadges } from '@/lib/team/chat'
 import { cn } from '@/lib/utils'
 
 /**
  * Kostra prostoru Tým (R-214, TM02) v Dílkách: vlevo tmavý panel s logem
  * a menu (plán oddíl 6), na telefonu spodní lišta. Zatím jen části, které
- * fungují (R-043): Přehled, Zakázky a Profil. Zprávy, Úkoly, Kalendář, Hovory
- * a Novinky přibudou v TM03–TM09.
+ * fungují (R-043): Přehled, Zakázky, Zprávy, Upozornění (zvonek) a Profil.
+ * Úkoly, Kalendář, Hovory a Novinky přibudou v TM04–TM09. U Zpráv a Upozornění
+ * počet nepřečtených v tónu `signal`.
  */
 
-export type TeamSection = 'prehled' | 'zakazky' | 'profil'
+export type TeamSection = 'prehled' | 'zakazky' | 'zpravy' | 'upozorneni' | 'profil'
 
-const NAV: { section: TeamSection; href: string; label: string; icon: typeof LayoutGrid }[] = [
+type NavItem = { section: TeamSection; href: string; label: string; icon: typeof LayoutGrid; badge?: keyof TeamBadges }
+
+const NAV: NavItem[] = [
   { section: 'prehled', href: TEAM_HOME_PATH, label: 'Přehled', icon: LayoutGrid },
   { section: 'zakazky', href: TEAM_PROJECTS_PATH, label: 'Zakázky', icon: FolderKanban },
+  { section: 'zpravy', href: TEAM_MESSAGES_PATH, label: 'Zprávy', icon: MessagesSquare, badge: 'unreadMessages' },
+  { section: 'upozorneni', href: TEAM_NOTIFICATIONS_PATH, label: 'Upozornění', icon: Bell, badge: 'unreadNotifications' },
   { section: 'profil', href: TEAM_PROFILE_PATH, label: 'Profil', icon: UserRound },
 ]
 
-export function TeamShell({
+function Count({ n, label }: { n: number; label: string }) {
+  if (n <= 0) return null
+  return (
+    <span
+      className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-signal px-1.5 text-xs font-semibold leading-none text-signal-ink"
+      aria-label={`${n} ${label}`}
+    >
+      {n > 99 ? '99+' : n}
+    </span>
+  )
+}
+
+export async function TeamShell({
   ctx,
   section,
+  fullScreen = false,
   children,
 }: {
   ctx: TeamContext
   section: TeamSection
+  /** Chat: obsah přes celou výšku okna, na telefonu bez spodní lišty (zpět je v záhlaví). */
+  fullScreen?: boolean
   children: React.ReactNode
 }) {
+  const badges = await loadTeamBadges(ctx.memberId).catch((err: unknown) => {
+    console.error('[tym] odznaky menu selhaly:', err instanceof Error ? err.name : 'unknown')
+    return { unreadMessages: 0, unreadNotifications: 0 }
+  })
   return (
     <div className="flex min-h-dvh bg-ground">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-navy-950 text-navy-200 md:flex">
@@ -51,7 +76,8 @@ export function TeamShell({
               )}
             >
               <n.icon size={18} strokeWidth={1.5} aria-hidden="true" />
-              {n.label}
+              <span className="flex-1">{n.label}</span>
+              {n.badge && <Count n={badges[n.badge]} label="nepřečtených" />}
             </Link>
           ))}
         </nav>
@@ -70,10 +96,20 @@ export function TeamShell({
         </div>
       </aside>
 
-      <main className="flex min-w-0 flex-1 flex-col pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
+      <main
+        className={cn(
+          'flex min-w-0 flex-1 flex-col',
+          fullScreen ? 'h-dvh overflow-hidden' : 'pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0',
+        )}
+      >
+        {children}
+      </main>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-navy-100 bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        className={cn(
+          'fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-navy-100 bg-surface pb-[env(safe-area-inset-bottom)] md:hidden',
+          fullScreen && 'hidden',
+        )}
         aria-label="Tým"
       >
         {NAV.map((n) => (
@@ -82,12 +118,17 @@ export function TeamShell({
             href={n.href}
             aria-current={section === n.section ? 'page' : undefined}
             className={cn(
-              'flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs',
+              'relative flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs',
               section === n.section ? 'font-semibold text-navy-700' : 'text-quiet',
             )}
           >
             <n.icon size={20} strokeWidth={1.5} aria-hidden="true" />
             {n.label}
+            {n.badge && badges[n.badge] > 0 && (
+              <span className="absolute right-[calc(50%-22px)] top-2">
+                <Count n={badges[n.badge]} label="nepřečtených" />
+              </span>
+            )}
           </Link>
         ))}
       </nav>

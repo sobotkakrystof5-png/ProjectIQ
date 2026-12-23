@@ -283,7 +283,7 @@ function tabQueries(tab: DetailTab, projectId: string): AdminQuery[] {
       // Vlákno z klientského prostoru. Žádný řádek = zakázka tam propojená
       // není a panel se neukáže; propojená bez zpráv vrátí řádek s prázdným
       // `id`. Schéma `portal` nemusí existovat — proto `batchTolerant`.
-      q`SELECT m.id, m.author, m.body, m.created_at
+      q`SELECT m.id, m.author, m.author_name, m.body, m.created_at
          FROM portal.projects p LEFT JOIN portal.messages m ON m.project_id = p.id
          WHERE p.id = ${projectId} ORDER BY m.created_at ASC LIMIT 200`,
     ]
@@ -780,11 +780,12 @@ function MessagesTab({ project, rows }: { project: Project; rows: AdminRow[][] }
  */
 function portalMessages(rows: AdminRow[]): PortalThreadMessage[] | null {
   if (!rows.length) return null
-  return (rows as unknown as { id: string | null; author: 'client' | 'admin'; body: string; created_at: string }[])
+  return (rows as unknown as { id: string | null; author: 'client' | 'admin' | 'team'; author_name: string | null; body: string; created_at: string }[])
     .filter((m) => m.id !== null)
     .map((m) => ({
       id: m.id as string,
       author: m.author,
+      authorName: m.author_name,
       body: m.body,
       createdAt: new Date(m.created_at).toISOString(),
     }))

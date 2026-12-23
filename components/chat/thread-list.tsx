@@ -6,7 +6,7 @@ import type { ChatThreadSummary } from '@/lib/chat/types'
 /**
  * Zakázky jako kanály (KP15, R-123): poslední zpráva, čas a počet
  * nepřečtených v tónu `signal`. Nepřečtené vlákno je tučně. Stejné v prostoru
- * klienta i ve schránce Zprávy.
+ * klienta, ve schránce Zprávy i v prostoru Tým.
  */
 
 const TIME = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', hour: 'numeric', minute: '2-digit' })
@@ -26,7 +26,7 @@ export function ThreadList({
   threads: ChatThreadSummary[]
   activeId: string | null
   hrefBase: string
-  viewer: 'client' | 'admin'
+  viewer: 'client' | 'admin' | 'team'
   empty: string
 }) {
   if (threads.length === 0) return <p className="px-4 py-6 text-sm text-quiet">{empty}</p>
@@ -34,7 +34,8 @@ export function ThreadList({
     <ul className="divide-y divide-navy-50">
       {threads.map((t) => {
         const active = t.projectId === activeId
-        const prefix = t.lastMessage && t.lastMessage.author === viewer ? 'Vy: ' : ''
+        const mine = t.lastMessage ? (t.lastMessage.mine ?? t.lastMessage.author === viewer) : false
+        const prefix = mine ? 'Vy: ' : ''
         return (
           <li key={t.projectId}>
             <Link

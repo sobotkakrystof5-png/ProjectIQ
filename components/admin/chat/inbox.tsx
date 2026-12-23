@@ -70,6 +70,13 @@ export function AdminThreadAside({ info }: { info: AdminThreadInfo }) {
           {STATUS_LABELS[status]} · hotovo {info.progress} %{info.deadline ? ` · termín ${info.deadline.split('-').reverse().join('. ')}` : ''}
         </p>
       </section>
+      {info.teamMemberName && (
+        <section>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-quiet">Na zakázce z týmu</h2>
+          <p className="mt-2 font-semibold text-ink">{info.teamMemberName}</p>
+          <p className="text-quiet">Píše klientovi svým jménem. Zprávy z týmu mají ve vlákně modrou bublinu.</p>
+        </section>
+      )}
       <div className="flex flex-col gap-1 border-t border-navy-100 pt-3">
         <Link href={`/dashboard/${info.projectId}`} className="inline-flex min-h-11 items-center gap-1.5 font-medium text-ink hover:underline">
           <ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" /> Otevřít zakázku

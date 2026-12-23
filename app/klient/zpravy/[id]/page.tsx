@@ -75,6 +75,7 @@ export default async function KlientChatPage({ params }: { params: Promise<{ id:
             attachmentBase="/api/klient/prilohy"
             transcribeUrl={isTranscriptionConfigured() ? '/api/klient/transcribe' : null}
             otherName="Kryštof Sobotka"
+            teamPhotoBase="/api/klient/tym-foto"
             onAnswerApproval={answerApproval}
             workItems={workItems}
             onRequestWorkItem={requestWorkItem}

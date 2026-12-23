@@ -3,6 +3,10 @@
 export const TEAM_HOME_PATH = '/tym'
 export const TEAM_PROJECTS_PATH = '/tym/zakazky'
 export const TEAM_PROFILE_PATH = '/tym/profil'
+/** Chat s klienty přidělených zakázek (TM03). */
+export const TEAM_MESSAGES_PATH = '/tym/zpravy'
+/** Zvonek: upozornění na zprávy od klientů (TM03). */
+export const TEAM_NOTIFICATIONS_PATH = '/tym/upozorneni'
 export const TEAM_SIGN_IN_PATH = '/tym/prihlaseni'
 export const TEAM_INVITE_PATH = '/tym/pozvanka'
 export const TEAM_FORGOT_PATH = '/tym/zapomenute-heslo'
