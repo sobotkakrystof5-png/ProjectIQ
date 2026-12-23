@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { AuthShell } from '@/components/ws/auth/auth-shell'
-import { TEAM_SIGN_IN_PATH } from '@/lib/team/paths'
+import { TEAM_SIGN_IN_PATH, TEAM_AUTH_HEADING } from '@/lib/team/paths'
 
 export const metadata: Metadata = { title: 'Pozvánka neplatí' }
 
 export default function TymPozvankaNeplatnaPage() {
   return (
-    <AuthShell>
+    <AuthShell heading={TEAM_AUTH_HEADING}>
       <div className="rounded-box border border-navy-100 bg-surface p-6">
         <h1 className="text-xl font-semibold text-ink">Pozvánka už neplatí</h1>
         <p className="mt-2 text-sm text-quiet">

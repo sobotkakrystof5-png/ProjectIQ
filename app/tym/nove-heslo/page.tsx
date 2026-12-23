@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { AuthShell } from '@/components/ws/auth/auth-shell'
 import { TeamPasswordForm } from '@/components/team/auth-forms'
 import { requireTeam } from '@/lib/team/context'
-import { TEAM_NEW_PASSWORD_PATH } from '@/lib/team/paths'
+import { TEAM_NEW_PASSWORD_PATH, TEAM_AUTH_HEADING } from '@/lib/team/paths'
 
 export const metadata: Metadata = { title: 'Nové heslo' }
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Nové heslo' }
 export default async function TymNoveHesloPage() {
   await requireTeam(TEAM_NEW_PASSWORD_PATH)
   return (
-    <AuthShell>
+    <AuthShell heading={TEAM_AUTH_HEADING}>
       <TeamPasswordForm />
     </AuthShell>
   )

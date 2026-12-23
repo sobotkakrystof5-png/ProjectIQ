@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { AuthShell } from '@/components/ws/auth/auth-shell'
 import { TeamCodeForm, TeamTotpSetupForm } from '@/components/team/auth-forms'
 import { getTeamState, teamRedirectFor } from '@/lib/team/context'
-import { safeTeamNext } from '@/lib/team/paths'
+import { safeTeamNext, TEAM_AUTH_HEADING } from '@/lib/team/paths'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata: Metadata = { title: 'Ověření' }
@@ -22,7 +22,7 @@ export default async function TymOvereniPage({ searchParams }: { searchParams: P
   const hasFactor = (data?.totp?.length ?? 0) > 0
 
   return (
-    <AuthShell>
+    <AuthShell heading={TEAM_AUTH_HEADING}>
       {hasFactor ? (
         <TeamCodeForm next={next} />
       ) : (

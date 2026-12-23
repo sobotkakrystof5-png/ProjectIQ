@@ -21,9 +21,17 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
   if (await isApiRateLimited(endpoint, 'member', WINDOW_MINUTES, MAX_REQUESTS)) return new NextResponse(null, { status: 429 })
   await recordApiRequest(endpoint, 'member')
 
-  const rows = await teamDb({ memberId: ctx.memberId })<{ storage_path: string; mime: string }>`
-    SELECT storage_path, mime FROM team.media_file(${id})
-  `
+  let rows: { storage_path: string; mime: string }[]
+  try {
+    rows = await teamDb({ memberId: ctx.memberId })<{ storage_path: string; mime: string }>`
+      SELECT storage_path, mime FROM team.media_file(${id})
+    `
+  } catch (err) {
+    // Tabulka dokumentů nebo obrázků ještě v databázi není (migrace 154, 155): soubor neexistuje.
+    const code = (err as { code?: string })?.code
+    if (code === '42P01' || code === '42883') return new NextResponse(null, { status: 404 })
+    throw err
+  }
   const file = rows[0]
   if (!file) return new NextResponse(null, { status: 404 })
   const bytes = await downloadFile(file.storage_path)

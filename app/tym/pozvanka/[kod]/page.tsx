@@ -5,7 +5,7 @@ import { TeamInviteForm } from '@/components/team/auth-forms'
 import { acceptTeamInvite, signOutTeam } from '../../actions'
 import { getTeamIdentity } from '@/lib/team/context'
 import { hashTeamInviteCode, isTeamInviteCodeShape } from '@/lib/team/invite'
-import { TEAM_INVITE_PATH, TEAM_SIGN_IN_PATH } from '@/lib/team/paths'
+import { TEAM_INVITE_PATH, TEAM_SIGN_IN_PATH, TEAM_AUTH_HEADING } from '@/lib/team/paths'
 import { teamInviteEmailByHash } from '@/lib/supabase/signup-hook'
 
 export const metadata: Metadata = { title: 'Pozvánka do týmu', referrer: 'no-referrer' }
@@ -42,7 +42,7 @@ export default async function TymPozvankaPage({ params }: { params: Promise<{ ko
   }
 
   return (
-    <AuthShell>
+    <AuthShell heading={TEAM_AUTH_HEADING}>
       <div className="rounded-box border border-navy-100 bg-surface p-6">
         <h1 className="text-xl font-semibold text-ink">Pozvánka do týmu VIZEON</h1>
         <p className="mt-2 text-sm text-quiet">

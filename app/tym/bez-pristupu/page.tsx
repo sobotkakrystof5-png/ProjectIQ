@@ -1,3 +1,4 @@
+import { TEAM_AUTH_HEADING } from '@/lib/team/paths'
 import type { Metadata } from 'next'
 import { AuthShell } from '@/components/ws/auth/auth-shell'
 import { signOutTeam } from '../actions'
@@ -7,7 +8,7 @@ export const metadata: Metadata = { title: 'Bez přístupu' }
 // Přihlášený účet, který v týmu není nebo ho Kryštof vypnul (D-T11).
 export default function TymBezPristupuPage() {
   return (
-    <AuthShell>
+    <AuthShell heading={TEAM_AUTH_HEADING}>
       <div className="rounded-box border border-navy-100 bg-surface p-6">
         <h1 className="text-xl font-semibold text-ink">Do týmu teď nemáte přístup</h1>
         <p className="mt-2 text-sm text-quiet">

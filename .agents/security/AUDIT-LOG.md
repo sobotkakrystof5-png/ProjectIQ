@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-23 — test: Tým TM02, testovací účet a průchod přihlášené části
+Spouštěč: ověření přihlášení do `/tym` lokálně proti testovacímu Neonu (souhlas Kryštofa s migracemi 195 a 196 tam i s testovacím účtem)
+Rozsah: migrace 195, 196 a role `team_app` na testovacím Neonu (`ep-shiny-union`); uživatel `tym-test@example.com` v Supabase `zakaziq` (id `f3eb4b30-…`) vložený SQL do `auth.users` a `auth.identities` mimo hook registrace (hook čte produkční databázi, kde pozvánky týmu ještě nejsou), heslo vygenerované lokálně, do Supabase šel jen bcrypt otisk, heslo jen v ignorovaném `.env.local` worktree; `app_metadata.zakaziq_team = true`. Ověřovací aplikace zapnutá průchodem aplikace.
+Výsledek: oddělení drží i naostro (jen vlastní zakázky, cizí 404, `/api/ws` 403, vypnutý 401 a „bez přístupu"), druhý faktor nejde přeskočit, špatné heslo i kód obecnou hláškou.
+Nálezy: `/api/tym/{dokumenty,media}` vracely 500 bez tabulek 154 a 155.
+Opraveno: chybějící tabulka = 404.
+Zůstává: účet smazat po TM10 (`delete from auth.users where id = 'f3eb4b30-84f1-42ea-8438-4a258de43a85'`); registrace z pozvánky, značka a fotka jen na produkci.
+
 ## 2026-12-23 — review: Tým TM02, přihlášení, Zakázky a Profil (R-214)
 Spouštěč: nové přihlášení, proxy, routy se soubory a migrace 196 před commitem (`web-security-review`)
 Rozsah: `app/tym/**`, `app/api/tym/{dokumenty,media,foto}`, `lib/team/{context,paths,marker,auth-limits,projects}.ts`, `lib/supabase/{proxy,team-marker}.ts`, `proxy.ts`, `lib/security/csp.ts`, `components/team/*`, `migrations/196_tym_zakazky.sql`, `scripts/team-grants.sql`

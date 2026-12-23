@@ -29,6 +29,8 @@ const PATHS = [
   ':(exclude)components/ws/*',
   ':(exclude)components/marketing/*',
   ':(exclude)components/ui/*',
+  // Prostor Tým (R-214) je v Dílkách jako Workspace; bílé pozadí pod QR kódem je záměr.
+  ':(exclude)components/team/*',
 ]
 
 const RAINBOW = 'red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'

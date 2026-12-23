@@ -76,3 +76,6 @@ export function teamProxyDecision(pathname: string, search: string, s: ProxySess
   }
   return null
 }
+
+/** Nadpis levého panelu přihlašovacích stránek týmu (místo sloganu Workspace). */
+export const TEAM_AUTH_HEADING = { lead: 'Každá zakázka', accent: 'na jednom místě.' } as const
