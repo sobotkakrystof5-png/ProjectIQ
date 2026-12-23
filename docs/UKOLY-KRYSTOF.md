@@ -53,9 +53,9 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
   - `META_APP_SECRET`
 
   Postup v `docs/admin/REKLAMY-PLAN.md` oddíl 17. Pak v adminu Reklamy › Nastavení › Připojit účet.
-- [ ] Oprávnění `leads_retrieval` a stránka pro systémového uživatele, nový token. Do Vercelu
-  `META_WEBHOOK_VERIFY_TOKEN` (libovolný dlouhý náhodný řetězec). V Metě webhook Page › `leadgen` na
-  `https://www.zakaziq.cz/api/public/reklamy/meta-leady` (oddíl 19).
+- [ ] Oprávnění `leads_retrieval` a stránka pro systémového uživatele, nový token. ~~`META_WEBHOOK_VERIFY_TOKEN`
+  do Vercelu~~ (agent 2026-12-23, hodnota v Klíčence `zakaziq-meta-webhook-verify-token`). V Metě webhook Page › `leadgen` na
+  `https://www.zakaziq.cz/api/public/reklamy/meta-leady` s tímto ověřovacím tokenem (oddíl 19).
 - [ ] Značky `utm_*` do odkazů reklam. Na webu vizeon.cz pustit zadání
   `new - area of zakaziq/prompty/admin/vizeon-web-znacky-reklam.md`.
 - [ ] Conversions API:
@@ -63,7 +63,7 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
   - zmínka v zásadách ochrany údajů na vizeon.cz,
   - pak Zapnout v Reklamy › Nastavení (oddíl 21).
 - [ ] Týdenní rozbor reklam:
-  - `ADS_REVIEW_API_KEY` do Vercel Production,
+  - ~~`ADS_REVIEW_API_KEY` do Vercel Production~~ (agent 2026-12-23, Klíčenka `zakaziq-ads-review-api-key`),
   - cloudová úloha „Rozbor reklam" na claude.ai/code se stejným klíčem jako network secret (oddíl 18).
 
 ### Meta (WhatsApp u schůzek, R-209)
@@ -76,10 +76,11 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
 - [x] ~~Dovolit agentovi pustit migraci 191 na produkci.~~ (2026-12-22)
 
 ### Vercel (Production)
-- [ ] `PRVOTKA_API_KEY`: náhodný řetězec, stejná hodnota na server webu prvotka.cz (rezervace hovoru, R-183).
-- [ ] `PRVOTKA_LEAD_WEBHOOK_SECRET`: totéž pro formulář Prvotky (bez něj endpoint vše odmítá).
-- [ ] `PAGESPEED_API_KEY` (Správa webů, R-212): v Google Cloud vytvořit klíč omezený jen na PageSpeed Insights API, dát do
-  Vercel Production a Redeploy. Do té doby se rychlost webů ve správě neměří, hlídání dostupnosti běží.
+- [x] ~~`PRVOTKA_API_KEY` a `PRVOTKA_LEAD_WEBHOOK_SECRET`~~ (agent 2026-12-23): ve Vercelu ZakazIQ i projektu `prvotka-landing`
+  pod stejnými názvy, Klíčenka `zakaziq-prvotka-api-key` a `zakaziq-prvotka-lead-webhook-secret`. Web Prvotky je zatím nevolá,
+  napojení formuláře a rezervace je práce v repu `prvotka-landing`.
+- [x] ~~`PAGESPEED_API_KEY`~~ (agent 2026-12-23): klíč „PageSpeed Insights API." z projektu Google Cloud `vizeon-leads`
+  (omezený jen na PageSpeed), zkouška 200, Klíčenka `zakaziq-pagespeed-api-key`.
 - [ ] Smazat nepoužívané `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `VIZEON_GMAIL_USER`, `VIZEON_GMAIL_APP_PASSWORD`
   a zbylé `CLERK_*`.
 - [ ] Po každé změně proměnných nové nasazení (Redeploy).
