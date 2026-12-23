@@ -16,9 +16,9 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
 - [x] ~~Push na `main`~~ (2026-12-21, `59b2cef` na produkci).
 - [x] ~~Smlouvy SM01–SM07 a R-207 v `main`, pushnuté a nasazené, migrace 190 v aktuální verzi na produkci~~
   (sezení „Nedokončené reklamy a smlouvy“ s tvým souhlasem, 2026-12-21).
-- [ ] **Nemazat worktree `.claude/worktrees/supabase-db`**, dokud z něj nepřesuneš `.migrace/role.env` jinam
-  (je to jediné místní připojení vlastníka produkční databáze, plus klíč zálohy a CA). Ideálně do Klíčenky
-  nebo správce hesel.
+- [x] ~~Připojení vlastníka produkční databáze z `.migrace/role.env` do Klíčenky~~ (2026-12-23, položky
+  `zakaziq-db-owner-url` a `zakaziq-db-admin-app-url`, soubor smazaný). Ve worktree `supabase-db/.migrace/`
+  zůstaly `heslo`, `zaloha.env`, CA a veřejný klíč zálohy; worktree nemazat, dokud je nepřesuneš taky.
 
 ---
 
@@ -159,7 +159,8 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
 ## 5. Pustit na produkci (nebo dovolit agentovi)
 
 Agent produkční databázi jen čte a zápisy mu oprávnění nepouští. Připojení vlastníka je
-v `.claude/worktrees/supabase-db/.migrace/role.env`.
+v Klíčence (`zakaziq-db-owner-url`), použití:
+`DATABASE_URL_OWNER="$(security find-generic-password -a zakaziq -s zakaziq-db-owner-url -w)" node scripts/apply-migration.js …`.
 
 - [ ] `node scripts/admin-contacts-backfill.mjs` nejdřív bez `--ano`, pak s ním. Připojí staré zakázky a Hovory
   bez kontaktu (R-199).

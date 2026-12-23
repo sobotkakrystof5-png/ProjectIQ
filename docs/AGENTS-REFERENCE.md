@@ -119,6 +119,7 @@ npm run lint     # není nastavený (Next 16 `next lint` odstranil), kontrolu d�
 node scripts/apply-migration.js 063_project_notes_meeting_log.sql   # aplikace migrace na DATABASE_URL_OWNER (jinak DATABASE_URL) z .env.local; s admin_app odmítne běžet
                                  # eviduje se v public.schema_migrations (soubor, čas, hash); už aplikovanou přeskočí
                                  # --dry jen vypíše, --znovu pustí i evidovanou, vždy vypíše host DB
+                                 # produkce: DATABASE_URL_OWNER="$(security find-generic-password -a zakaziq -s zakaziq-db-owner-url -w)" před příkazem (Klíčenka, od 2026-12-23)
 node scripts/apply-migration.js scripts/admin-base-schema.sql   # čistá DB: projects, client_messages, progress_updates (migrace 001+ je nezakládají)
 node scripts/apply-migration.js --env .env.production.local 100_uklid_skola_sport_plany.sql   # proti produkci
                                  # produkční připojení: vercel env pull .env.production.local --environment=production
