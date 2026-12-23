@@ -33,9 +33,16 @@ export const INVITE_METADATA_KEY = 'zakaziq_invite'
 export const WS_INVITE_METADATA_KEY = 'zakaziq_ws_invite'
 /** Povolení k registraci do Workspace (`ws.signup_permits`). */
 export const WS_SIGNUP_METADATA_KEY = 'zakaziq_ws_signup'
+/** Pozvánka do týmu (`team.invites`, R-214). */
+export const TEAM_INVITE_METADATA_KEY = 'zakaziq_team_invite'
 
 /** Klíče, které po založení účtu z metadat zase mažeme. */
-export const PERMIT_METADATA_KEYS = [INVITE_METADATA_KEY, WS_INVITE_METADATA_KEY, WS_SIGNUP_METADATA_KEY] as const
+export const PERMIT_METADATA_KEYS = [
+  INVITE_METADATA_KEY,
+  WS_INVITE_METADATA_KEY,
+  WS_SIGNUP_METADATA_KEY,
+  TEAM_INVITE_METADATA_KEY,
+] as const
 
 const HASH_RE = /^[0-9a-f]{64}$/
 
@@ -117,9 +124,32 @@ export const wsSignupAllowed: InviteEmailLookup = async (codeHash, email) => {
   return rows.length > 0
 }
 
+/**
+ * Platná pozvánka do týmu podle otisku (R-214). Vypnutý člověk účet nezaloží.
+ * Bez migrace 195 (`42P01`, `3F000`) pozvánky do týmu nejsou, tedy nic.
+ */
+export const teamInviteEmailByHash = async (codeHash: string): Promise<string | null> => {
+  try {
+    const rows = await sql`
+      SELECT i.email
+      FROM team.invites i JOIN team.members m ON m.id = i.member_id
+      WHERE i.code_hash = ${codeHash} AND i.used_at IS NULL AND i.revoked_at IS NULL
+        AND i.expires_at > now() AND m.status = 'invited'
+      LIMIT 1
+    `
+    const row = rows[0] as { email: string } | undefined
+    return row?.email ?? null
+  } catch (err) {
+    const code = (err as { code?: string }).code
+    if (code === '42P01' || code === '3F000') return null
+    throw err
+  }
+}
+
 /** Všechny druhy oprávnění, které hook zná. */
 export const signupPermitLookups: PermitLookups = {
   [INVITE_METADATA_KEY]: inviteEmailByHash,
   [WS_INVITE_METADATA_KEY]: wsInviteEmailByHash,
   [WS_SIGNUP_METADATA_KEY]: wsSignupAllowed,
+  [TEAM_INVITE_METADATA_KEY]: teamInviteEmailByHash,
 }

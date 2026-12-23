@@ -32,6 +32,7 @@ const TYPE_META: Record<NotificationType, { icon: React.ElementType; color: stri
   outreach_lead:         { icon: PhoneCall,         color: ICON, label: 'Hovor od asistenta' },
   invoice_draft:         { icon: FileText,          color: ICON, label: 'Faktura ke schválení' },
   portal_invite_failed:  { icon: MailWarning,       color: ICON, label: 'Pozvánka neodešla' },
+  team_invite_failed:    { icon: MailWarning,       color: ICON, label: 'Pozvánka do týmu neodešla' },
   survey_detractor:      { icon: PhoneCall,         color: ICON, label: 'Nespokojený klient' },
   client_task_done:      { icon: ListChecks,        color: ICON, label: 'Klient splnil úkol' },
   consultation_changed:  { icon: Calendar,          color: ICON, label: 'Změna konzultace' },

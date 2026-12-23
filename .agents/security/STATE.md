@@ -239,6 +239,7 @@ Po zapnutí ověřit (agent v SPD nebo SP05): Stripe → webhook → Send test w
 | `admin_app` | admin konzole, crony, hook registrace | `DATABASE_URL` | DML `public` a `portal`, v `ws` jen čtení + `product_news` + `INSERT audit_log`, sekvence, `EXECUTE` funkcí; přes všechny účty díky politice `admin_app_vsechny_ucty` (jen pro tuhle roli) | DDL, `TRUNCATE`, vypnout RLS, BYPASSRLS, měnit data klientů `ws` |
 | `ws_app` | Workspace | `DATABASE_URL_WS` | `ws` pod RLS účtu | `public` |
 | `portal_app` | klientský prostor | `DATABASE_URL_PORTAL` | `portal` pod RLS klienta | `public` |
+| `team_app` (od TM01, R-214, DECISIONS #105) | prostor Tým `/tym` | `DATABASE_URL_TEAM` | jen `EXECUTE` funkcí `team.*` (aktivní člověk, přidělené zakázky, bez peněz) | `public`, tabulky `team`, peníze |
 | `zaloha_ro` (od 2026-12-17, R-201) | noční záloha v soukromém repu `zakaziq-zalohy` | secret `ZALOHA_DATABASE_URL` (session pooler 5432) | číst vše (`pg_read_all_data`, BYPASSRLS kvůli `pg_dump`) | zapisovat (`default_transaction_read_only = on`), DDL, jiné členství |
 
 **Stav:** `admin_app` existuje na **testovacím Neonu** (2026-11-28, skript prošel dvakrát, kontrola: bez BYPASSRLS, nic nevlastní, bez CREATE, vidí 2/2 účty a 5/5 klientů). Admin lokálně proti testu s `admin_app`: 38 adres (28 obrazovek a 10 detailů zakázky, faktury, kontaktu a klienta), PDF faktury, vystavení a storno faktury, 7 cronů, zápisy do `public`/`portal`/`product_news` — žádné `42501` (padá jen to, kde testovací Neon nemá migrace 141, 142 a 145). **Na produkci zatím ne.**

@@ -33,7 +33,7 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 (Otevřené problémy), sloučit `admin/voice-mac` do `admin/zakaziq-voice` a VO12 se souhlasem Kryštofa.
 
 **Tým (R-214, plán 2026-12-23):** prostor `/tym` pro zaměstnance a spolupracovníky a sekce Tým v adminu, plán `docs/admin/TYM-PLAN.md`
-(TM01–TM10), prompty `new - area of zakaziq/prompty/tym/`, větev `admin/tym`. Rozhodnutí D-T1–D-T9 potvrzená, D-T10–D-T16 potvrdí Kryštof v TM01. Kód zatím žádný.
+(TM01–TM10), prompty `new - area of zakaziq/prompty/tym/`, větev `admin/tym`. Rozhodnutí D-T1–D-T16 potvrzená. **TM01 v kódu 2026-12-23** (worktree `.claude/worktrees/tym`): migrace 195, role `team_app`, admin › Tým, karta Tým u zakázky; migrace a role nikde neaplikované, `/tym` přijde v TM02.
 
 **Rozvoj adminu 2026-12 (plán 2026-12-09):** `docs/admin/ROZVOJ-PLAN.md`, prompty `new - area of zakaziq/prompty/rozvoj/`.
 Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA (náklady AI), SW (Správa webů), PV (provize). **NZ01 a NZ02 v kódu 2026-12-09**
@@ -459,6 +459,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ## 3. Otevřené problémy
 
+- [ ] **Tým TM01 (R-214) — migrace 195, role a průchod:** kód na větvi `admin/tym` 2026-12-23. Migrace 195 nikde, role `team_app` nikde (`node scripts/team-create-role.js` po migraci), `TEAM_INVITE_PEPPER` a `DATABASE_URL_TEAM` do Vercelu až s TM02 (odkaz v pozvánce vede na `/tym/pozvanka/…`, které je až v TM02). Projít přihlášený: Tým › Pozvat (vlastní e-mail) → Zpět během 10 s nic nepošle → znovu → e-mail; Vypnout a Zpět; NDA; zakázka › Tým › Přidělit, Přeřadit, Zpět; 390 a 1280 px · od 2026-12-23
 - [ ] **Správa webů SW04 (R-213) — zprávy naostro:** ~~kód a migrace 194~~ (produkce 2026-12-22, `29cd2ac`). Projít: Správa › web › Zprávy › Připravit zprávu → úvod → Poslat klientovi na vlastní e-mail → Zpět během 15 s nic nepošle → znovu Poslat → e-mail s odkazem, `/zprava/<token>` na telefonu, `/klient/sprava` (karta Web běží, zpráva), Poslat všechny připravené, řádek na Dnes; 1. den v měsíci koncept sám a zvonek; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-22
 - [ ] **Správa webů SW02 (R-211) — hlídání naostro:** ~~kód, migrace 193, `SITE_CHECKS_SECRET`, Vault a úloha `zakaziq-sprava-kontrola`~~ (produkce 2026-12-22, první běh 14:45 vrátil 200). ~~`PAGESPEED_API_KEY`~~ (Vercel 2026-12-23). Projít: web ve správě s chybnou adresou → po 30 min zvonek a SMS, oprava → „zase běží";
   karta Hlídání (SSL do, Doména do, SMS přepínač), štítek ve výpisu, karta na Dnes; 390 a 1280 px. Skutečné HTTPS, TLS a RDAP z Vercelu nikdo nezkusil · od 2026-12-21
@@ -1167,6 +1168,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-23 (Tým TM01, R-214)
+- **feat** Admin › Tým (`/dashboard/tym`): Pozvat člověka (e-mail z krystof@vizeon.cz přes frontu odkladu `team_invite`, Zpět), Vypnout / Zapnout se Zpět, NDA; karta Tým v detailu zakázky (Přidělit / Přeřadit se Zpět). Soubory: `lib/admin/team/{model,service,invite-email}.ts`, `app/team-actions.ts`, `app/dashboard/tym/page.tsx`, `components/admin/team/`, `lib/admin-nav.ts`, `components/admin/project-detail-view.tsx`, `lib/admin/deferred{,-jobs}.ts`, `lib/notifications.ts` (`team_invite_failed`).
+- **db** Migrace 195 `195_tym.sql` (schéma `team`: `members`, `invites`, `assignments`, `audit`; `projects.team_member_id`; funkce `team.*` SECURITY DEFINER; RLS; druh odkladu `team_invite`). Aplikována: ne (nikde).
+- **feat** Přístup týmu: role `team_app` jen s `EXECUTE` funkcí `team.*` (`scripts/team-create-role.js`, `scripts/team-grants.sql`), `lib/team/{db,invite}.ts`, hook registrace pustí pozvaný e-mail (`zakaziq_team_invite`). Env `DATABASE_URL_TEAM`, `TEAM_INVITE_PEPPER` (`.env.example`, reference; Vercel zatím ne). DECISIONS #105, STATE, AUDIT-LOG.
+- **decision** D-T10–D-T16 potvrzené (R-214 doplněné).
+- **chore** Ověřeno: test `tym-oddeleni` (19, PGlite: oddělení dvou lidí, vypnutí, přeřazení, žádné peníze, pozvánka), celá sada 3593 prošlo, `tsc`, `npm run build:check`, vzhled na dočasné stránce 390 a 1280 px (bez přetečení, plochy ≥ 44 px, konzole čistá). Za přihlášením neověřeno.
 ### 2026-12-23 (plán Týmu, R-214)
 - **decision** R-214: prostor ZakazIQ Tým pro lidi, kteří dělají weby pro VIZEON; dohodnuto s Kryštofem (D-T1–D-T9), D-T10–D-T16 k potvrzení v TM01.
 - **docs** Plán `docs/admin/TYM-PLAN.md`: přístup a bezpečnost (role `team_app`, funkce s kontrolou přidělení, bez peněz), data, `/tym`, admin › Tým, rizika, sezení TM01–TM10; prompty `new - area of zakaziq/prompty/tym/`, otázky D-T10–D-T16 a úkoly pro Kryštofa v `docs/UKOLY-KRYSTOF.md`. Kód beze změny.

@@ -9,7 +9,7 @@
 export type NavIcon =
   | 'today' | 'projects' | 'done' | 'requests' | 'inbox'
   | 'calendar' | 'calls' | 'contacts' | 'invoices' | 'costs' | 'finance' | 'clients' | 'news'
-  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings' | 'coldCalling' | 'diary' | 'contracts' | 'ads' | 'sites'
+  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings' | 'coldCalling' | 'diary' | 'contracts' | 'ads' | 'sites' | 'team'
 
 export type CountKey = 'requests' | 'leads' | 'notifications' | 'drafts' | 'messages' | 'coldCallbacks' | 'adsAlerts'
 
@@ -43,6 +43,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/dashboard/zakazky', label: 'Zakázky', icon: 'projects', also: ['/dashboard/new'], patterns: [/^\/dashboard\/[0-9a-f]{8}-[0-9a-f-]{27}(\/|$)/i] },
       // Weby, o které se stará (R-210): vlastní záznam, ne stav zakázky.
       { href: '/dashboard/sprava', label: 'Správa', icon: 'sites' },
+      // Lidé, kteří dělají weby pro VIZEON (R-214): pozvat, vypnout, NDA.
+      { href: '/dashboard/tym', label: 'Tým', icon: 'team' },
       // Hotové a zaplacené zakázky odděleně od rozpracovaných (R-109).
       { href: '/dashboard/zakazky/dokoncene', label: 'Dokončené', icon: 'done' },
       // Jeden inbox pro všechny weby (AD02); staré adresy přesměrují, viz lib/legacy-redirects.mjs.

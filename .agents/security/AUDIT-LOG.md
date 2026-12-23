@@ -1665,3 +1665,18 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
   ani `NEXT_PUBLIC_`; CSP beze změny.
 - Fixed: `undoLinkRecordings` vyhodil chybu databáze do UI, teď vrací českou hlášku (`Result` bez throw).
 - Accepted: zvuk schůzek hlavně u OpenAI místo Groq se Zero Data Retention (DECISIONS #095).
+
+## 2026-12-23 — web-security-review: Tým TM01, role team_app a pozvánky (R-214)
+
+- Scope: `migrations/195_tym.sql`, `scripts/team-{create-role.js,grants.sql}`, `lib/team/{db,invite}.ts`, `lib/admin/team/{model,service,invite-email}.ts`,
+  `app/team-actions.ts`, `app/dashboard/tym/page.tsx`, `components/admin/team/*`, `lib/supabase/signup-hook.ts` (pozvánka do týmu),
+  fronta odkladu (druh `team_invite`).
+- Findings: žádný zneužitelný. Akce `requireAuth` + Zod; SQL jen parametry (jediný `format('%I')` v migraci nad pevným seznamem);
+  e-mail escapuje jméno a odkaz, odkaz jen https (nebo localhost); kód pozvánky v DB jen jako HMAC, ve frontě zašifrovaný; admin
+  e-mail pozvat nejde. Test `tym-oddeleni` (19): `team_app` nečte `public` ani tabulky `team` (42501), `anon`/`authenticated`
+  funkce nespustí, člověk A nevidí zakázku B, vypnutý a přeřazený nevidí nic, žádná funkce nevrací peníze, pozvánka jen se stejným
+  e-mailem a jen jednou. Bez nové veřejné routy a bez `NEXT_PUBLIC_`; CSP beze změny.
+- Fixed: —
+- Accepted: token vypnutého člověka žije do vypršení, databáze nic nevrátí (DECISIONS #105).
+- Left open: stránky `/tym` a přihlášení s povinným druhým faktorem (TM02); migrace 195 a role `team_app` nikde neaplikované.
+

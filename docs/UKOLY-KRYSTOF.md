@@ -130,7 +130,7 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
 
 ### Tým (R-214)
 
-- [ ] Až rozhodneš D-T13: zřídit lidem z týmu účty @vizeon.cz v Google Workspace (Admin konzole Googlu). Potřeba až pro TM08.
+- [ ] Zřídit lidem z týmu účty @vizeon.cz v Google Workspace (Admin konzole Googlu, D-T13). Potřeba až pro TM08.
 - [ ] NDA s každým člověkem před pozvánkou (Smlouvy › Nová smlouva › NDA).
 - [ ] Na TM10: jeden skutečný člověk a zkušební klient na ostrý průchod.
 
@@ -146,16 +146,7 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
   - kontrola Pravidel a šablon právníkem ano/ne,
   - lhůta uchování podepsaných smluv: návrh 10 let od konce platnosti, ověřit s účetní. Do té doby se podepsané
     smlouvy nemažou nikdy, koncepty po 3 letech.
-- [ ] **Tým (R-214, plán `docs/admin/TYM-PLAN.md`):** doplň odpověď za šipku, agent v TM01 si ji přečte. Výchozí návrh agenta je v závorce.
-  - D-T10 Druhý faktor (kód z aplikace v telefonu) povinně pro lidi z týmu? (ano) →
-  - D-T11 Odebrání zakázky nebo vypnutí člověka ukončí přístup hned, jeho zápisy zůstanou? (ano) →
-  - D-T12 Co klient u zprávy vidí o člověku z týmu? (jméno, fotku a „VIZEON“; telefon jen když ho člověk sám vyplní) →
-  - D-T13 Google pro vlastní Meet: účet @vizeon.cz pro každého (placené místo v Google Workspace), nebo přepnout aplikaci
-    na veřejnou s varováním „neověřená aplikace“ a limitem 100 lidí? (účet @vizeon.cz) → **blokuje TM08**
-  - D-T14 Konzultace, kterou si klient domluví u přidělené zakázky, jde do volna člověka z týmu? (ano) →
-  - D-T15 Úkol jde zadat i mimo zakázku? (ano) →
-  - D-T16 Před pozvánkou podepíše člověk NDA přes Smlouvy, systém jen připomene? (ano) →
-  - Procentuální odměna: zatím neřešíme, ozvi se, až budeš chtít (plán oddíl 10).
+- [x] ~~**Tým (R-214): D-T10–D-T16**~~ (potvrzené 2026-12-23 v TM01, všechny podle návrhu: druhý faktor povinně, konec přístupu hned, jméno + fotka + VIZEON, účty @vizeon.cz, konzultace do volna člověka, úkoly i mimo zakázku, NDA před pozvánkou). Procentuální odměna zatím neřešíme (plán oddíl 10).
 - [ ] **Workspace, ceny služeb v šablonách oborů:** teď 0 Kč. Doplníš, nebo nechat ruční?
 - [ ] **Workspace, zdravotní údaje** (masáže, fyzio, tetování): kolonky a souhlas před ošetřením, čl. 9 GDPR.
 - [ ] **Workspace, klienti webu:** Workspace zdarma, nebo se slevou (kupón ve Stripe)?

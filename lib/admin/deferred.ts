@@ -35,6 +35,8 @@ export const DEFERRED_KINDS = [
   'contract_send',
   // Měsíční zpráva o webu klientovi (R-213, migrace 194).
   'site_report_send',
+  // Pozvánka do týmu (R-214, migrace 195).
+  'team_invite',
 ] as const
 
 export type DeferredKind = (typeof DEFERRED_KINDS)[number]

@@ -29,6 +29,7 @@ import { sendSurveyRequest } from '@/lib/admin/surveys'
 import { projectPath } from '@/lib/lead-origins'
 import { createNotification } from '@/lib/notifications'
 import { deliverPortalInvite, type PortalInviteDelivery } from '@/lib/portal/project-access'
+import { deliverTeamInvite, type TeamInviteDelivery } from '@/lib/admin/team/service'
 import type { ProjectStatus } from '@/lib/types'
 
 /**
@@ -111,6 +112,23 @@ export const DEFERRED_HANDLERS: DeferredHandlers = {
 
   // Zpráva o webu klientovi (R-213): zabere koncept s `send_to`, Zpět ho vymaže, takže nic nepošle.
   site_report_send: async (job) => sendReportNow(job.refId),
+
+  // Pozvánka do týmu (R-214). Odkaz s kódem zná paměť `after()`, nebo
+  // zašifrovaná kopie v řádku; bez obojího se poslat nedá.
+  team_invite: async (job, memo) => {
+    const delivery = (memo as TeamInviteDelivery | undefined) ?? openSealed<TeamInviteDelivery>(job.payload)
+    if (!delivery) {
+      await createNotification({
+        type: 'team_invite_failed',
+        title: 'Pozvánka do týmu neodešla',
+        body: 'Odeslání se přerušilo. Pošlete prosím pozvánku znovu v sekci Tým.',
+        link: '/dashboard/tym',
+      })
+      return 'failed'
+    }
+    // `deliverTeamInvite` neúspěch sama nahlásí, proto se neopakuje.
+    return deliverTeamInvite(delivery)
+  },
 
   project_email: projectEmail,
 
@@ -235,12 +253,14 @@ const KIND_LABELS: Record<DeferredKind, string> = {
   meeting_invite: 'Pozvánka na schůzku',
   contract_send: 'Smlouva klientovi',
   site_report_send: 'Zpráva o webu klientovi',
+  team_invite: 'Pozvánka do týmu',
 }
 
 function failureLink(job: DeferredJob): string {
   if (job.kind === 'detractor_alert') return '/dashboard/profil'
   if (job.kind === 'contract_send') return `/dashboard/smlouvy/${job.refId}`
   if (job.kind === 'site_report_send') return '/dashboard/sprava'
+  if (job.kind === 'team_invite') return '/dashboard/tym'
   if (job.kind === 'google_event_delete' || job.kind === 'meeting_cancel_notice' || job.kind === 'meeting_invite') {
     return '/dashboard/calendar'
   }

@@ -25,6 +25,8 @@ export type NotificationType =
   | 'invoice_draft'
   /** Pozvánka do klientského prostoru neodešla e-mailem (KP11, R-121). */
   | 'portal_invite_failed'
+  /** Pozvánka do týmu neodešla e-mailem (R-214, TM01). */
+  | 'team_invite_failed'
   /** Klient dal v dotazníku 0–6 — ozvat se mu, dokud se dá něco zachránit (R-119). */
   | 'survey_detractor'
   /** Klient v prostoru označil úkol etapy jako hotový (KP12, R-121). */

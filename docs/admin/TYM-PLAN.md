@@ -34,14 +34,14 @@ Potvrzená 2026-12-23:
 | D-T8 | Na zakázce je **vždy jen jeden** člověk z týmu (vedle Kryštofa). Přeřazení na jiného člověka jde, historie zůstane. |
 | D-T9 | Kryštof pošle **pozvánku e-mailem**. Člověk vidí **jen klienty a zakázky, které má na starost**. |
 
-K potvrzení v TM01 (výchozí návrh agenta; Kryštof potvrdí nebo změní):
+Potvrzená v TM01 2026-12-23 (výchozí návrhy agenta, Kryštof je přijal všechny):
 
 | # | Návrh |
 |---|---|
 | D-T10 | Druhý faktor (ověřovací aplikace v telefonu) **povinně** při prvním přihlášení, stejně jako u adminu (R-105). Člověk z týmu vidí osobní údaje klientů. |
 | D-T11 | Odebrání zakázky nebo vypnutí člověka **okamžitě** ukončí přístup k datům klienta (i v otevřeném okně při dalším kliknutí). Jeho zápisy, úkoly a zprávy zůstanou a Kryštof je dál vidí. |
 | D-T12 | Klient u zprávy vidí **jméno a fotku** člověka a „VIZEON“. Osobní telefon člověka jen, když ho člověk sám vyplní v Profilu. Kryštofův kontakt v prostoru zůstává (KP18). |
-| D-T13 | Google (D-T7): přihlášení k Googlu je dnes **Internal** pod organizací vizeon.cz, takže vlastní Meet půjde jen s účtem **@vizeon.cz** (placené místo v Google Workspace). Druhá cesta: přepnout aplikaci na External, pak Google ukáže „neověřená aplikace“ a pustí nejvýš 100 lidí. Návrh: účet @vizeon.cz pro každého. |
+| D-T13 | Google (D-T7): přihlášení k Googlu je dnes **Internal** pod organizací vizeon.cz, takže vlastní Meet půjde jen s účtem **@vizeon.cz** (placené místo v Google Workspace). Druhá cesta: přepnout aplikaci na External, pak Google ukáže „neověřená aplikace“ a pustí nejvýš 100 lidí. Rozhodnuto: účet @vizeon.cz pro každého. |
 | D-T14 | Když si klient u přidělené zakázky v `/klient` domluví konzultaci, jde do **volna člověka z týmu** (vlastní Volno pro klienty). Bez volna člověka zůstává Kryštofovo. |
 | D-T15 | Úkol jde zadat i **mimo zakázku** (např. „připrav šablonu sekce Reference“). |
 | D-T16 | Před první pozvánkou podepíše člověk **NDA** přes Smlouvy (R-205). Systém to nevynucuje, sekce Tým jen připomene, když NDA u člověka chybí. |
@@ -72,8 +72,8 @@ Stejný vzor jako klientský prostor (R-073), protože jde o tatáž citlivá da
 - **Přihlášení**: Supabase Auth, pozvánka e-mailem → nastavení hesla → ověřovací aplikace (D-T10). Členství v `team.members`;
   bez něj není přístup, i když je session platná. Admin (`ADMIN_EMAIL`) a klient do `/tym` nesmí, člověk z týmu do `/dashboard`
   a `/klient` nesmí (proxy i kontrola v každé akci).
-- **Vypnutí a přeřazení** (D-T11): stav člověka i přidělení se kontroluje v každé funkci, takže změna platí hned. Vypnutí navíc
-  odhlásí všechna zařízení (Supabase admin API).
+- **Vypnutí a přeřazení** (D-T11): stav člověka i přidělení se kontroluje v každé funkci, takže změna platí hned. Odhlášení
+  v Supabase netřeba: platný token vypnutého člověka žije do vypršení, ale databáze mu nic nevrátí (DECISIONS #105).
 - **Záznam akcí**: každá akce člověka z týmu (zpráva, odevzdání, zápis práce, změna stavu, stažení podkladu) jde do `team.audit`.
 - Bezpečnostní záznam do `.claude/security/` (DECISIONS, STATE) v TM01, CSP beze změny (jen vlastní stránky).
 
@@ -260,7 +260,7 @@ vzhled na 390 a 1280 px (Dílky), changelog a stav v oddílu 11. Změna, kterou 
 
 | Sezení | Stav |
 |---|---|
-| TM01 | nezačaté |
+| TM01 | v kódu 2026-12-23: migrace 195 (schéma `team`, `projects.team_member_id`, funkce `team.*`, RLS, druh odkladu `team_invite`), role `team_app` (`scripts/team-create-role.js`, `team-grants.sql`), `lib/team/{db,invite}.ts`, admin › Tým (pozvat se Zpět, vypnout se Zpět, NDA) a karta Tým v detailu zakázky (přidělit / přeřadit se Zpět), hook registrace s pozvánkou do týmu; test `tym-oddeleni` (19), celá sada 3593 zelená, build prošel, vzhled na dočasné stránce 390 a 1280 px. Migrace a role nikde neaplikované, odkaz v pozvánce vede na `/tym/pozvanka/…`, které přidá TM02 |
 | TM02 | nezačaté |
 | TM03 | nezačaté |
 | TM04 | nezačaté |
