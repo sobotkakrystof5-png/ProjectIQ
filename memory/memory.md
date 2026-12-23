@@ -32,6 +32,9 @@ nahrávání, lišta s dílky, odeslání, vložení, historie a fronta, okno ja
 (`bb9d822`, 94 testů). Certifikát „ZakazIQ Voice vývoj" v Klíčence už je. Od 2026-11-27 Mac sám nabídne nahrání schůzky, když začne hovor (R-152), naostro neověřeno. Zbývá: nainstalovat a projít naostro
 (Otevřené problémy), sloučit `admin/voice-mac` do `admin/zakaziq-voice` a VO12 se souhlasem Kryštofa.
 
+**Tým (R-214, plán 2026-12-23):** prostor `/tym` pro zaměstnance a spolupracovníky a sekce Tým v adminu, plán `docs/admin/TYM-PLAN.md`
+(TM01–TM10), prompty `new - area of zakaziq/prompty/tym/`, větev `admin/tym`. Rozhodnutí D-T1–D-T9 potvrzená, D-T10–D-T16 potvrdí Kryštof v TM01. Kód zatím žádný.
+
 **Rozvoj adminu 2026-12 (plán 2026-12-09):** `docs/admin/ROZVOJ-PLAN.md`, prompty `new - area of zakaziq/prompty/rozvoj/`.
 Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA (náklady AI), SW (Správa webů), PV (provize). **NZ01 a NZ02 v kódu 2026-12-09**
 (R-188, větev `admin/nabidka-zakazka` sloučená do `main`), **na produkci od 2026-12-09 (`da5a388`, migrace 174)**; zbývá ostrý průchod (Otevřené problémy). **RP01 v kódu 2026-12-10** (R-190,
@@ -450,6 +453,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-211** · Hlídání webů ve správě: každých 15 minut, výpadek po 2 neúspěších, SSL a doména denně (2026-12-21)
 - **R-212** · PageSpeed u webů ve správě jednou týdně, grafy dostupnosti a poptávky z webu v detailu (2026-12-21)
 - **R-213** · Měsíční zpráva o webu ve správě jako koncept, klient ji vidí odkazem i v prostoru (2026-12-22)
+- **R-214** · Tým: samostatný prostor pro lidi, kteří dělají weby pro VIZEON (2026-12-23)
 
 ---
 
@@ -1163,6 +1167,9 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-23 (plán Týmu, R-214)
+- **decision** R-214: prostor ZakazIQ Tým pro lidi, kteří dělají weby pro VIZEON; dohodnuto s Kryštofem (D-T1–D-T9), D-T10–D-T16 k potvrzení v TM01.
+- **docs** Plán `docs/admin/TYM-PLAN.md`: přístup a bezpečnost (role `team_app`, funkce s kontrolou přidělení, bez peněz), data, `/tym`, admin › Tým, rizika, sezení TM01–TM10; prompty `new - area of zakaziq/prompty/tym/`, otázky D-T10–D-T16 a úkoly pro Kryštofa v `docs/UKOLY-KRYSTOF.md`. Kód beze změny.
 ### 2026-12-23 (klíče do Vercelu)
 - **chore** Ve Vercel Production (sensitive) nové `PRVOTKA_API_KEY`, `PRVOTKA_LEAD_WEBHOOK_SECRET`, `ADS_REVIEW_API_KEY`, `META_WEBHOOK_VERIFY_TOKEN` (náhodné, v Klíčence `zakaziq-*`) a `PAGESPEED_API_KEY` (hotový klíč z Google Cloud projektu `vizeon-leads`, omezený na PageSpeed, zkouška 200). Oba klíče Prvotky i v projektu `prvotka-landing` pod stejnými názvy; web Prvotky je zatím nevolá. Projeví se až po novém nasazení. Meta (token, app secret, CAPI, webhook), WhatsApp a webhook Resendu zbývají Kryštofovi (`docs/UKOLY-KRYSTOF.md` oddíl 3).
 ### 2026-12-23 (úklid otevřených bodů v kódu)
