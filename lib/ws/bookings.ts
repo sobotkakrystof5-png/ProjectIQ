@@ -342,7 +342,14 @@ export async function confirmRequest(
           JOIN ws.services s ON s.account_id = ${acc} AND s.id = picked.service_id),
           (SELECT name FROM ws.services WHERE account_id = ${acc} AND id = req.service_id), 'Zakázka')
       FROM req_data req WHERE ${st.jobs}::boolean
-      RETURNING id
+      RETURNING id, stage_id
+    ),
+    -- Historie stavů zakázky začíná už potvrzením poptávky, ne až prvním přesunem.
+    job_logged AS (
+      INSERT INTO ws.audit_log (account_id, business_id, actor, action, entity, entity_id, details)
+      SELECT ${acc}, ${biz}, ${ctx.userId}, 'job.stage_changed', 'job', job.id,
+             jsonb_build_object('from', NULL, 'to', jsonb_build_object('id', job.stage_id, 'name', s.name))
+      FROM job LEFT JOIN ws.stages s ON s.account_id = ${acc} AND s.id = job.stage_id
     ),
     segments AS (
       SELECT picked.service_id, picked.ordinality,

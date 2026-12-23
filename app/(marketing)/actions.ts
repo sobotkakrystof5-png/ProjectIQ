@@ -7,6 +7,7 @@ import { isApiRateLimited, recordApiRequest } from '@/lib/api-rate-limit'
 import { sql } from '@/lib/db'
 import { clientIpFromHeaders } from '@/lib/security/client-ip'
 import { addIsoDays, getPragueTodayISO } from '@/lib/prague-time'
+import { LANDING_INQUIRY_COMPANY } from '@/lib/admin/inquiry-retention'
 
 export type ContactFormState = {
   status: 'idle' | 'success' | 'error'
@@ -70,7 +71,7 @@ export async function submitContactForm(
         company_name, contact_name, email, lead_status,
         next_action, next_action_date, next_action_type, notes
       ) VALUES (
-        'ZakazIQ – web', ${name}, ${email}, 'cold',
+        ${LANDING_INQUIRY_COMPANY}, ${name}, ${email}, 'cold',
         'Odpovědět na dotaz do 24 hodin', ${dueDate}::date, 'email', ${message}
       )
     `

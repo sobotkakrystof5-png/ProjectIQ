@@ -194,25 +194,6 @@ describe('loadBusinessScope', () => {
     expect(await digestOf(requireBusiness(other, 'byznys-a'))).toMatch(NOT_FOUND)
   })
 
-  it('bez ws.business_scope_for_user (funkce chybí) se kontext načte po částech a aplikace funguje', async () => {
-    const migration = fs.readFileSync(path.join(__dirname, '../../../migrations/141_ws_supabase_auth.sql'), 'utf8')
-    await db.exec('DROP FUNCTION ws.business_scope_for_user(text, text)')
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    try {
-      const scope = await loadBusinessScope('byznys-a')
-      expect(scope.ctx.accountId).toBe(A.account)
-      expect(scope.business.id).toBe(A.business)
-      expect(scope.billing.access).toBe('trialing')
-      expect(scope.businesses.map((b) => b.slug)).toEqual(['byznys-a'])
-      expect(rounds).toBeGreaterThan(2)
-      request.reset()
-      expect(await digestOf(loadBusinessScope('byznys-b'))).toMatch(NOT_FOUND)
-    } finally {
-      error.mockRestore()
-      await db.exec(migration)
-    }
-  })
-
   it('bez seedu (server action, route handler) se čte jako dřív: účet a byznys zvlášť', async () => {
     const ctx = await requireWorkspace()
     await requireBusiness(ctx, 'byznys-a')

@@ -1,19 +1,16 @@
 import * as React from 'react'
 import { notFound, redirect } from 'next/navigation'
-import { billingStateFrom, getBillingState, type BillingState, type SubscriptionRow } from './billing'
+import { billingStateFrom, type BillingState, type SubscriptionRow } from './billing'
 import {
   isBusinessSlug,
-  requireBusiness,
   requireIdentity,
-  requireWorkspace,
   roleOf,
   seedRequestScope,
   type WsBusiness,
   type WsContext,
 } from './context'
-import { pgErrorCode, wsSystem } from './db'
+import { wsSystem } from './db'
 import { WS_ONBOARDING_PATH } from './paths'
-import { getBusinesses, getEnabledModules } from './today'
 
 // Kontext obrazovky byznysu jedním dotazem (RD02, migrace 085).
 //
@@ -82,39 +79,16 @@ export function parseBusinessScope(
   return { ctx, business, billing: billingStateFrom(subscriptionRows(value.subscriptions), now), modules, businesses }
 }
 
-/** Postup před migrací 141: účet → byznys → předplatné, funkce a byznysy. */
-async function loadBusinessScopeSeparately(slug: string): Promise<BusinessScope> {
-  const ctx = await requireWorkspace()
-  const business = await requireBusiness(ctx, slug)
-  const [billing, modules, businesses] = await Promise.all([
-    getBillingState(ctx.accountId),
-    getEnabledModules(ctx, business),
-    getBusinesses(ctx),
-  ])
-  return { ctx, business, billing, modules, businesses }
-}
-
 /**
  * Účet, byznys z URL, předplatné, zapnuté funkce a byznysy v jednom kole do DB.
  * Člověk bez účtu → průvodce; cizí, archivovaný nebo neexistující slug = 404.
- *
- * Dokud na databázi neběží migrace 141 (funkce chybí, kód 42883), vrací se
- * pomalejší postup po částech — ten ale potřebuje ws.member_account z téže
- * migrace, takže bez ní Workspace stejně nikoho nepustí (pořadí nasazení: migrace dřív).
+ * Potřebuje funkci ws.business_scope_for_user z migrace 141 (na produkci od 2026-11-27).
  */
 export const loadBusinessScope = cache(async function loadBusinessScope(slug: string): Promise<BusinessScope> {
   if (!isBusinessSlug(slug)) notFound()
   const identity = await requireIdentity()
-  let raw: unknown
-  try {
-    const [row] = await wsSystem<{ scope: unknown }>`SELECT ws.business_scope_for_user(${identity.userId}, ${slug}) AS scope`
-    raw = row?.scope
-  } catch (e) {
-    if (pgErrorCode(e) !== '42883') throw e
-    console.error('ws: chybí ws.business_scope_for_user (migrace 141), načítám kontext po částech')
-    return loadBusinessScopeSeparately(slug)
-  }
-  const parsed = parseBusinessScope(raw, identity)
+  const [row] = await wsSystem<{ scope: unknown }>`SELECT ws.business_scope_for_user(${identity.userId}, ${slug}) AS scope`
+  const parsed = parseBusinessScope(row?.scope, identity)
   if (!parsed) redirect(WS_ONBOARDING_PATH)
   if (!parsed.business) notFound()
 

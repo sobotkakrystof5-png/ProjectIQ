@@ -142,6 +142,13 @@ describe('potvrzení poptávky', () => {
       expect(job).toEqual({ stage: 'Domluveno', title: 'Služba', request_id: id })
       const appt = await row<{ job_id: string }>(`SELECT job_id FROM ws.appointments WHERE id = $1`, [res.data.appointmentId])
       expect(appt.job_id).toBe(res.data.jobId)
+      // historie stavů začíná potvrzením poptávky
+      const log = await db.query<{ actor: string; details: { from: unknown; to: { name: string } } }>(
+        `SELECT actor, details FROM ws.audit_log WHERE action = 'job.stage_changed' AND entity_id = $1`,
+        [res.data.jobId],
+      )
+      expect(log.rows).toHaveLength(1)
+      expect(log.rows[0].details).toMatchObject({ from: null, to: { name: 'Domluveno' } })
 
       // bez času jen přijme: zakázka v prvním „novém“ stavu, žádný termín
       const noTime = await newRequest(null)

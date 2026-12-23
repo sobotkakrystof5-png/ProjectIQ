@@ -19,6 +19,10 @@ export default defineConfig({
     // takových databází zakládá víc najednou — výchozích 30 s na hook pak
     // nestačí, i když samostatně je test hotový za sedm sekund (AD09).
     hookTimeout: 60_000,
+    // Deset testů zakládá vlastní PGlite přímo v testu (databáze bez migrace).
+    // Samostatně jsou hotové za vteřinu, pod zátěží celé sady ale přetáhly
+    // výchozích 5 s a padaly náhodně (sql-guard, cold-metrics, pripominky-faktur…).
+    testTimeout: 30_000,
     // Staré worktree v .claude/worktrees/ nejsou v gitu, ale vitest by v nich
     // posbíral stovky testů ze starších verzí repa (a desítky padajících).
     exclude: ['**/node_modules/**', '**/dist/**', '**/.next/**', '**/.claude/worktrees/**'],

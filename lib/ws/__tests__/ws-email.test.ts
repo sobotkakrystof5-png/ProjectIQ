@@ -175,6 +175,8 @@ describe('fronta', () => {
     await flushAccount(scopeA)
     let [m] = await rows<{ status: string; attempts: number; due: boolean }>(`SELECT status, attempts, next_attempt_at > now() AS due FROM ws.outbound_messages WHERE id = $1`, [id])
     expect(m).toEqual({ status: 'queued', attempts: 1, due: true })
+    // Do posledního pokusu obsah zůstává, aby šlo zkusit znovu.
+    expect((await rows<{ html: string | null }>(`SELECT payload->>'html' AS html FROM ws.outbound_messages WHERE id = $1`, [id]))[0].html).not.toBeNull()
     // Hned znovu nic (čeká na další pokus).
     expect((await flushAccount(scopeA)).retried).toBe(0)
     for (let i = 1; i < MAX_ATTEMPTS; i++) {
@@ -184,6 +186,10 @@ describe('fronta', () => {
     ;[m] = await rows(`SELECT status, attempts, true AS due FROM ws.outbound_messages WHERE id = $1`, [id])
     expect(m).toEqual({ status: 'failed', attempts: MAX_ATTEMPTS, due: true })
     expect(sent).toHaveLength(0)
+    // Vzdaná zpráva už obsah s osobními údaji nedrží.
+    const [gone] = await rows<{ html: string | null; text: string | null; from_name: string | null }>(
+      `SELECT payload->>'html' AS html, payload->>'text' AS text, payload->>'fromName' AS from_name FROM ws.outbound_messages WHERE id = $1`, [id])
+    expect(gone).toEqual({ html: null, text: null, from_name: 'B' })
   })
 
   it('dva souběžné běhy jednu zprávu neodešlou dvakrát', async () => {

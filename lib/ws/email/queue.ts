@@ -204,10 +204,13 @@ async function settle(scope: Scope, m: Claimed, outcome: { sent: string } | { er
   } else {
     const last = outcome.permanent || m.attempts >= MAX_ATTEMPTS
     const wait = BACKOFF_MIN[Math.min(m.attempts - 1, BACKOFF_MIN.length - 1)]
+    // Definitivně neúspěšnou zprávu už nikdo znovu nepošle: obsah s osobními údaji
+    // (jména v přehledech pro majitele) se maže stejně jako po odeslání.
     await wsDb(scope)`
       UPDATE ws.outbound_messages
       SET status = ${last ? 'failed' : 'queued'}, last_error = ${outcome.error.slice(0, 200)},
-          next_attempt_at = now() + make_interval(mins => ${wait})
+          next_attempt_at = now() + make_interval(mins => ${wait}),
+          payload = CASE WHEN ${last}::boolean THEN payload - 'html' - 'text' ELSE payload END
       WHERE account_id = ${scope.accountId} AND id = ${m.id}`
   }
 }

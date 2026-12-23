@@ -433,6 +433,7 @@ describe('odeslání připomínek', () => {
     } finally {
       setAdminDbForTests(pgliteAdminDriver(db))
       resetRemindersReadyForTests()
+      await bare.close()
     }
   })
 })
