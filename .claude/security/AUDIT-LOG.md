@@ -16,6 +16,12 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-24 — audit: po nasazení e-mailových vln (R-216)
+Spouštěč: po deployi (`web-security-audit`), `a334531a`, `dpl_5c8u…`
+Rozsah: celý web skriptem, nově `/m/<token>/…`.
+Výsledek: `security-check.sh` 31 prošlo / 2 varování / 0 chyb. `/m/<nesmysl>` a neznámý token 404 s `noindex` a `no-store`, odhlášení neznámým tokenem 404, `/dashboard/mailing` 307 na přihlášení, cron bez klíče 401, spouštěč 200 každou minutu, bez běhových chyb.
+Zůstává: `security.txt` (vedené ve STATE). Za přihlášením a se skutečným e-mailem neověřeno.
+
 ## 2026-12-24 — web-security-review: e-mailové vlny (R-216)
 Spouštěč: před nasazením větve `admin/mailing`
 Rozsah: veřejné `/m/<token>/…`, `app/mailing-actions.ts`, odesílání vln, migrace 208, výmaz a export kontaktu.
