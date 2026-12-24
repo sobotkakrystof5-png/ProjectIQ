@@ -16,6 +16,12 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-24 — web-security-review: e-mailové vlny (R-216)
+Spouštěč: před nasazením větve `admin/mailing`
+Rozsah: veřejné `/m/<token>/…`, `app/mailing-actions.ts`, odesílání vln, migrace 208, výmaz a export kontaktu.
+Výsledek: bez nálezu. Admin akce mají `requireAuth` a Zod s délkami; veřejná odhlášení chrání náhodný uuid token a brána na IP; cíl přesměrování jen z databáze a `safeHttpUrl`; SQL parametry (hlídá `sql-guard`), název firmy a text v HTML přes `escapeHtml`; tabulky jen pro `admin_app` (ověřeno na produkci). Žádný nový klíč, CSP beze změny, do logu nejde e-mail ani text.
+Zůstává: posílání bez zapsaného souhlasu je přijaté riziko Kryštofa (#114). Ostrý průchod nikdo neudělal.
+
 ## 2026-12-24 — audit: po nasazení Týmu (R-214)
 Spouštěč: po deployi (`web-security-audit`), `9df4a1c6`/`96db77e0`, `dpl_BvBs…`
 Rozsah: celý web skriptem, nově `/tym/*` a `/api/tym/*`.

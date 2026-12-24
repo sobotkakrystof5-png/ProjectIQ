@@ -238,3 +238,9 @@ Pořadí podle důležitosti:
 - [x] ~~Souhlas s nasazením: migrace 207, `VIZEON_NEWSLETTER_SECRET` ve Vercelu ZakazIQ, `main`~~ (2026-12-24).
 - [ ] Až bude nový web ve Vercelu: `ZAKAZIQ_NEWSLETTER_SECRET` se stejnou hodnotou (Klíčenka `zakaziq-vizeon-newsletter-secret`).
 - [ ] Zkušební přihlášení vlastním e-mailem na webu, domluvit si hovor a údaje zase smazat.
+
+### E-mailové vlny (R-216)
+
+- [ ] Resend: ověřit tarif a denní limit e-mailů (sdílí ho faktury, připomínky, AI asistent i vlny).
+- [ ] První vlna: Marketing › E-maily › Nová vlna → upravit text → náhled → Poslat zkušebně sobě → Odeslat (nejdřív v pondělí 28. 12., svátky systém nezná).
+- [ ] Doplnit v Kontaktech e-maily firem, které u AI asistenta chtěly ukázku a e-mail nemáme (16 k 2026-12-24).
