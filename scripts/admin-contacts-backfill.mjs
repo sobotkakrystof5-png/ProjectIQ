@@ -140,7 +140,12 @@ async function readRows() {
   return { rows, perTable }
 }
 
-/** Kontakt, který už telefon nebo e-mail má (telefon má přednost). */
+/**
+ * Kontakt, který už telefon nebo e-mail má (telefon má přednost). Hledá se
+ * stejně jako v aplikaci (`findContact`, R-199): nejdřív hlavní údaje, pak
+ * dřívější a další adresy, jinak by vznikla duplicita člověka, který jen
+ * změnil e-mail.
+ */
 async function findExisting(contact) {
   const found = await sql.query(
     `SELECT id FROM (
@@ -149,6 +154,14 @@ async function findExisting(contact) {
        UNION ALL
        SELECT coalesce(merged_into, id)::text AS id, 2 AS poradi
        FROM contacts WHERE $2::text IS NOT NULL AND email IS NOT NULL AND lower(email) = lower($2)
+       UNION ALL
+       SELECT coalesce(c.merged_into, c.id)::text AS id, 3 AS poradi
+       FROM contact_addresses a JOIN contacts c ON c.id = a.contact_id
+       WHERE $1::text IS NOT NULL AND a.kind = 'phone' AND a.value = $1
+       UNION ALL
+       SELECT coalesce(c.merged_into, c.id)::text AS id, 4 AS poradi
+       FROM contact_addresses a JOIN contacts c ON c.id = a.contact_id
+       WHERE $2::text IS NOT NULL AND a.kind = 'email' AND a.value = lower($2)
      ) x ORDER BY poradi LIMIT 1`,
     [contact.phone, contact.email],
   )
@@ -202,6 +215,9 @@ async function main() {
   }
 
   if (!WRITE) {
+    let existing = 0
+    for (const contact of contacts) if ((await findExisting(contact)) !== null) existing++
+    console.log(`Napojilo by se na existující kontakt: ${existing}, nových by vzniklo: ${contacts.length - existing}`)
     if (!QUIET && contacts.length > 0) {
       head('Kontakty, které by vznikly (prvních 20)')
       for (const contact of contacts.slice(0, 20)) {
