@@ -118,6 +118,9 @@ beforeAll(async () => {
   await preparePortalStudio(db)
   // Migrace 151 podruhé: druhý běh nesmí nic rozbít.
   await db.exec(read('migrations', '151_cas_prace.sql'))
+  // Sloupec z migrace 199 (Tým TM05), kterým výkaz odděluje čas lidí z týmu.
+  // Celé schéma team tenhle test nepotřebuje, vazbu hlídá test tym-prace.
+  await db.exec('ALTER TABLE public.work_time_entries ADD COLUMN IF NOT EXISTS team_member_id uuid')
   for (const stmt of read('scripts', 'portal-grants.sql')
     .split('\n').filter((l) => !l.trim().startsWith('--')).join('\n').split(';').map((s) => s.trim()).filter(Boolean)) {
     await db.exec(stmt)

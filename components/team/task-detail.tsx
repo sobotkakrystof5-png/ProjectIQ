@@ -5,7 +5,9 @@ import { TeamTaskActions } from '@/components/team/task-actions'
 import { TeamContent, TeamPageHeader } from '@/components/team/team-shell'
 import { TEAM_PROJECTS_PATH, TEAM_TASKS_PATH } from '@/lib/team/paths'
 import type { TeamTaskBundle } from '@/lib/team/tasks'
-import { dueLabel, formatTaskDay } from '@/lib/team/tasks-model'
+import { dueLabel, formatTaskDay, OPEN_TASK_STATUSES } from '@/lib/team/tasks-model'
+import { WorkLogButton } from '@/components/team/work-log-dialog'
+import { StartTimerButton } from '@/components/team/work-timer'
 import { cn } from '@/lib/utils'
 
 // Detail úkolu pro člověka z týmu (R-214, TM04): zadání, co opravit (když je
@@ -20,7 +22,17 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-export function TeamTaskView({ bundle, today, myName }: { bundle: TeamTaskBundle; today: string; myName: string }) {
+export function TeamTaskView({
+  bundle,
+  today,
+  myName,
+  timerRunning = false,
+}: {
+  bundle: TeamTaskBundle
+  today: string
+  myName: string
+  timerRunning?: boolean
+}) {
   const { task: t, events, deliveries } = bundle
   const due = dueLabel(t.dueOn, today)
   const closed = ['submitted', 'approved', 'cancelled'].includes(t.status)
@@ -64,6 +76,14 @@ export function TeamTaskView({ bundle, today, myName }: { bundle: TeamTaskBundle
             </Section>
 
             <TeamTaskActions taskId={t.id} status={t.status} plannedOn={t.plannedOn} today={today} />
+
+            {OPEN_TASK_STATUSES.includes(t.status) && (
+              <div className="flex flex-wrap items-center gap-2 rounded-chip border border-navy-100 bg-surface p-3">
+                <p className="mr-auto text-sm text-quiet">Průběžně zapisujte, co jste udělali.</p>
+                {t.projectId && !timerRunning && <StartTimerButton projectId={t.projectId} taskId={t.id} variant="ghost" />}
+                <WorkLogButton today={today} defaults={{ projectId: t.projectId, taskId: t.id }} variant="outline" label="Zapsat práci" />
+              </div>
+            )}
 
             {deliveries.length > 0 && (
               <Section title={deliveries.length === 1 ? 'Odevzdání' : 'Odevzdání, nejnovější nahoře'}>

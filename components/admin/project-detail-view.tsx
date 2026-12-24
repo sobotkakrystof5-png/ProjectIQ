@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import { ContractsCard } from '@/components/admin/contracts/contracts-card'
 import { SitesCard } from '@/components/admin/sites/sites-card'
 import { ProjectTeamCard } from '@/components/admin/team/project-team-card'
+import { TeamWorkCard } from '@/components/admin/team/team-work-card'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { batchTolerant, q, type AdminQuery, type AdminRow } from '@/lib/admin/db'
@@ -531,12 +532,15 @@ async function ProcessTab({ project }: { project: Project }) {
   for (const p of Object.values(pins)) p.href = p.src
   if (!process.linked) {
     return (
-      <Card>
-        <CardHead title="Proces" hint="Proces běží v klientském prostoru." />
-        <p className="text-sm text-quiet">
-          Zakázka zatím není propojená s klientským prostorem. Propojíte ji v Přehledu (Pozvat do prostoru) a pak sem půjde přidávat, co se má udělat.
-        </p>
-      </Card>
+      <>
+        <Card>
+          <CardHead title="Proces" hint="Proces běží v klientském prostoru." />
+          <p className="text-sm text-quiet">
+            Zakázka zatím není propojená s klientským prostorem. Propojíte ji v Přehledu (Pozvat do prostoru) a pak sem půjde přidávat, co se má udělat.
+          </p>
+        </Card>
+        <TeamWorkCard projectId={project.id} />
+      </>
     )
   }
   const agreements = process.items.filter(isAgreement).length
@@ -570,6 +574,7 @@ async function ProcessTab({ project }: { project: Project }) {
         <AddWorkItemForm projectId={project.id} />
       </Card>
       <ProjectSummaries projectId={project.id} />
+      <TeamWorkCard projectId={project.id} />
       <Card>
         <CardHead
           title="Proces"

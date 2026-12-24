@@ -40,7 +40,7 @@ function refresh(projectId: string | null) {
 async function alreadyRunning(): Promise<Result> {
   const running = await adminDb`
     SELECT p.client_name FROM public.work_time_entries t JOIN public.projects p ON p.id = t.project_id
-    WHERE t.source = 'timer' AND t.ended_at IS NULL AND t.deleted_at IS NULL LIMIT 1
+    WHERE t.source = 'timer' AND t.ended_at IS NULL AND t.deleted_at IS NULL AND t.team_member_id IS NULL LIMIT 1
   `.catch(() => [])
   const name = running[0]?.client_name ? String(running[0].client_name) : null
   return { success: false, error: name ? `Už běží stopky u zakázky ${name}. Nejdřív je zastavte.` : 'Už běží jiné stopky. Nejdřív je zastavte.' }
@@ -118,7 +118,7 @@ export async function stopTimer(entryId: string, raw: { note: string; duration: 
       UPDATE public.work_time_entries
       SET ended_at = now(), note = ${parsed.data.note},
           minutes = COALESCE(${minutes}::int, LEAST(1440, floor(extract(epoch FROM (now() - started_at)) / 60)::int))
-      WHERE id = ${id.data} AND source = 'timer' AND ended_at IS NULL AND deleted_at IS NULL
+      WHERE id = ${id.data} AND source = 'timer' AND ended_at IS NULL AND deleted_at IS NULL AND team_member_id IS NULL
       RETURNING project_id::text
     `
     projectId = rows[0]?.project_id ? String(rows[0].project_id) : null
@@ -138,7 +138,7 @@ export async function discardTimer(entryId: string): Promise<Result> {
   try {
     const rows = await adminDb`
       UPDATE public.work_time_entries SET deleted_at = now()
-      WHERE id = ${id.data} AND source = 'timer' AND ended_at IS NULL AND deleted_at IS NULL
+      WHERE id = ${id.data} AND source = 'timer' AND ended_at IS NULL AND deleted_at IS NULL AND team_member_id IS NULL
       RETURNING project_id::text
     `
     if (!rows[0]) return { success: false, error: 'Stopky už neběží. Obnovte prosím stránku.' }
@@ -195,7 +195,7 @@ export async function deleteTimeEntry(entryId: string): Promise<Result> {
   try {
     const rows = await adminDb`
       UPDATE public.work_time_entries SET deleted_at = now()
-      WHERE id = ${id.data} AND deleted_at IS NULL RETURNING project_id::text
+      WHERE id = ${id.data} AND deleted_at IS NULL AND team_member_id IS NULL RETURNING project_id::text
     `
     if (!rows[0]) return { success: false, error: 'Záznam jsme nenašli.' }
     refresh(String(rows[0].project_id))
@@ -213,7 +213,7 @@ export async function undoDeleteTimeEntry(entryId: string): Promise<Result> {
   try {
     const rows = await adminDb`
       UPDATE public.work_time_entries SET deleted_at = NULL
-      WHERE id = ${id.data} AND deleted_at > now() - interval '10 minutes' RETURNING project_id::text
+      WHERE id = ${id.data} AND deleted_at > now() - interval '10 minutes' AND team_member_id IS NULL RETURNING project_id::text
     `
     if (!rows[0]) return { success: false, error: 'Vrátit už to nejde.' }
     refresh(String(rows[0].project_id))

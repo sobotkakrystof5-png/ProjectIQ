@@ -9,14 +9,16 @@ import { AdminReviewList, AdminTaskRows } from '@/components/admin/team/task-row
 import { requireAdminPage } from '@/lib/auth'
 import { isTeamReady, listTeamMembers } from '@/lib/admin/team/service'
 import { isTasksReady, listAdminTasks, taskTargets } from '@/lib/admin/team/tasks'
+import { listWorkReviews } from '@/lib/admin/team/work'
+import { WorkReviewList } from '@/components/admin/team/work-review-list'
 import { pragueToday } from '@/lib/ws/time'
 
 export const metadata: Metadata = { title: 'Tým' }
 export const dynamic = 'force-dynamic'
 
 /**
- * Tým (R-214, TM01, TM04): lidé, kteří dělají weby pro VIZEON. Ke kontrole
- * (odevzdané úkoly), zadat úkol, otevřené úkoly, pak lidé: pozvat, vypnout,
+ * Tým (R-214, TM01, TM04, TM05): lidé, kteří dělají weby pro VIZEON. Ke kontrole
+ * (hotová práce pro klienta a odevzdané úkoly), zadat úkol, otevřené úkoly, pak lidé: pozvat, vypnout,
  * zapsat NDA. Zakázku člověku přidělíte v jejím detailu. Co dělají, přibude v TM06.
  */
 
@@ -26,9 +28,10 @@ export default async function TeamPage() {
   const members = ready ? await listTeamMembers() : []
   const withoutNda = members.filter((m) => m.status !== 'disabled' && !m.ndaOn).length
   const tasksReady = ready && (await isTasksReady())
-  const [tasks, targets] = tasksReady
-    ? await Promise.all([listAdminTasks(), taskTargets()])
-    : [{ review: [], open: [], recent: [] }, { members: [], projects: [] }]
+  const [tasks, targets, work] = tasksReady
+    ? await Promise.all([listAdminTasks(), taskTargets(), listWorkReviews()])
+    : [{ review: [], open: [], recent: [] }, { members: [], projects: [] }, []]
+  const toReview = tasks.review.length + work.length
   const today = pragueToday()
 
   return (
@@ -47,13 +50,24 @@ export default async function TeamPage() {
         />
       ) : (
         <>
-          {tasks.review.length > 0 && (
+          {toReview > 0 && (
             <Card id="ke-kontrole">
               <CardHead
-                title={`Ke kontrole: ${tasks.review.length}`}
-                hint="Odevzdané úkoly. Schvalte je, nebo vraťte s tím, co opravit."
+                title={`Ke kontrole: ${toReview}`}
+                hint="Hotová práce pro klienta a odevzdané úkoly. Klient uvidí práci, až ji schválíte."
               />
-              <AdminReviewList tasks={tasks.review} />
+              {work.length > 0 && (
+                <div className={tasks.review.length > 0 ? 'mb-6' : undefined}>
+                  <h3 className="mb-2 text-sm font-semibold text-ink">Hotová práce pro klienta</h3>
+                  <WorkReviewList reviews={work} />
+                </div>
+              )}
+              {tasks.review.length > 0 && (
+                <>
+                  {work.length > 0 && <h3 className="mb-2 text-sm font-semibold text-ink">Odevzdané úkoly</h3>}
+                  <AdminReviewList tasks={tasks.review} />
+                </>
+              )}
             </Card>
           )}
 

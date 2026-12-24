@@ -43,6 +43,8 @@ export type NotificationType =
   | 'team_task_submitted'
   /** Úkol týmu je po termínu (R-214, TM04). */
   | 'team_task_overdue'
+  /** Člověk z týmu poslal hotovou položku Procesu ke schválení (R-214, TM05). */
+  | 'team_work_review'
   /** Klient v Procesu navrhl položku, nebo vrátil hotovou práci k úpravě (KP19, R-162). */
   | 'work_item'
   /** Stopky u položky Procesu běží déle než 4 h (KP20, R-162). */

@@ -8,13 +8,21 @@ import { TEAM_HOME_PATH, TEAM_PROJECTS_PATH, TEAM_TASKS_PATH } from '@/lib/team/
 import { loadTeamProjects } from '@/lib/team/projects'
 import { loadTeamTasks } from '@/lib/team/tasks'
 import { taskGroup } from '@/lib/team/tasks-model'
+import { loadTeamHours, loadTeamWorkLog } from '@/lib/team/work'
+import { TeamWorkLogList } from '@/components/team/work-log-list'
+import { formatMinutes } from '@/lib/process/time'
 import { pragueToday } from '@/lib/ws/time'
 
 export const metadata = { title: 'Přehled' }
 
 export default async function TeamHomePage() {
   const ctx = await requireTeam(TEAM_HOME_PATH)
-  const [projects, tasks] = await Promise.all([loadTeamProjects(ctx.memberId), loadTeamTasks(ctx.memberId)])
+  const [projects, tasks, hours, logs] = await Promise.all([
+    loadTeamProjects(ctx.memberId),
+    loadTeamTasks(ctx.memberId),
+    loadTeamHours(ctx.memberId),
+    loadTeamWorkLog(ctx.memberId, null),
+  ])
   const today = pragueToday()
   // Úkoly, které chtějí pozornost teď: vrácené, nové a na dnes (i po termínu).
   const urgent = tasks.filter((t) => ['returned', 'new', 'today'].includes(taskGroup(t, today)))
@@ -61,6 +69,21 @@ export default async function TeamHomePage() {
               }
             />
           )}
+        </section>
+
+        <section aria-labelledby="moje-prace" className="mt-8">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <h2 id="moje-prace" className="text-lg font-semibold text-ink">
+              Vaše práce
+            </h2>
+            <p className="text-sm text-quiet">
+              Tento týden <span className="font-num font-medium text-ink">{hours.week ? formatMinutes(hours.week) : '0 min'}</span>
+              {' · '}tento měsíc <span className="font-num font-medium text-ink">{hours.month ? formatMinutes(hours.month) : '0 min'}</span>
+            </p>
+          </div>
+          <div className="rounded-box border border-navy-100 bg-surface px-4 md:px-5">
+            <TeamWorkLogList logs={logs.slice(0, 5)} showProject />
+          </div>
         </section>
       </TeamContent>
     </TeamShell>

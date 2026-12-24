@@ -53,3 +53,18 @@ GRANT EXECUTE ON FUNCTION team.plan_task(uuid, date) TO team_app;
 GRANT EXECUTE ON FUNCTION team.start_task(uuid) TO team_app;
 GRANT EXECUTE ON FUNCTION team.submit_task(uuid, text, text, jsonb, jsonb) TO team_app;
 GRANT EXECUTE ON FUNCTION team.delivery_file(uuid) TO team_app
+;
+
+-- TM05 (migrace 199): zápis práce, stopky a hotová práce přes Kryštofa.
+GRANT EXECUTE ON FUNCTION team.add_work_log(uuid, uuid, uuid, uuid, date, text, text, text, text, integer, jsonb, boolean) TO team_app;
+GRANT EXECUTE ON FUNCTION team.request_review(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.cancel_review(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.undo_work_log(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.my_timer() TO team_app;
+GRANT EXECUTE ON FUNCTION team.start_timer(uuid, uuid, uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.stop_timer(uuid, text, text, text, text, jsonb, boolean) TO team_app;
+GRANT EXECUTE ON FUNCTION team.discard_timer() TO team_app;
+GRANT EXECUTE ON FUNCTION team.restore_timer(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.work_log_list(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.my_hours() TO team_app;
+GRANT EXECUTE ON FUNCTION team.work_log_file(uuid) TO team_app

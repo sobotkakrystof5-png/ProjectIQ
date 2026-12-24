@@ -3,6 +3,7 @@ import { verifyBearerApiKey, verifyCronSecret } from '@/lib/api-auth'
 import { processDueReminders } from '@/lib/admin/meeting-reminders'
 import { adoptLegacyConsultations, purgeConsultationSnapshots, sendOverdueInvites } from '@/lib/admin/meetings'
 import { remindForgottenTimers } from '@/lib/admin/work-time'
+import { remindTeamTimers } from '@/lib/admin/team/work'
 import { flushDueSummaries } from '@/lib/admin/client-summary/store'
 import { processUpcomingReminders } from '@/lib/admin/upcoming-reminders'
 import { processDueDeferredJobs } from '@/lib/admin/deferred-jobs'
@@ -55,6 +56,11 @@ async function run(req: NextRequest) {
     // Zapomenuté stopky v Procesu (KP20): po 4 h se zvonek jednou zeptá.
     const timers = await remindForgottenTimers().catch((err) => {
       console.error('[cron] meeting-reminders: hlídání stopek selhalo', (err as Error).message)
+      return 0
+    })
+    // Totéž pro stopky lidí z týmu (R-214, TM05): zvonek v /tym.
+    await remindTeamTimers().catch((err) => {
+      console.error('[cron] meeting-reminders: hlídání stopek týmu selhalo', (err as Error).message)
       return 0
     })
     // Shrnutí schůzky pro klienta (KP21), které mělo odejít, ale `after()` nedoběhlo.

@@ -23,6 +23,13 @@ import {
   undoTaskChange,
   type ReviewOutcome,
 } from '@/lib/admin/team/tasks'
+import {
+  approveWorkReview,
+  returnWorkReview,
+  undoApproveWorkReview,
+  undoReturnWorkReview,
+  type ReviewSnapshot,
+} from '@/lib/admin/team/work'
 import { TASK_STATUSES, type TaskStatus } from '@/lib/team/tasks-model'
 
 // Tým (R-214, TM01, TM04): pozvat člověka, vypnout a zapnout, NDA, přidělit zakázku, úkoly.
@@ -164,5 +171,40 @@ export async function undoTeamTaskChangeAction(
   const feedback = typeof previous.feedback === 'string' ? previous.feedback.slice(0, 2000) : null
   const res = await undoTaskChange(taskId, eventId, { status: previous.status as TaskStatus, feedback })
   revalidateTask(taskId)
+  return res
+}
+
+// ------------------------------------------------------------------ TM05: hotová práce přes Kryštofa
+
+type WorkReviewResult = TeamResult<{ snapshot: ReviewSnapshot }>
+
+function refreshWork(projectId: string | null) {
+  revalidatePath('/dashboard/tym')
+  revalidatePath('/dashboard')
+  if (projectId) revalidatePath(`/dashboard/${projectId}`)
+}
+
+/** Schválit a poslat: klient uvidí položku na Ke kontrole (Sedí / Ještě upravit). */
+export async function approveTeamWorkAction(itemId: string): Promise<WorkReviewResult> {
+  await requireAuth()
+  const res = await approveWorkReview(itemId)
+  if (!res.ok) return res
+  refreshWork(res.projectId)
+  return { ok: true, snapshot: res.snapshot }
+}
+
+/** Vrátit s poznámkou: člověk ji uvidí u položky. */
+export async function returnTeamWorkAction(itemId: string, note: string): Promise<WorkReviewResult> {
+  await requireAuth()
+  const res = await returnWorkReview({ itemId, note })
+  if (!res.ok) return res
+  refreshWork(res.projectId)
+  return { ok: true, snapshot: res.snapshot }
+}
+
+export async function undoTeamWorkAction(itemId: string, kind: 'approve' | 'return', snapshot: ReviewSnapshot): Promise<TeamResult> {
+  await requireAuth()
+  const res = kind === 'approve' ? await undoApproveWorkReview(itemId, snapshot) : await undoReturnWorkReview(itemId, snapshot)
+  if (res.ok) refreshWork(null)
   return res
 }

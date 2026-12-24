@@ -41,6 +41,7 @@ const TYPE_META: Record<NotificationType, { icon: React.ElementType; color: stri
   team_unanswered:       { icon: MessageSquarePlus, color: ICON, label: 'Klient čeká na odpověď' },
   team_task_submitted:   { icon: ListChecks,        color: ICON, label: 'Úkol ke kontrole' },
   team_task_overdue:     { icon: Timer,             color: ICON, label: 'Úkol po termínu' },
+  team_work_review:      { icon: ListChecks,        color: ICON, label: 'Hotová práce ke schválení' },
   work_item:             { icon: ListChecks, color: ICON, label: 'Proces' },
   work_timer:            { icon: Timer,             color: ICON, label: 'Stopky běží' },
   deferred_failed:       { icon: MailWarning,       color: ICON, label: 'Odložená zpráva neodešla' },

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ListChecks, MessageSquare } from 'lucide-react'
+import { ListChecks, MessageSquare, PenLine, Timer } from 'lucide-react'
 import { EmptyState } from '@/components/ws/brand/empty-state'
 import { MarkTeamNotificationsRead } from '@/components/team/mark-read'
 import { TeamContent, TeamPageHeader, TeamShell } from '@/components/team/team-shell'
@@ -35,6 +35,10 @@ export default async function TeamNotificationsPage() {
                   <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-50 text-navy-700">
                     {n.type.startsWith('task_') ? (
                       <ListChecks size={16} strokeWidth={1.5} aria-hidden="true" />
+                    ) : n.type.startsWith('work_') ? (
+                      <PenLine size={16} strokeWidth={1.5} aria-hidden="true" />
+                    ) : n.type === 'timer_running' ? (
+                      <Timer size={16} strokeWidth={1.5} aria-hidden="true" />
                     ) : (
                       <MessageSquare size={16} strokeWidth={1.5} aria-hidden="true" />
                     )}

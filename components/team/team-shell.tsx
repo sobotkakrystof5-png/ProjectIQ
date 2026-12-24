@@ -12,6 +12,10 @@ import {
 } from '@/lib/team/paths'
 import type { TeamContext } from '@/lib/team/context'
 import { loadTeamBadges, type TeamBadges } from '@/lib/team/chat'
+import { loadTeamTimer } from '@/lib/team/work'
+import { pragueToday } from '@/lib/ws/time'
+import { TeamTimerBar } from './work-timer'
+import { WorkLogButton } from './work-log-dialog'
 import { cn } from '@/lib/utils'
 
 /**
@@ -20,7 +24,8 @@ import { cn } from '@/lib/utils'
  * fungují (R-043): Přehled, Zakázky, Úkoly, Zprávy, Upozornění (zvonek) a Profil.
  * Kalendář, Hovory a Novinky přibudou v TM07–TM09. U Úkolů (nové a vrácené),
  * Zpráv a Upozornění počet v tónu `signal`. Na telefonu je Profil v záhlaví,
- * spodní lišta má pět položek.
+ * spodní lišta má pět položek. Zapsat práci (TM05) je v menu, na telefonu
+ * plovoucí tlačítko nad lištou; běžící stopky ukazuje pruh nahoře.
  */
 
 export type TeamSection = 'prehled' | 'zakazky' | 'ukoly' | 'zpravy' | 'upozorneni' | 'profil'
@@ -68,10 +73,17 @@ export async function TeamShell({
   fullScreen?: boolean
   children: React.ReactNode
 }) {
-  const badges = await loadTeamBadges(ctx.memberId).catch((err: unknown) => {
-    console.error('[tym] odznaky menu selhaly:', err instanceof Error ? err.name : 'unknown')
-    return { unreadMessages: 0, unreadNotifications: 0, openTasks: 0 }
-  })
+  const [badges, timer] = await Promise.all([
+    loadTeamBadges(ctx.memberId).catch((err: unknown) => {
+      console.error('[tym] odznaky menu selhaly:', err instanceof Error ? err.name : 'unknown')
+      return { unreadMessages: 0, unreadNotifications: 0, openTasks: 0 }
+    }),
+    loadTeamTimer(ctx.memberId).catch((err: unknown) => {
+      console.error('[tym] stopky selhaly:', err instanceof Error ? err.name : 'unknown')
+      return null
+    }),
+  ])
+  const today = pragueToday()
   return (
     <div className="flex min-h-dvh bg-ground">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-navy-950 text-navy-200 md:flex">
@@ -80,6 +92,7 @@ export async function TeamShell({
             <Logo size={28} wordmark onDark />
           </Link>
           <p className="mt-1 font-num text-xs uppercase tracking-[0.12em] text-navy-400">Tým · VIZEON</p>
+          {!timer && <WorkLogButton today={today} variant="inverse" className="mt-4 w-full" />}
         </div>
         <nav className="flex flex-col gap-1 px-3" aria-label="Tým">
           {NAV.map((n) => (
@@ -116,11 +129,18 @@ export async function TeamShell({
       <main
         className={cn(
           'flex min-w-0 flex-1 flex-col',
-          fullScreen ? 'h-dvh overflow-hidden' : 'pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0',
+          fullScreen ? 'h-dvh overflow-hidden' : 'pb-[calc(136px+env(safe-area-inset-bottom))] md:pb-0',
         )}
       >
+        {timer && !fullScreen && <TeamTimerBar timer={timer} today={today} />}
         {children}
       </main>
+
+      {!timer && !fullScreen && (
+        <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-4 z-30 md:hidden">
+          <WorkLogButton today={today} className="shadow-lg shadow-navy-950/20" />
+        </div>
+      )}
 
       <nav
         className={cn(

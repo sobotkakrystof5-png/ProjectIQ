@@ -97,6 +97,25 @@ export interface TeamWorkItem {
   status: string
   proposedBy: 'client' | 'admin'
   updatedAt: string
+  /** TM05: poslané Kryštofovi ke schválení, ještě nevyřízené. */
+  teamReviewAt: string | null
+  /** TM05: Kryštof vrátil s poznámkou. */
+  teamReturnedAt: string | null
+  teamReturnNote: string | null
+}
+
+/** Řádek z team.project_work_items → položka Procesu pro člověka z týmu. */
+export function toTeamWorkItem(w: TeamRow): TeamWorkItem {
+  return {
+    id: String(w.id),
+    body: String(w.body),
+    status: String(w.status),
+    proposedBy: w.proposed_by === 'client' ? 'client' : 'admin',
+    updatedAt: iso(w.updated_at) ?? new Date(0).toISOString(),
+    teamReviewAt: iso(w.team_review_at),
+    teamReturnedAt: iso(w.team_returned_at),
+    teamReturnNote: str(w.team_return_note),
+  }
 }
 
 export interface TeamMediaItem {
@@ -168,15 +187,7 @@ export async function loadTeamProject(memberId: string, projectId: string): Prom
     }, [] as TeamPhase[]),
     tolerant(async () => {
       const rows = await db`SELECT * FROM team.project_work_items(${projectId})`
-      return rows.map(
-        (w): TeamWorkItem => ({
-          id: String(w.id),
-          body: String(w.body),
-          status: String(w.status),
-          proposedBy: w.proposed_by === 'client' ? 'client' : 'admin',
-          updatedAt: iso(w.updated_at) ?? new Date(0).toISOString(),
-        }),
-      )
+      return rows.map(toTeamWorkItem)
     }, [] as TeamWorkItem[]),
     tolerant(async () => {
       const rows = await db`SELECT * FROM team.project_media(${projectId})`

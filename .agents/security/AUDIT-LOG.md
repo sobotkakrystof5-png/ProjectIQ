@@ -16,6 +16,23 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-24 — web-security-review: Tým TM05, zápis práce, stopky a hotová práce přes Kryštofa (R-214)
+
+- Scope: `migrations/199_tym_prace.sql`, `scripts/team-grants.sql`, `lib/team/{work,work-model,projects}.ts`, `lib/admin/team/work.ts`, `lib/admin/work-time.ts`,
+  `app/work-time-actions.ts`, `app/tym/prace/actions.ts`, `app/api/tym/prace/{route,soubory/[id]}`, `app/api/tym-prace/soubory/[id]`, `app/team-actions.ts`
+  (schválení a vrácení práce), `components/team/work-*.tsx`, `components/admin/team/{work-review-list,team-work-card,today-card}.tsx`, cron `meeting-reminders`.
+- Findings: žádný zneužitelný po opravě níž. Zápis stejný původ + `getTeamContext()` + Zod + limit 60/10 min; databáze znovu ověří zakázku, úkol, položku,
+  den, odkaz https, čas, limity a složku souboru; soubor podle bajtů, nahrání až po ověření zakázky nebo stopek, při selhání se smaže. SQL jen parametry
+  (pevné části dotazu jsou konstanty). Text zápisu React escapuje, odkaz jen `https://` s `rel="noopener noreferrer nofollow"`, odkaz upozornění jen
+  `/tym/…`. Test `tym-prace` (19): `team_app` nečte `team.work_log`, `work_log_files`, `work_time_entries` ani `portal.work_items`, vnitřní pomůcky
+  nespustí, žádná funkce `team.*` nevrací peníze, cizí zakázka / úkol / položka nic, vypnutý nic, po přeřazení předchozí nic, soubor stáhne jen autor
+  nebo člověk se zakázkou, klient nevidí nic, co Kryštof neschválil.
+- Fixed: trigger `portal.sync_work_note` by větu člověka z týmu u položky ukázal klientovi hned po zápisu (D-T3); záznamy s `team_member_id` se už
+  nepromítají. Kryštofův výkaz, sazba, běžící stopky a úpravy záznamů berou jen jeho čas (`team_member_id IS NULL`), aby člověk z týmu nezablokoval
+  jeho stopky a Kryštof omylem nesmazal cizí záznam.
+- Accepted: čas na položce na tabuli Práce › Proces sčítá i čas týmu (DECISIONS #109).
+- Left open: migrace 199 jen na testovacím Neonu (s 150 a 151, které tam chyběly), naostro neprošlo.
+
 ## 2026-12-24 — web-security-review: Tým TM04, úkoly (R-214)
 
 - Scope: `migrations/198_tym_ukoly.sql`, `scripts/team-grants.sql`, `lib/team/{tasks,tasks-model}.ts`, `lib/admin/team/tasks.ts`, `app/tym/ukoly/`,

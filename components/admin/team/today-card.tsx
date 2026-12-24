@@ -4,19 +4,22 @@ import { Card, SECTION_LABEL } from '@/components/admin/card'
 import { adminDb } from '@/lib/admin/db'
 import { isTeamReady } from '@/lib/admin/team/service'
 import { isTasksReady, teamTaskCounts } from '@/lib/admin/team/tasks'
+import { workReviewCount } from '@/lib/admin/team/work'
 import { plural } from '@/lib/ws/plural'
 import { cn } from '@/lib/utils'
 
 /**
- * Tým na Dnes (R-214, TM04): úkoly ke kontrole a po termínu, a Zadat úkol.
+ * Tým na Dnes (R-214, TM04, TM05): hotová práce a úkoly ke kontrole, úkoly po
+ * termínu a Zadat úkol.
  * Jen když je v týmu aspoň jeden člověk. Úplná karta s tím, co tým dělá,
  * přijde v TM06. Načítá se zvlášť, ať nezdrží zbytek Dnes.
  */
 export async function TeamTodayCard() {
   if (!(await isTeamReady().catch(() => false)) || !(await isTasksReady().catch(() => false))) return null
-  const [people, counts] = await Promise.all([
+  const [people, counts, work] = await Promise.all([
     adminDb`SELECT count(*)::int AS n FROM team.members WHERE status <> 'disabled'`.catch(() => [{ n: 0 }]),
     teamTaskCounts().catch(() => ({ review: 0, overdue: 0 })),
+    workReviewCount().catch(() => 0),
   ])
   if (Number((people[0] as { n: number } | undefined)?.n ?? 0) === 0) return null
   const rowClass = '-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-chip px-2 py-1.5 hover:bg-navy-50'
@@ -30,6 +33,14 @@ export async function TeamTodayCard() {
         Tým
       </h2>
       <ul className="mt-3 space-y-1">
+        {work > 0 && (
+          <li>
+            <Link href="/dashboard/tym#ke-kontrole" className={rowClass}>
+              <span className="text-sm font-medium text-ink">Hotová práce pro klienta</span>
+              <span className="shrink-0 text-sm text-quiet">{plural(work, ['položka', 'položky', 'položek'])}</span>
+            </Link>
+          </li>
+        )}
         {counts.review > 0 && (
           <li>
             <Link href="/dashboard/tym#ke-kontrole" className={rowClass}>

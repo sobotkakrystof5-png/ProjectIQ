@@ -40,7 +40,7 @@ const RUNNING_SQL = `
   FROM public.work_time_entries t
   JOIN public.projects p ON p.id = t.project_id
   LEFT JOIN portal.work_items w ON w.id = t.work_item_id
-  WHERE t.source = 'timer' AND t.ended_at IS NULL AND t.deleted_at IS NULL
+  WHERE t.source = 'timer' AND t.ended_at IS NULL AND t.deleted_at IS NULL AND t.team_member_id IS NULL
   LIMIT 1
 `
 
@@ -85,7 +85,7 @@ export function loadProjectTime(projectId: string): Promise<ProjectTime> {
       const [entries, running, project] = await adminDb.batch([
         {
           text: `SELECT ${ENTRY_COLS} FROM public.work_time_entries t
-                 WHERE t.project_id = $1 AND t.deleted_at IS NULL
+                 WHERE t.project_id = $1 AND t.deleted_at IS NULL AND t.team_member_id IS NULL
                  ORDER BY t.day DESC, t.created_at DESC LIMIT 500`,
           params: [projectId],
         },
@@ -145,7 +145,8 @@ const BOARD_SQL = `
   LIMIT 300
 `
 
-const FINISHED = `t.deleted_at IS NULL AND NOT (t.source = 'timer' AND t.ended_at IS NULL)`
+// Výkaz je Kryštofův: čas lidí z týmu (team_member_id, TM05) je v detailu zakázky se jménem.
+const FINISHED = `t.deleted_at IS NULL AND NOT (t.source = 'timer' AND t.ended_at IS NULL) AND t.team_member_id IS NULL`
 
 // Výkaz za posledních 12 měsíců (pražské dny), po měsících.
 const MONTHS_SQL = `
@@ -281,7 +282,7 @@ export async function remindForgottenTimers(): Promise<number> {
       UPDATE public.work_time_entries t SET reminded_at = now()
       FROM public.projects p
       WHERE p.id = t.project_id AND t.source = 'timer' AND t.ended_at IS NULL AND t.deleted_at IS NULL
-        AND t.reminded_at IS NULL AND t.started_at < now() - make_interval(hours => ${TIMER_REMIND_HOURS})
+        AND t.team_member_id IS NULL AND t.reminded_at IS NULL AND t.started_at < now() - make_interval(hours => ${TIMER_REMIND_HOURS})
       RETURNING t.id::text, t.project_id::text, p.client_name
     `,
     [] as AdminRow[],

@@ -8,12 +8,19 @@ import { formatSize } from '@/lib/project-documents/model'
 import { TEAM_PROJECTS_PATH } from '@/lib/team/paths'
 import type { TeamMediaItem, TeamPhase, TeamProjectBundle } from '@/lib/team/projects'
 import type { TeamTaskItem } from '@/lib/team/tasks-model'
+import { itemOpenForWork, itemTeamState, type TeamWorkLog } from '@/lib/team/work-model'
+import { WorkLogButton } from '@/components/team/work-log-dialog'
+import { TeamWorkLogList } from '@/components/team/work-log-list'
+import { SendForReviewButton } from '@/components/team/work-review'
+import { StartTimerButton } from '@/components/team/work-timer'
 import { formatDayShort } from '@/lib/ws/time'
 import { cn } from '@/lib/utils'
 
 // Detail přidělené zakázky pro člověka z týmu (R-214, TM02): zadání, etapy,
 // Proces jen ke čtení, obrázky, dokumenty a podklady, kontakt na klienta.
-// Peníze tu nejsou (D-T2), soubory vydávají jen routy /api/tym/*.
+// Peníze tu nejsou (D-T2), soubory vydávají jen routy /api/tym/*. TM05:
+// zápisy práce, stopky a „Poslat ke schválení" u rozpracované položky
+// (nejdřív Kryštofovi, D-T3).
 
 const MEDIA_LABEL: Record<string, string> = {
   snimek_pc: 'Živý web, počítač',
@@ -72,7 +79,19 @@ function MediaGrid({ items }: { items: TeamMediaItem[] }) {
   )
 }
 
-export function TeamProjectView({ bundle, today, tasks = [] }: { bundle: TeamProjectBundle; today: string; tasks?: TeamTaskItem[] }) {
+export function TeamProjectView({
+  bundle,
+  today,
+  tasks = [],
+  logs = [],
+  timerRunning = false,
+}: {
+  bundle: TeamProjectBundle
+  today: string
+  tasks?: TeamTaskItem[]
+  logs?: TeamWorkLog[]
+  timerRunning?: boolean
+}) {
   const { project: p, phases, workItems, media, documents } = bundle
   const web = safeWebUrl(p.projectUrl)
   const tel = telHref(p.clientPhone)
@@ -165,17 +184,50 @@ export function TeamProjectView({ bundle, today, tasks = [] }: { bundle: TeamPro
                 <p className="text-sm text-quiet">Zatím tu nic není.</p>
               ) : (
                 <ul className="divide-y divide-navy-100">
-                  {visibleItems.map((w) => (
-                    <li key={w.id} className="flex items-start justify-between gap-3 py-2 text-sm">
-                      <span className={cn('min-w-0', w.status === 'done' ? 'text-quiet' : 'text-ink')}>{w.body}</span>
-                      <span className="shrink-0 whitespace-nowrap text-xs text-quiet">
-                        {STATUS_SHORT[w.status as WorkItemStatus] ?? w.status}
-                      </span>
-                    </li>
-                  ))}
+                  {visibleItems.map((w) => {
+                    const state = itemTeamState(w)
+                    return (
+                      <li key={w.id} className="py-2 text-sm">
+                        <div className="flex items-start justify-between gap-3">
+                          <span className={cn('min-w-0', w.status === 'done' ? 'text-quiet' : 'text-ink')}>{w.body}</span>
+                          <span className="shrink-0 whitespace-nowrap text-xs text-quiet">
+                            {state === 'waiting' ? (
+                              <span className="rounded-full bg-signal px-2 py-0.5 font-medium text-signal-ink">Čeká na Kryštofa</span>
+                            ) : (
+                              (STATUS_SHORT[w.status as WorkItemStatus] ?? w.status)
+                            )}
+                          </span>
+                        </div>
+                        {state === 'returned' && w.teamReturnNote && (
+                          <p className="mt-1 rounded-chip bg-navy-50 px-3 py-2 text-ink">
+                            <span className="font-medium">Kryštof vrátil:</span> {w.teamReturnNote}
+                          </p>
+                        )}
+                        {itemOpenForWork(w) && state !== 'waiting' && (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <SendForReviewButton itemId={w.id} />
+                            {!timerRunning && <StartTimerButton projectId={p.id} itemId={w.id} variant="ghost" />}
+                          </div>
+                        )}
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
             </Card>
+
+            <section aria-labelledby="zapisy-prace" className="rounded-box border border-navy-100 bg-surface p-4 md:p-5">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 id="zapisy-prace" className="text-base font-semibold text-ink">
+                  Zápisy práce
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {!timerRunning && <StartTimerButton projectId={p.id} />}
+                  <WorkLogButton today={today} defaults={{ projectId: p.id }} variant="outline" label="Zapsat" />
+                </div>
+              </div>
+              <TeamWorkLogList logs={logs} />
+            </section>
 
             {media.length > 0 && (
               <Card title="Obrázky">
