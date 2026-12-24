@@ -40,7 +40,7 @@ Pět oblastí, 16 sezení: NZ (nabídka → zakázka), RP (ranní přehled), NA 
 (R-188, větev `admin/nabidka-zakazka` sloučená do `main`), **na produkci od 2026-12-09 (`da5a388`, migrace 174)**; zbývá ostrý průchod (Otevřené problémy). **RP01 v kódu 2026-12-10** (R-190,
 větev `admin/ranni-prehled`, worktree `.claude/worktrees/ranni-prehled`): ranní e-mail a blok na Dnes; migrace 176 na produkci od 2026-12-10. **RP02 v kódu 2026-12-10** (R-191): podklady ke schůzce v panelu,
 na stránce a e-mailem hodinu předem. **Obojí na produkci od 2026-12-10 (`c93e696`, migrace 176 a 177)**; chybí jen pg_cron v Supabase (Otevřené problémy). **NA01 v kódu 2026-12-10** (R-202, větev `admin/naklady-ai`,
-worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kontrole, řádek na Dnes; **v `main` a migrace 179 na produkci od 2026-12-18**. **NA02 v kódu 2026-12-22**: doklad z e-mailu přes n8n, export za rok, retence; bez migrace. **SW01 v kódu 2026-12-21** (R-210, větev `admin/sprava-webu`, worktree `.claude/worktrees/sprava-webu`): Správa v menu, výpis, detail, deník prací, roční
+worktree `.claude/worktrees/naklady-ai`): nahrání dokladů, čtení AI, Ke kontrole, řádek na Dnes; **v `main` a migrace 179 na produkci od 2026-12-18**. **NA02 v `main` od 2026-12-24**: doklad z e-mailu přes n8n (chybí `COSTS_API_KEY` a n8n), export za rok, retence; bez migrace. **SW01 v kódu 2026-12-21** (R-210, větev `admin/sprava-webu`, worktree `.claude/worktrees/sprava-webu`): Správa v menu, výpis, detail, deník prací, roční
 nebo měsíční pravidelná faktura, web z nabídky se správou; migrace 192 neaplikovaná, za přihlášením neověřené. **SW02 v kódu 2026-12-21** (R-211): hlídání dostupnosti každých 15 min, výpadek po 2 neúspěších se zvonkem a SMS, SSL a doména denně, migrace 193 neaplikovaná, pg_cron neregistrovaný. **SW03 v kódu 2026-12-21** (R-212): PageSpeed jednou týdně, grafy dostupnosti 30/90 dní a PageSpeed 12 týdnů, poptávky z webu v detailu; bez migrace. **SW04 v kódu 2026-12-22** (R-213): měsíční zpráva jako koncept, Poslat se Zpět, odkaz `/zprava/<token>`, `/klient/sprava`. **SW01–SW04 na produkci od 2026-12-22 (`29cd2ac`)** i s migracemi 192–194 a úlohou pg_cron `zakaziq-sprava-kontrola`; chybí `PAGESPEED_API_KEY` a ostrý průchod (Otevřené problémy). Čísla přečíslovaná kvůli WhatsAppu (`admin/whatsapp-api` drží R-208, R-209 a migraci 191): Správa je R-210, R-211 a migrace 192, 193.
 PV nezačaté; rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
@@ -538,8 +538,8 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   chybí jedna značka „vyřízeno"), ~~(5) proměnné `POSTGRES_*` ve Vercelu~~ (smazané 2026-12-18; byly z integrace Supabase, ne Neonu, proto se integrace neodpojuje — dodává i `SUPABASE_*` pro přihlášení; kdyby je integrace při synchronizaci vrátila, smazat znovu), (6) testovací databáze pro vývoj (`.env.local` hlavní kopie míří na testovací Neon),
   (7) hlídat strop 500 MB (teď 35 MB), (8) varování Supabase: ~~32 funkcí bez `search_path`~~ (migrace 187, čtyři záměrně bez, DECISIONS #093), `pg_net` v `public` (nechat), vypnutá kontrola uniklých hesel (Kryštof v Authentication › Policies) · od 2026-12-17
 
-- [ ] **Síť kontaktů (R-199) — průchod:** ~~migrace 185~~ a ~~push~~ (produkce 2026-12-14; testovací Neon ne). Zbývá: `node scripts/admin-contacts-backfill.mjs` (nejdřív bez `--ano`) připojí staré zakázky
-  a Hovory bez kontaktu. Projít přihlášený: ⌘K „novakova" i podle telefonu a starého e-mailu; Zakázka › Klient → výběr → „Kontakt: …"
+- [ ] **Síť kontaktů (R-199) — průchod:** ~~migrace 185~~ a ~~push~~ (produkce 2026-12-14; testovací Neon ne). ~~Propojení starých záznamů~~
+  (produkce 2026-12-24; bez kontaktu zůstaly jen záznamy bez e-mailu a telefonu: 3 zakázky a 66 řádků v Hovorech). Projít přihlášený: ⌘K „novakova" i podle telefonu a starého e-mailu; Zakázka › Klient → výběr → „Kontakt: …"
   → karta kontaktu zakázku ukáže; nová zakázka jen s e-mailem → nový kontakt; Faktura bez zakázky → odběratel v Kontaktech; odeslání
   faktury na jinou adresu → karta › Všechny e-maily a telefony, Zapomenout a Zpět, Sloučit sem; nový řádek v Hovorech s firmou z cold
   callingu; 390 a 1280 px. Vzhled sekce adres ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-14
@@ -565,7 +565,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   `COSTS_AI_DAILY_LIMIT` volitelná (bez ní 40). Model ověřen jen s podvrženou odpovědí; Kryštof dodá skutečnou fakturu, pak změřit tokeny a cenu
   (odhad ~0,015 Kč za doklad na Haiku 5.5) a zapsat do plánu. Projít: Nahrát doklady (PDF, fotka z telefonu, HEIC) → Ke kontrole → Uložit náklad → Zpět;
   stejný soubor podruhé; duplicita „Uložit i tak"; Patří k fixnímu nákladu; sponka ve výpisu; řádek na Dnes; 390 a 1280 px · od 2026-12-10
-- [ ] **Doklady z e-mailu a export (R-202, NA02) — nastavit a projít:** kód na větvi `admin/naklady-ai` 2026-12-22, bez migrace, nesloučené.
+- [ ] **Doklady z e-mailu a export (R-202, NA02) — nastavit a projít:** ~~kód~~ (v `main` od 2026-12-24, bez migrace).
   Kryštof (se souhlasem): `COSTS_API_KEY` do Vercel Production, v n8n Gmail Trigger se štítkem „Náklady" → HTTP Request na
   `/api/public/naklady` s credential Header Auth (postup `docs/admin/AGENTS-ADMIN.md` → Doklady k nákladům), lhůtu uchování dokladů ověřit
   s účetní (`[DOPLNIT]`, 10 let). Projít: e-mail s PDF do 3 MB se štítkem → do pár minut v Ke kontrole, druhé spuštění nic nezdvojí,
@@ -1197,6 +1197,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-24 (propojení starých záznamů, doklady z e-mailu a šablony smluv v main)
+- **db** Staré záznamy bez kontaktu propojené na produkci (`scripts/admin-contacts-backfill.mjs --ano`, role `admin_app`, pokyn Kryštofa): 95 řádků (12 zakázek, 72 v Hovorech, 1 konzultace, 10 poptávek od agenta), 76 nových kontaktů, 7 stávajících, žádný telefon dvakrát. Nic se neodeslalo, koncepty nabídek beze změny.
+- **fix** Skript hledá stávající kontakt i podle dřívějších adres (`contact_addresses`, R-199) a v náhledu řekne, kolik záznamů připojí k existujícímu.
+- **chore** Do `main` sloučené `admin/naklady-ai` (NA02, bezpečnostní rozhodnutí přečíslované #104 → **#116**, `COSTS_API_KEY` v referenci) a `admin/smlouvy` (šablony verze 3). Bez migrací. Ověřeno: `tsc`, celá sada 3823 prošlo, `npm run build:check`. Za přihlášením neověřeno.
+
 ### 2026-12-24 (E-mailové vlny, R-216)
 - **decision** R-216: vlny lidem od AI asistenta (chtěli ukázku) a z Hovorů posílá ZakazIQ, bez zapsaného souhlasu (rozhodl Kryštof po upozornění), odmítnutí a odhlášení se vynechají.
 - **feat** Marketing › E-maily: vlny s náhledem a zkušebním e-mailem, naplánování se Zpět, navazující vlna jen těm, kdo nereagovali, denní strop, automatické zastavení při vrácených e-mailech a spamu; čísla až k tržbám, rekordy, dny v týdnu, výpis Lidé s Neposílat. Soubory: `lib/admin/mailing/{model,people,store,send}.ts`, `app/mailing-actions.ts`, `app/dashboard/mailing/`, `app/m/[token]/`, `components/{admin/mailing,mailing}/`, `lib/admin/vizeon-mail.ts` (hlavičky), crony `meeting-reminders` a `client-retention`, `lib/admin/contact-gdpr.ts`, migrace 208 (aplikována na produkci 2026-12-24 běhounem s připojením vlastníka, v `schema_migrations`; ověřeno čtením: `admin_app` smí číst a psát, `anon`, `authenticated`, `ws_app`, `portal_app`, `team_app` nic; dotazy aplikace pod `admin_app` prošly), testy `mailing` (17), `admin-gdpr-kontakt` (+1). DECISIONS #114.
