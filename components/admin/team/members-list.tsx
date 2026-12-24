@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { MemberEnableButton, MemberNdaField } from './member-actions'
 import { TEAM_STATUS_LABEL, memberLine, type TeamMemberRow } from '@/lib/admin/team/model'
@@ -25,7 +26,12 @@ export function TeamMembersList({ members }: { members: TeamMemberRow[] }) {
             <li key={m.id} className="flex flex-col gap-3 px-2 py-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[15px] font-semibold text-ink">{m.name}</span>
+                  <Link
+                    href={`/dashboard/tym/clovek/${m.id}`}
+                    className="-my-2 inline-flex min-h-11 items-center text-[15px] font-semibold text-ink underline-offset-2 hover:underline"
+                  >
+                    {m.name}
+                  </Link>
                   <StatusBadge status={m.status} />
                   {m.status !== 'disabled' && !m.ndaOn && <Badge variant="outline">Bez NDA</Badge>}
                 </div>

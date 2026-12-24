@@ -9,6 +9,7 @@ import { pgErrorCode } from '@/lib/ws/db'
 import { createNotification } from '@/lib/notifications'
 import { projectPath } from '@/lib/lead-origins'
 import { workItemError } from '@/lib/process/model'
+import { notifyTeamOfClientReview } from '@/lib/admin/team/work'
 
 // Akce Procesu v klientském prostoru (KP19, R-162). Člen ze session; co smí,
 // ověřují databázové funkce z migrace 150 (vlastní zpráva, vlastní klient,
@@ -125,6 +126,12 @@ export async function reviewWorkItem(itemId: string, raw: { decision: 'ok' | 'ch
         body: parsed.data.decision === 'ok' ? shortText(h.body) : shortText(parsed.data.note),
         link: `${projectPath(h.project_id)}?zalozka=proces`,
       }),
+    )
+    // Tým (R-214, TM06): zvonek i člověku z týmu, který zakázku dělá.
+    after(() =>
+      notifyTeamOfClientReview(id.data, parsed.data.decision, parsed.data.note).catch((err: unknown) =>
+        console.error('[klient/proces] upozornění týmu selhalo:', err instanceof Error ? err.name : 'unknown'),
+      ),
     )
     refresh(h.project_id)
   }

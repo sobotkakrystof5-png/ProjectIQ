@@ -14,11 +14,14 @@ export function ChatLive({
   projectId,
   touch,
   unread,
+  intervalMs = 10_000,
 }: {
   stateUrl: string
   projectId?: string
   touch?: (projectId: string, read: boolean) => Promise<void>
   unread: number
+  /** Jak často se ptát (přehled týmu TM06 po 5 s). */
+  intervalMs?: number
 }) {
   const router = useRouter()
   const etag = useRef<string | null>(null)
@@ -66,7 +69,7 @@ export function ChatLive({
     }
 
     void tick()
-    const timer = setInterval(() => void tick(), 10_000)
+    const timer = setInterval(() => void tick(), intervalMs)
     const onVisible = () => { if (visible()) void tick() }
     document.addEventListener('visibilitychange', onVisible)
     return () => {
@@ -74,7 +77,7 @@ export function ChatLive({
       clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [stateUrl, projectId, touch, router])
+  }, [stateUrl, projectId, touch, router, intervalMs])
 
   return null
 }

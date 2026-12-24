@@ -16,6 +16,20 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-24 — web-security-review: Tým TM06, Kryštofův přehled (R-214)
+
+- Scope: `migrations/200_tym_prehled.sql`, `lib/admin/team/{activity,activity-model,member-detail,work}.ts`, `app/api/tym-aktivita/stav/route.ts`,
+  `app/dashboard/tym/{page,deje/page,clovek/[id]/page}.tsx`, `components/admin/team/{activity-feed,activity-filters,members-list,today-card}.tsx`,
+  `components/chat/chat-live.tsx`, `app/klient/proces/actions.ts` (upozornění člověku po rozhodnutí klienta).
+- Findings: žádný. Všechno jen čte rolí `admin_app` za `requireAdminPage()`; otisk `/api/tym-aktivita/stav` jen s `getAdminSession()` (401), vrací
+  jen ETag bez obsahu. Filtr z adresy projde Zodem (uuid, známý druh), nesmysl = bez filtru; text dotazu je konstanta, hodnoty jen `$1–$4`. Cesta
+  `/api/tym-aktivita` nespadá pod prefix `/api/tym` (proxy brána, team session). Odkaz v proudu jen `https://` s `rel="noopener noreferrer"`, soubory
+  přes dosavadní admin routy. Proud ani detail člověka nevrací ceny. Upozornění člověku po „Sedí / Ještě upravit“ jde jen aktivnímu člověku, který
+  zakázku má, s odkazem `/tym/zakazky/…`. Nová role ani tabulka s osobními údaji nepřibyla (migrace 200 jen druhy upozornění a indexy).
+  Test `tym-prehled` (8) včetně oddělení dvou lidí.
+
+---
+
 ## 2026-12-24 — web-security-review: Tým TM05, zápis práce, stopky a hotová práce přes Kryštofa (R-214)
 
 - Scope: `migrations/199_tym_prace.sql`, `scripts/team-grants.sql`, `lib/team/{work,work-model,projects}.ts`, `lib/admin/team/work.ts`, `lib/admin/work-time.ts`,

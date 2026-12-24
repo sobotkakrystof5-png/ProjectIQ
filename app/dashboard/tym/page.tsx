@@ -11,15 +11,19 @@ import { isTeamReady, listTeamMembers } from '@/lib/admin/team/service'
 import { isTasksReady, listAdminTasks, taskTargets } from '@/lib/admin/team/tasks'
 import { listWorkReviews } from '@/lib/admin/team/work'
 import { WorkReviewList } from '@/components/admin/team/work-review-list'
+import { TeamActivityFeed } from '@/components/admin/team/activity-feed'
+import { loadTeamActivity } from '@/lib/admin/team/activity'
+import Link from 'next/link'
 import { pragueToday } from '@/lib/ws/time'
 
 export const metadata: Metadata = { title: 'Tým' }
 export const dynamic = 'force-dynamic'
 
 /**
- * Tým (R-214, TM01, TM04, TM05): lidé, kteří dělají weby pro VIZEON. Ke kontrole
- * (hotová práce pro klienta a odevzdané úkoly), zadat úkol, otevřené úkoly, pak lidé: pozvat, vypnout,
- * zapsat NDA. Zakázku člověku přidělíte v jejím detailu. Co dělají, přibude v TM06.
+ * Tým (R-214, TM01, TM04–TM06): lidé, kteří dělají weby pro VIZEON. Ke kontrole
+ * (hotová práce pro klienta a odevzdané úkoly), Co se děje (posledních 8, celé
+ * a živě na /dashboard/tym/deje), zadat úkol, otevřené úkoly, pak lidé: pozvat,
+ * vypnout, zapsat NDA, detail člověka. Zakázku člověku přidělíte v jejím detailu.
  */
 
 export default async function TeamPage() {
@@ -28,9 +32,9 @@ export default async function TeamPage() {
   const members = ready ? await listTeamMembers() : []
   const withoutNda = members.filter((m) => m.status !== 'disabled' && !m.ndaOn).length
   const tasksReady = ready && (await isTasksReady())
-  const [tasks, targets, work] = tasksReady
-    ? await Promise.all([listAdminTasks(), taskTargets(), listWorkReviews()])
-    : [{ review: [], open: [], recent: [] }, { members: [], projects: [] }, []]
+  const [tasks, targets, work, activity] = tasksReady
+    ? await Promise.all([listAdminTasks(), taskTargets(), listWorkReviews(), loadTeamActivity({ memberId: null, projectId: null, kind: null }, 8)])
+    : [{ review: [], open: [], recent: [] }, { members: [], projects: [] }, [], []]
   const toReview = tasks.review.length + work.length
   const today = pragueToday()
 
@@ -68,6 +72,19 @@ export default async function TeamPage() {
                   <AdminReviewList tasks={tasks.review} />
                 </>
               )}
+            </Card>
+          )}
+
+          {tasksReady && members.length > 0 && (
+            <Card id="deje">
+              <CardHead title="Co se děje" hint="Poslední zápisy práce, odevzdané úkoly a zprávy klientům." />
+              <TeamActivityFeed items={activity} />
+              <Link
+                href="/dashboard/tym/deje"
+                className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-navy-700 hover:underline"
+              >
+                Všechno, s filtrem a živě
+              </Link>
             </Card>
           )}
 

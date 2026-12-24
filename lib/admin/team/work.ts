@@ -431,3 +431,31 @@ export async function remindTeamTimers(): Promise<number> {
     throw err
   }
 }
+
+/**
+ * Klient u položky Procesu klikl Sedí, nebo Ještě upravit (TM06): zvonek
+ * člověku z týmu, který zakázku má (jen aktivnímu). Bez člověka nic.
+ */
+export async function notifyTeamOfClientReview(itemId: string, decision: 'ok' | 'changes', note: string): Promise<boolean> {
+  const id = teamIdSchema.safeParse(itemId)
+  if (!id.success) return false
+  try {
+    const rows = await adminDb`
+      INSERT INTO team.notifications (member_id, type, title, body, link, project_id)
+      SELECT p.team_member_id,
+             ${decision === 'ok' ? 'work_client_ok' : 'work_client_changes'},
+             left(${decision === 'ok' ? 'Klient potvrdil: ' : 'Klient chce ještě upravit: '} || regexp_replace(w.body, '\\s+', ' ', 'g'), 200),
+             ${decision === 'changes' && note.trim() ? note.trim().slice(0, 400) : null},
+             '/tym/zakazky/' || p.id::text, p.id
+      FROM portal.work_items w
+      JOIN public.projects p ON p.id = w.project_id
+      JOIN team.members m ON m.id = p.team_member_id AND m.status = 'active'
+      WHERE w.id = ${id.data}
+      RETURNING id
+    `
+    return rows.length > 0
+  } catch (err) {
+    if (missing(err)) return false
+    throw err
+  }
+}
