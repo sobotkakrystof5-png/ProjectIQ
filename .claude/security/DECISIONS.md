@@ -1020,3 +1020,12 @@ Důvod: uniklý klíč smí nejvýš přidat odběratele, ne číst je ani zakl�
 Zvažované alternativy: sdílet `VIZEON_LEAD_WEBHOOK_SECRET` (jeden únik by pustil poptávky i newsletter); čtení odběratelů Ecomailem přes API (zbytečně by otevřelo výpis osobních údajů, zatím stačí ruční vývoz).
 Přijaté riziko: souhlas ověřuje web (dvojí potvrzení), ZakazIQ mu věří podle klíče. S uniklým klíčem by šlo zapsat cizí e-mail bez souhlasu; řádky mají čas a zdroj, takže jdou dohledat a smazat. Klíč pak otočit na obou stranách.
 Revize: při napojení na Ecomail přes API.
+
+## 114 — E-mailové vlny z adminu a veřejné odkazy `/m/<token>` (R-216)
+Datum: 2026-12-24
+Rozhodnutí: vlny posílá minutový spouštěč (`/api/cron/meeting-reminders`, žádný nový klíč) přes Resend, nejvýš 3 e-maily za běh, jen v pracovní dny 8–18 a do denního stropu vlny. Klíč idempotence je id zprávy. Každý e-mail nese náhodný token (uuid) pro tři veřejné cesty bez přihlášení: `/m/<token>/<n>` (měřený odkaz), `/m/<token>/odhlasit` (stránka s tlačítkem) a `POST /m/<token>/jedno-kliknuti` (RFC 8058). Tvar tokenu hlídá `publicToken()`, cesty mají bránu na IP a `noindex`. Cíl přesměrování se čte z textu vlny v databázi podle pořadí odkazu, nikdy z požadavku, a projde `safeHttpUrl`, takže nejde o otevřené přesměrování. Text vlny se po naplánování nemění. Název firmy a text se do HTML escapují.
+Komu se nepošle (jedno SQL `PEOPLE_CTE` pro náhled, spuštění i těsně před odesláním): odhlášení z vln i newsletteru, ruční zákaz, odmítnutí nebo Nevolat u AI asistenta a v cold callingu, adresa natrvalo vrácená, potlačená nebo nahlášená jako spam. Vlna se sama zastaví po 2 stížnostech na spam nebo když se vrátí aspoň 5 e-mailů a víc než 8 %.
+Důvod: Kryštof chce vlny měřit až ke klientovi v ZakazIQ. Doménu vizeon.cz sdílí faktury a pozvánky, proto stropy a automatické zastavení.
+Zvažované alternativy: měření otevření obrázkem (Apple Mail ho zkresluje, vynecháno); sledování odkazů Resendem (platí pro celou doménu, i pro faktury).
+Přijaté riziko: příjemci z Hovorů a od AI asistenta nemají zapsaný souhlas s obchodními sděleními (zákon 480/2004 Sb., § 7). Kryštof byl upozorněn 2026-12-24 a rozhodl posílat bez něj lidem, se kterými už byl kontakt. ZakazIQ proto o souhlasu nic netvrdí ani nezapisuje, patička uvádí důvod, odesílatele a odhlášení. Kliknutí poznáme jen podle tokenu: kdo e-mail přepošle, klikne „za" příjemce.
+Revize: po první vlně, a před přidáním cold callingu nebo firem, se kterými nikdo nemluvil.

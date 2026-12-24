@@ -16,6 +16,7 @@ import { purgeColdRetention, purgeContactRetention } from '@/lib/admin/contact-g
 import { purgeContractDrafts } from '@/lib/admin/contracts/gdpr'
 import { purgeOldSiteChecks } from '@/lib/admin/sites/monitor'
 import { purgeLandingInquiries } from '@/lib/admin/inquiry-retention'
+import { purgeMailingRetention } from '@/lib/admin/mailing/store'
 import { purgeNewsletterRetention } from '@/lib/admin/newsletter/store'
 import { purgeDepartedTeamMembers } from '@/lib/admin/team/retention'
 
@@ -85,12 +86,17 @@ export async function GET(req: NextRequest) {
       console.error('[cron] úklid dotazů z webu selhal:', err instanceof Error ? err.name : 'unknown')
       return null
     })
+    // E-mailové vlny (R-216): zprávy starší 3 let.
+    const mailing = await purgeMailingRetention().catch((err: unknown) => {
+      console.error('[cron] úklid e-mailových vln selhal:', err instanceof Error ? err.name : 'unknown')
+      return null
+    })
     // Odhlášení z newsletteru 3 roky po odhlášení i s dokladem souhlasu (R-215, migrace 207).
     const newsletter = await purgeNewsletterRetention().catch((err: unknown) => {
       console.error('[cron] úklid newsletteru selhal:', err instanceof Error ? err.name : 'unknown')
       return null
     })
-    return NextResponse.json({ success: true, ...result, memory, outreach, outreachEmails, attachments, voice, meetingNotes, offerResearch, offerProposals, clientSummaries, contacts, cold, contractDrafts, siteChecks, landingInquiries, teamDeparted, newsletter })
+    return NextResponse.json({ success: true, ...result, memory, outreach, outreachEmails, attachments, voice, meetingNotes, offerResearch, offerProposals, clientSummaries, contacts, cold, contractDrafts, siteChecks, landingInquiries, teamDeparted, newsletter, mailing })
   } catch (e) {
     console.error('cron.client-retention: úklid selhal', { error: e instanceof Error ? e.message : 'unknown' })
     return NextResponse.json({ success: false, error: 'Retention failed' }, { status: 500 })

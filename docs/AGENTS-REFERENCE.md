@@ -181,6 +181,7 @@ ALTENO_API_KEY=            # Klíč pro veřejný booking endpoint /api/public/b
 PRVOTKA_LEAD_WEBHOOK_SECRET= # Podpis pro /api/public/prvotka-leads (prvotka.cz, AD02)
 PRVOTKA_API_KEY=            # Klíč pro /api/public/booking/prvotka a …/slots (rezervace hovoru z volna, R-183)
 VIZEON_LEAD_WEBHOOK_SECRET= # Podpis pro /api/public/vizeon-leads (kontaktní formulář vizeon.cz, R-136)
+VIZEON_MAILING_FROM=  # Volitelný odesílatel e-mailových vln (R-216), adresa na doméně ověřené v Resendu; jinak krystof@vizeon.cz
 VIZEON_NEWSLETTER_SECRET=  # Podpis pro /api/public/vizeon-newsletter (potvrzení odběratelé z vizeon.cz, R-215); ve webu ZAKAZIQ_NEWSLETTER_SECRET
 ```
 

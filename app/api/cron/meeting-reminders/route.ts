@@ -12,6 +12,7 @@ import { sendDuePrepEmails } from '@/lib/admin/meetings/prep-send'
 import { sendBriefingEmail } from '@/lib/email'
 import { syncRepoNews } from '@/lib/novinky/sync'
 import { syncMetaAccounts } from '@/lib/admin/ads/meta-sync'
+import { processMailing } from '@/lib/admin/mailing/send'
 import { warnUnansweredClients } from '@/lib/team/unanswered'
 
 // Připomínky schůzek e-mailem a SMS (R-137). Volá ho **každou minutu úloha
@@ -107,6 +108,10 @@ async function run(req: NextRequest) {
         console.error('[cron] meeting-reminders: novinky z repozitáře selhaly', (err as Error).message)
         return null
       })
+    // E-mailové vlny (R-216): naplánovaná vlna a pár e-mailů za běh, až po odpovědi.
+    after(() =>
+      processMailing().catch((err) => console.error('[cron] meeting-reminders: e-mailové vlny selhaly', (err as Error).message)),
+    )
     // Reklamy z Mety (R-206, RK05): nejvýš jednou za hodinu (zábor v cron_runs),
     // až po odpovědi, ať připomínky nečekají na Metu. Rozpočet 35 s se vejde
     // do limitu funkce i po pomalém běhu výš; nedokončený účet vezme další hodina.

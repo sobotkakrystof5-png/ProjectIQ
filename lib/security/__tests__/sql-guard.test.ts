@@ -173,6 +173,8 @@ const REVIEWED: Record<string, string[]> = {
   'lib/admin/waitlist.ts': ['filter', 'params.orderBy'],
   // Newsletter (R-215): `where` = pevná podmínka pohledu z `VIEW_SQL` + pevné hledání přes `$1`.
   'lib/admin/newsletter/store.ts': ['where', 'params.orderBy'],
+  // E-mailové vlny (R-216): konstantní CTE a podmínky s `$n`, řazení z whitelistu `parseTableParams`.
+  'lib/admin/mailing/store.ts': ['where', 'params.orderBy'],
   'lib/ws/admin/clients.ts': ['params.orderBy'],
   // `invoiceColumns(L)` = sloupce podle `ledgerSql()`; L je objekt z kódu, ne vstup.
   'lib/admin/invoice-queries.ts': ['invoiceColumns(L)', 'invoiceDeliveryColumns(deliveryReady)'],

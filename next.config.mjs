@@ -41,9 +41,9 @@ const portalPermissionsPolicy = securityHeaders
 const notEmbeddable = '/((?!r/|r$|embed/|api/public/v1/).*)'
 
 // Do vyhledávačů smí jen landing page a právní stránky (S05). Aplikace, admin, API,
-// objednávací stránky klientů, widget, prostor Tým a portály (/z, /p, /h, /nabidka, /schuzka, /zprava — odkazy s tokenem) dostanou
+// objednávací stránky klientů, widget, prostor Tým a portály (/z, /p, /h, /nabidka, /schuzka, /zprava, /m — odkazy s tokenem) dostanou
 // noindex hlavičkou: funguje i pro soubory a přesměrování, kde meta značka není.
-const notIndexed = '/:area(w|r|z|klient|tym|embed|api|dashboard|alteno|hub|login|p|h|nabidka|schuzka|zprava)/:path*'
+const notIndexed = '/:area(w|r|z|klient|tym|embed|api|dashboard|alteno|hub|login|p|h|nabidka|schuzka|zprava|m)/:path*'
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

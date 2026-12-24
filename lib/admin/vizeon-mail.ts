@@ -31,6 +31,8 @@ export type VizeonMail = {
   /** Výchozí je krystof@vizeon.cz; jiná adresa musí být taky na vizeon.cz. */
   from?: string
   attachments?: { filename: string; content: Buffer; contentType?: string }[]
+  /** Hlavičky z kódu (odhlášení z rozesílky, R-216), nikdy z cizího textu. */
+  headers?: Record<string, string>
 }
 
 export type SendResult = { ok: true; id: string | null } | { ok: false; error: string }
@@ -59,6 +61,7 @@ export async function sendVizeonMail(mail: VizeonMail, fetchImpl: typeof fetch =
         html: mail.html,
         // Podle štítku pozná webhook Resendu naše e-maily od Growth OS (R-146).
         tags: [ADMIN_MAIL_TAG],
+        ...(mail.headers ? { headers: mail.headers } : {}),
         ...(mail.attachments?.length
           ? {
               attachments: mail.attachments.map(a => ({

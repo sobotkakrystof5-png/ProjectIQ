@@ -88,6 +88,8 @@ export type NotificationType =
   | 'ads_lead'
   /** Potvrzený odběratel newsletteru z vizeon.cz (R-215). */
   | 'newsletter_subscriber'
+  /** E-mailová vlna odešla, nebo se sama pozastavila (R-216). */
+  | 'mailing'
   | 'contract_obligation_due'
   // Správa webů (R-211): výpadek, obnovení, konec SSL nebo domény.
   | 'site_down'
