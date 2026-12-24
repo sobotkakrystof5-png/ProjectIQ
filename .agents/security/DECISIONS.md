@@ -986,3 +986,11 @@ Zvažované alternativy: nový stav položky „čeká na Kryštofa" (zasáhl by
 Přijaté riziko: text zápisu může obsahovat cokoli, zobrazuje se jen v `/tym` a v adminu (React escapuje). Čas na položce na tabuli Práce › Proces sčítá i čas týmu (je to práce na položce).
 Revize: v TM10 (`web-security-review` celé oblasti).
 
+## 110 — Tým: hovory s klienty, kalendář a harmonogram (R-214, TM07)
+Datum: 2026-12-24
+Rozhodnutí: hovor člověka z týmu s klientem v `team.calls` (kdy, kdo volal, délka, co se domluvilo, další krok s termínem; migrace 201). `team_app` tabulku nevidí, smí jen `team.add_call`, `undo_call` (vlastní, do 15 minut), `set_call_step`, `call_list`, `my_calendar` (SECURITY DEFINER, `search_path = pg_catalog, pg_temp`). Hovor jen k přidělené zakázce (`owns_project`), kdy nejvýš 90 dní zpátky a ne v budoucnu (10 min rezerva), další krok jen s termínem od dneška do roka, 60 hovorů za hodinu. `call_list` vrací jen hovory u zakázek, které člověk má teď (po přeřazení je vidí nový člověk, předchozí ne) a u nich telefon klienta kvůli tlačítku Zavolat (týž údaj už ukazuje `team.project`). `my_calendar` (rozsah nejvýš 400 dní) skládá vlastní úkoly, etapy a termíny vlastních otevřených zakázek, nehotové další kroky a schůzky k vlastní zakázce **jen s časem a obecným názvem „Schůzka s klientem“**, bez interního názvu, popisu a odkazu na Meet (zakládání a připojení k schůzkám je TM08). Admin hovory jen čte (detail zakázky › Proces, detail člověka, Co se děje).
+Důvod: D-T6 (hovory s klientem jako záznam práce, prodej se nepřebírá). Interní názvy schůzek v Kryštofově kalendáři můžou nést ceny nebo poznámky, proto je kalendář člověka nedostane.
+Zvažované alternativy: hovory jako zápis práce (`team.work_log`) — nešel by hlídat další krok s termínem; kalendář člověka nad celým `calendar_events` — prozradil by Kryštofovy interní schůzky.
+Přijaté riziko: shrnutí hovoru je volný text s osobními údaji klienta; zobrazuje se jen v `/tym` (lidem se zakázkou) a v adminu, React escapuje. Export a výmaz kontaktu (GDPR) hovory týmu zatím nezahrnují — doplní TM10.
+Revize: v TM10 (`web-security-review` celé oblasti, GDPR).
+

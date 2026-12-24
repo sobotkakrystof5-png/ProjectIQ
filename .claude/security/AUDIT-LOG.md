@@ -16,6 +16,19 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-24 — web-security-review: Tým TM07, hovory, kalendář a harmonogram (R-214)
+
+- Scope: `migrations/201_tym_hovory.sql`, `scripts/team-grants.sql`, `lib/team/{calls,calls-model,paths}.ts`, `app/tym/hovory/{actions,page}.tsx`,
+  `app/tym/kalendar/page.tsx`, `app/tym/{page,zakazky/[id]/page}.tsx`, `components/team/{call-dialog,call-list,calendar-month,schedule,project-detail,team-shell}.tsx`,
+  `lib/admin/team/{calls,activity,activity-model,member-detail}.ts`, `components/admin/team/{call-list,team-work-card,activity-feed}.tsx`, `app/dashboard/tym/clovek/[id]/page.tsx`.
+- Findings: žádný zneužitelný. Akce: člověk ze `getTeamContext()`, Zod (uuid, den, čas, délky), dny předem i v databázi; SQL jen parametry. `team_app`
+  nečte `team.calls` (42501 ověřeno i na testovacím Neonu), funkce hlídají přidělenou zakázku, po přeřazení předchozí člověk nic, vypnutý nic,
+  žádná funkce nevrací peníze. Kalendář člověka nedostane název, popis ani odkaz Kryštofovy schůzky (test s „nabídka 50 tisíc“). Odkaz Zavolat jen
+  `tel:` z očištěných číslic (`lib/contacts/href.ts`). Text hovoru React escapuje. GDPR export a výmaz hovory zatím nezahrnují (DECISIONS #110, TM10).
+  Test `tym-hovory` (12) včetně oddělení dvou lidí a Europe/Prague přes letní čas.
+
+---
+
 ## 2026-12-24 — web-security-review: Tým TM06, Kryštofův přehled (R-214)
 
 - Scope: `migrations/200_tym_prehled.sql`, `lib/admin/team/{activity,activity-model,member-detail,work}.ts`, `app/api/tym-aktivita/stav/route.ts`,

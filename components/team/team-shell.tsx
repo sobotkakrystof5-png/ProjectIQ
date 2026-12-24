@@ -1,8 +1,10 @@
 import Link from 'next/link'
-import { Bell, FolderKanban, LayoutGrid, ListChecks, LogOut, MessagesSquare, UserRound } from 'lucide-react'
+import { Bell, CalendarDays, FolderKanban, LayoutGrid, ListChecks, LogOut, MessagesSquare, PhoneCall, UserRound } from 'lucide-react'
 import { signOutTeam } from '@/app/tym/actions'
 import { Logo } from '@/components/ws/brand'
 import {
+  TEAM_CALENDAR_PATH,
+  TEAM_CALLS_PATH,
   TEAM_HOME_PATH,
   TEAM_MESSAGES_PATH,
   TEAM_NOTIFICATIONS_PATH,
@@ -21,14 +23,15 @@ import { cn } from '@/lib/utils'
 /**
  * Kostra prostoru Tým (R-214, TM02) v Dílkách: vlevo tmavý panel s logem
  * a menu (plán oddíl 6), na telefonu spodní lišta. Zatím jen části, které
- * fungují (R-043): Přehled, Zakázky, Úkoly, Zprávy, Upozornění (zvonek) a Profil.
- * Kalendář, Hovory a Novinky přibudou v TM07–TM09. U Úkolů (nové a vrácené),
- * Zpráv a Upozornění počet v tónu `signal`. Na telefonu je Profil v záhlaví,
- * spodní lišta má pět položek. Zapsat práci (TM05) je v menu, na telefonu
+ * fungují (R-043): Přehled, Zakázky, Úkoly, Kalendář, Hovory (TM07), Zprávy,
+ * Upozornění (zvonek) a Profil. Novinky přibudou v TM09. U Úkolů (nové
+ * a vrácené), Zpráv a Upozornění počet v tónu `signal`. Na telefonu je Profil
+ * v záhlaví, spodní lišta má pět položek; Kalendář a Hovory jsou na telefonu
+ * z Přehledu a u zakázky. Zapsat práci (TM05) je v menu, na telefonu
  * plovoucí tlačítko nad lištou; běžící stopky ukazuje pruh nahoře.
  */
 
-export type TeamSection = 'prehled' | 'zakazky' | 'ukoly' | 'zpravy' | 'upozorneni' | 'profil'
+export type TeamSection = 'prehled' | 'zakazky' | 'ukoly' | 'kalendar' | 'hovory' | 'zpravy' | 'upozorneni' | 'profil'
 
 type NavItem = {
   section: TeamSection
@@ -44,6 +47,8 @@ const NAV: NavItem[] = [
   { section: 'prehled', href: TEAM_HOME_PATH, label: 'Přehled', icon: LayoutGrid },
   { section: 'zakazky', href: TEAM_PROJECTS_PATH, label: 'Zakázky', icon: FolderKanban },
   { section: 'ukoly', href: TEAM_TASKS_PATH, label: 'Úkoly', icon: ListChecks, badge: 'openTasks' },
+  { section: 'kalendar', href: TEAM_CALENDAR_PATH, label: 'Kalendář', icon: CalendarDays, desktopOnly: true },
+  { section: 'hovory', href: TEAM_CALLS_PATH, label: 'Hovory', icon: PhoneCall, desktopOnly: true },
   { section: 'zpravy', href: TEAM_MESSAGES_PATH, label: 'Zprávy', icon: MessagesSquare, badge: 'unreadMessages' },
   { section: 'upozorneni', href: TEAM_NOTIFICATIONS_PATH, label: 'Upozornění', icon: Bell, badge: 'unreadNotifications' },
   { section: 'profil', href: TEAM_PROFILE_PATH, label: 'Profil', icon: UserRound, desktopOnly: true },

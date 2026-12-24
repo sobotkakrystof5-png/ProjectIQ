@@ -13,6 +13,9 @@ import { WorkLogButton } from '@/components/team/work-log-dialog'
 import { TeamWorkLogList } from '@/components/team/work-log-list'
 import { SendForReviewButton } from '@/components/team/work-review'
 import { StartTimerButton } from '@/components/team/work-timer'
+import { CallButton } from '@/components/team/call-dialog'
+import { TeamCallList } from '@/components/team/call-list'
+import type { TeamCall } from '@/lib/team/calls-model'
 import { formatDayShort } from '@/lib/ws/time'
 import { cn } from '@/lib/utils'
 
@@ -20,7 +23,7 @@ import { cn } from '@/lib/utils'
 // Proces jen ke čtení, obrázky, dokumenty a podklady, kontakt na klienta.
 // Peníze tu nejsou (D-T2), soubory vydávají jen routy /api/tym/*. TM05:
 // zápisy práce, stopky a „Poslat ke schválení" u rozpracované položky
-// (nejdřív Kryštofovi, D-T3).
+// (nejdřív Kryštofovi, D-T3). TM07: hovory s klientem a další kroky.
 
 const MEDIA_LABEL: Record<string, string> = {
   snimek_pc: 'Živý web, počítač',
@@ -84,12 +87,14 @@ export function TeamProjectView({
   today,
   tasks = [],
   logs = [],
+  calls = [],
   timerRunning = false,
 }: {
   bundle: TeamProjectBundle
   today: string
   tasks?: TeamTaskItem[]
   logs?: TeamWorkLog[]
+  calls?: TeamCall[]
   timerRunning?: boolean
 }) {
   const { project: p, phases, workItems, media, documents } = bundle
@@ -227,6 +232,31 @@ export function TeamProjectView({
                 </div>
               </div>
               <TeamWorkLogList logs={logs} />
+            </section>
+
+            <section aria-labelledby="hovory" className="rounded-box border border-navy-100 bg-surface p-4 md:p-5">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 id="hovory" className="text-base font-semibold text-ink">
+                  Hovory
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {tel && (
+                    <a
+                      href={tel}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-chip border border-navy-200 px-4 text-sm font-medium text-navy-700 hover:bg-navy-50"
+                    >
+                      <Phone size={16} strokeWidth={1.5} aria-hidden="true" />
+                      Zavolat
+                    </a>
+                  )}
+                  <CallButton today={today} projectId={p.id} label="Zapsat hovor" />
+                </div>
+              </div>
+              {calls.length === 0 ? (
+                <p className="text-sm text-quiet">Po hovoru s klientem si zapište, co jste se domluvili a co bude dál.</p>
+              ) : (
+                <TeamCallList calls={calls} today={today} showProject={false} />
+              )}
             </section>
 
             {media.length > 0 && (

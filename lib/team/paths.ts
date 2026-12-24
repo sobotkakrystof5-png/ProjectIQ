@@ -7,6 +7,10 @@ export const TEAM_PROFILE_PATH = '/tym/profil'
 export const TEAM_TASKS_PATH = '/tym/ukoly'
 /** Chat s klienty přidělených zakázek (TM03). */
 export const TEAM_MESSAGES_PATH = '/tym/zpravy'
+/** Kalendář a harmonogram (TM07). */
+export const TEAM_CALENDAR_PATH = '/tym/kalendar'
+/** Hovory s klienty (TM07). */
+export const TEAM_CALLS_PATH = '/tym/hovory'
 /** Zvonek: upozornění na zprávy od klientů (TM03). */
 export const TEAM_NOTIFICATIONS_PATH = '/tym/upozorneni'
 export const TEAM_SIGN_IN_PATH = '/tym/prihlaseni'

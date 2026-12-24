@@ -11,6 +11,7 @@ import { MemberEnableButton, MemberNdaField } from '@/components/admin/team/memb
 import { TeamTaskForm } from '@/components/admin/team/task-form'
 import { AdminReviewList, AdminTaskRows } from '@/components/admin/team/task-rows'
 import { WorkReviewList } from '@/components/admin/team/work-review-list'
+import { AdminCallList } from '@/components/admin/team/call-list'
 import { requireAdminPage } from '@/lib/auth'
 import { TEAM_STATUS_LABEL } from '@/lib/admin/team/model'
 import { isTeamReady } from '@/lib/admin/team/service'
@@ -26,8 +27,8 @@ export const dynamic = 'force-dynamic'
 
 /**
  * Detail člověka z týmu (R-214, TM06): ke kontrole, zadat úkol, zakázky, úkoly,
- * hodiny po týdnech, chaty u jeho zakázek a všechno, co udělal. Hovory a
- * schůzky přibudou v TM07 a TM08.
+ * hodiny po týdnech, chaty u jeho zakázek, hovory s klienty (TM07) a všechno,
+ * co udělal. Schůzky přibudou v TM08.
  */
 
 const czDate = (isoDay: string) => {
@@ -172,6 +173,19 @@ export default async function TeamMemberPage({ params }: { params: Promise<{ id:
         <CardHead title="Výkaz času" hint="Součet zápisů práce a stopek po týdnech." />
         <WeekChart weeks={detail.weeks} />
       </Card>
+
+      {detail.calls.length > 0 && (
+        <Card>
+          <CardHead
+            title="Hovory s klienty"
+            hint={(() => {
+              const open = detail.calls.filter((c) => c.nextStep && !c.nextDoneAt).length
+              return open > 0 ? `Nehotové další kroky: ${open}.` : 'Za posledních 120 dní.'
+            })()}
+          />
+          <AdminCallList calls={detail.calls} today={today} showMember={false} />
+        </Card>
+      )}
 
       {detail.chats.length > 0 && (
         <Card>

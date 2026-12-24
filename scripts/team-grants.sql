@@ -68,3 +68,11 @@ GRANT EXECUTE ON FUNCTION team.restore_timer(uuid) TO team_app;
 GRANT EXECUTE ON FUNCTION team.work_log_list(uuid) TO team_app;
 GRANT EXECUTE ON FUNCTION team.my_hours() TO team_app;
 GRANT EXECUTE ON FUNCTION team.work_log_file(uuid) TO team_app
+;
+
+-- TM07 (migrace 201): hovory s klienty, kalendář a harmonogram.
+GRANT EXECUTE ON FUNCTION team.add_call(uuid, uuid, timestamptz, text, integer, text, text, date) TO team_app;
+GRANT EXECUTE ON FUNCTION team.undo_call(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.set_call_step(uuid, boolean) TO team_app;
+GRANT EXECUTE ON FUNCTION team.call_list(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.my_calendar(date, date) TO team_app

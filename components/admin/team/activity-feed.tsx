@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Clock, ExternalLink, MapPin, Paperclip } from 'lucide-react'
+import { Clock, ExternalLink, MapPin, Paperclip, Phone } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import type { ActivityItem } from '@/lib/admin/team/activity'
 import { ACTIVITY_LABEL } from '@/lib/admin/team/activity-model'
@@ -7,7 +7,7 @@ import { formatMinutes } from '@/lib/process/time'
 
 /**
  * Proud událostí týmu (R-214, TM06): kdo, co, jak, kde, kdy, odkaz na živý web
- * a přílohy. Seskupené po pražských dnech. Serverová komponenta; obnovu bez
+ * a přílohy, hovory s klienty (TM07). Seskupené po pražských dnech. Serverová komponenta; obnovu bez
  * načtení stránky obstarává ChatLive na stránce.
  */
 
@@ -20,6 +20,7 @@ const KIND_VARIANT: Record<ActivityItem['kind'], 'neutral' | 'confirmed' | 'outl
   delivery: 'confirmed',
   message: 'outline',
   review: 'signal',
+  call: 'neutral',
 }
 
 function groupByDay(items: ActivityItem[]): { key: string; label: string; items: ActivityItem[] }[] {
@@ -106,7 +107,11 @@ function ActivityRow({ item: it, showMember }: { item: ActivityItem; showMember:
           )}
           {it.place && (
             <span className="inline-flex min-w-0 items-center gap-1 break-words">
-              <MapPin size={14} strokeWidth={1.5} aria-hidden="true" />
+              {it.kind === 'call' ? (
+                <Phone size={14} strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <MapPin size={14} strokeWidth={1.5} aria-hidden="true" />
+              )}
               {it.place}
             </span>
           )}

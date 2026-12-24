@@ -160,6 +160,7 @@ beforeAll(async () => {
   const m200 = read('migrations', '200_tym_prehled.sql')
   await db.exec(m200)
   await db.exec(m200) // idempotence
+  await db.exec(read('migrations', '201_tym_hovory.sql')) // proud čte i hovory (TM07)
 
   await db.query(`INSERT INTO projects (id, client_name, company, price) VALUES ($1, 'Anna', 'Salon Anna', 25000), ($2, 'Bára', NULL, 40000), ($3, 'Cyril', NULL, 9000)`, [PA, PB, PC])
   await db.query("INSERT INTO portal.clients (id, name) VALUES ($1, 'Klient A')", [A])
@@ -302,7 +303,7 @@ describe('detail člověka', () => {
     await db.query(`INSERT INTO portal.messages (client_id, project_id, author, body, created_at) VALUES ($1, $2, 'client', 'Díky, a ještě?', now() + interval '1 minute')`, [A, PA])
     await addLog(TB, { project: PB, minutes: 60 })
 
-    expect(memberDetailQueries(TA)).toHaveLength(6)
+    expect(memberDetailQueries(TA)).toHaveLength(7)
     const { value: d, batches } = await rounds(() => loadMemberDetail(TA))
     expect(batches).toBe(1)
     expect(d).not.toBeNull()

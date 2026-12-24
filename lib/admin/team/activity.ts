@@ -6,7 +6,7 @@ import { adminDb, type AdminQuery } from '@/lib/admin/db'
 
 // Co se děje v týmu (R-214, TM06): jeden proud událostí lidí z týmu pro
 // Kryštofa. Zápisy práce, odevzdané úkoly, zprávy klientům a hotová práce
-// poslaná ke schválení; hovory a schůzky přidá TM07 a TM08. Filtr (člověk,
+// poslaná ke schválení, hovory s klienty (TM07); schůzky přidá TM08. Filtr (člověk,
 // zakázka, druh) jde do SQL jen jako ověřené parametry. Běží rolí admin_app.
 
 import { ACTIVITY_KINDS, type ActivityKind } from './activity-model'
@@ -95,6 +95,17 @@ const ACTIVITY_SQL = `
     LEFT JOIN public.projects p ON p.id = a.project_id
     LEFT JOIN portal.work_items w ON w.id::text = a.detail->>'item'
     WHERE a.action = 'work.review_request'
+    UNION ALL
+    SELECT 'call', c.id::text, c.created_at, c.member_id::text, m.name,
+           c.project_id::text, ${PROJECT_NAME},
+           c.summary,
+           CASE WHEN c.next_step IS NOT NULL
+                THEN 'Další krok do ' || to_char(c.next_on, 'FMDD. FMMM.') || ': ' || c.next_step END,
+           CASE c.direction WHEN 'in' THEN 'Volal klient' ELSE 'Volal(a) klientovi' END,
+           NULL, c.minutes, NULL, NULL, '[]'::jsonb
+    FROM team.calls c
+    JOIN team.members m ON m.id = c.member_id
+    LEFT JOIN public.projects p ON p.id = c.project_id
   ) x
   WHERE ($1::text IS NULL OR x.member_id = $1::text)
     AND ($2::text IS NULL OR x.project_id = $2::text)
@@ -167,7 +178,8 @@ export async function teamActivityStamp(): Promise<string> {
       (SELECT count(*) || ':' || COALESCE(max(created_at)::text, '') FROM team.deliveries),
       (SELECT count(*) || ':' || COALESCE(max(created_at)::text, '') FROM portal.messages WHERE author = 'team'),
       (SELECT count(*) || ':' || COALESCE(max(created_at)::text, '') FROM team.audit WHERE action = 'work.review_request'),
-      (SELECT count(*)::text FROM portal.work_items WHERE team_review_at IS NOT NULL)
+      (SELECT count(*)::text FROM portal.work_items WHERE team_review_at IS NOT NULL),
+      (SELECT count(*) || ':' || COALESCE(max(created_at)::text, '') FROM team.calls)
     ) AS s
   `
   return `"${createHash('sha256').update(String(rows[0]?.s ?? '')).digest('base64url').slice(0, 22)}"`

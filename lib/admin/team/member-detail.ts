@@ -6,9 +6,11 @@ import { teamStatusLabel } from '@/lib/team/projects'
 import type { TeamStatus } from '@/lib/admin/team/model'
 import { fillWeeks, type WeekTotal } from '@/lib/process/board'
 import { activityQuery, toActivity, type ActivityItem } from '@/lib/admin/team/activity'
+import { memberCallsQuery, toAdminCall, type AdminCall } from '@/lib/admin/team/calls'
 
-// Detail člověka z týmu pro Kryštofa (R-214, TM06): kdo to je, jeho zakázky,
-// výkaz času po týdnech, chaty u jeho zakázek a co naposledy udělal. Všechno
+// Detail člověka z týmu pro Kryštofa (R-214, TM06, TM07): kdo to je, jeho
+// zakázky, výkaz času po týdnech, chaty u jeho zakázek, hovory s klienty a co
+// naposledy udělal. Všechno
 // jednou dávkou (jedno kolo do databáze, R-092). Úkoly a práci ke kontrole
 // dočítá stránka existujícími funkcemi tasks.ts a work.ts. Role admin_app.
 
@@ -44,6 +46,7 @@ export type MemberDetail = {
   weeks: WeekTotal[]
   totalMinutes: number
   chats: MemberChat[]
+  calls: AdminCall[]
   activity: ActivityItem[]
 }
 
@@ -102,11 +105,12 @@ export function memberDetailQueries(memberId: string) {
     { text: TOTAL_SQL, params: p },
     { text: CHATS_SQL, params: p },
     activityQuery({ memberId, projectId: null, kind: null }, 60),
+    memberCallsQuery(memberId),
   ]
 }
 
 export async function loadMemberDetail(memberId: string, now: Date = new Date()): Promise<MemberDetail | null> {
-  const [members, projects, weeks, total, chats, activity] = await adminDb.batch(memberDetailQueries(memberId))
+  const [members, projects, weeks, total, chats, activity, calls] = await adminDb.batch(memberDetailQueries(memberId))
   const m = members?.[0]
   if (!m) return null
   return {
@@ -140,6 +144,7 @@ export async function loadMemberDetail(memberId: string, now: Date = new Date())
         mine: Number(r.mine ?? 0),
       }
     }),
+    calls: (calls ?? []).map(toAdminCall),
     activity: (activity ?? []).map(toActivity),
   }
 }

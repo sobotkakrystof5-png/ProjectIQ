@@ -4,7 +4,10 @@ import { TeamProjectList } from '@/components/team/project-list'
 import { TeamTaskList } from '@/components/team/task-list'
 import { TeamContent, TeamPageHeader, TeamShell } from '@/components/team/team-shell'
 import { requireTeam } from '@/lib/team/context'
-import { TEAM_HOME_PATH, TEAM_PROJECTS_PATH, TEAM_TASKS_PATH } from '@/lib/team/paths'
+import { TEAM_CALENDAR_PATH, TEAM_CALLS_PATH, TEAM_HOME_PATH, TEAM_PROJECTS_PATH, TEAM_TASKS_PATH } from '@/lib/team/paths'
+import { loadTeamCalls } from '@/lib/team/calls'
+import { TeamCallList } from '@/components/team/call-list'
+import { CalendarDays, PhoneCall } from 'lucide-react'
 import { loadTeamProjects } from '@/lib/team/projects'
 import { loadTeamTasks } from '@/lib/team/tasks'
 import { taskGroup } from '@/lib/team/tasks-model'
@@ -17,22 +20,53 @@ export const metadata = { title: 'Přehled' }
 
 export default async function TeamHomePage() {
   const ctx = await requireTeam(TEAM_HOME_PATH)
-  const [projects, tasks, hours, logs] = await Promise.all([
+  const [projects, tasks, hours, logs, calls] = await Promise.all([
     loadTeamProjects(ctx.memberId),
     loadTeamTasks(ctx.memberId),
     loadTeamHours(ctx.memberId),
     loadTeamWorkLog(ctx.memberId, null),
+    loadTeamCalls(ctx.memberId, null),
   ])
   const today = pragueToday()
   // Úkoly, které chtějí pozornost teď: vrácené, nové a na dnes (i po termínu).
   const urgent = tasks.filter((t) => ['returned', 'new', 'today'].includes(taskGroup(t, today)))
   const open = projects.filter((p) => !p.closed && p.status !== 'done')
   const firstName = (ctx.chatName ?? ctx.name).split(' ')[0]
+  // Další kroky z hovorů na dnes a po termínu (TM07).
+  const steps = calls
+    .filter((c) => c.nextStep && !c.nextDoneAt && c.nextOn !== null && c.nextOn <= today)
+    .sort((a, b) => (a.nextOn ?? '').localeCompare(b.nextOn ?? ''))
+  const quick = 'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-chip border border-navy-100 bg-surface px-3 text-sm font-medium text-ink hover:bg-navy-50'
 
   return (
     <TeamShell ctx={ctx} section="prehled">
       <TeamPageHeader title={`Dobrý den, ${firstName}`} eyebrow="Přehled" />
       <TeamContent>
+        <nav className="mb-6 flex gap-2 md:hidden" aria-label="Rychle">
+          <Link href={TEAM_CALENDAR_PATH} className={quick}>
+            <CalendarDays size={16} strokeWidth={1.5} aria-hidden="true" />
+            Kalendář
+          </Link>
+          <Link href={TEAM_CALLS_PATH} className={quick}>
+            <PhoneCall size={16} strokeWidth={1.5} aria-hidden="true" />
+            Hovory
+          </Link>
+        </nav>
+        {steps.length > 0 && (
+          <section aria-labelledby="kroky-dnes" className="mb-8">
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <h2 id="kroky-dnes" className="text-lg font-semibold text-ink">
+                Po hovorech: co je na řadě
+              </h2>
+              <Link href={TEAM_CALLS_PATH} className="inline-flex min-h-11 items-center text-sm text-navy-500 hover:text-navy-700">
+                Všechny hovory
+              </Link>
+            </div>
+            <div className="rounded-box border border-navy-100 bg-surface px-4 md:px-5">
+              <TeamCallList calls={steps.slice(0, 5)} today={today} />
+            </div>
+          </section>
+        )}
         {urgent.length > 0 && (
           <section aria-labelledby="ukoly-dnes" className="mb-8">
             <div className="mb-3 flex items-end justify-between gap-3">

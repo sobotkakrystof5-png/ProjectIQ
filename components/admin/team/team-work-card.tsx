@@ -3,21 +3,26 @@ import { Card, CardHead } from '@/components/admin/card'
 import { WorkReviewList } from '@/components/admin/team/work-review-list'
 import { listWorkReviews, loadProjectTeamWork } from '@/lib/admin/team/work'
 import { formatMinutes } from '@/lib/process/time'
+import { loadProjectTeamCalls } from '@/lib/admin/team/calls'
+import { AdminCallList } from '@/components/admin/team/call-list'
+import { pragueToday } from '@/lib/ws/time'
 
 /**
  * Práce lidí z týmu u zakázky (R-214, TM05, D-T4): hotová práce čekající na
  * schválení a zápisy práce se jménem, časem, místem na webu a obrázky.
- * Čas týmu je tady zvlášť, do Kryštofova výkazu a sazby se nepočítá.
+ * Čas týmu je tady zvlášť, do Kryštofova výkazu a sazby se nepočítá. TM07:
+ * hovory lidí z týmu s klientem a další kroky.
  */
 
 const DAY = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', timeZone: 'Europe/Prague' })
 
 export async function TeamWorkCard({ projectId }: { projectId: string }) {
-  const [work, reviews] = await Promise.all([
+  const [work, reviews, calls] = await Promise.all([
     loadProjectTeamWork(projectId).catch(() => ({ logs: [], minutes: 0, running: null })),
     listWorkReviews({ projectId }).catch(() => []),
+    loadProjectTeamCalls(projectId).catch(() => []),
   ])
-  if (work.logs.length === 0 && reviews.length === 0 && !work.running) return null
+  if (work.logs.length === 0 && reviews.length === 0 && !work.running && calls.length === 0) return null
   const hint = [
     work.minutes > 0 ? `Celkem ${formatMinutes(work.minutes)}.` : null,
     work.running ? `${work.running.memberName} má zapnuté stopky.` : null,
@@ -35,6 +40,13 @@ export async function TeamWorkCard({ projectId }: { projectId: string }) {
           <WorkReviewList reviews={reviews} showProject={false} />
         </div>
       )}
+      {calls.length > 0 && (
+        <div className="mb-5">
+          <h3 className="mb-1 text-sm font-semibold text-ink">Hovory s klientem</h3>
+          <AdminCallList calls={calls} today={pragueToday()} showProject={false} />
+        </div>
+      )}
+      {work.logs.length > 0 && calls.length > 0 && <h3 className="mb-1 text-sm font-semibold text-ink">Zápisy práce</h3>}
       {work.logs.length > 0 && (
         <ul className="divide-y divide-navy-100">
           {work.logs.map((l) => (
