@@ -7,6 +7,7 @@ import { loadTeamProject } from '@/lib/team/projects'
 import { loadTeamTasks } from '@/lib/team/tasks'
 import { loadTeamTimer, loadTeamWorkLog } from '@/lib/team/work'
 import { loadTeamCalls } from '@/lib/team/calls'
+import { teamGoogleStatus } from '@/lib/team/google'
 import { pragueToday } from '@/lib/ws/time'
 
 export const metadata = { title: 'Zakázka' }
@@ -24,6 +25,7 @@ export default async function TeamProjectPage(props: { params: Promise<{ id: str
     loadTeamTimer(ctx.memberId),
     loadTeamCalls(ctx.memberId, id),
   ])
+  const google = await teamGoogleStatus(ctx.memberId).catch(() => ({ configured: false as const }))
   if (!bundle) notFound()
   return (
     <TeamShell ctx={ctx} section="zakazky">
@@ -33,6 +35,7 @@ export default async function TeamProjectPage(props: { params: Promise<{ id: str
         tasks={tasks.filter((t) => t.projectId === id)}
         logs={logs}
         calls={calls}
+        googleConnected={google.configured && google.connected}
         timerRunning={timer !== null}
       />
     </TeamShell>

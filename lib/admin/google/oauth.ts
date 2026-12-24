@@ -41,13 +41,21 @@ export function redirectUri(origin: string): string {
 
 /** Náhodný `state` (proti CSRF) a PKCE ověřovač. Oba jdou do HttpOnly cookie. */
 export function newAuthRequest(origin: string): { url: string; state: string; verifier: string } {
+  return buildAuthRequest(redirectUri(origin))
+}
+
+/**
+ * Přihlášení Googlu pro libovolnou návratovou adresu (Kryštof `/api/google/callback`,
+ * tým `/api/tym/google/callback`, R-214 TM08). Klient OAuth a oprávnění jsou stejné.
+ */
+export function buildAuthRequest(redirect: string): { url: string; state: string; verifier: string } {
   const { clientId } = clientConfig()
   const state = randomBytes(24).toString('base64url')
   const verifier = randomBytes(48).toString('base64url')
   const challenge = createHash('sha256').update(verifier).digest('base64url')
   const params = new URLSearchParams({
     client_id: clientId,
-    redirect_uri: redirectUri(origin),
+    redirect_uri: redirect,
     response_type: 'code',
     scope: GOOGLE_SCOPES.join(' '),
     access_type: 'offline',
@@ -116,20 +124,24 @@ const storedSchema = z.object({
   connected_at: z.string(),
 })
 
-/** Výměna kódu z přesměrování za tokeny a uložení do `admin_settings`. */
-export async function completeAuth(
-  code: string,
-  verifier: string,
-  origin: string,
-  fetchImpl: Fetch = fetch,
-): Promise<{ email: string | null }> {
+export type ExchangedGoogle = {
+  email: string | null
+  /** Zašifrovaný obnovovací token (GOOGLE_TOKEN_KEY). */
+  refreshSealed: string
+  scope: string
+  accessToken: string
+  expiresIn: number
+}
+
+/** Výměna kódu z přesměrování za tokeny (bez uložení). */
+export async function exchangeCode(code: string, verifier: string, redirect: string, fetchImpl: Fetch = fetch): Promise<ExchangedGoogle> {
   const { clientId, clientSecret } = clientConfig()
   const tokens = await postToken(
     {
       code,
       client_id: clientId,
       client_secret: clientSecret,
-      redirect_uri: redirectUri(origin),
+      redirect_uri: redirect,
       grant_type: 'authorization_code',
       code_verifier: verifier,
     },
@@ -139,9 +151,50 @@ export async function completeAuth(
   if (!tokens.scope?.includes('calendar.events')) {
     throw new Error('Google nepovolil přístup ke kalendáři. Při propojení ho prosím zaškrtněte.')
   }
-  const stored: StoredGoogle = {
+  return {
     email: emailFromIdToken(tokens.id_token),
-    refresh_token: encryptSecret(tokens.refresh_token),
+    refreshSealed: encryptSecret(tokens.refresh_token),
+    scope: tokens.scope,
+    accessToken: tokens.access_token,
+    expiresIn: tokens.expires_in,
+  }
+}
+
+/** Nový přístupový token z (zašifrovaného) obnovovacího. Chyba nese `googleError` (`invalid_grant`). */
+export async function refreshAccess(refreshSealed: string, fetchImpl: Fetch = fetch): Promise<{ token: string; expiresIn: number }> {
+  const { clientId, clientSecret } = clientConfig()
+  const tokens = await postToken(
+    { refresh_token: decryptSecret(refreshSealed), client_id: clientId, client_secret: clientSecret, grant_type: 'refresh_token' },
+    fetchImpl,
+  )
+  return { token: tokens.access_token, expiresIn: tokens.expires_in }
+}
+
+/** Odvolání tokenu u Googlu; selhání jen zapíše do logu (token se smaže tak jako tak). */
+export async function revokeSealed(refreshSealed: string, fetchImpl: Fetch = fetch): Promise<void> {
+  try {
+    await fetchImpl(REVOKE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token: decryptSecret(refreshSealed) }).toString(),
+      signal: AbortSignal.timeout(5000),
+    })
+  } catch (err) {
+    console.error('[google] Odvolání tokenu selhalo:', (err as Error).message)
+  }
+}
+
+/** Výměna kódu z přesměrování za tokeny a uložení do `admin_settings`. */
+export async function completeAuth(
+  code: string,
+  verifier: string,
+  origin: string,
+  fetchImpl: Fetch = fetch,
+): Promise<{ email: string | null }> {
+  const tokens = await exchangeCode(code, verifier, redirectUri(origin), fetchImpl)
+  const stored: StoredGoogle = {
+    email: tokens.email,
+    refresh_token: tokens.refreshSealed,
     scope: tokens.scope,
     connected_at: new Date().toISOString(),
   }
@@ -149,7 +202,7 @@ export async function completeAuth(
     INSERT INTO admin_settings (id, google_oauth) VALUES (true, ${JSON.stringify(stored)}::jsonb)
     ON CONFLICT (id) DO UPDATE SET google_oauth = EXCLUDED.google_oauth, updated_at = now()
   `
-  accessCache = { token: tokens.access_token, expiresAt: Date.now() + (tokens.expires_in - 60) * 1000 }
+  accessCache = { token: tokens.accessToken, expiresAt: Date.now() + (tokens.expiresIn - 60) * 1000 }
   return { email: stored.email }
 }
 
@@ -191,19 +244,10 @@ export async function googleAccessToken(fetchImpl: Fetch = fetch): Promise<strin
   if (accessCache && accessCache.expiresAt > Date.now()) return accessCache.token
   const stored = await loadStored()
   if (!stored) throw new GoogleNotConnectedError()
-  const { clientId, clientSecret } = clientConfig()
   try {
-    const tokens = await postToken(
-      {
-        refresh_token: decryptSecret(stored.refresh_token),
-        client_id: clientId,
-        client_secret: clientSecret,
-        grant_type: 'refresh_token',
-      },
-      fetchImpl,
-    )
-    accessCache = { token: tokens.access_token, expiresAt: Date.now() + (tokens.expires_in - 60) * 1000 }
-    return tokens.access_token
+    const tokens = await refreshAccess(stored.refresh_token, fetchImpl)
+    accessCache = { token: tokens.token, expiresAt: Date.now() + (tokens.expiresIn - 60) * 1000 }
+    return tokens.token
   } catch (err) {
     // Odvolaný nebo prošlý token: propojení zahodit, ať admin ví, že má propojit znovu.
     if ((err as { googleError?: string }).googleError === 'invalid_grant') {
@@ -222,19 +266,8 @@ async function forgetGoogle(): Promise<void> {
 /** Odpojení: token se u Googlu odvolá (když to jde) a smaže se. */
 export async function disconnectGoogle(fetchImpl: Fetch = fetch): Promise<void> {
   const stored = await loadStored()
-  if (stored) {
-    try {
-      await fetchImpl(REVOKE_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ token: decryptSecret(stored.refresh_token) }).toString(),
-        signal: AbortSignal.timeout(5000),
-      })
-    } catch (err) {
-      // Odvolání je slušnost, ne podmínka: token se smaže tak jako tak.
-      console.error('[google] Odvolání tokenu selhalo:', (err as Error).message)
-    }
-  }
+  // Odvolání je slušnost, ne podmínka: token se smaže tak jako tak.
+  if (stored) await revokeSealed(stored.refresh_token, fetchImpl)
   await forgetGoogle()
 }
 

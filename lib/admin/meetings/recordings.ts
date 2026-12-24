@@ -35,6 +35,7 @@ export async function recordingMeetingSuggestions(voiceId: string): Promise<Reco
       FROM voice_meetings v
       JOIN calendar_events e
         ON e.meet_url IS NOT NULL
+       AND to_jsonb(e) ->> 'organizer_member_id' IS NULL
        AND e.starts_at BETWEEN v.started_at - interval '3 hours' AND v.started_at + interval '3 hours'
      WHERE v.id = ${voiceId}
      ORDER BY (v.contact_id IS NOT NULL AND (e.contact_id = v.contact_id OR EXISTS (
@@ -119,6 +120,7 @@ function pickSql(onlyIds: boolean): string {
       ) r
       JOIN calendar_events e
         ON e.meet_url IS NOT NULL
+       AND to_jsonb(e) ->> 'organizer_member_id' IS NULL
        AND e.starts_at < r.ends + interval '15 minutes'
        AND e.ends_at > v.started_at - interval '15 minutes'
      WHERE v.calendar_event_id IS NULL ${onlyIds ? 'AND v.id = ANY($1::uuid[])' : ''}

@@ -10,14 +10,17 @@ import { describe, expect, it } from 'vitest'
  * test hlídá, aby se nevrátily.
  *
  * - `createMeetEvent`, `moveGoogleEvent` a `deleteGoogleEvent` se volají jen
- *   ve `lib/admin/meetings/` a `lib/admin/google/` (typy smí kdokoli).
+ *   ve `lib/admin/meetings/` a `lib/admin/google/` (typy smí kdokoli), schůzky
+ *   týmu jen v `lib/team/meetings.ts` (TM08).
  * - Žádné `DELETE FROM client_leads` vázané na schůzku: zrušení schůzky
  *   kontakt v Hovorech nemaže (D-S6), smí jen služba při „Zpět" po založení.
  */
 
 const ROOT = process.cwd()
 const SCAN = ['app', 'lib', 'components']
-const ALLOWED_DIRS = ['lib/admin/meetings/', 'lib/admin/google/']
+// `lib/team/meetings.ts`: schůzky lidí z týmu z jejich vlastního Google účtu
+// (R-214, TM08) mají svou jedinou službu; Kryštofovy schůzky se jí netýkají.
+const ALLOWED_DIRS = ['lib/admin/meetings/', 'lib/admin/google/', 'lib/team/meetings.ts']
 const GOOGLE_CALLS = /\b(createMeetEvent|moveGoogleEvent|deleteGoogleEvent)\b/
 
 const LEAD_DELETE = /DELETE\s+FROM\s+client_leads/i

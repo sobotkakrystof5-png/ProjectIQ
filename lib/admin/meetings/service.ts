@@ -1323,7 +1323,8 @@ export async function listMeetings(filter: MeetingListFilter): Promise<MeetingLi
  * přes `batchTolerant` — bez tabulky hostů pak schůzky zůstanou bez hostů.
  */
 export function meetingListQueries(filter: MeetingListFilter, withVoice = false): AdminQuery[] {
-  const where = `e.meet_url IS NOT NULL AND e.starts_at >= $1::timestamptz AND e.starts_at < $2::timestamptz
+  // Schůzky lidí z týmu (TM08) vede jejich Google, ne Kryštofův výpis.
+  const where = `e.meet_url IS NOT NULL AND to_jsonb(e) ->> 'organizer_member_id' IS NULL AND e.starts_at >= $1::timestamptz AND e.starts_at < $2::timestamptz
     AND ($3::uuid IS NULL OR e.contact_id = $3::uuid
          OR EXISTS (SELECT 1 FROM meeting_guests x WHERE x.event_id = e.id AND x.contact_id = $3::uuid AND x.removed_at IS NULL))
     AND ($4::uuid IS NULL OR e.project_id = $4::uuid)

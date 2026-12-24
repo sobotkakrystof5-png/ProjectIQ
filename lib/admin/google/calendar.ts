@@ -31,13 +31,17 @@ function meetLink(event: GoogleEvent): string | null {
   return uri && MEET_URL.test(uri) ? uri : null
 }
 
+/** Čí token: výchozí Kryštofův, u schůzek týmu token člověka (R-214, TM08). */
+export type AccessTokenSource = (fetchImpl: Fetch) => Promise<string>
+
 async function call(
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   url: string,
   body: unknown,
   fetchImpl: Fetch,
+  tokenSource: AccessTokenSource = googleAccessToken,
 ): Promise<GoogleEvent | null> {
-  const token = await googleAccessToken(fetchImpl)
+  const token = await tokenSource(fetchImpl)
   const res = await fetchImpl(url, {
     method,
     headers: {
@@ -62,26 +66,37 @@ export type MeetEvent = { googleEventId: string; meetUrl: string }
  * nevznikne, událost smaže a vyhodí chybu, ať v Googlu nezůstane schůzka bez Meetu.
  */
 export async function createMeetEvent(
-  input: { title: string; description: string; startsAt: string; endsAt: string; requestId?: string },
-  options: { fetchImpl?: Fetch; sleep?: (ms: number) => Promise<void> } = {},
+  input: { title: string; description: string; startsAt: string; endsAt: string; requestId?: string; attendees?: string[] },
+  options: {
+    fetchImpl?: Fetch
+    sleep?: (ms: number) => Promise<void>
+    /** Token jiného účtu (člověk z týmu); bez něj Kryštofův. */
+    token?: AccessTokenSource
+    /** `all`: pozvánku hostům pošle Google (schůzky týmu). Výchozí `none` (R-112). */
+    sendUpdates?: 'none' | 'all'
+  } = {},
 ): Promise<MeetEvent> {
   const fetchImpl = options.fetchImpl ?? fetch
   const sleep = options.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)))
+  const token = options.token ?? googleAccessToken
+  const updates = options.sendUpdates ?? 'none'
 
   const created = await call(
     'POST',
-    `${EVENTS_URL}?conferenceDataVersion=1&sendUpdates=none`,
+    `${EVENTS_URL}?conferenceDataVersion=1&sendUpdates=${updates}`,
     {
       summary: input.title,
       description: input.description,
       start: { dateTime: input.startsAt, timeZone: 'Europe/Prague' },
       end: { dateTime: input.endsAt, timeZone: 'Europe/Prague' },
+      ...(input.attendees && input.attendees.length > 0 ? { attendees: input.attendees.map((email) => ({ email })) } : {}),
       conferenceData: {
         createRequest: { requestId: input.requestId ?? randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } },
       },
       reminders: { useDefault: true },
     },
     fetchImpl,
+    token,
   )
   const id = created?.id
   if (!id) throw new Error('Google Kalendář nevrátil id události.')
@@ -90,35 +105,63 @@ export async function createMeetEvent(
   for (let attempt = 0; attempt < 3 && !meetLink(event ?? {}); attempt++) {
     if (event?.conferenceData?.createRequest?.status?.statusCode === 'failure') break
     await sleep(1000)
-    event = await call('GET', `${EVENTS_URL}/${encodeURIComponent(id)}`, null, fetchImpl)
+    event = await call('GET', `${EVENTS_URL}/${encodeURIComponent(id)}`, null, fetchImpl, token)
   }
 
   const meetUrl = meetLink(event ?? {})
   if (!meetUrl) {
-    await deleteGoogleEvent(id, { fetchImpl }).catch(() => {})
+    await deleteGoogleEvent(id, { fetchImpl, token }).catch(() => {})
     throw new Error('Google nevytvořil odkaz na Meet. Zkuste to prosím znovu.')
   }
   return { googleEventId: id, meetUrl }
 }
 
 /** Smaže událost v Googlu. Už smazaná (404/410) je v pořádku. */
-export async function deleteGoogleEvent(googleEventId: string, options: { fetchImpl?: Fetch } = {}): Promise<void> {
-  await call('DELETE', `${EVENTS_URL}/${encodeURIComponent(googleEventId)}?sendUpdates=none`, null, options.fetchImpl ?? fetch)
+export async function deleteGoogleEvent(
+  googleEventId: string,
+  options: { fetchImpl?: Fetch; token?: AccessTokenSource; sendUpdates?: 'none' | 'all' } = {},
+): Promise<void> {
+  await call(
+    'DELETE',
+    `${EVENTS_URL}/${encodeURIComponent(googleEventId)}?sendUpdates=${options.sendUpdates ?? 'none'}`,
+    null,
+    options.fetchImpl ?? fetch,
+    options.token,
+  )
 }
 
 /** Posune událost v Googlu na nový čas (přesun konzultace klientem, KP14). Odkaz na Meet zůstává. */
 export async function moveGoogleEvent(
   googleEventId: string,
   input: { startsAt: string; endsAt: string },
-  options: { fetchImpl?: Fetch } = {},
+  options: { fetchImpl?: Fetch; token?: AccessTokenSource; sendUpdates?: 'none' | 'all' } = {},
 ): Promise<void> {
   await call(
     'PATCH',
-    `${EVENTS_URL}/${encodeURIComponent(googleEventId)}?sendUpdates=none`,
+    `${EVENTS_URL}/${encodeURIComponent(googleEventId)}?sendUpdates=${options.sendUpdates ?? 'none'}`,
     {
       start: { dateTime: input.startsAt, timeZone: 'Europe/Prague' },
       end: { dateTime: input.endsAt, timeZone: 'Europe/Prague' },
     },
     options.fetchImpl ?? fetch,
+    options.token,
+  )
+}
+
+/**
+ * Přidá hosty k už založené události a nechá Google poslat pozvánku
+ * (schůzky týmu, R-214 TM08: pozvánka odejde až po uložení u nás).
+ */
+export async function inviteGoogleAttendees(
+  googleEventId: string,
+  emails: string[],
+  options: { fetchImpl?: Fetch; token?: AccessTokenSource } = {},
+): Promise<void> {
+  await call(
+    'PATCH',
+    `${EVENTS_URL}/${encodeURIComponent(googleEventId)}?sendUpdates=all`,
+    { attendees: emails.map((email) => ({ email })) },
+    options.fetchImpl ?? fetch,
+    options.token,
   )
 }

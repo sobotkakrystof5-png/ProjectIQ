@@ -15,6 +15,7 @@ import { SendForReviewButton } from '@/components/team/work-review'
 import { StartTimerButton } from '@/components/team/work-timer'
 import { CallButton } from '@/components/team/call-dialog'
 import { TeamCallList } from '@/components/team/call-list'
+import { MeetingButton } from '@/components/team/meetings'
 import type { TeamCall } from '@/lib/team/calls-model'
 import { formatDayShort } from '@/lib/ws/time'
 import { cn } from '@/lib/utils'
@@ -89,6 +90,7 @@ export function TeamProjectView({
   logs = [],
   calls = [],
   timerRunning = false,
+  googleConnected = false,
 }: {
   bundle: TeamProjectBundle
   today: string
@@ -96,6 +98,8 @@ export function TeamProjectView({
   logs?: TeamWorkLog[]
   calls?: TeamCall[]
   timerRunning?: boolean
+  /** TM08: Google účet propojený → Nová schůzka s klientem. */
+  googleConnected?: boolean
 }) {
   const { project: p, phases, workItems, media, documents } = bundle
   const web = safeWebUrl(p.projectUrl)
@@ -285,6 +289,17 @@ export function TeamProjectView({
                 )}
                 {!tel && !mail && <p className="text-sm text-quiet">Kontakt na klienta tu není.</p>}
               </div>
+              {googleConnected && !p.closed && (
+                <div className="mt-3">
+                  <MeetingButton
+                    today={today}
+                    projects={[{ id: p.id, name: p.title, clientEmail: p.clientEmail }]}
+                    projectId={p.id}
+                    label="Naplánovat schůzku"
+                    variant="outline"
+                  />
+                </div>
+              )}
               {web && (
                 <a
                   href={web}

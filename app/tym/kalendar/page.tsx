@@ -6,6 +6,11 @@ import { TeamContent, TeamPageHeader, TeamShell } from '@/components/team/team-s
 import { requireTeam } from '@/lib/team/context'
 import { TEAM_CALENDAR_PATH } from '@/lib/team/paths'
 import { loadTeamCalendar } from '@/lib/team/calls'
+import { loadTeamMeetings } from '@/lib/team/meetings'
+import { teamGoogleStatus } from '@/lib/team/google'
+import { loadTeamProjects } from '@/lib/team/projects'
+import { MeetingButton, TeamMeetingList } from '@/components/team/meetings'
+import { TEAM_PROFILE_PATH } from '@/lib/team/paths'
 import { buildSchedule, monthGrid, parseMonth, SCHEDULE_WEEKS, shiftMonth } from '@/lib/team/calls-model'
 import { addDays, pragueToday, weekStartOf } from '@/lib/ws/time'
 import { cn } from '@/lib/utils'
@@ -14,7 +19,8 @@ export const metadata = { title: 'Kalendář' }
 
 // Kalendář a harmonogram (R-214, TM07). Kalendář: měsíc s úkoly, etapami,
 // termíny zakázek, dalšími kroky z hovorů a schůzkami k zakázkám (jen ke
-// čtení; vlastní schůzky přibudou v TM08). Harmonogram: deset týdnů od
+// čtení). TM08: nahoře vlastní schůzky s klientem z Google účtu (Nová
+// schůzka, Připojit se, Posunout, Zrušit). Harmonogram: deset týdnů od
 // tohoto pondělí, zakázky a etapy na ose a co se kryje.
 
 const MONTH = new Intl.DateTimeFormat('cs-CZ', { month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -33,7 +39,13 @@ export default async function TeamCalendarPage({
   const grid = monthGrid(month)
   const scheduleFrom = weekStartOf(today)
   const range = schedule ? { from: scheduleFrom, to: addDays(scheduleFrom, SCHEDULE_WEEKS * 7 - 1) } : grid
-  const items = await loadTeamCalendar(ctx.memberId, range.from, range.to)
+  const [items, meetings, google, projects] = await Promise.all([
+    loadTeamCalendar(ctx.memberId, range.from, range.to),
+    loadTeamMeetings(ctx.memberId),
+    teamGoogleStatus(ctx.memberId),
+    loadTeamProjects(ctx.memberId),
+  ])
+  const openProjects = projects.filter((p) => !p.closed).map((p) => ({ id: p.id, name: p.title, clientEmail: null }))
   const plan = schedule ? buildSchedule(items, scheduleFrom) : null
   const [y, m] = month.split('-').map(Number)
   const tab = (active: boolean) =>
@@ -55,6 +67,29 @@ export default async function TeamCalendarPage({
         </nav>
       </TeamPageHeader>
       <TeamContent>
+        {!schedule && (
+          <section aria-labelledby="schuzky" className="mb-8 rounded-box border border-navy-100 bg-surface p-4 md:p-5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h2 id="schuzky" className="text-base font-semibold text-ink">
+                Schůzky s klienty
+              </h2>
+              {google.configured && google.connected && openProjects.length > 0 && <MeetingButton today={today} projects={openProjects} />}
+            </div>
+            {google.configured && !google.connected && (
+              <p className="text-sm text-quiet">
+                Schůzky s odkazem na Google Meet zakládáte ze svého Google účtu.{' '}
+                <Link href={TEAM_PROFILE_PATH} className="inline-flex min-h-11 items-center font-medium text-navy-700 hover:underline">
+                  Propojit v Profilu
+                </Link>
+              </p>
+            )}
+            {meetings.length > 0 ? (
+              <TeamMeetingList meetings={meetings} today={today} />
+            ) : (
+              google.configured && google.connected && <p className="text-sm text-quiet">Žádná naplánovaná schůzka.</p>
+            )}
+          </section>
+        )}
         {plan ? (
           <TeamSchedule from={scheduleFrom} rows={plan.rows} overlaps={plan.overlaps} today={today} />
         ) : (

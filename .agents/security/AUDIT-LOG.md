@@ -16,6 +16,19 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-24 — web-security-review: Tým TM08, Google účet člověka a schůzky s klientem (R-214)
+
+- Scope: `migrations/202_tym_schuzky.sql`, `scripts/team-grants.sql`, `lib/admin/google/{oauth,calendar}.ts` (token jako parametr, chování Kryštofa beze změny),
+  `lib/team/{google,meetings,meetings-model}.ts`, `app/api/tym/google/{connect,callback}/route.ts`, `app/tym/schuzky/actions.ts`, `app/tym/{profil,kalendar,zakazky/[id]}/page.tsx`,
+  `components/team/{meetings,project-detail}.tsx`, `lib/admin/calendar.ts`, `components/SmartCalendar.tsx`, `lib/admin/meetings/{service,recordings}.ts`.
+- Findings: žádný zneužitelný. OAuth: `state` a PKCE v HttpOnly cookie jen pro `/api/tym/google`, obě routy chtějí přihlášeného člověka (`getTeamContext()`),
+  návrat jen na pevnou cestu `/tym/profil?google=…`. Token: zašifrovaný, `team_app` tabulku nečte (42501 i na testovacím Neonu), admin čte jen sloupce bez tokenu
+  (42501 na `refresh_token` v testu), vypnutý člověk o token přijde. Schůzka: člověk ze session, Zod (uuid, den, čas, délka, e-mail), databáze hlídá zakázku,
+  propojení, časy, odkaz Meet a limit; Google událost bez zápisu u nás nezůstane (test). Admin schůzku týmu nezmění (trigger, test), výmaz GDPR projde.
+  Kalendář člověka nevidí cizí schůzky týmu. GDPR: smazání události v Googlu u schůzky týmu v TM10 (DECISIONS #111). Test `tym-schuzky` (11).
+
+---
+
 ## 2026-12-24 — web-security-review: Tým TM07, hovory, kalendář a harmonogram (R-214)
 
 - Scope: `migrations/201_tym_hovory.sql`, `scripts/team-grants.sql`, `lib/team/{calls,calls-model,paths}.ts`, `app/tym/hovory/{actions,page}.tsx`,

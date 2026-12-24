@@ -98,6 +98,12 @@ export type RawCalendarEvent = {
    * mají `invite_*`, `meeting_phone` a `attendance*` výš hodnoty hlavního hosta.
    */
   guests?: RawMeetingGuest[]
+  /**
+   * Schůzku vede člověk z týmu ze svého Google účtu (TM08, migrace 202). Kalendář
+   * ji ukazuje jen ke čtení: posunout a zrušit ji může jen on. Bez migrace null.
+   */
+  organizer_member_id?: string | null
+  organizer_name?: string | null
 }
 
 export type RawMeetingGuest = {
@@ -161,7 +167,7 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
   const fromInstant = pragueWallClockToISO(...dayParts(from), 0, 0)
   const toInstant = pragueWallClockToISO(...dayParts(toExclusive), 0, 0)
 
-  const [consultationRows, deadlineRows, eventRows, leadRows, availabilityRows, deliveryRows, guestRows, guestDeliveryRows] = await batchTolerant([
+  const [consultationRows, deadlineRows, eventRows, leadRows, availabilityRows, deliveryRows, guestRows, guestDeliveryRows, organizerRows] = await batchTolerant([
     q`
       SELECT
         cs.id,
@@ -206,7 +212,8 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
         to_jsonb(e) ->> 'client_note' AS client_note,
         to_jsonb(e) ->> 'attendance' AS attendance,
         to_jsonb(e) ->> 'attendance_at' AS attendance_at,
-        to_jsonb(e) ->> 'attendance_note' AS attendance_note
+        to_jsonb(e) ->> 'attendance_note' AS attendance_note,
+        to_jsonb(e) ->> 'organizer_member_id' AS organizer_member_id
       FROM calendar_events e
       -- Dvojice z obou stran: události založené z kalendáře do 2026-11-18
       -- mají prázdné lead_id a kontakt na ně ukazuje jen přes calendar_event_id.
@@ -264,7 +271,15 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
       JOIN email_deliveries d ON d.provider_id = g.invite_provider_id
       WHERE e.starts_at >= ${fromInstant} AND e.starts_at < ${toInstant}
     `,
+    // Kdo z týmu schůzku vede (TM08). Bez migrace 195 nebo 202 prázdno.
+    q`
+      SELECT e.id::text AS event_id, m.name
+      FROM calendar_events e
+      JOIN team.members m ON m.id::text = to_jsonb(e) ->> 'organizer_member_id'
+      WHERE e.starts_at >= ${fromInstant} AND e.starts_at < ${toInstant}
+    `,
   ], notMissingSchema)
+  const organizers = new Map((organizerRows as { event_id: string; name: string }[]).map((o) => [o.event_id, o.name]))
 
   type GuestRow = RawMeetingGuest & {
     event_id: string
@@ -298,6 +313,7 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
         invite_delivery: delivery?.status ?? null,
         invite_delivery_at: delivery ? iso(delivery.event_at) : null,
         invite_bounce_type: delivery?.bounce_type ?? null,
+        organizer_name: r.organizer_member_id ? (organizers.get(String(r.id)) ?? 'Tým') : null,
       }
       const guests = guestsByEvent.get(String(r.id))
       if (!guests?.length) return base

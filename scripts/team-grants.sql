@@ -76,3 +76,13 @@ GRANT EXECUTE ON FUNCTION team.undo_call(uuid) TO team_app;
 GRANT EXECUTE ON FUNCTION team.set_call_step(uuid, boolean) TO team_app;
 GRANT EXECUTE ON FUNCTION team.call_list(uuid) TO team_app;
 GRANT EXECUTE ON FUNCTION team.my_calendar(date, date) TO team_app
+;
+
+-- TM08 (migrace 202): Google účet člověka a schůzky s klientem.
+GRANT EXECUTE ON FUNCTION team.save_google(text, text, text) TO team_app;
+GRANT EXECUTE ON FUNCTION team.my_google() TO team_app;
+GRANT EXECUTE ON FUNCTION team.forget_google() TO team_app;
+GRANT EXECUTE ON FUNCTION team.add_meeting(uuid, uuid, text, timestamptz, timestamptz, text, text, text, text) TO team_app;
+GRANT EXECUTE ON FUNCTION team.move_meeting(uuid, timestamptz, timestamptz) TO team_app;
+GRANT EXECUTE ON FUNCTION team.cancel_meeting(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.my_meetings() TO team_app

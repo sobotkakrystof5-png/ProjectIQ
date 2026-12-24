@@ -144,6 +144,11 @@ interface UnifiedEvent {
      * admin posune a zruší. Jen u `kind === 'consultation'`.
      */
     eventId?: string
+    /**
+     * Schůzku vede člověk z týmu ze svého Google účtu (TM08): v kalendáři jen
+     * ke čtení, posunout a zrušit ji může jen on.
+     */
+    teamMember?: string
     /** Schůzka s Google Meet (R-114, R-121): kam jdou připomínky. */
     meeting?: {
       inviteStatus: string | null
@@ -281,6 +286,20 @@ function moment(start: Date, end: Date): Pick<UnifiedEvent, 'day' | 'startMin' |
 
 /** Stav schůzky s Meetem z události: pozvánka, účast, kam jdou připomínky. */
 function meetingMetaOf(e: RawCalendarEvent, now: Date) {
+  // Schůzku týmu zve Google z účtu toho člověka (TM08): pozvánky, účast
+  // a připomínky ZakazIQ se jí netýkají, zůstane jen odkaz na Meet.
+  if (e.organizer_name) {
+    return {
+      meetingLink: e.meet_url ?? null,
+      invite: null,
+      inviteNote: null,
+      inviteResend: false,
+      attendance: null,
+      attendanceText: null,
+      attendanceMessage: null,
+      meeting: undefined,
+    } satisfies Partial<UnifiedEvent['meta']>
+  }
   const invite = inviteMarkOf({
     eventType: e.event_type,
     meetUrl: e.meet_url ?? null,
@@ -385,13 +404,15 @@ function buildUnified({ consultations, deadlines, events, leads }: CalendarData,
       ...moment(start, end),
       allDay: false,
       label: e.title,
-      sublabel:
-        e.event_type === 'block'
+      sublabel: e.organizer_name
+        ? `Schůzka týmu: ${e.organizer_name}`
+        : e.event_type === 'block'
           ? 'Blokovaný čas'
           : appointmentType
             ? APPOINTMENT_TYPE_LABELS[appointmentType]
             : 'Událost',
       meta: {
+        ...(e.organizer_name ? { teamMember: e.organizer_name } : {}),
         description: e.description,
         appointmentType,
         // Volat se dá jen tam, kde je na co. Blokace je soukromá
@@ -863,7 +884,9 @@ function EventDetailModal({
 }) {
   const [deleting, setDeleting] = useState(false)
   const style = getEventStyle(event)
-  const isManualEvent = event.kind === 'manual' || event.kind === 'block'
+  // Schůzku člověka z týmu posouvá a ruší jen on ze svého Google účtu (TM08).
+  const teamMember = event.meta.teamMember
+  const isManualEvent = (event.kind === 'manual' || event.kind === 'block') && !teamMember
   // Konzultace z prostoru se posouvá a ruší přes svou zrcadlovou událost (SC04).
   const meetingEventId = event.kind === 'consultation' ? event.meta.eventId : isManualEvent ? event.id : undefined
   const lead = event.kind === 'call' ? event.meta.lead : undefined
@@ -1024,6 +1047,12 @@ function EventDetailModal({
                   {event.meta.clientEmail}
                 </a>
               </div>
+            )}
+
+            {teamMember && (
+              <p className="rounded-box bg-navy-50 px-3 py-2.5 text-sm text-ink">
+                Schůzku vede {teamMember} z týmu ze svého Google účtu. Posunout nebo zrušit ji může jen on.
+              </p>
             )}
 
             {panelMeeting ? (

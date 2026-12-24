@@ -130,7 +130,9 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
 
 ### Tým (R-214)
 
-- [ ] Zřídit lidem z týmu účty @vizeon.cz v Google Workspace (Admin konzole Googlu, D-T13). Potřeba až pro TM08.
+- [ ] Zřídit lidem z týmu účty @vizeon.cz v Google Workspace (Admin konzole Googlu, D-T13). Potřeba pro schůzky z `/tym` (TM08).
+- [ ] Google Cloud, projekt `zakaziq-admin` › APIs & Services › Credentials › klient „ZakazIQ admin web“ › Authorized redirect URIs: přidat
+  `https://www.zakaziq.cz/api/tym/google/callback` (propojení Googlu lidí z týmu, TM08). Bez něj Propojit Google v `/tym/profil` skončí chybou Googlu.
 - [ ] NDA s každým člověkem před pozvánkou (Smlouvy › Nová smlouva › NDA).
 - [ ] Na TM10: jeden skutečný člověk a zkušební klient na ostrý průchod.
 
