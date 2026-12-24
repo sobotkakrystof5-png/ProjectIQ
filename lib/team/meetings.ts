@@ -166,3 +166,80 @@ export async function cancelTeamMeeting(memberId: string, id: string, deps: Deps
 export async function deleteTeamMeetingInGoogle(memberId: string, googleEventId: string, deps: Deps = {}): Promise<void> {
   await deleteGoogleEvent(googleEventId, { fetchImpl: deps.fetchImpl, token: (f) => teamAccessToken(memberId, f) })
 }
+
+/* ─── Konzultace z /klient u zakázky člověka (R-214, TM08b, D-T14, migrace 206) ── */
+
+/**
+ * Meet ke konzultaci z Google účtu člověka. Pořadí jako u schůzky: událost bez
+ * hostů → odkaz u nás (`team.set_consultation_meet`; když selže, událost se
+ * v Googlu smaže) → klient jako host, pozvánku pošle Google.
+ */
+export async function createTeamConsultationMeet(
+  memberId: string,
+  input: { eventId: string; requestId: string; title: string; description: string; startsAt: string; endsAt: string; guest: string | null },
+  deps: Deps = {},
+): Promise<MeetingResult<{ meetUrl: string; invited: boolean }>> {
+  const g = { fetchImpl: deps.fetchImpl, token: (f: Fetch) => teamAccessToken(memberId, f) }
+  let event: { googleEventId: string; meetUrl: string }
+  try {
+    event = await createMeetEvent(
+      { title: input.title, description: input.description, startsAt: input.startsAt, endsAt: input.endsAt, requestId: input.requestId },
+      g,
+    )
+  } catch (err) {
+    return { ok: false, error: googleError(err) }
+  }
+  try {
+    await teamDb({ memberId })`SELECT team.set_consultation_meet(${input.eventId}, ${event.googleEventId}, ${event.meetUrl})`
+  } catch (err) {
+    await deleteGoogleEvent(event.googleEventId, g).catch((e: unknown) =>
+      console.error('[tym/konzultace] úklid události v Googlu selhal:', e instanceof Error ? e.name : 'unknown'),
+    )
+    return { ok: false, error: dbError(err) }
+  }
+  const invited = input.guest
+    ? await inviteGoogleAttendees(event.googleEventId, [input.guest], g).then(
+        () => true,
+        (err: unknown) => {
+          console.error('[tym/konzultace] pozvánka klienta selhala:', err instanceof Error ? err.name : 'unknown')
+          return false
+        },
+      )
+    : false
+  return { ok: true, meetUrl: event.meetUrl, invited }
+}
+
+/** Přesun konzultace klientem: v Googlu člověka s oznámením hostovi. */
+export async function moveTeamConsultationInGoogle(
+  memberId: string,
+  googleEventId: string,
+  when: { startsAt: string; endsAt: string },
+  deps: Deps = {},
+): Promise<boolean> {
+  return moveGoogleEvent(googleEventId, when, {
+    fetchImpl: deps.fetchImpl,
+    token: (f) => teamAccessToken(memberId, f),
+    sendUpdates: 'all',
+  }).then(
+    () => true,
+    (err: unknown) => {
+      console.error('[tym/konzultace] přesun v Googlu selhal:', err instanceof Error ? err.name : 'unknown')
+      return false
+    },
+  )
+}
+
+/** Zrušení konzultace klientem: smazání v Googlu člověka s oznámením hostovi. */
+export async function deleteTeamConsultationInGoogle(memberId: string, googleEventId: string, deps: Deps = {}): Promise<boolean> {
+  return deleteGoogleEvent(googleEventId, {
+    fetchImpl: deps.fetchImpl,
+    token: (f) => teamAccessToken(memberId, f),
+    sendUpdates: 'all',
+  }).then(
+    () => true,
+    (err: unknown) => {
+      console.error('[tym/konzultace] smazání v Googlu selhalo:', err instanceof Error ? err.name : 'unknown')
+      return false
+    },
+  )
+}

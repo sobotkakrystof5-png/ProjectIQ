@@ -262,6 +262,7 @@ function FeedPanel({ active, createdAt }: { active: boolean; createdAt: string |
 export function ClientCalendar({
   items,
   freeSlots,
+  slotsByProject,
   today,
   projects,
   upcoming,
@@ -271,6 +272,8 @@ export function ClientCalendar({
 }: {
   items: CalendarItem[]
   freeSlots: FreeSlot[]
+  /** Zakázky člověka z týmu (D-T14): jeho volné časy. */
+  slotsByProject: Record<string, FreeSlot[]>
   today: string
   projects: { id: string; name: string }[]
   upcoming: ClientConsultation[]
@@ -290,7 +293,9 @@ export function ClientCalendar({
   }, [])
 
   const byDay = useMemo(() => groupItemsByDay(items), [items])
-  const slotsByDay = useMemo(() => new Map(groupSlotsByDay(freeSlots).map((d) => [d.day, d.slots])), [freeSlots])
+  // Časy v mřížce patří předvybrané zakázce (u zakázky člověka z týmu jeho volno).
+  const gridSlots = slotsByProject[preselectedProjectId] ?? freeSlots
+  const slotsByDay = useMemo(() => new Map(groupSlotsByDay(gridSlots).map((d) => [d.day, d.slots])), [gridSlots])
   const showProject = projects.length > 1
 
   function ask(r: { kind: 'move' | 'cancel'; id: string } | { kind: 'book'; day: string; start: string | null }) {
@@ -365,7 +370,7 @@ export function ClientCalendar({
           <li className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-navy-400" aria-hidden="true" />Schůzka</li>
           <li className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-signal" aria-hidden="true" />Termín, na tahu jste vy</li>
           <li className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-navy-300" aria-hidden="true" />Termín, na tahu jsem já</li>
-          {consultationsEnabled && freeSlots.length > 0 && (
+          {consultationsEnabled && gridSlots.length > 0 && (
             <li className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={HATCH} aria-hidden="true" />Volno pro konzultaci</li>
           )}
         </ul>
@@ -512,6 +517,7 @@ export function ClientCalendar({
           today={today}
           upcoming={upcoming}
           freeSlots={freeSlots}
+          slotsByProject={slotsByProject}
           title="Vaše konzultace"
           request={request}
         />

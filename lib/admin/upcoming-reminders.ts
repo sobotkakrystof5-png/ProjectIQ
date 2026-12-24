@@ -22,6 +22,8 @@ import { adminEmail } from '@/lib/lead-origins'
  * **Konzultace, která je schůzkou s hosty** (R-177, SC04), tudy nejde: klient
  * dostane připomínky z `meeting_reminders` (`lib/admin/meeting-reminders.ts`)
  * a Kryštof z kontaktu v Hovorech níž — nic nepřijde dvakrát.
+ * **Konzultace člověka z týmu** (D-T14, migrace 206) taky ne: připomíná ji
+ * Google z jeho účtu, ZakazIQ nic neposílá (TM08).
  */
 
 const LEAD_ACTION_LABEL: Record<string, string> = {
@@ -165,6 +167,7 @@ export async function processUpcomingReminders(): Promise<UpcomingResult> {
         WHERE cs.project_id = p.id
           AND cs.reminder_day_before_sent = false
           AND cs.scheduled_at BETWEEN now() + interval '20 hours' AND now() + interval '24 hours'
+          AND (to_jsonb(cs) ->> 'team_member_id') IS NULL
           AND NOT EXISTS (SELECT 1 FROM meeting_guests g WHERE g.event_id = cs.calendar_event_id)
         RETURNING cs.id, cs.client_email, p.client_name, cs.scheduled_at, cs.channel, cs.meeting_link
       `
@@ -175,6 +178,7 @@ export async function processUpcomingReminders(): Promise<UpcomingResult> {
       WHERE cs.project_id = p.id
         AND cs.reminder_day_before_sent = false
         AND cs.scheduled_at BETWEEN now() + interval '20 hours' AND now() + interval '24 hours'
+          AND (to_jsonb(cs) ->> 'team_member_id') IS NULL
       RETURNING cs.id, cs.client_email, p.client_name, cs.scheduled_at, cs.channel, cs.meeting_link
     `,
     guests
@@ -185,6 +189,7 @@ export async function processUpcomingReminders(): Promise<UpcomingResult> {
         WHERE cs.project_id = p.id
           AND cs.reminder_2h_before_sent = false
           AND cs.scheduled_at BETWEEN now() + interval '30 minutes' AND now() + interval '2 hours'
+          AND (to_jsonb(cs) ->> 'team_member_id') IS NULL
           AND NOT EXISTS (SELECT 1 FROM meeting_guests g WHERE g.event_id = cs.calendar_event_id)
         RETURNING cs.id, cs.client_email, p.client_name, cs.scheduled_at, cs.channel, cs.meeting_link
       `
@@ -195,6 +200,7 @@ export async function processUpcomingReminders(): Promise<UpcomingResult> {
       WHERE cs.project_id = p.id
         AND cs.reminder_2h_before_sent = false
         AND cs.scheduled_at BETWEEN now() + interval '30 minutes' AND now() + interval '2 hours'
+          AND (to_jsonb(cs) ->> 'team_member_id') IS NULL
       RETURNING cs.id, cs.client_email, p.client_name, cs.scheduled_at, cs.channel, cs.meeting_link
     `,
     sql`

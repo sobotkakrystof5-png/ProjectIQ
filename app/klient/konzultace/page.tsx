@@ -63,6 +63,7 @@ export default async function KlientKonzultacePage({ searchParams }: { searchPar
               <ClientCalendar
                 items={calendar.items}
                 freeSlots={overview.freeSlots}
+                slotsByProject={overview.slotsByProject}
                 today={today}
                 projects={ordered.map((p) => ({ id: p.project.id, name: p.project.name }))}
                 upcoming={upcoming}

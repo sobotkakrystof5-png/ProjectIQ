@@ -12,7 +12,7 @@ import { createNotification } from '@/lib/notifications'
 import { adminEmail, projectPath } from '@/lib/lead-origins'
 import { clientRequestSchema, REQUEST_KIND_LABELS } from '@/lib/client-requests'
 import { summarizeClientRequest } from '@/lib/client-request-ai'
-import { finishConsultationBooking, finishConsultationCancel, finishConsultationMove } from '@/lib/admin/consultations'
+import { consultationTeamMember, finishConsultationBooking, finishConsultationCancel, finishConsultationMove } from '@/lib/admin/consultations'
 import { loadClientConsultation } from '@/lib/portal/consultations'
 import { isApiRateLimited, recordApiRequest } from '@/lib/api-rate-limit'
 
@@ -309,6 +309,8 @@ export async function cancelConsultation(consultationId: string): Promise<Action
 
   const before = await loadClientConsultation(ctx.clientId, id.data)
   if (!before) return { success: false, error: 'Tahle konzultace nebyla nalezena.' }
+  // Konzultace člověka z týmu (D-T14): Google události je jeho. Id jen z naší rezervace.
+  const teamMemberId = await consultationTeamMember(id.data)
 
   let googleEventId: string | null
   try {
@@ -326,6 +328,7 @@ export async function cancelConsultation(consultationId: string): Promise<Action
     projectId: before.projectId,
     clientName: info?.client_name ?? ctx.clientName,
     startsAt: before.startsAt,
+    teamMemberId,
   }).catch((err) => console.error('[klient] dokončení zrušení selhalo:', err instanceof Error ? err.name : 'unknown')))
   revalidatePath(`/klient/projekt/${before.projectId}`)
   return { success: true }

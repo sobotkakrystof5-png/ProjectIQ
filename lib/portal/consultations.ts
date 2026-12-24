@@ -50,17 +50,28 @@ export function consultationFromRow(r: Record<string, unknown>): PortalConsultat
 export async function loadClientConsultations(clientId: string, projectId: string): Promise<PortalConsultations> {
   const now = new Date()
   const until = new Date(now.getTime() + CONSULTATION_LIST_DAYS * 86_400_000)
+  const upcomingSql = pq`
+    SELECT id::text, starts_at, ends_at, topic, channel, meet_url, meet_pending
+    FROM portal.consultations
+    WHERE client_id = ${clientId} AND project_id = ${projectId} AND ends_at > now()
+    ORDER BY starts_at
+    LIMIT 20
+  `
   try {
-    const [rows, slots] = await portalDb({ clientId }).batch([
-      pq`
-        SELECT id::text, starts_at, ends_at, topic, channel, meet_url, meet_pending
-        FROM portal.consultations
-        WHERE client_id = ${clientId} AND project_id = ${projectId} AND ends_at > now()
-        ORDER BY starts_at
-        LIMIT 20
-      `,
-      pq`SELECT starts_at, ends_at FROM portal.free_consultation_slots(${now.toISOString()}, ${until.toISOString()})`,
-    ])
+    // Volno toho, u koho konzultace je (D-T14, migrace 206). Bez funkce nebo
+    // bez práva na ni (206 před portal-create-role) Kryštofovo jako dřív.
+    const [rows, slots] = await portalDb({ clientId })
+      .batch([
+        upcomingSql,
+        pq`SELECT starts_at, ends_at FROM portal.free_consultation_slots_for(${projectId}, ${now.toISOString()}, ${until.toISOString()})`,
+      ])
+      .catch((err: unknown) => {
+        if (!['42883', '42501'].includes(pgCode(err) ?? '')) throw err
+        return portalDb({ clientId }).batch([
+          upcomingSql,
+          pq`SELECT starts_at, ends_at FROM portal.free_consultation_slots(${now.toISOString()}, ${until.toISOString()})`,
+        ])
+      })
     return {
       enabled: true,
       upcoming: rows.map(consultationFromRow),

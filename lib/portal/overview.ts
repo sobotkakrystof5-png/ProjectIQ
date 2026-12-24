@@ -51,6 +51,8 @@ export interface ClientOverview {
   projects: OverviewProject[]
   waiting: WaitingItem[]
   freeSlots: FreeSlot[]
+  /** Zakázky, kde je konzultace u člověka z týmu (D-T14): jeho volné časy. Ostatní berou `freeSlots`. */
+  slotsByProject: Record<string, FreeSlot[]>
   consultationsEnabled: boolean
   /** Poslední zprávy o práci přes všechny zakázky (KP18, Co je nového). */
   activity: ActivityLite[]
@@ -97,6 +99,24 @@ const snippet = (body: unknown): string => {
   return text.length > 120 ? `${text.slice(0, 117)}…` : text
 }
 
+/** Volné časy zakázek člověka z týmu (migrace 206). Bez funkce nebo práva prázdno. */
+async function loadTeamSlots(clientId: string, from: Date, until: Date): Promise<Record<string, FreeSlot[]>> {
+  try {
+    const rows = await portalDb({ clientId })`
+      SELECT project_id::text, starts_at, ends_at FROM portal.team_consultation_slots(${from.toISOString()}, ${until.toISOString()})
+    `
+    const out: Record<string, FreeSlot[]> = {}
+    for (const r of rows) {
+      const list = (out[String(r.project_id)] ??= [])
+      list.push({ startsAt: new Date(r.starts_at as string).toISOString(), endsAt: new Date(r.ends_at as string).toISOString() })
+    }
+    return out
+  } catch (err) {
+    if (['42883', '42501'].includes(pgCode(err) ?? '')) return {}
+    throw err
+  }
+}
+
 export async function loadClientOverview(
   clientId: string,
   memberId: string,
@@ -133,6 +153,8 @@ export async function loadClientOverview(
          WHERE client_id = ${clientId} AND (status = 'review' OR (status = 'pending' AND proposed_by = 'admin'))
          ORDER BY updated_at`,
     ])
+  // Zvlášť po dávce: chybějící právo na novou funkci nesmí shodit přehled (206 před právy).
+  const slotsByProject = await loadTeamSlots(clientId, now, until)
 
   const todayIso = getPragueTodayISO()
   const rowsOf = (rows: PortalRow[] | null, projectId: string) => (rows ?? []).filter((r) => String(r.project_id) === projectId)
@@ -175,6 +197,7 @@ export async function loadClientOverview(
       startsAt: new Date(r.starts_at as string).toISOString(),
       endsAt: new Date(r.ends_at as string).toISOString(),
     })),
+    slotsByProject,
     consultationsEnabled: consultationRows !== null && slotRows !== null,
     activity: (activityRows ?? []).map((r) => ({
       id: String(r.id),

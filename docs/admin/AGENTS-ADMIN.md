@@ -602,6 +602,14 @@ Veřejná API: vždy `lib/api-auth.ts` (constant-time porovnání klíče, fail-
   v Měsíci jako řádek „Volno 14:00–17:00". Detail (`AvailabilityDetailModal`) maže jen den
   (`skip_days`) nebo celou řadu, „Zpět" vrátí snímek (`deleteClientAvailability`,
   `restoreClientAvailability`). Smazání volna rezervace neruší.
+- **Volno a konzultace člověka z týmu (R-214, TM08b, D-T14, migrace 206).** `client_availability.member_id`
+  (NULL = Kryštof) a `consultation_slots.team_member_id`. Funkce bez člověka (`client_availability_occurrences(from, to)`,
+  `consultation_free_slots`) vracejí jen Kryštofovo, takže admin, `/p` a weby se nemění; volné časy člověka
+  `consultation_free_slots_of(member, …)`. Z `/klient` (`booked_via = 'prostor'`) rozhodne `consultation_owner(projekt)`:
+  přidělený aktivní člověk s platným volnem, jinak Kryštof. Konzultace člověka má událost s `organizer_member_id`
+  (bez Hovorů, admin ji nezmění), Meet, přesun a zrušení v Googlu člověka (`lib/team/meetings.ts`,
+  `lib/admin/consultations.ts` větev týmu). Kryštofův kalendář, Dnes, ranní přehled a připomínky ji vynechají.
+  Jeden začátek na diář: index `consultation_slots_owner_time_key`. Člověk volno spravuje v `/tym` › Kalendář.
 - **Konzultace z volna.** Klient (`/klient` i `/p`) rezervuje přes `consultation_book` (migrace 123):
   pod zámkem ověří čas ve volnu (`consultation_free_slots` = volno − události − konzultace −
   plánované hovory po 30 min, předstih 2 h), založí rezervaci, událost s její délkou

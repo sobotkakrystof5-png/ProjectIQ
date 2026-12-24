@@ -73,6 +73,7 @@ const todayQueries = (now: Date = new Date()): AdminQuery[] => [
       FROM consultation_slots cs JOIN projects p ON p.id = cs.project_id
       WHERE cs.scheduled_at > now()
         AND NOT EXISTS (SELECT 1 FROM calendar_events e WHERE e.consultation_slot_id = cs.id AND e.meet_url IS NOT NULL)
+        AND (to_jsonb(cs) ->> 'team_member_id') IS NULL
       ORDER BY cs.scheduled_at LIMIT 5
     `,
     q`

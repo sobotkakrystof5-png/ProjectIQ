@@ -122,3 +122,10 @@ GRANT EXECUTE ON FUNCTION portal.product_news(integer) TO portal_app;
 -- portal.team_photo(uuid) dává sama migrace 197 (funkce čte schéma team).
 -- Po novém založení role ji pusťte znovu, nebo:
 -- GRANT EXECUTE ON FUNCTION portal.team_photo(uuid) TO portal_app
+
+-- Volné časy u zakázky člověka z týmu (R-214, D-T14, migrace 206): práva na
+-- portal.free_consultation_slots_for(uuid, timestamptz, timestamptz)
+-- a portal.team_consultation_slots(timestamptz, timestamptz) dává sama migrace 206
+-- (funkce čtou schéma team). Po novém založení role ji pusťte znovu, nebo:
+-- GRANT EXECUTE ON FUNCTION portal.free_consultation_slots_for(uuid, timestamptz, timestamptz) TO portal_app
+-- GRANT EXECUTE ON FUNCTION portal.team_consultation_slots(timestamptz, timestamptz) TO portal_app

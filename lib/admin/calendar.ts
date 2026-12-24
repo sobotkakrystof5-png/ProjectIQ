@@ -184,6 +184,8 @@ export async function loadCalendarWindow(range: DayRange): Promise<CalendarData>
       FROM consultation_slots cs
       JOIN projects p ON cs.project_id = p.id
       WHERE cs.scheduled_at >= ${fromInstant} AND cs.scheduled_at < ${toInstant}
+        -- Konzultace člověka z týmu (D-T14) ukáže jeho událost, jen ke čtení.
+        AND (to_jsonb(cs) ->> 'team_member_id') IS NULL
       ORDER BY cs.scheduled_at
     `,
     q`

@@ -10,6 +10,8 @@ import { loadTeamMeetings } from '@/lib/team/meetings'
 import { teamGoogleStatus } from '@/lib/team/google'
 import { loadTeamProjects } from '@/lib/team/projects'
 import { MeetingButton, TeamMeetingList } from '@/components/team/meetings'
+import { TeamAvailabilitySection } from '@/components/team/availability'
+import { loadTeamAvailability } from '@/lib/team/availability'
 import { TEAM_PROFILE_PATH } from '@/lib/team/paths'
 import { buildSchedule, monthGrid, parseMonth, SCHEDULE_WEEKS, shiftMonth } from '@/lib/team/calls-model'
 import { addDays, pragueToday, weekStartOf } from '@/lib/ws/time'
@@ -21,7 +23,8 @@ export const metadata = { title: 'Kalendář' }
 // termíny zakázek, dalšími kroky z hovorů a schůzkami k zakázkám (jen ke
 // čtení). TM08: nahoře vlastní schůzky s klientem z Google účtu (Nová
 // schůzka, Připojit se, Posunout, Zrušit). Harmonogram: deset týdnů od
-// tohoto pondělí, zakázky a etapy na ose a co se kryje.
+// tohoto pondělí, zakázky a etapy na ose a co se kryje. TM08b (D-T14): Volno
+// pro klienty — v něm si klient u zakázky domluví konzultaci (bez migrace 206 skryté).
 
 const MONTH = new Intl.DateTimeFormat('cs-CZ', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
@@ -39,11 +42,12 @@ export default async function TeamCalendarPage({
   const grid = monthGrid(month)
   const scheduleFrom = weekStartOf(today)
   const range = schedule ? { from: scheduleFrom, to: addDays(scheduleFrom, SCHEDULE_WEEKS * 7 - 1) } : grid
-  const [items, meetings, google, projects] = await Promise.all([
+  const [items, meetings, google, projects, availability] = await Promise.all([
     loadTeamCalendar(ctx.memberId, range.from, range.to),
     loadTeamMeetings(ctx.memberId),
     teamGoogleStatus(ctx.memberId),
     loadTeamProjects(ctx.memberId),
+    schedule ? Promise.resolve(null) : loadTeamAvailability(ctx.memberId, today, addDays(today, 27)),
   ])
   const openProjects = projects.filter((p) => !p.closed).map((p) => ({ id: p.id, name: p.title, clientEmail: null }))
   const plan = schedule ? buildSchedule(items, scheduleFrom) : null
@@ -89,6 +93,9 @@ export default async function TeamCalendarPage({
               google.configured && google.connected && <p className="text-sm text-quiet">Žádná naplánovaná schůzka.</p>
             )}
           </section>
+        )}
+        {!schedule && availability && (
+          <TeamAvailabilitySection items={availability} today={today} googleConnected={google.configured && google.connected} />
         )}
         {plan ? (
           <TeamSchedule from={scheduleFrom} rows={plan.rows} overlaps={plan.overlaps} today={today} />

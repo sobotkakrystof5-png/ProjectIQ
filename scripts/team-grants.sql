@@ -91,4 +91,11 @@ GRANT EXECUTE ON FUNCTION team.my_meetings() TO team_app
 
 -- TM09 (migrace 203): čísla člověka a novinky pro tým.
 GRANT EXECUTE ON FUNCTION team.my_stats() TO team_app;
-GRANT EXECUTE ON FUNCTION team.news(integer) TO team_app
+GRANT EXECUTE ON FUNCTION team.news(integer) TO team_app;
+
+-- TM08b (migrace 206, D-T14): volno pro klienty a Meet ke konzultaci z účtu člověka.
+GRANT EXECUTE ON FUNCTION team.set_consultation_meet(uuid, text, text) TO team_app;
+GRANT EXECUTE ON FUNCTION team.my_availability(date, date) TO team_app;
+GRANT EXECUTE ON FUNCTION team.add_availability(date, time, time, integer, boolean, date) TO team_app;
+GRANT EXECUTE ON FUNCTION team.remove_availability(uuid, date) TO team_app;
+GRANT EXECUTE ON FUNCTION team.restore_availability(jsonb) TO team_app

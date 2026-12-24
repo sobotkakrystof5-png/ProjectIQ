@@ -10,6 +10,9 @@ import { pgDate } from '@/lib/pg-date'
  * Volno není událost: drží se v `client_availability` v pražském nástěnném
  * čase a kalendář kreslí jeho výskyty jako plochu pod událostmi. Klienti si
  * v něm rezervují konzultace (`consultation_free_slots`).
+ *
+ * Volno lidí z týmu (D-T14, migrace 206) tu není: výskyty bez člověka vrací
+ * jen Kryštofovo a úpravy a mazání sáhnou jen na jeho řádky.
  */
 
 export type RawAvailability = {
@@ -110,13 +113,13 @@ export async function removeAvailability(id: string, scope: 'series' | 'day', da
     const rows = await adminDb<{ id: string }>`
       UPDATE client_availability
       SET skip_days = array_append(skip_days, ${day}::date)
-      WHERE id = ${id} AND repeat_weekly AND NOT (${day}::date = ANY (skip_days))
+      WHERE id = ${id} AND repeat_weekly AND NOT (${day}::date = ANY (skip_days)) AND (to_jsonb(client_availability) ->> 'member_id') IS NULL
       RETURNING id::text
     `
     if (rows[0]) return { scope: 'day', id, day }
   }
   const rows = await adminDb<Record<string, unknown>>`
-    DELETE FROM client_availability WHERE id = ${id}
+    DELETE FROM client_availability WHERE id = ${id} AND (to_jsonb(client_availability) ->> 'member_id') IS NULL
     RETURNING id::text, day, start_time::text, end_time::text, slot_minutes, repeat_weekly, repeat_until, skip_days::text[]
   `
   const r = rows[0]
@@ -158,7 +161,7 @@ export async function restoreAvailability(raw: unknown): Promise<void> {
   const snap = snapshotSchema.parse(raw)
   if (snap.scope === 'day') {
     await adminDb`
-      UPDATE client_availability SET skip_days = array_remove(skip_days, ${snap.day}::date) WHERE id = ${snap.id}
+      UPDATE client_availability SET skip_days = array_remove(skip_days, ${snap.day}::date) WHERE id = ${snap.id} AND (to_jsonb(client_availability) ->> 'member_id') IS NULL
     `
     return
   }

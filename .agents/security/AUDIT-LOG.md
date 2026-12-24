@@ -1830,3 +1830,9 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
 - Fixed: migrace výslovně odebírá `anon` a `authenticated` i u `portal_thread_claim_notify` (Supabase dává výchozí právo na nové funkce).
 - Accepted: částka napsaná v textu zprávy (DECISIONS #107).
 - Left open: migrace 197 nikde neaplikovaná, chat naostro neprošel.
+
+## 2026-12-24 — web-security-review: Tým TM08b, volno člověka a konzultace z /klient (R-214, D-T14)
+- Rozsah: migrace 206 (volno a volné časy podle člověka, `consultation_owner`, rezervace, přesun, hlídače kolizí, `team.*_availability`, `team.set_consultation_meet`, `portal.free_consultation_slots_for`, `portal.team_consultation_slots`), `lib/admin/consultations.ts`, `lib/team/{availability,meetings}.ts`, `app/tym/volno/actions.ts`, `/klient` (volné časy podle zakázky), Kryštofovy připomínky, Dnes, ranní přehled a kalendář.
+- Ověřeno: nové funkce bez práv pro PUBLIC, anon a authenticated; `team_app` dál bez přístupu k tabulkám (`client_availability` 42501); klient vidí jen začátky a konce časů svých zakázek (cizí zakázka P0002); id člověka pro Google jen z rezervace v databázi; admin konzultaci týmu nezmění (42501 z hlídače 202); odkaz na Meet jen `https://meet.google.com/…`; zvonek týmu jen s pevnou cestou `/tym/kalendar`. Test `tym-volno` (8), celá sada 3729 prošlo, `tsc`, `npm run build:check`.
+- Nález: žádný. Rozhodnutí v DECISIONS #112.
+- Zbývá: migrace 206 není aplikovaná nikde (ani testovací Neon); ostrý průchod se skutečným Googlem člověka.

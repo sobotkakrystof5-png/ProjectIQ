@@ -55,6 +55,7 @@ export function ProjectConsultations({
   today,
   upcoming,
   freeSlots,
+  slotsByProject,
   projects = [],
   title = 'Konzultace',
   request = null,
@@ -63,6 +64,8 @@ export function ProjectConsultations({
   today: string
   upcoming: ClientConsultation[]
   freeSlots: FreeSlot[]
+  /** Zakázky, kde je konzultace u člověka z týmu (D-T14): jeho volné časy. Jinak `freeSlots`. */
+  slotsByProject?: Record<string, FreeSlot[]>
   /** Souhrnná stránka: víc zakázek — klient vybere, ke které konzultace patří. */
   projects?: { id: string; name: string }[]
   title?: string
@@ -155,6 +158,10 @@ export function ProjectConsultations({
   }, [request?.nonce])
 
   const picking = mode.kind !== 'idle'
+  const slotsFor = (pid: string) => slotsByProject?.[pid] ?? freeSlots
+  const projectOf = (id: string) => upcoming.find((c) => c.id === id)?.projectId ?? projectId
+  const pickerSlots = mode.kind === 'move' ? slotsFor(projectOf(mode.id)) : slotsFor(bookFor)
+  const anySlots = projects.length > 1 ? projects.some((p) => slotsFor(p.id).length > 0) : slotsFor(bookFor).length > 0
 
   return (
     <section className="mt-5 rounded-box border border-navy-100 bg-surface p-5" aria-labelledby="konzultace">
@@ -163,7 +170,7 @@ export function ProjectConsultations({
           <CalendarClock size={18} strokeWidth={1.5} className="text-navy-600" aria-hidden="true" />
           {title}
         </h2>
-        {!picking && freeSlots.length > 0 && (
+        {!picking && anySlots && (
           <button type="button" className={primary} onClick={() => open({ kind: 'book' })}>
             Domluvit konzultaci
           </button>
@@ -182,7 +189,7 @@ export function ProjectConsultations({
 
       {upcoming.length === 0 && !picking && (
         <p className="mt-2 text-sm text-quiet">
-          {freeSlots.length > 0
+          {anySlots
             ? 'Chcete něco probrat? Vyberte si čas, kdy mám volno, a spojíme se přes Google Meet.'
             : 'Volný termín teď nemám. Napište mi prosím zprávu a domluvíme se.'}
         </p>
@@ -213,7 +220,7 @@ export function ProjectConsultations({
                   )}
                   {changeable && !picking && (
                     <>
-                      <button type="button" className={outline} onClick={() => open({ kind: 'move', id: c.id })} disabled={pending || freeSlots.length === 0}>
+                      <button type="button" className={outline} onClick={() => open({ kind: 'move', id: c.id })} disabled={pending || slotsFor(c.projectId ?? projectId).length === 0}>
                         Přesunout
                       </button>
                       <button type="button" className={quiet} onClick={() => cancel(c)} disabled={pending}>
@@ -239,7 +246,7 @@ export function ProjectConsultations({
               <select
                 id="konzultace-zakazka"
                 value={bookFor}
-                onChange={(e) => setBookFor(e.target.value)}
+                onChange={(e) => { setBookFor(e.target.value); setDay(null); setStart(null) }}
                 className="min-h-11 w-full rounded-chip border border-navy-100 bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-navy-700"
               >
                 {projects.map((p) => (
@@ -252,7 +259,7 @@ export function ProjectConsultations({
             {mode.kind === 'move' ? 'Vyberte nový čas' : 'Kdy se vám to hodí?'}
           </p>
           <SlotPicker
-            slots={freeSlots}
+            slots={pickerSlots}
             today={today}
             day={day}
             value={start}
