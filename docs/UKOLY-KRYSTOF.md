@@ -139,7 +139,7 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
 - [x] ~~Souhlas s nasazením Týmu~~ (2026-12-24: migrace 195–204, role, env, `main` a push hotové).
 - [ ] Supabase › Authentication › URL Configuration › Redirect URLs: přidat `https://www.zakaziq.cz/tym/auth/potvrzeni?**` (bez ní nejde zapomenuté heslo v `/tym`).
 - [x] ~~Povolit migraci 205~~ (2026-12-24, na produkci).
-- [ ] Odstavec o týmu do zásad ochrany údajů na vizeon.cz (`docs/admin/TYM-TEXTY-KE-SCHVALENI.md` oddíl 2, repo webu).
+- [ ] Odstavec o týmu do zásad ochrany údajů na vizeon.cz: spusťte zadání `new - area of zakaziq/prompty/admin/vizeon-web-tym-v-zasadach.md` v Claude Code v repu webu (text schválený, `docs/admin/TYM-TEXTY-KE-SCHVALENI.md` oddíl 2).
 
 ---
 
