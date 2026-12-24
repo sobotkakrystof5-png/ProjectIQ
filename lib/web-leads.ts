@@ -1,9 +1,8 @@
-import { isIP } from 'node:net'
 import { NextRequest, NextResponse, after } from 'next/server'
 import { sql } from '@/lib/db'
 import { adminDb } from '@/lib/admin/db'
 import type { TableParams } from '@/lib/admin-table'
-import { verifyApiKey, getClientIp } from '@/lib/api-auth'
+import { verifyApiKey, getClientIp, visitorRateIp } from '@/lib/api-auth'
 import { isApiRateLimited, recordApiRequest } from '@/lib/api-rate-limit'
 import { readJsonLimited } from '@/lib/security/request-body'
 import { bookingSchemaFor, type BookingPayload } from '@/types/booking'
@@ -40,23 +39,6 @@ const RATE_LIMIT_MAX_REQUESTS = 10
 // Poptávka z webu je jméno, kontakt a krátký text. Bez stropu by `req.json()`
 // přečetl, co klíč pošle (Workspace má totéž v lib/ws/intake/http.ts).
 const MAX_BODY_BYTES = 64 * 1024
-
-const VISITOR_IP_HEADER = 'x-visitor-ip'
-
-/**
- * IP pro rate limit. Volá-li server webu (rezervace s ověřeným volnem,
- * kontaktní formulář), spojení má výstupní IP Vercelu a limit by se dělil mezi
- * všechny návštěvníky. S **platným** klíčem se proto počítá IP návštěvníka
- * z `x-visitor-ip` (jen skutečná IPv4/IPv6); bez klíče se hlavička nebere
- * vůbec, ať si ji útočník nemůže střídat. Bez hlavičky IP spojení jako dřív.
- */
-function rateLimitIp(req: NextRequest, keyOk: boolean): string {
-  if (keyOk) {
-    const visitor = req.headers.get(VISITOR_IP_HEADER)?.trim()
-    if (visitor && visitor.length <= 45 && isIP(visitor) !== 0) return visitor
-  }
-  return getClientIp(req)
-}
 
 function allowedOrigins(origin: LeadOrigin): string[] {
   const domain = LEAD_ORIGINS[origin].domain
@@ -271,7 +253,7 @@ async function guardServerRequest(
   rate: { windowMinutes: number; max: number },
 ): Promise<NextResponse | null> {
   const keyOk = verifyApiKey(req, keyEnv)
-  const ip = rateLimitIp(req, keyOk)
+  const ip = visitorRateIp(req, keyOk)
   if (await isApiRateLimited(endpoint, ip, rate.windowMinutes, rate.max)) {
     return serverFail(429, 'Příliš mnoho požadavků. Zkuste to prosím později.', 'RATE_LIMITED')
   }
@@ -536,7 +518,7 @@ export function webLeadPostHandler(origin: LeadOrigin) {
     // bez hlavičky na IP spojení jako dřív. Klíč se nikdy neloguje — ani
     // v chybové odpovědi, ani v konzoli.
     const keyOk = verifyApiKey(req, secretEnv, signatureHeader)
-    const ip = rateLimitIp(req, keyOk)
+    const ip = visitorRateIp(req, keyOk)
 
     if (await isApiRateLimited(endpoint, ip, RATE_LIMIT_WINDOW_MINUTES, RATE_LIMIT_MAX_REQUESTS)) {
       return fail(429, 'Příliš mnoho požadavků. Zkuste to prosím později.', 'RATE_LIMITED')

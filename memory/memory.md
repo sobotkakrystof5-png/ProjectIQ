@@ -454,11 +454,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-212** · PageSpeed u webů ve správě jednou týdně, grafy dostupnosti a poptávky z webu v detailu (2026-12-21)
 - **R-213** · Měsíční zpráva o webu ve správě jako koncept, klient ji vidí odkazem i v prostoru (2026-12-22)
 - **R-214** · Tým: samostatný prostor pro lidi, kteří dělají weby pro VIZEON (2026-12-23)
+- **R-215** · Odběratelé newsletteru z vizeon.cz v adminu, rozesílka v Ecomailu (2026-12-24)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Newsletter (R-215) — nasazení a průchod:** ~~migrace 207, klíč ve Vercelu ZakazIQ, sloučení a push~~ (produkce 2026-12-24 se souhlasem Kryštofa). Zbývá: tatáž hodnota z Klíčenky `zakaziq-vizeon-newsletter-secret` do Vercelu nového webu jako `ZAKAZIQ_NEWSLETTER_SECRET`, až tam projekt bude (vizeon.cz zatím běží ze starého); migrace 207 na testovacím Neonu není. Projít přihlášený: přihlásit se na webu vlastním e-mailem → potvrdit → řádek v Marketing › Newsletter, zvonek a e-mail → Domluvit hovor (Meet, pozvánka) → stav Domluvený → Odhlásit a Zpět → Stáhnout pro Ecomail → Smazat údaje; 390 a 1280 px. Ověřeno lokálně bez přihlášení: web → API → tabulka a vzhled stránky · od 2026-12-24
 - [ ] **Tým TM10 (R-214) — dokončit po nasazení:** ~~texty a lhůta~~ (schválené 2026-12-24), ~~migrace 195–204, role `team_app`, env, sloučení a push~~ (produkce 2026-12-24, `f23089af`).
   Zbývá: (1) ~~Redirect URL `https://www.zakaziq.cz/tym/auth/potvrzeni` a `…?**` v Supabase~~ (agent v Chromu 2026-12-24),
   (2) Kryštof v Google Cloud (`zakaziq-admin`, účtem vizeon.cz) přidá `https://www.zakaziq.cz/api/tym/google/callback`, ~~(3) migrace 205~~ (produkce a testovací Neon 2026-12-24),
@@ -1186,6 +1188,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-24 (Newsletter z vizeon.cz, R-215)
+- **chore** `VIZEON_NEWSLETTER_SECRET` ve Vercel Production (sensitive, náhodný, Klíčenka `zakaziq-vizeon-newsletter-secret`).
+- **decision** R-215: odběratelé do vlastní tabulky, ne do Kontaktů; rozesílá Ecomail (Kryštof „pojďme propojit zakaziq a toto a ten newsletter“).
+- **feat** Příjem `POST /api/public/vizeon-newsletter` (vlastní klíč, limit 10/min na IP návštěvníka, opakování nezdvojí), stránka Marketing › Newsletter (odběratelé, čekající hovory, odkud přišli, Domluvit hovor, Přidat z e-mailu, Stáhnout pro Ecomail), zvonek `newsletter_subscriber`. Migrace 207 (aplikována na produkci 2026-12-24 běhounem s připojením vlastníka, v `schema_migrations`; ověřeno čtením: `admin_app` smí číst a psát, `anon`, `authenticated`, `ws_app`, `portal_app`, `team_app` nic). Soubory: `migrations/207_newsletter.sql`, `types/newsletter-subscriber.ts`, `lib/admin/newsletter/`, `app/newsletter-actions.ts`, `app/dashboard/newsletter/`, `components/admin/newsletter/`, `app/api/public/vizeon-newsletter/`.
+- **feat** GDPR: výmaz kontaktu smaže i odběr pod jeho adresami, export má sekci `newsletter`, odhlášení starší 3 let maže cron `client-retention`.
+- **refactor** `visitorRateIp` přesunutá z `lib/web-leads.ts` do `lib/api-auth.ts`. Schůzka má nově i délku 20 minut.
+- **test** `newsletter` (17), `newsletter-actions` (3), route (7), výmaz kontaktu +1. Lokálně celá cesta web → API → tabulka na PGlite, i opakované potvrzení a výpadek databáze.
+
 ### 2026-12-24 (Tým na produkci, R-214)
 - **chore** Supabase › URL Configuration: Redirect URLs `https://www.zakaziq.cz/tym/auth/potvrzeni` a `…?**` přidané agentem v Chromu (přihlášený Kryštof). Google Cloud `zakaziq-admin` zbývá: Chrome má jen gmailový účet bez přístupu k projektu (organizace vizeon.cz).
 - **fix** Supabase › Redirect URLs: Workspace měl `https://www.zakaziq.cz/w/auth/potvrzeni?` bez `**`, takže přihlášení kódem a zapomenuté heslo v `/w` končily na Site URL; přidané `…/w/auth/potvrzeni?**`, vadná adresa odebraná (souhlas Kryštofa).

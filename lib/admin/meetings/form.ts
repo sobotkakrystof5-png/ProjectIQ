@@ -16,7 +16,7 @@ export type GuestDraft = {
 export type GuestPayload = { contactId: string } | { name: string | null; email: string | null; phone: string | null }
 
 /** Délky schůzky (15 minut až 12 hodin, služba víc nepustí). */
-export const MEETING_DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240, 480, 720] as const
+export const MEETING_DURATIONS = [15, 20, 30, 45, 60, 90, 120, 180, 240, 480, 720] as const
 
 /** Nejbližší nabízená délka (termín z objednávky může mít třeba 50 minut). */
 export function nearestDuration(minutes: number | null | undefined, fallback = 30): number {

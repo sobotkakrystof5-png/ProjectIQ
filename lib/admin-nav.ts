@@ -9,7 +9,7 @@
 export type NavIcon =
   | 'today' | 'projects' | 'done' | 'requests' | 'inbox'
   | 'calendar' | 'calls' | 'contacts' | 'invoices' | 'costs' | 'finance' | 'clients' | 'news'
-  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings' | 'coldCalling' | 'diary' | 'contracts' | 'ads' | 'sites' | 'team'
+  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings' | 'coldCalling' | 'diary' | 'contracts' | 'ads' | 'sites' | 'team' | 'newsletter'
 
 export type CountKey = 'requests' | 'leads' | 'notifications' | 'drafts' | 'messages' | 'coldCallbacks' | 'adsAlerts'
 
@@ -67,11 +67,13 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
   {
-    // Získávání klientů: reklamy, vlastní obvolávání a AI asistent z Growth OS.
+    // Získávání klientů: reklamy, newsletter, vlastní obvolávání a AI asistent z Growth OS.
     label: 'Marketing',
     items: [
       // Reklamy z Mety jen ke čtení, trychtýř až po klienta (R-206).
       { href: '/dashboard/reklamy', label: 'Reklamy', icon: 'ads', count: 'adsAlerts' },
+      // Potvrzení odběratelé z vizeon.cz a jim slíbené hovory (R-215).
+      { href: '/dashboard/newsletter', label: 'Newsletter', icon: 'newsletter' },
       // Obvolávání firem ze seznamu s měřením (R-179); do Hovorů jen warm a schůzka.
       { href: '/dashboard/cold-calling', label: 'Cold calling', icon: 'coldCalling', count: 'coldCallbacks' },
       // Hovory z Growth OS: kontakty od robota, denní reporty a analýza (R-118).

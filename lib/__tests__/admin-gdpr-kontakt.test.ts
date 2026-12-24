@@ -71,6 +71,8 @@ const ADS = fs.readFileSync(path.join(ROOT, 'migrations', '188_reklamy.sql'), 'u
 // Správa webů (R-210): weby a deník kontaktu, pravidelná faktura webu (117 zjednodušeně).
 const SITES = fs.readFileSync(path.join(ROOT, 'migrations', '192_sprava_webu.sql'), 'utf8')
 const SITE_WATCH = fs.readFileSync(path.join(ROOT, 'migrations', '193_sprava_hlidani.sql'), 'utf8')
+// Newsletter (R-215): odběr podle e-mailu kontaktu.
+const NEWSLETTER = fs.readFileSync(path.join(ROOT, 'migrations', '207_newsletter.sql'), 'utf8')
 const RECURRING = `
 CREATE TABLE invoice_recurring (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), label text NOT NULL,
   project_id uuid REFERENCES projects(id) ON DELETE SET NULL, counterparty jsonb NOT NULL, client_email text NOT NULL DEFAULT '',
@@ -88,7 +90,7 @@ let A: string, A2: string, B: string, P: string, PB: string, E: string, CJ: stri
 const EMAIL = 'jana.smazana@example.cz'
 
 async function seed() {
-  await db.exec(`DELETE FROM contact_addresses; DELETE FROM ads_attributions`)
+  await db.exec(`DELETE FROM contact_addresses; DELETE FROM ads_attributions; DELETE FROM newsletter_subscribers`)
   for (const t of ['cold_stats_monthly', 'cold_calls', 'cold_leads', 'notifications', 'meeting_reminders', 'calendar_events', 'project_memory', 'invoices', 'finance_transactions',
     'client_requests', 'project_surveys', 'project_documents', 'storage_deletions', 'consultation_slots', 'lead_notes', 'client_leads',
     'outreach_calls', 'outreach_leads', 'voice_meeting_turns', 'voice_meetings', 'offer_proposals', 'projects', 'contacts']) {
@@ -152,6 +154,7 @@ beforeAll(async () => {
   await db.exec(RECURRING)
   await db.exec(SITES)
   await db.exec(SITE_WATCH)
+  await db.exec(NEWSLETTER)
   setAdminDbForTests(pgliteAdminDriver(db))
 })
 afterAll(async () => {
@@ -255,6 +258,21 @@ describe('Výmaz kontaktu na žádost (Z3)', () => {
     expect((await db.query(`SELECT count(*)::int AS n FROM site_work_log`)).rows[0]).toEqual({ n: 0 })
     expect((await db.query(`SELECT count(*)::int AS n FROM invoice_recurring`)).rows[0]).toEqual({ n: 0 })
     expect((await db.query(`SELECT count(*)::int AS n FROM invoice_drafts`)).rows[0]).toEqual({ n: 0 })
+  })
+
+  it('newsletter: odběr pod hlavní, sloučenou i dřívější adresou pryč, cizí a sdílený zůstane (R-215)', async () => {
+    await db.query(`SELECT contacts_remember_address($1, 'email', 'jana.drive@example.cz', 'hovory')`, [A])
+    for (const id of [A, B]) await db.query(`SELECT contacts_remember_address($1, 'email', 'spolecna@example.cz', 'hovory')`, [id])
+    for (const email of [EMAIL, 'jana@firma.cz', 'jana.drive@example.cz', 'spolecna@example.cz', 'petr@example.cz']) {
+      await db.query(`INSERT INTO newsletter_subscribers (email, source, call_promised, consent_version, consent_text, requested_at, confirmed_at)
+        VALUES ($1, 'homepage', false, 'v1', 'Souhlasím.', now(), now())`, [email])
+    }
+    expect((await exportContactData(A))?.sections.newsletter).toHaveLength(3)
+    const result = await eraseContact(A, { deleteGoogle: async () => {} })
+    expect(result).toMatchObject({ ok: true, counts: { newsletter: 3, cold_leads: 2 } })
+    expect((await db.query(`SELECT email FROM newsletter_subscribers ORDER BY email`)).rows).toEqual([
+      { email: 'petr@example.cz' }, { email: 'spolecna@example.cz' },
+    ])
   })
 
   it('neexistující kontakt a chyba Googlu výmaz neshodí', async () => {

@@ -28,6 +28,9 @@ import { deleteTeamMeetingInGoogle } from '@/lib/team/meetings'
  * zbaví textu a souborů (čas a čísla zůstanou) a vrátí schůzky týmu; jejich
  * události v Googlu se smažou tokenem toho člověka, ne Kryštofovým.
  *
+ * Newsletter (R-215, migrace 207): odběr pod e-mailem kontaktu se smaže celý
+ * i se záznamem o souhlasu. Běžné odhlášení dělá stránka Newsletter, ne výmaz.
+ *
  * Export čte tytéž tabulky. Každá skupina je samostatný dotaz v jedné dávce,
  * a když tabulka na databázi chybí, skupina je prázdná a zbytek projde.
  */
@@ -57,6 +60,7 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   let coldLeads = 0
   let adsAttributions = 0
   let managedSites = 0
+  let newsletter = 0
   let contracts = { drafts: 0, kept: 0 }
   let team: Record<string, unknown> = {}
   try {
@@ -68,10 +72,11 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   try {
     // Reklamy (R-206, RK06): přiřazení k reklamě nese `fbclid` a ID leadu z formuláře Mety.
     // Tabulka je až od migrace 188; bez ní se krok vynechá, ať výmaz funguje dál.
-    const [hasAds, hasSites, hasTeam] = await adminDb.batch([
+    const [hasAds, hasSites, hasTeam, hasNewsletter] = await adminDb.batch([
       q`SELECT to_regclass('public.ads_attributions') IS NOT NULL AS ok`,
       q`SELECT to_regclass('public.managed_sites') IS NOT NULL AS ok`,
       q`SELECT to_regprocedure('team.erase_for_contact(uuid)') IS NOT NULL AS ok`,
+      q`SELECT to_regclass('public.newsletter_subscribers') IS NOT NULL AS ok`,
     ])
     const adsStep = hasAds[0]?.ok === true ? [adsAttributionsEraseQuery(contactId)] : []
     // Tým (migrace 204): dřív než admin_erase_contact, dokud zakázky nesou kontakt.
@@ -79,14 +84,19 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
     // Správa webů (R-210, migrace 192): weby a deník odejdou s kontaktem kaskádou,
     // pravidelnou fakturu webu a její neodeslané koncepty (nesou jméno a adresu) smaže tenhle krok.
     const sitesStep = hasSites[0]?.ok === true ? sitesEraseQueries(contactId) : []
+    // Newsletter (migrace 207): dřív než admin_erase_contact, dokud jsou znát adresy kontaktu.
+    const newsStep = hasNewsletter[0]?.ok === true ? [newsletterEraseQuery(contactId)] : []
     const results = await adminDb.batch([
       ...adsStep,
       ...sitesStep,
       ...teamStep,
+      ...newsStep,
       q`SELECT admin_erase_cold_for_contact(${contactId}::uuid) AS n`,
       q`SELECT admin_erase_contact(${contactId}::uuid) AS r`,
     ])
-    const [cold, erased] = results.slice(adsStep.length + sitesStep.length + teamStep.length)
+    const beforeNews = adsStep.length + sitesStep.length + teamStep.length
+    const [cold, erased] = results.slice(beforeNews + newsStep.length)
+    if (newsStep.length > 0) newsletter = results[beforeNews].length
     if (teamStep.length > 0) team = (results[adsStep.length + sitesStep.length][0]?.r as Record<string, unknown> | undefined) ?? {}
     if (adsStep.length > 0) adsAttributions = results[0].length
     if (sitesStep.length > 0) managedSites = Number(results[adsStep.length][0]?.n ?? 0)
@@ -129,6 +139,7 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   counts.cold_leads = coldLeads
   counts.ads_attributions = adsAttributions
   counts.managed_sites = managedSites
+  counts.newsletter = newsletter
   counts.contract_drafts = contracts.drafts
   counts.contracts_kept = contracts.kept
   return { ok: true, counts, googleFailed }
@@ -157,6 +168,27 @@ function adsAttributionsEraseQuery(contactId: string) {
                                  OR lower(p.client_email) IN (SELECT email FROM fam WHERE email IS NOT NULL)
                                  OR p.client_phone IN (SELECT phone FROM fam WHERE phone IS NOT NULL))
     RETURNING a.id`
+}
+
+/**
+ * Odběr newsletteru pod kteroukoli adresou kontaktu a jeho sloučených. Adresa, kterou
+ * má i jiný kontakt, zůstává: nejde říct, čí odběr je (stejně jako výmaz Hovorů).
+ */
+function newsletterEraseQuery(contactId: string) {
+  return q`
+    WITH fam AS (
+      SELECT f.id, lower(f.email) AS email FROM contacts f
+       WHERE f.id = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid)
+          OR f.merged_into = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid)
+    ), mine AS (
+      SELECT email FROM fam WHERE email IS NOT NULL
+      UNION SELECT a.value FROM contact_addresses a WHERE a.kind = 'email' AND a.contact_id IN (SELECT id FROM fam)
+    )
+    DELETE FROM newsletter_subscribers s
+     WHERE s.email IN (SELECT email FROM mine)
+       AND NOT EXISTS (SELECT 1 FROM contacts o WHERE lower(o.email) = s.email AND o.id NOT IN (SELECT id FROM fam))
+       AND NOT EXISTS (SELECT 1 FROM contact_addresses b WHERE b.kind = 'email' AND b.value = s.email AND b.contact_id NOT IN (SELECT id FROM fam))
+    RETURNING s.id`
 }
 
 /**
@@ -222,7 +254,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     'ai_leady', 'schuzky_voice', 'rozbory_firmy', 'nabidky', 'pamet',
     'cold_calling_firmy', 'cold_calling_hovory', 'ukazka_poslana_znovu', 'reklamy',
     'smlouvy', 'povinnosti_ze_smluv', 'weby_ve_sprave', 'denik_spravy', 'zpravy_o_webu',
-    'tym_hovory', 'tym_zapisy_prace', 'tym_ukoly', 'tym_schuzky',
+    'tym_hovory', 'tym_zapisy_prace', 'tym_ukoly', 'tym_schuzky', 'newsletter',
   ] as const
   const results = await batchTolerant([
     q`SELECT to_jsonb(l) AS row FROM client_leads l
@@ -348,6 +380,8 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
        WHERE lower(e.invite_to) = ANY(${emails}::text[])
           OR e.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))
        ORDER BY e.starts_at`,
+    // Newsletter (R-215, migrace 207): odběr i s doklady souhlasu.
+    q`SELECT to_jsonb(s) - 'id' AS row FROM newsletter_subscribers s WHERE s.email = ANY(${emails}::text[]) ORDER BY s.confirmed_at`,
   ])
 
   const sections: Record<string, AdminRow[]> = { vsechny_adresy: (addressRows ?? []).map((r) => r.row as AdminRow) }

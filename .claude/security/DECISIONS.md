@@ -1012,3 +1012,11 @@ Důvod: D-T14 — klient se domlouvá s tím, kdo na zakázce pracuje, ve volnu 
 Zvažované alternativy: konzultace v Kryštofově Googlu s člověkem jako hostem (klient by viděl Kryštofa a Kryštofův diář by se zaplnil); oprávnění `admin_app` číst tokeny týmu (širší přístup, než je potřeba — server raději jedná jako ten člověk přes `team_app`).
 Přijaté riziko: server smí použít token člověka i bez jeho přihlášení, ale jen k události konzultace, kterou si klient zarezervoval u jeho zakázky v jeho volnu. Konzultaci týmu Kryštof v adminu neposune ani nezruší (řekne mu to hláška); posune a zruší ji člověk ve své schůzce. Na konzultace týmu neplatí připomínky R-137 ani potvrzení účasti R-174 (jako u schůzek týmu, #111).
 Revize: po prvním ostrém průchodu s člověkem z týmu.
+
+## 113 — Příjem odběratelů newsletteru z vizeon.cz (R-215)
+Datum: 2026-12-24
+Rozhodnutí: `POST /api/public/vizeon-newsletter` volá jen server webu (bez CORS a `OPTIONS`) s vlastním klíčem `VIZEON_NEWSLETTER_SECRET` v hlavičce `x-vizeon-newsletter-signature`, porovnání v konstantním čase. Limit 10/min na IP návštěvníka z `x-visitor-ip` (jen s platným klíčem, jinak IP spojení), tělo do 16 kB, zod. Záznam drží znění a verzi souhlasu a časy; odhlášeného vrátí jen souhlas novější než odhlášení. Do logů a do zvonku e-mail člověka nejde. Vývoz a změny jen v adminu za `requireAuth`, hodnoty začínající `=`, `+`, `-`, `@` se v CSV uvozují apostrofem.
+Důvod: uniklý klíč smí nejvýš přidat odběratele, ne číst je ani zakládat termíny.
+Zvažované alternativy: sdílet `VIZEON_LEAD_WEBHOOK_SECRET` (jeden únik by pustil poptávky i newsletter); čtení odběratelů Ecomailem přes API (zbytečně by otevřelo výpis osobních údajů, zatím stačí ruční vývoz).
+Přijaté riziko: souhlas ověřuje web (dvojí potvrzení), ZakazIQ mu věří podle klíče. S uniklým klíčem by šlo zapsat cizí e-mail bez souhlasu; řádky mají čas a zdroj, takže jdou dohledat a smazat. Klíč pak otočit na obou stranách.
+Revize: při napojení na Ecomail přes API.

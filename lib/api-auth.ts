@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'crypto'
+import { isIP } from 'node:net'
 import type { NextRequest } from 'next/server'
 import { clientIpFromHeaders } from '@/lib/security/client-ip'
 
@@ -44,4 +45,19 @@ export function verifyBearerApiKey(req: NextRequest, envVarName: string): boolea
 /** IP klienta (ověřená jako IP), nebo `unknown`. Sdílená logika: `lib/security/client-ip.ts`. */
 export function getClientIp(req: NextRequest): string {
   return clientIpFromHeaders(req.headers)
+}
+
+/**
+ * IP pro rate limit. Volá-li server webu (rezervace s ověřeným volnem,
+ * kontaktní formulář, newsletter), spojení má výstupní IP Vercelu a limit by se
+ * dělil mezi všechny návštěvníky. S **platným** klíčem se proto počítá IP
+ * návštěvníka z `x-visitor-ip` (jen skutečná IPv4/IPv6); bez klíče se hlavička
+ * nebere vůbec, ať si ji útočník nemůže střídat. Bez hlavičky IP spojení.
+ */
+export function visitorRateIp(req: NextRequest, keyOk: boolean): string {
+  if (keyOk) {
+    const visitor = req.headers.get('x-visitor-ip')?.trim()
+    if (visitor && visitor.length <= 45 && isIP(visitor) !== 0) return visitor
+  }
+  return getClientIp(req)
 }

@@ -232,3 +232,9 @@ Pořadí podle důležitosti:
 11. [ ] **ZakazIQ Voice na Macu:**
     - diktování v Mailu, Slacku, Claude a Terminálu,
     - zkušební schůzka v Meetu (10+ minut) → přepis, shrnutí, Poslat shrnutí klientovi.
+
+### Newsletter z vizeon.cz (R-215)
+
+- [x] ~~Souhlas s nasazením: migrace 207, `VIZEON_NEWSLETTER_SECRET` ve Vercelu ZakazIQ, `main`~~ (2026-12-24).
+- [ ] Až bude nový web ve Vercelu: `ZAKAZIQ_NEWSLETTER_SECRET` se stejnou hodnotou (Klíčenka `zakaziq-vizeon-newsletter-secret`).
+- [ ] Zkušební přihlášení vlastním e-mailem na webu, domluvit si hovor a údaje zase smazat.
