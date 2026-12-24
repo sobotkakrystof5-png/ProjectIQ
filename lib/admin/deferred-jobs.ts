@@ -30,6 +30,7 @@ import { projectPath } from '@/lib/lead-origins'
 import { createNotification } from '@/lib/notifications'
 import { deliverPortalInvite, type PortalInviteDelivery } from '@/lib/portal/project-access'
 import { deliverTeamInvite, type TeamInviteDelivery } from '@/lib/admin/team/service'
+import { deliverTaskNotice } from '@/lib/admin/team/tasks'
 import type { ProjectStatus } from '@/lib/types'
 
 /**
@@ -129,6 +130,9 @@ export const DEFERRED_HANDLERS: DeferredHandlers = {
     // `deliverTeamInvite` neúspěch sama nahlásí, proto se neopakuje.
     return deliverTeamInvite(delivery)
   },
+
+  // Úkol týmu (R-214, TM04): ref = záznam historie; Zpět ho smaže, pak nic neodejde.
+  team_task_notice: async (job) => deliverTaskNotice(job.refId),
 
   project_email: projectEmail,
 
@@ -254,13 +258,14 @@ const KIND_LABELS: Record<DeferredKind, string> = {
   contract_send: 'Smlouva klientovi',
   site_report_send: 'Zpráva o webu klientovi',
   team_invite: 'Pozvánka do týmu',
+  team_task_notice: 'Upozornění na úkol v týmu',
 }
 
 function failureLink(job: DeferredJob): string {
   if (job.kind === 'detractor_alert') return '/dashboard/profil'
   if (job.kind === 'contract_send') return `/dashboard/smlouvy/${job.refId}`
   if (job.kind === 'site_report_send') return '/dashboard/sprava'
-  if (job.kind === 'team_invite') return '/dashboard/tym'
+  if (job.kind === 'team_invite' || job.kind === 'team_task_notice') return '/dashboard/tym'
   if (job.kind === 'google_event_delete' || job.kind === 'meeting_cancel_notice' || job.kind === 'meeting_invite') {
     return '/dashboard/calendar'
   }

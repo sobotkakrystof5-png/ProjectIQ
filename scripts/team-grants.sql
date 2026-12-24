@@ -41,3 +41,15 @@ GRANT EXECUTE ON FUNCTION team.chat_stamp() TO team_app;
 GRANT EXECUTE ON FUNCTION team.badges() TO team_app;
 GRANT EXECUTE ON FUNCTION team.my_notifications() TO team_app;
 GRANT EXECUTE ON FUNCTION team.read_notifications() TO team_app
+;
+
+-- TM04 (migrace 198): úkoly, historie, odevzdání a soubory.
+GRANT EXECUTE ON FUNCTION team.my_tasks() TO team_app;
+GRANT EXECUTE ON FUNCTION team.task(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.task_history(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.task_deliveries(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.accept_task(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.plan_task(uuid, date) TO team_app;
+GRANT EXECUTE ON FUNCTION team.start_task(uuid) TO team_app;
+GRANT EXECUTE ON FUNCTION team.submit_task(uuid, text, text, jsonb, jsonb) TO team_app;
+GRANT EXECUTE ON FUNCTION team.delivery_file(uuid) TO team_app

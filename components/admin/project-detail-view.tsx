@@ -400,7 +400,7 @@ async function OverviewTab({ project, contactId }: { project: Project; contactId
 
       {/* Kdo z týmu zakázku dělá (R-214, D-T8). */}
       <Suspense fallback={null}>
-        <ProjectTeamCard projectId={project.id} />
+        <ProjectTeamCard projectId={project.id} projectName={project.company?.trim() || project.client_name} />
       </Suspense>
 
       <Card>

@@ -3,6 +3,8 @@
 export const TEAM_HOME_PATH = '/tym'
 export const TEAM_PROJECTS_PATH = '/tym/zakazky'
 export const TEAM_PROFILE_PATH = '/tym/profil'
+/** Úkoly od Kryštofa (TM04). */
+export const TEAM_TASKS_PATH = '/tym/ukoly'
 /** Chat s klienty přidělených zakázek (TM03). */
 export const TEAM_MESSAGES_PATH = '/tym/zpravy'
 /** Zvonek: upozornění na zprávy od klientů (TM03). */

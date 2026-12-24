@@ -1,8 +1,15 @@
 import Link from 'next/link'
-import { Bell, FolderKanban, LayoutGrid, LogOut, MessagesSquare, UserRound } from 'lucide-react'
+import { Bell, FolderKanban, LayoutGrid, ListChecks, LogOut, MessagesSquare, UserRound } from 'lucide-react'
 import { signOutTeam } from '@/app/tym/actions'
 import { Logo } from '@/components/ws/brand'
-import { TEAM_HOME_PATH, TEAM_MESSAGES_PATH, TEAM_NOTIFICATIONS_PATH, TEAM_PROFILE_PATH, TEAM_PROJECTS_PATH } from '@/lib/team/paths'
+import {
+  TEAM_HOME_PATH,
+  TEAM_MESSAGES_PATH,
+  TEAM_NOTIFICATIONS_PATH,
+  TEAM_PROFILE_PATH,
+  TEAM_PROJECTS_PATH,
+  TEAM_TASKS_PATH,
+} from '@/lib/team/paths'
 import type { TeamContext } from '@/lib/team/context'
 import { loadTeamBadges, type TeamBadges } from '@/lib/team/chat'
 import { cn } from '@/lib/utils'
@@ -10,21 +17,31 @@ import { cn } from '@/lib/utils'
 /**
  * Kostra prostoru Tým (R-214, TM02) v Dílkách: vlevo tmavý panel s logem
  * a menu (plán oddíl 6), na telefonu spodní lišta. Zatím jen části, které
- * fungují (R-043): Přehled, Zakázky, Zprávy, Upozornění (zvonek) a Profil.
- * Úkoly, Kalendář, Hovory a Novinky přibudou v TM04–TM09. U Zpráv a Upozornění
- * počet nepřečtených v tónu `signal`.
+ * fungují (R-043): Přehled, Zakázky, Úkoly, Zprávy, Upozornění (zvonek) a Profil.
+ * Kalendář, Hovory a Novinky přibudou v TM07–TM09. U Úkolů (nové a vrácené),
+ * Zpráv a Upozornění počet v tónu `signal`. Na telefonu je Profil v záhlaví,
+ * spodní lišta má pět položek.
  */
 
-export type TeamSection = 'prehled' | 'zakazky' | 'zpravy' | 'upozorneni' | 'profil'
+export type TeamSection = 'prehled' | 'zakazky' | 'ukoly' | 'zpravy' | 'upozorneni' | 'profil'
 
-type NavItem = { section: TeamSection; href: string; label: string; icon: typeof LayoutGrid; badge?: keyof TeamBadges }
+type NavItem = {
+  section: TeamSection
+  href: string
+  label: string
+  icon: typeof LayoutGrid
+  badge?: keyof TeamBadges
+  /** Jen v levém menu (na telefonu je v záhlaví). */
+  desktopOnly?: boolean
+}
 
 const NAV: NavItem[] = [
   { section: 'prehled', href: TEAM_HOME_PATH, label: 'Přehled', icon: LayoutGrid },
   { section: 'zakazky', href: TEAM_PROJECTS_PATH, label: 'Zakázky', icon: FolderKanban },
+  { section: 'ukoly', href: TEAM_TASKS_PATH, label: 'Úkoly', icon: ListChecks, badge: 'openTasks' },
   { section: 'zpravy', href: TEAM_MESSAGES_PATH, label: 'Zprávy', icon: MessagesSquare, badge: 'unreadMessages' },
   { section: 'upozorneni', href: TEAM_NOTIFICATIONS_PATH, label: 'Upozornění', icon: Bell, badge: 'unreadNotifications' },
-  { section: 'profil', href: TEAM_PROFILE_PATH, label: 'Profil', icon: UserRound },
+  { section: 'profil', href: TEAM_PROFILE_PATH, label: 'Profil', icon: UserRound, desktopOnly: true },
 ]
 
 function Count({ n, label }: { n: number; label: string }) {
@@ -53,7 +70,7 @@ export async function TeamShell({
 }) {
   const badges = await loadTeamBadges(ctx.memberId).catch((err: unknown) => {
     console.error('[tym] odznaky menu selhaly:', err instanceof Error ? err.name : 'unknown')
-    return { unreadMessages: 0, unreadNotifications: 0 }
+    return { unreadMessages: 0, unreadNotifications: 0, openTasks: 0 }
   })
   return (
     <div className="flex min-h-dvh bg-ground">
@@ -77,7 +94,7 @@ export async function TeamShell({
             >
               <n.icon size={18} strokeWidth={1.5} aria-hidden="true" />
               <span className="flex-1">{n.label}</span>
-              {n.badge && <Count n={badges[n.badge]} label="nepřečtených" />}
+              {n.badge && <Count n={badges[n.badge]} label={n.badge === 'openTasks' ? 'čeká na vás' : 'nepřečtených'} />}
             </Link>
           ))}
         </nav>
@@ -112,7 +129,7 @@ export async function TeamShell({
         )}
         aria-label="Tým"
       >
-        {NAV.map((n) => (
+        {NAV.filter((n) => !n.desktopOnly).map((n) => (
           <Link
             key={n.section}
             href={n.href}
@@ -126,7 +143,7 @@ export async function TeamShell({
             {n.label}
             {n.badge && badges[n.badge] > 0 && (
               <span className="absolute right-[calc(50%-22px)] top-2">
-                <Count n={badges[n.badge]} label="nepřečtených" />
+                <Count n={badges[n.badge]} label={n.badge === 'openTasks' ? 'čeká na vás' : 'nepřečtených'} />
               </span>
             )}
           </Link>
@@ -154,11 +171,20 @@ export function TeamPageHeader({
         <Link href={TEAM_HOME_PATH} className="inline-flex min-h-11 items-center" aria-label="ZakazIQ Tým, přehled">
           <Logo size={24} wordmark />
         </Link>
-        <form action={signOutTeam}>
-          <button type="submit" className="inline-flex min-h-11 items-center rounded-chip px-3 text-sm text-quiet hover:bg-navy-50">
-            Odhlásit
-          </button>
-        </form>
+        <div className="flex items-center">
+          <Link
+            href={TEAM_PROFILE_PATH}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-chip px-3 text-sm text-quiet hover:bg-navy-50"
+          >
+            <UserRound size={16} strokeWidth={1.5} aria-hidden="true" />
+            Profil
+          </Link>
+          <form action={signOutTeam}>
+            <button type="submit" className="inline-flex min-h-11 items-center rounded-chip px-3 text-sm text-quiet hover:bg-navy-50">
+              Odhlásit
+            </button>
+          </form>
+        </div>
       </div>
       <div className="mx-auto flex w-full max-w-[1100px] flex-wrap items-end justify-between gap-3 px-4 pb-4 pt-2 md:px-8 md:pt-6">
         <div className="min-w-0">

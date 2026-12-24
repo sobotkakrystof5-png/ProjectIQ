@@ -1,11 +1,13 @@
 import { Check, Download, ExternalLink, Mail, Phone } from 'lucide-react'
 import { TeamStatusPill } from '@/components/team/project-list'
+import { TeamTaskList } from '@/components/team/task-list'
 import { TeamContent, TeamPageHeader } from '@/components/team/team-shell'
 import { formatPhone, mailtoHref, telHref } from '@/lib/contacts/href'
 import { STATUS_SHORT, type WorkItemStatus } from '@/lib/process/model'
 import { formatSize } from '@/lib/project-documents/model'
 import { TEAM_PROJECTS_PATH } from '@/lib/team/paths'
 import type { TeamMediaItem, TeamPhase, TeamProjectBundle } from '@/lib/team/projects'
+import type { TeamTaskItem } from '@/lib/team/tasks-model'
 import { formatDayShort } from '@/lib/ws/time'
 import { cn } from '@/lib/utils'
 
@@ -70,7 +72,7 @@ function MediaGrid({ items }: { items: TeamMediaItem[] }) {
   )
 }
 
-export function TeamProjectView({ bundle, today }: { bundle: TeamProjectBundle; today: string }) {
+export function TeamProjectView({ bundle, today, tasks = [] }: { bundle: TeamProjectBundle; today: string; tasks?: TeamTaskItem[] }) {
   const { project: p, phases, workItems, media, documents } = bundle
   const web = safeWebUrl(p.projectUrl)
   const tel = telHref(p.clientPhone)
@@ -99,6 +101,15 @@ export function TeamProjectView({ bundle, today }: { bundle: TeamProjectBundle; 
                 <p className="text-sm text-quiet">Zadání zatím není sepsané. Zeptejte se Kryštofa.</p>
               )}
             </Card>
+
+            {tasks.length > 0 && (
+              <section aria-labelledby="ukoly-zakazky">
+                <h2 id="ukoly-zakazky" className="mb-3 text-base font-semibold text-ink">
+                  Úkoly k zakázce
+                </h2>
+                <TeamTaskList tasks={tasks} today={today} showProject={false} />
+              </section>
+            )}
 
             <Card title="Etapy">
               {phases.length === 0 ? (

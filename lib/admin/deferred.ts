@@ -37,6 +37,8 @@ export const DEFERRED_KINDS = [
   'site_report_send',
   // Pozvánka do týmu (R-214, migrace 195).
   'team_invite',
+  // Upozornění člověku z týmu na nový, vrácený, schválený a zrušený úkol (R-214, migrace 198).
+  'team_task_notice',
 ] as const
 
 export type DeferredKind = (typeof DEFERRED_KINDS)[number]

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { MessageSquare } from 'lucide-react'
+import { ListChecks, MessageSquare } from 'lucide-react'
 import { EmptyState } from '@/components/ws/brand/empty-state'
 import { MarkTeamNotificationsRead } from '@/components/team/mark-read'
 import { TeamContent, TeamPageHeader, TeamShell } from '@/components/team/team-shell'
@@ -13,8 +13,8 @@ export const metadata = { title: 'Upozornění' }
 
 const WHEN = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' })
 
-// Zvonek prostoru Tým (R-214, TM03): zprávy od klientů u zakázek, které má
-// člověk na starost. Nepřečtené tučně a s tečkou; otevřením stránky přečtené.
+// Zvonek prostoru Tým (R-214, TM03, TM04): zprávy od klientů u zakázek, které má
+// člověk na starost, a úkoly (nový, vrácený, schválený, termín). Nepřečtené tučně a s tečkou; otevřením stránky přečtené.
 export default async function TeamNotificationsPage() {
   const ctx = await requireTeam(TEAM_NOTIFICATIONS_PATH)
   const items = await loadTeamNotifications(ctx.memberId)
@@ -26,14 +26,18 @@ export default async function TeamNotificationsPage() {
       <TeamPageHeader title="Upozornění" eyebrow={unread > 0 ? `Nové: ${unread}` : undefined} />
       <TeamContent>
         {items.length === 0 ? (
-          <EmptyState title="Žádná upozornění" description="Když vám klient napíše, dáme vám vědět tady a e-mailem." />
+          <EmptyState title="Žádná upozornění" description="Když vám klient napíše nebo dostanete úkol, dáme vám vědět tady a e-mailem." />
         ) : (
           <ul className="divide-y divide-navy-50 overflow-hidden rounded-panel border border-navy-100 bg-surface">
             {items.map((n) => {
               const body = (
                 <>
                   <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-50 text-navy-700">
-                    <MessageSquare size={16} strokeWidth={1.5} aria-hidden="true" />
+                    {n.type.startsWith('task_') ? (
+                      <ListChecks size={16} strokeWidth={1.5} aria-hidden="true" />
+                    ) : (
+                      <MessageSquare size={16} strokeWidth={1.5} aria-hidden="true" />
+                    )}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-3">

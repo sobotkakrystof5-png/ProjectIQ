@@ -85,6 +85,8 @@ export async function teamChatStamp(memberId: string): Promise<string> {
 export interface TeamBadges {
   unreadMessages: number
   unreadNotifications: number
+  /** Nové a vrácené úkoly (TM04, migrace 198). */
+  openTasks: number
 }
 
 /** Odznaky v menu. Bez migrace 197 nuly. */
@@ -92,15 +94,21 @@ export async function loadTeamBadges(memberId: string): Promise<TeamBadges> {
   try {
     const rows = await teamDb({ memberId })`SELECT * FROM team.badges()`
     const r = rows[0]
-    return { unreadMessages: Number(r?.unread_messages ?? 0), unreadNotifications: Number(r?.unread_notifications ?? 0) }
+    return {
+      unreadMessages: Number(r?.unread_messages ?? 0),
+      unreadNotifications: Number(r?.unread_notifications ?? 0),
+      openTasks: Number(r?.open_tasks ?? 0),
+    }
   } catch (err) {
-    if (isMissingChat(err)) return { unreadMessages: 0, unreadNotifications: 0 }
+    if (isMissingChat(err)) return { unreadMessages: 0, unreadNotifications: 0, openTasks: 0 }
     throw err
   }
 }
 
 export interface TeamNotification {
   id: string
+  /** `client_message` nebo `task_*` (TM04). */
+  type: string
   title: string
   body: string | null
   link: string | null
@@ -114,6 +122,7 @@ export async function loadTeamNotifications(memberId: string): Promise<TeamNotif
     const rows = await teamDb({ memberId })`SELECT * FROM team.my_notifications()`
     return rows.map((r) => ({
       id: String(r.id),
+      type: String(r.type ?? ''),
       title: String(r.title ?? ''),
       body: typeof r.body === 'string' ? r.body : null,
       // Jen vlastní cesty v /tym (hlídá i CHECK v tabulce).

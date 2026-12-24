@@ -16,6 +16,18 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-24 — web-security-review: Tým TM04, úkoly (R-214)
+
+- Scope: `migrations/198_tym_ukoly.sql`, `scripts/team-grants.sql`, `lib/team/{tasks,tasks-model}.ts`, `lib/admin/team/tasks.ts`, `app/tym/ukoly/`,
+  `app/api/tym/ukoly/{odevzdat,soubory/[id]}`, `app/api/tym-ukoly/soubory/[id]`, `app/team-actions.ts` (úkoly), `app/dashboard/tym/`, `components/{team,admin/team}/task-*`.
+- Findings: žádný zneužitelný. Akce a routy: `requireAuth` / `getAdminSession` u admina, `getTeamContext()` u týmu, Zod s délkami; databáze znovu ověří
+  vlastníka úkolu, stav, limity, odkazy https a složku souboru. SQL jen parametry (výpis úkolů skládá pevné části textu, žádný vstup). Odkazy z odevzdání
+  jen `https://`, soubory s `attachmentHeaders`. Odkaz upozornění jen `/tym/…`. Test `tym-ukoly` (19): `team_app` nečte tabulky úkolů ani vnitřní
+  `lock_my_task`, `anon`/`authenticated` nic nespustí, cizí úkol a cizí soubor nic, vypnutý nic, žádná funkce `team.*` nevrací peníze.
+- Fixed: regulární výraz odkazu v DB (Postgres nepovolí opakování nad 255) nahrazen kontrolou délky a tvaru.
+- Accepted: soubory úkolů v bucketu `chat-prilohy` místo nového bucketu (DECISIONS #108).
+- Left open: migrace 198 nikde neaplikovaná, úkoly naostro neprošly.
+
 ## 2026-12-23 — test: Tým TM02, testovací účet a průchod přihlášené části
 Spouštěč: ověření přihlášení do `/tym` lokálně proti testovacímu Neonu (souhlas Kryštofa s migracemi 195 a 196 tam i s testovacím účtem)
 Rozsah: migrace 195, 196 a role `team_app` na testovacím Neonu (`ep-shiny-union`); uživatel `tym-test@example.com` v Supabase `zakaziq` (id `f3eb4b30-…`) vložený SQL do `auth.users` a `auth.identities` mimo hook registrace (hook čte produkční databázi, kde pozvánky týmu ještě nejsou), heslo vygenerované lokálně, do Supabase šel jen bcrypt otisk, heslo jen v ignorovaném `.env.local` worktree; `app_metadata.zakaziq_team = true`. Ověřovací aplikace zapnutá průchodem aplikace.

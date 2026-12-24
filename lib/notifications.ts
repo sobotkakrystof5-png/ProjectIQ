@@ -39,6 +39,10 @@ export type NotificationType =
   | 'client_message'
   /** Klientovi u zakázky s člověkem z týmu nikdo neodpověděl 24 h (R-214, TM03). */
   | 'team_unanswered'
+  /** Člověk z týmu odevzdal úkol ke kontrole (R-214, TM04). */
+  | 'team_task_submitted'
+  /** Úkol týmu je po termínu (R-214, TM04). */
+  | 'team_task_overdue'
   /** Klient v Procesu navrhl položku, nebo vrátil hotovou práci k úpravě (KP19, R-162). */
   | 'work_item'
   /** Stopky u položky Procesu běží déle než 4 h (KP20, R-162). */

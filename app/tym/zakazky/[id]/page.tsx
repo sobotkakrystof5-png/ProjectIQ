@@ -4,6 +4,7 @@ import { TeamShell } from '@/components/team/team-shell'
 import { requireTeam } from '@/lib/team/context'
 import { TEAM_PROJECTS_PATH } from '@/lib/team/paths'
 import { loadTeamProject } from '@/lib/team/projects'
+import { loadTeamTasks } from '@/lib/team/tasks'
 import { pragueToday } from '@/lib/ws/time'
 
 export const metadata = { title: 'Zakázka' }
@@ -14,11 +15,11 @@ export default async function TeamProjectPage(props: { params: Promise<{ id: str
   const { id } = await props.params
   if (!UUID_RE.test(id)) notFound()
   const ctx = await requireTeam(`${TEAM_PROJECTS_PATH}/${id}`)
-  const bundle = await loadTeamProject(ctx.memberId, id)
+  const [bundle, tasks] = await Promise.all([loadTeamProject(ctx.memberId, id), loadTeamTasks(ctx.memberId)])
   if (!bundle) notFound()
   return (
     <TeamShell ctx={ctx} section="zakazky">
-      <TeamProjectView bundle={bundle} today={pragueToday()} />
+      <TeamProjectView bundle={bundle} today={pragueToday()} tasks={tasks.filter((t) => t.projectId === id)} />
     </TeamShell>
   )
 }

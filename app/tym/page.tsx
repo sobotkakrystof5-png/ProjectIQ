@@ -1,16 +1,23 @@
 import Link from 'next/link'
 import { EmptyState } from '@/components/ws/brand/empty-state'
 import { TeamProjectList } from '@/components/team/project-list'
+import { TeamTaskList } from '@/components/team/task-list'
 import { TeamContent, TeamPageHeader, TeamShell } from '@/components/team/team-shell'
 import { requireTeam } from '@/lib/team/context'
-import { TEAM_HOME_PATH, TEAM_PROJECTS_PATH } from '@/lib/team/paths'
+import { TEAM_HOME_PATH, TEAM_PROJECTS_PATH, TEAM_TASKS_PATH } from '@/lib/team/paths'
 import { loadTeamProjects } from '@/lib/team/projects'
+import { loadTeamTasks } from '@/lib/team/tasks'
+import { taskGroup } from '@/lib/team/tasks-model'
+import { pragueToday } from '@/lib/ws/time'
 
 export const metadata = { title: 'Přehled' }
 
 export default async function TeamHomePage() {
   const ctx = await requireTeam(TEAM_HOME_PATH)
-  const projects = await loadTeamProjects(ctx.memberId)
+  const [projects, tasks] = await Promise.all([loadTeamProjects(ctx.memberId), loadTeamTasks(ctx.memberId)])
+  const today = pragueToday()
+  // Úkoly, které chtějí pozornost teď: vrácené, nové a na dnes (i po termínu).
+  const urgent = tasks.filter((t) => ['returned', 'new', 'today'].includes(taskGroup(t, today)))
   const open = projects.filter((p) => !p.closed && p.status !== 'done')
   const firstName = (ctx.chatName ?? ctx.name).split(' ')[0]
 
@@ -18,6 +25,19 @@ export default async function TeamHomePage() {
     <TeamShell ctx={ctx} section="prehled">
       <TeamPageHeader title={`Dobrý den, ${firstName}`} eyebrow="Přehled" />
       <TeamContent>
+        {urgent.length > 0 && (
+          <section aria-labelledby="ukoly-dnes" className="mb-8">
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <h2 id="ukoly-dnes" className="text-lg font-semibold text-ink">
+                Úkoly na dnes
+              </h2>
+              <Link href={TEAM_TASKS_PATH} className="inline-flex min-h-11 items-center text-sm text-navy-500 hover:text-navy-700">
+                Všechny úkoly
+              </Link>
+            </div>
+            <TeamTaskList tasks={urgent.slice(0, 6)} today={today} />
+          </section>
+        )}
         <section aria-labelledby="rozpracovane">
           <div className="mb-3 flex items-end justify-between gap-3">
             <h2 id="rozpracovane" className="text-lg font-semibold text-ink">

@@ -39,6 +39,8 @@ const TYPE_META: Record<NotificationType, { icon: React.ElementType; color: stri
   consultation_meet_failed: { icon: MailWarning,    color: ICON, label: 'Chybí odkaz na Meet' },
   client_message:        { icon: MessageSquarePlus, color: ICON, label: 'Zpráva od klienta' },
   team_unanswered:       { icon: MessageSquarePlus, color: ICON, label: 'Klient čeká na odpověď' },
+  team_task_submitted:   { icon: ListChecks,        color: ICON, label: 'Úkol ke kontrole' },
+  team_task_overdue:     { icon: Timer,             color: ICON, label: 'Úkol po termínu' },
   work_item:             { icon: ListChecks, color: ICON, label: 'Proces' },
   work_timer:            { icon: Timer,             color: ICON, label: 'Stopky běží' },
   deferred_failed:       { icon: MailWarning,       color: ICON, label: 'Odložená zpráva neodešla' },

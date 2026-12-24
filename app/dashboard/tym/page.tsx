@@ -4,14 +4,19 @@ import { EmptyState } from '@/components/ws/brand'
 import { Card, CardHead } from '@/components/admin/card'
 import { TeamInviteForm } from '@/components/admin/team/invite-form'
 import { TeamMembersList } from '@/components/admin/team/members-list'
+import { TeamTaskForm } from '@/components/admin/team/task-form'
+import { AdminReviewList, AdminTaskRows } from '@/components/admin/team/task-rows'
 import { requireAdminPage } from '@/lib/auth'
 import { isTeamReady, listTeamMembers } from '@/lib/admin/team/service'
+import { isTasksReady, listAdminTasks, taskTargets } from '@/lib/admin/team/tasks'
+import { pragueToday } from '@/lib/ws/time'
 
 export const metadata: Metadata = { title: 'Tým' }
 export const dynamic = 'force-dynamic'
 
 /**
- * Tým (R-214, TM01): lidé, kteří dělají weby pro VIZEON. Pozvat, vypnout,
+ * Tým (R-214, TM01, TM04): lidé, kteří dělají weby pro VIZEON. Ke kontrole
+ * (odevzdané úkoly), zadat úkol, otevřené úkoly, pak lidé: pozvat, vypnout,
  * zapsat NDA. Zakázku člověku přidělíte v jejím detailu. Co dělají, přibude v TM06.
  */
 
@@ -20,6 +25,11 @@ export default async function TeamPage() {
   const ready = await isTeamReady()
   const members = ready ? await listTeamMembers() : []
   const withoutNda = members.filter((m) => m.status !== 'disabled' && !m.ndaOn).length
+  const tasksReady = ready && (await isTasksReady())
+  const [tasks, targets] = tasksReady
+    ? await Promise.all([listAdminTasks(), taskTargets()])
+    : [{ review: [], open: [], recent: [] }, { members: [], projects: [] }]
+  const today = pragueToday()
 
   return (
     <PageShell width="default">
@@ -37,6 +47,46 @@ export default async function TeamPage() {
         />
       ) : (
         <>
+          {tasks.review.length > 0 && (
+            <Card id="ke-kontrole">
+              <CardHead
+                title={`Ke kontrole: ${tasks.review.length}`}
+                hint="Odevzdané úkoly. Schvalte je, nebo vraťte s tím, co opravit."
+              />
+              <AdminReviewList tasks={tasks.review} />
+            </Card>
+          )}
+
+          {tasksReady && targets.members.length > 0 && (
+            <Card id="zadat-ukol">
+              <CardHead
+                title="Zadat úkol"
+                hint="Úkol může patřit k zakázce, kterou člověk má, nebo být bez ní. Člověku přijde upozornění a e-mail."
+              />
+              <TeamTaskForm targets={targets} />
+            </Card>
+          )}
+
+          {tasksReady && (tasks.open.length > 0 || tasks.recent.length > 0) && (
+            <Card id="ukoly">
+              <CardHead
+                title="Úkoly v práci"
+                hint={tasks.open.length === 0 ? 'Teď nikdo nic rozpracovaného nemá.' : 'Po termínu nahoře.'}
+              />
+              {tasks.open.length > 0 && <AdminTaskRows tasks={tasks.open} today={today} />}
+              {tasks.recent.length > 0 && (
+                <details className="mt-4">
+                  <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-navy-700">
+                    Hotové a zrušené za 14 dní ({tasks.recent.length})
+                  </summary>
+                  <div className="mt-2">
+                    <AdminTaskRows tasks={tasks.recent} today={today} />
+                  </div>
+                </details>
+              )}
+            </Card>
+          )}
+
           <Card>
             <CardHead
               title="Pozvat člověka"

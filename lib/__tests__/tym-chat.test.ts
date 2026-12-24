@@ -327,7 +327,7 @@ describe('upozornění', () => {
       ['Nová zpráva — Klient A', `/tym/zpravy/${PA}`, false],
     ])
     expect(await loadTeamNotifications(TB)).toEqual([])
-    expect(await loadTeamBadges(TA)).toEqual({ unreadMessages: 1, unreadNotifications: 2 })
+    expect(await loadTeamBadges(TA)).toEqual({ unreadMessages: 1, unreadNotifications: 2, openTasks: 0 })
     await asTeam(TA, 'SELECT team.read_notifications()')
     expect((await loadTeamBadges(TA)).unreadNotifications).toBe(0)
   })

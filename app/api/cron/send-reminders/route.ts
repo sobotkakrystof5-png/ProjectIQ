@@ -24,6 +24,7 @@ import { verifyCronSecret } from '@/lib/api-auth'
 import { maintainOfferProposals, runMonthlyOfferReview } from '@/lib/admin/offers/proposals'
 import { maintainOfferDemos } from '@/lib/admin/offers/demo'
 import { runDailyContracts } from '@/lib/admin/contracts/daily'
+import { runDailyTaskReminders } from '@/lib/admin/team/tasks'
 
 export const dynamic = 'force-dynamic'
 
@@ -146,6 +147,11 @@ export async function GET(req: NextRequest) {
     // Smlouvy (R-205): stav podle data a připomínky povinností. Chyba nezastaví zbytek.
     runDailyContracts().catch((err) => {
       console.error('[cron] Smlouvy selhaly:', err instanceof Error ? err.name : 'unknown')
+      return null
+    }),
+    // Úkoly týmu (R-214, TM04): den před termínem a po termínu, každé jednou k termínu.
+    runDailyTaskReminders().catch((err) => {
+      console.error('[cron] Úkoly týmu selhaly:', err instanceof Error ? err.name : 'unknown')
       return null
     }),
     // Denní souhrn provozu Kryštofovi (SP04): nepovedené platby, nezpracované

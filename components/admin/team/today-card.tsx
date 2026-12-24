@@ -1,0 +1,57 @@
+import Link from 'next/link'
+import { ListChecks } from 'lucide-react'
+import { Card, SECTION_LABEL } from '@/components/admin/card'
+import { adminDb } from '@/lib/admin/db'
+import { isTeamReady } from '@/lib/admin/team/service'
+import { isTasksReady, teamTaskCounts } from '@/lib/admin/team/tasks'
+import { plural } from '@/lib/ws/plural'
+import { cn } from '@/lib/utils'
+
+/**
+ * Tým na Dnes (R-214, TM04): úkoly ke kontrole a po termínu, a Zadat úkol.
+ * Jen když je v týmu aspoň jeden člověk. Úplná karta s tím, co tým dělá,
+ * přijde v TM06. Načítá se zvlášť, ať nezdrží zbytek Dnes.
+ */
+export async function TeamTodayCard() {
+  if (!(await isTeamReady().catch(() => false)) || !(await isTasksReady().catch(() => false))) return null
+  const [people, counts] = await Promise.all([
+    adminDb`SELECT count(*)::int AS n FROM team.members WHERE status <> 'disabled'`.catch(() => [{ n: 0 }]),
+    teamTaskCounts().catch(() => ({ review: 0, overdue: 0 })),
+  ])
+  if (Number((people[0] as { n: number } | undefined)?.n ?? 0) === 0) return null
+  const rowClass = '-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-chip px-2 py-1.5 hover:bg-navy-50'
+
+  return (
+    <Card className="min-w-0 p-5">
+      <h2 className={cn(SECTION_LABEL, 'flex items-center gap-2')}>
+        <span className="text-navy-500">
+          <ListChecks size={16} strokeWidth={1.5} aria-hidden="true" />
+        </span>
+        Tým
+      </h2>
+      <ul className="mt-3 space-y-1">
+        {counts.review > 0 && (
+          <li>
+            <Link href="/dashboard/tym#ke-kontrole" className={rowClass}>
+              <span className="text-sm font-medium text-ink">Ke kontrole</span>
+              <span className="shrink-0 text-sm text-quiet">{plural(counts.review, ['úkol', 'úkoly', 'úkolů'])}</span>
+            </Link>
+          </li>
+        )}
+        {counts.overdue > 0 && (
+          <li>
+            <Link href="/dashboard/tym#ukoly" className={rowClass}>
+              <span className="text-sm font-medium text-danger">Po termínu</span>
+              <span className="shrink-0 text-sm text-quiet">{plural(counts.overdue, ['úkol', 'úkoly', 'úkolů'])}</span>
+            </Link>
+          </li>
+        )}
+        <li>
+          <Link href="/dashboard/tym#zadat-ukol" className={rowClass}>
+            <span className="text-sm text-navy-700">Zadat úkol</span>
+          </Link>
+        </li>
+      </ul>
+    </Card>
+  )
+}

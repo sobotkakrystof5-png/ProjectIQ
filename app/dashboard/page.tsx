@@ -24,6 +24,7 @@ import { SitesTodayCard } from '@/components/admin/sites/today-card'
 import { CostDocsTodayCard } from '@/components/admin/costs/today-card'
 import { BriefingTodayCard } from '@/components/admin/today/briefing-card'
 import { DiaryTodayCard } from '@/components/admin/diary/today-card'
+import { TeamTodayCard } from '@/components/admin/team/today-card'
 
 // Dnes (KP02): co je teď potřeba udělat. Jedna hlavní věc nahoře, zbytek pod ní.
 // Seznam všech zakázek je na /dashboard/zakazky. Vpravo peníze za tenhle měsíc
@@ -268,6 +269,10 @@ export default async function TodayPage() {
           {/* Shrnutí schůzek klientům (KP21): co čeká na napsání nebo odeslání. */}
           <Suspense fallback={null}>
             <SummaryTodayCard />
+          </Suspense>
+          {/* Úkoly týmu ke kontrole a po termínu (R-214, TM04). */}
+          <Suspense fallback={null}>
+            <TeamTodayCard />
           </Suspense>
           {/* Cold calling (R-179, CC05): Zavolat znovu na dnešek a Proběhla schůzka?. */}
           <Suspense fallback={null}>
