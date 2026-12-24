@@ -16,6 +16,16 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-24 — audit: po nasazení Týmu (R-214)
+Spouštěč: po deployi (`web-security-audit`), `9df4a1c6`/`96db77e0`, `dpl_BvBs…`
+Rozsah: celý web skriptem, nově `/tym/*` a `/api/tym/*`.
+Výsledek: `security-check.sh` 31 prošlo / 2 varování / 0 chyb. Nasazení nemění `proxy.ts`, `next.config.mjs` ani `lib/security/`. `/tym/prihlaseni` (přes Vercel, jinou cestou než moje IP): vynucená CSP s nonce, `frame-ancestors 'none'`, HSTS s `preload`, `X-Frame-Options: DENY`, `X-Robots-Tag: noindex, nofollow`. Před skriptem: `/tym/prihlaseni` 200, `/tym` a `/dashboard/tym` 307, neplatná pozvánka → `/tym/pozvanka/neplatna`, `/api/tym/google/callback` bez přihlášení → přihlášení. Runtime chyby za 2 h: žádné.
+Nálezy: „chybí security.txt" je **falešný**: během zkoušení citlivých cest zapnul Vercel pro mou IP výzvu (`x-vercel-mitigated: challenge`, 403 i na `/`), stejně jako 2026-12-03; soubor `public/.well-known/security.txt` v repu je. DMARC `p=none` známé (STATE).
+Opraveno: —
+Zůstává: `security.txt` ověřit z jiné sítě; DMARC na `p=quarantine`/`reject` (Kryštof); ruční průchod `/tym` s přihlášením (konzole bez porušení CSP, nahrání fotky a souborů) při ostrém průchodu.
+
+---
+
 ## 2026-12-24 — review a nasazení: Tým na produkci, anonymizace po odchodu (R-214)
 
 - Produkce: migrace 195–204 přes připojení vlastníka z Klíčenky; schéma `team` nemá výchozí práva (pg_default_acl jen `public`, `ws`, `portal`, `storage`…),
