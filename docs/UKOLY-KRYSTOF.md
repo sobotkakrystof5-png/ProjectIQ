@@ -149,7 +149,8 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
   - ~~hodnoty Pravidel po tématech~~ (nadiktované 2026-12-21, Pravidla úplná),
   - ~~osnova článků tří šablon~~ (vzory verze 2 s kolonkou Komunikační kanál a článkem o sporech),
   - ~~číslování `S2026001`~~ (v kódu, `lib/admin/contracts/model.ts`),
-  - vzorové smlouvy (pošli agentovi, uloží je jako vzory),
+  - ~~vzorové smlouvy~~ (uložené 2026-12-21, šablony verze 3 podle nich),
+  - podpis: nahrát připravené SVG v Profilu › Podpis na smlouvy,
   - kontrola Pravidel a šablon právníkem ano/ne,
   - lhůta uchování podepsaných smluv: návrh 10 let od konce platnosti, ověřit s účetní. Do té doby se podepsané
     smlouvy nemažou nikdy, koncepty po 3 letech.

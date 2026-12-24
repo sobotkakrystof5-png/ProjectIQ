@@ -234,7 +234,7 @@ vzhled na 390 a 1280 px (Dílky, R-081), changelog a stav v oddílu 9.
 
 | Sezení | Stav |
 |---|---|
-| SM01 | rozpracované: migrace 190 a test `smlouvy-schema` (2026-12-20); dialog o Pravidlech hotový 2026-12-21 (výchozí text v `rules-text.ts`, vzory verze 2 s kolonkou Komunikační kanál a článkem o sporech); Pravidla úplná (úrok zákonný); chybí jen vzorové smlouvy od Kryštofa |
+| SM01 | rozpracované: migrace 190 a test `smlouvy-schema` (2026-12-20); dialog o Pravidlech hotový 2026-12-21 (výchozí text v `rules-text.ts`, vzory verze 2 s kolonkou Komunikační kanál a článkem o sporech); Pravidla úplná (úrok zákonný); vzorové smlouvy uložené 2026-12-21 (dvě skutečné, bez údajů klientů, v `contract_examples` na produkci) a podle nich šablony verze 3 (dílo a správa: výsledky, odpovědnost, náklady po předání, osobní údaje, převzetí, hesla, vícepráce, vyšší moc); SM01 hotové |
 | SM02 | v kódu 2026-12-21 (`97098cb`), v prohlížeči neověřené |
 | SM03 | v kódu 2026-12-21 (`97098cb`), se skutečným modelem neověřené |
 | SM04 | v kódu 2026-12-21 (`1197c7e`), naostro neověřené |
@@ -245,7 +245,7 @@ vzhled na 390 a 1280 px (Dílky, R-081), changelog a stav v oddílu 9.
 ## 10. Otevřené
 
 - ~~Pravidla proti nabídkám~~ — srovnáno R-207 (2026-12-21): nabídky, koncept zálohy a výchozí splatnost faktur podle Pravidel.
-- Vzorové smlouvy a fotka podpisu — pošle Kryštof (SM01, SM04).
+- ~~Vzorové smlouvy~~ (uložené 2026-12-21). Podpis: SVG z fotky připravené 2026-12-21, nahraje Kryštof v Profilu › Podpis na smlouvy › Nahrát SVG (SM04).
 - Kontrola Pravidel a šablon právníkem ano / ne — rozhodne Kryštof.
 - vizeon.cz („kód zůstává VIZEONu“, správa 480 Kč) neodpovídá Pravidlům: kód patří klientovi, VIZEONu jen práva k designu — úprava webu vizeon.cz.
 - Retence podepsaných smluv 10 let — ověřit s účetní. Do rozhodnutí se podepsané smlouvy nemažou nikdy (koncepty po 3 letech ano).

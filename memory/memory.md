@@ -45,7 +45,7 @@ nebo měsíční pravidelná faktura, web z nabídky se správou; migrace 192 ne
 PV nezačaté; rozhodnutí potvrdí Kryštof v prvním sezení oblasti.
 
 **Smlouvy (R-205, plán 2026-12-20):** `docs/admin/SMLOUVY-PLAN.md`, sezení SM01–SM07, větev `admin/smlouvy` (worktree `.claude/worktrees/smlouvy`).
-SM01: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`), Pravidla nadiktovaná 2026-12-21 a úplná (chybí jen vzorové smlouvy). SM02–SM07 v kódu 2026-12-21 (stav v plánu, oddíl 9), za přihlášením nic neověřené; čeká ostrý průchod. Migrace 190 na produkci 2026-12-21 v aktuální verzi (`9424765a`, se SM07 a REVOKE), kód na produkci od `09b48d9`.
+SM01: migrace 190 (přečíslovaná z 188 kvůli `admin/reklamy`), Pravidla nadiktovaná 2026-12-21 a úplná, vzorové smlouvy uložené a šablony podle nich doplněné (verze 3). SM02–SM07 v kódu 2026-12-21 (stav v plánu, oddíl 9), za přihlášením nic neověřené; čeká ostrý průchod. Migrace 190 na produkci 2026-12-21 v aktuální verzi (`9424765a`, se SM07 a REVOKE), kód na produkci od `09b48d9`.
 **Reklamy z Mety (R-206, od 2026-12-20, větev `admin/reklamy`, worktree `.claude/worktrees/reklamy`):** plán `docs/admin/REKLAMY-PLAN.md`
 (RK01–RK07). **RK01 a RK02 v kódu 2026-12-20**: Přehled s čísly z CRM, Kampaně, Reklamy (galerie se značkami) a Leady
 (přiřazení ke kampani) nad ukázkovým zdrojem, migrace 188 na testovacím Neonu (produkce ne). **RK03 v kódu 2026-12-20**
@@ -526,7 +526,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
   teď → upozornění Drahý lead na Přehledu, odznak v menu, karta na Dnes, Skrýt a Zpět), Kampaně se sloupci Leady a Klienti, panel se
   změnami; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce s vymyšlenými daty · od 2026-12-20
 - [ ] **Smlouvy SM01–SM07 (R-205) — průchod:** ~~Pravidla~~ (2026-12-21), ~~migrace 190~~ (produkce 2026-12-21, `9424765a`), ~~sloučení a nasazení~~
-  (`09b48d9`). Kryštof: podpis (nakreslit v Profilu), vzorové smlouvy, číslování `S2026001`, kontrola právníkem ano/ne, lhůta uchování
+  (`09b48d9`). Kryštof: podpis (SVG z fotky připravené, nahrát v Profilu), číslování `S2026001`, kontrola právníkem ano/ne, lhůta uchování
   podepsaných smluv s účetní. Ostrý průchod: nová smlouva z nabídky → AI doplnit → chat → podpis → odeslání na vlastní e-mail → `/klient`
   › zakázka › Smlouvy (PDF, povinnosti) → import staré NDA z PDF → povinnost v ranním přehledu; 390 a 1280 px · od 2026-12-21
 - [ ] **Po přesunu do Supabase (R-200) — dokončit:** databáze běží v Supabase od 2026-12-17 23:01 (viz changelog).
@@ -1331,6 +1331,10 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 ### 2026-12-21 (schůzky přes WhatsApp, R-208)
 - **feat** Panel schůzky: u hosta s telefonem „Napsat přes WhatsApp" (Pozvánka, Připomínka, Začínáme, Přesun; předvybraná podle času, text jde upravit, „Otevřít WhatsApp" = `wa.me` s číslem hosta a odkazem Potvrdit účast). Po přesunu a zrušení nabídne upozornění „Napsat klientovi přes WhatsApp", na Dnes má schůzka do 36 h „Připomenout". Odesílá Kryštof ručně, nic se neplatí ani neukládá. Soubory: `lib/admin/meetings/whatsapp.ts`, `components/admin/meetings/{whatsapp-compose,meeting-panel}.tsx`, `components/admin/meeting-reschedule.tsx`, `components/ui/toast.tsx` (`link`), `app/meeting-actions.ts`, `lib/admin-today{,-queries}.ts`, `components/admin/today/upcoming-list.tsx`, test `admin-schuzka-whatsapp` (7). Bez migrace. Ověřeno: `tsc`, celá sada 3517 prošlo (1 časový limit `pripominky-faktur` pod zátěží, samostatně 26/26), `npm run build`, skládání zprávy na dočasné stránce 390 a 1280 px. Za přihlášením a ve skutečném WhatsAppu neověřeno. Větev `admin/whatsapp-schuzky`. **Na produkci** 2026-12-21 (`0a00929`, `dpl_Cyyk…` Ready): `/`, `/login`, `/w/prihlaseni` 200, `/dashboard/schuzky` 307, bez běhových chyb. SMS přes Odorik zůstávají (Kryštof).
+
+### 2026-12-21 (Smlouvy — vzorové smlouvy a šablony verze 3)
+- **feat** Šablony smluv verze 3 (`DEFAULT_TEMPLATES_VERSION = 3`) podle znění dvou skutečných Kryštofových smluv: Smlouva o dílo dostala věty o nezaručených výsledcích, vícepracích schvalovaných e-mailem, převzetí díla bez vyjádření do lhůty, heslech a API klíčích ve sdíleném dokumentu a články Odpovědnost, Provoz a náklady po předání, Ochrana osobních údajů (zpracovatel podle GDPR) a Vyšší moc; Správa webu totéž přiměřeně (bez převzetí díla, odpovědnost dál s omezením z Pravidel); závěr obou s úplnou dohodou a oddělitelností. Pravidla › Součinnost klienta: vyjádření k dílu do 10 pracovních dnů. Soubory: `lib/admin/contracts/{templates,rules-text}.ts`, test `smlouvy-model` (+1). Šablony ani Pravidla na produkci zatím v DB nejsou, vzniknou z kódu při prvním otevření. Bez migrace.
+- **db** Dvě vzorové smlouvy (dílo, vlastní) v `contract_examples` na produkci 2026-12-21 (souhlas Kryštofa): bez údajů klientů, čísla nahrazená zástupnými značkami, aby AI brala hodnoty z Pravidel.
 
 ### 2026-12-21 (úklid a drobné opravy z otevřených problémů)
 - **chore** **Na produkci** 2026-12-21 (`59b2cef`, `dpl_6d2t…` Ready, souhlas Kryštofa): `/`, `/login`, `/w/prihlaseni`, `/klient/prihlaseni` 200,

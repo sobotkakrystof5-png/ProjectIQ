@@ -15,7 +15,7 @@ export const RULES_TOPICS: RulesTopic[] = [
   { key: 'platby', title: 'Platby', ask: 'Záloha (kolik % a kdy), doplatek (při předání, nebo po etapách), splatnost faktur ve dnech, úrok nebo pokuta z prodlení, smíte zastavit práci nebo vypnout web; správa fakturovaná měsíčně, nebo ročně.' },
   { key: 'kola_uprav', title: 'Kola úprav', ask: 'Kolik kol připomínek je v ceně, kolik stojí další kolo.' },
   { key: 'prava', title: 'Autorská práva a kód', ask: 'Komu po zaplacení patří web, grafika a zdrojový kód, jaká licence; sjednotit s vizeon.cz („kód zůstává VIZEONu“) a s cenovými pravidly R-147.' },
-  { key: 'soucinnost', title: 'Součinnost klienta', ask: 'Do kdy klient dodá texty a fotky, co když je nedodá (posun termínu, příplatek, propadnutí).' },
+  { key: 'soucinnost', title: 'Součinnost klienta', ask: 'Do kdy klient dodá texty a fotky, co když je nedodá (posun termínu, příplatek, propadnutí), do kdy se vyjádří k předanému dílu.' },
   { key: 'zaruka', title: 'Záruka a reklamace', ask: 'Jak dlouho opravujete chyby zdarma, co se za chybu nepovažuje.' },
   { key: 'odstoupeni', title: 'Odstoupení', ask: 'U díla: vyúčtování rozpracované práce, co se zálohou.' },
   { key: 'sprava', title: 'Správa webu', ask: 'Co je v měsíční ceně (aktualizace, zálohy, hodiny úprav), reakční doba, výpovědní lhůta, odpovědnost.' },
@@ -55,6 +55,7 @@ const DICTATED: Record<string, string[]> = {
     'Objednatel dodá podklady (texty, fotografie, přístupy) podle domluvy, nejpozději do 14 dní od výzvy, pokud se strany nedohodnou jinak.',
     'Termín dokončení se prodlužuje o dobu, po kterou zhotovitel čekal na podklady.',
     'Když objednatel podklady nedodá ani do 30 dní (pokud se strany nedohodnou jinak), smí zhotovitel vyúčtovat dosud odvedenou práci. Strany si to potvrdí ve zvoleném komunikačním kanálu.',
+    'Objednatel se k předanému dílu vyjádří do 10 pracovních dnů od výzvy k převzetí. Když se nevyjádří, nebo začne web používat jako svůj bez výhrad, platí dílo za převzaté.',
   ],
   zaruka: [
     'Technické chyby webu zhotovitel opravuje zdarma 14 dní od spuštění webu. Potom začíná správa, pokud je domluvená.',
