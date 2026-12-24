@@ -19,6 +19,7 @@ import { purgeLandingInquiries } from '@/lib/admin/inquiry-retention'
 import { purgeMailingRetention } from '@/lib/admin/mailing/store'
 import { purgeNewsletterRetention } from '@/lib/admin/newsletter/store'
 import { purgeDepartedTeamMembers } from '@/lib/admin/team/retention'
+import { purgeCostDocuments } from '@/lib/admin/cost-docs/documents'
 
 // Denní úklid dat klientů po dokončených zakázkách (D-K10, R-076, vercel.json).
 //
@@ -97,7 +98,12 @@ export async function GET(req: NextRequest) {
       console.error('[cron] úklid newsletteru selhal:', err instanceof Error ? err.name : 'unknown')
       return null
     })
-    return NextResponse.json({ success: true, ...result, memory, outreach, outreachEmails, attachments, voice, meetingNotes, offerResearch, offerProposals, clientSummaries, contacts, cold, contractDrafts, siteChecks, landingInquiries, teamDeparted, newsletter, mailing })
+    // Doklady k nákladům po 10 letech a zahozené po 30 dnech, i se souborem (R-202, NA02, migrace 179).
+    const costDocuments = await purgeCostDocuments().catch((err: unknown) => {
+      console.error('[cron] úklid dokladů k nákladům selhal:', err instanceof Error ? err.name : 'unknown')
+      return null
+    })
+    return NextResponse.json({ success: true, ...result, memory, outreach, outreachEmails, attachments, voice, meetingNotes, offerResearch, offerProposals, clientSummaries, contacts, cold, contractDrafts, siteChecks, landingInquiries, teamDeparted, newsletter, mailing, costDocuments })
   } catch (e) {
     console.error('cron.client-retention: úklid selhal', { error: e instanceof Error ? e.message : 'unknown' })
     return NextResponse.json({ success: false, error: 'Retention failed' }, { status: 500 })
