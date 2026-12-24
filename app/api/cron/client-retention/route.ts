@@ -91,7 +91,8 @@ export async function GET(req: NextRequest) {
       console.error('[cron] úklid e-mailových vln selhal:', err instanceof Error ? err.name : 'unknown')
       return null
     })
-    // Odhlášení z newsletteru 3 roky po odhlášení i s dokladem souhlasu (R-215, migrace 207).
+    // Odhlášení z newsletteru 3 roky po odhlášení i s dokladem souhlasu (R-215); otevření a kliknutí
+    // po 2 letech, u odhlášených po 30 dnech (R-217, migrace 209).
     const newsletter = await purgeNewsletterRetention().catch((err: unknown) => {
       console.error('[cron] úklid newsletteru selhal:', err instanceof Error ? err.name : 'unknown')
       return null

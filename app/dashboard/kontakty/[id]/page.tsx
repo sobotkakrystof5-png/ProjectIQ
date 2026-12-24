@@ -27,6 +27,8 @@ import { loadContactAddresses } from '@/lib/admin/contact-network'
 import { ContactAddresses } from '@/components/admin/contacts/contact-addresses'
 import { ContactAdCard } from '@/components/admin/ads/contact-ad'
 import { loadContactAd } from '@/lib/admin/ads/contact-ad'
+import { ContactNewsletterCard } from '@/components/admin/newsletter/contact-newsletter'
+import { loadContactNewsletter } from '@/lib/admin/newsletter/sends'
 import { formatDate } from '@/lib/utils'
 import { nameKey } from '@/lib/contacts/normalize'
 
@@ -72,7 +74,7 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
   if (!UUID.test(id)) notFound()
 
   const now = Date.now()
-  const [detail, readiness, meetings, vat, addresses, adInfo] = await Promise.all([
+  const [detail, readiness, meetings, vat, addresses, adInfo, newsletter] = await Promise.all([
     loadContactDetail(id),
     loadMailReadiness(),
     // Schůzky kontaktu (R-177, SC03): hlavní kontakt i host, dva roky zpět a rok dopředu.
@@ -87,6 +89,7 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
     loadContactAddresses(id),
     // Z které reklamy přišel (R-206, RK06); bez migrace 188 `null` a karta se neukáže.
     loadContactAd(id),
+    loadContactNewsletter(id),
   ])
   if (detail === null) notFound()
   const upcomingMeetings = meetings.filter((m) => new Date(m.endsAt).getTime() > now)
@@ -360,6 +363,8 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
           )}
 
           {adInfo && <ContactAdCard contactId={contact.id} name={contact.display_name} data={adInfo} />}
+
+          {newsletter && <ContactNewsletterCard data={newsletter} />}
 
           {/* GDPR (plán Z3): sloučený kontakt patří kořeni, výmaz i export jdou přes něj. */}
           {contact.merged_into === null && <GdprCard contactId={contact.id} name={contact.display_name} />}

@@ -1,5 +1,6 @@
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import { unsubscribeByToken } from '@/lib/admin/mailing/store'
+import { pushSoon } from '@/lib/admin/newsletter/sync'
 import { publicToken } from '@/lib/public-token'
 
 // Odhlášení jedním klikem (RFC 8058): Gmail a Apple Mail pošlou POST bez cookies.
@@ -12,7 +13,10 @@ export async function POST(_req: Request, props: Props) {
   const token = publicToken((await props.params).token)
   if (!token) return new NextResponse(null, { status: 404 })
   try {
-    return new NextResponse(null, { status: (await unsubscribeByToken(token)) ? 200 : 404 })
+    const ok = await unsubscribeByToken(token)
+    // Odhlášení platí i pro newsletter, ať to hned ví i Ecomail (R-217).
+    if (ok) after(pushSoon)
+    return new NextResponse(null, { status: ok ? 200 : 404 })
   } catch (err) {
     console.error('[mailing] odhlášení selhalo:', err instanceof Error ? err.name : 'unknown')
     return new NextResponse(null, { status: 503 })

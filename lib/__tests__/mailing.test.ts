@@ -50,6 +50,8 @@ beforeAll(async () => {
   db = new PGlite()
   await db.exec(SCHEMA)
   await db.exec(migration('207_newsletter.sql'))
+  await db.exec('CREATE TABLE IF NOT EXISTS admin_settings (id boolean PRIMARY KEY DEFAULT true CHECK (id))')
+  await db.exec(migration('209_newsletter_ecomail.sql'))
   setAdminDbForTests(pgliteAdminDriver(db))
   resetMailingReadyForTests()
   expect(await isMailingReady()).toBe(false)
@@ -227,6 +229,8 @@ describe('reakce a navazující vlna', () => {
     expect(await unsubscribeByToken('00000000-0000-4000-8000-000000000000')).toBe(false)
     expect((await findMessage(token))?.unsubscribed).toBe(true)
     expect((await run('SELECT unsubscribed_at FROM newsletter_subscribers'))[0].unsubscribed_at).not.toBeNull()
+    // Ecomail se to musí dozvědět taky (R-217).
+    expect((await run('SELECT ecomail_state, unsubscribed_via FROM newsletter_subscribers'))[0]).toEqual({ ecomail_state: 'pending', unsubscribed_via: 'ecomail' })
     expect((await getWave(id))?.stats.unsubscribed).toBe(1)
     expect(await setManualBlock('a@x.cz', false)).toBe(false)
     expect(await segmentCounts()).toEqual({})

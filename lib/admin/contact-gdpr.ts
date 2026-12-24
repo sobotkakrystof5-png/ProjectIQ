@@ -3,6 +3,7 @@ import { adminDb, batchTolerant, q, type AdminRow } from '@/lib/admin/db'
 import { deleteMeetingInGoogle } from '@/lib/admin/meetings/google'
 import { eraseContactContracts } from '@/lib/admin/contracts/gdpr'
 import { deleteTeamMeetingInGoogle } from '@/lib/team/meetings'
+import { pushSoon } from '@/lib/admin/newsletter/sync'
 
 /**
  * GDPR kontaktu v adminu (plán Z3, R-172 D-Z2–D-Z4).
@@ -29,7 +30,9 @@ import { deleteTeamMeetingInGoogle } from '@/lib/team/meetings'
  * události v Googlu se smažou tokenem toho člověka, ne Kryštofovým.
  *
  * Newsletter (R-215, migrace 207): odběr pod e-mailem kontaktu se smaže celý
- * i se záznamem o souhlasu. Běžné odhlášení dělá stránka Newsletter, ne výmaz.
+ * i se záznamem o souhlasu a kliknutími a zařadí se k výmazu v Ecomailu (R-217);
+ * když Ecomail neodpoví, zkusí to hodinová synchronizace znovu. Běžné odhlášení
+ * dělá stránka Newsletter, ne výmaz.
  *
  * Export čte tytéž tabulky. Každá skupina je samostatný dotaz v jedné dávce,
  * a když tabulka na databázi chybí, skupina je prázdná a zbytek projde.
@@ -43,6 +46,8 @@ export type EraseDeps = {
   deleteGoogle?: (id: string) => Promise<void>
   /** Smazání schůzky týmu v Googlu člověka (TM10). */
   deleteTeamGoogle?: (memberId: string, id: string) => Promise<void>
+  /** Předání výmazu do Ecomailu (R-217). */
+  pushNewsletter?: () => Promise<void>
 }
 
 type TeamMeetingRef = { member: string; google: string }
@@ -76,7 +81,7 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
       q`SELECT to_regclass('public.ads_attributions') IS NOT NULL AS ok`,
       q`SELECT to_regclass('public.managed_sites') IS NOT NULL AS ok`,
       q`SELECT to_regprocedure('team.erase_for_contact(uuid)') IS NOT NULL AS ok`,
-      q`SELECT to_regclass('public.newsletter_subscribers') IS NOT NULL AS ok`,
+      q`SELECT to_regclass('public.newsletter_ecomail_erase') IS NOT NULL AS ok`,
       q`SELECT to_regclass('public.mailing_messages') IS NOT NULL AS ok`,
     ])
     const adsStep = hasAds[0]?.ok === true ? [adsAttributionsEraseQuery(contactId)] : []
@@ -145,6 +150,8 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   counts.ads_attributions = adsAttributions
   counts.managed_sites = managedSites
   counts.newsletter = newsletter
+  // Výmaz v Ecomailu hned, jinak ho z fronty vezme hodinová synchronizace.
+  if (newsletter > 0) await (deps.pushNewsletter ?? pushSoon)()
   counts.contract_drafts = contracts.drafts
   counts.contracts_kept = contracts.kept
   return { ok: true, counts, googleFailed }
@@ -188,12 +195,16 @@ function newsletterEraseQuery(contactId: string) {
     ), mine AS (
       SELECT email FROM fam WHERE email IS NOT NULL
       UNION SELECT a.value FROM contact_addresses a WHERE a.kind = 'email' AND a.contact_id IN (SELECT id FROM fam)
+    ), gone AS (
+      DELETE FROM newsletter_subscribers s
+       WHERE s.email IN (SELECT email FROM mine)
+         AND NOT EXISTS (SELECT 1 FROM contacts o WHERE lower(o.email) = s.email AND o.id NOT IN (SELECT id FROM fam))
+         AND NOT EXISTS (SELECT 1 FROM contact_addresses b WHERE b.kind = 'email' AND b.value = s.email AND b.contact_id NOT IN (SELECT id FROM fam))
+      RETURNING s.id, s.email, s.ecomail_synced_at
+    ), queued AS (
+      INSERT INTO newsletter_ecomail_erase (email) SELECT email FROM gone WHERE ecomail_synced_at IS NOT NULL ON CONFLICT (email) DO NOTHING
     )
-    DELETE FROM newsletter_subscribers s
-     WHERE s.email IN (SELECT email FROM mine)
-       AND NOT EXISTS (SELECT 1 FROM contacts o WHERE lower(o.email) = s.email AND o.id NOT IN (SELECT id FROM fam))
-       AND NOT EXISTS (SELECT 1 FROM contact_addresses b WHERE b.kind = 'email' AND b.value = s.email AND b.contact_id NOT IN (SELECT id FROM fam))
-    RETURNING s.id`
+    SELECT id FROM gone`
 }
 
 /** Zprávy z e-mailových vln, stejné pravidlo pro sdílenou adresu jako u newsletteru. */
@@ -277,7 +288,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     'ai_leady', 'schuzky_voice', 'rozbory_firmy', 'nabidky', 'pamet',
     'cold_calling_firmy', 'cold_calling_hovory', 'ukazka_poslana_znovu', 'reklamy',
     'smlouvy', 'povinnosti_ze_smluv', 'weby_ve_sprave', 'denik_spravy', 'zpravy_o_webu',
-    'tym_hovory', 'tym_zapisy_prace', 'tym_ukoly', 'tym_schuzky', 'newsletter', 'emaily_z_vln',
+    'tym_hovory', 'tym_zapisy_prace', 'tym_ukoly', 'tym_schuzky', 'newsletter', 'emaily_z_vln', 'newsletter_aktivita',
   ] as const
   const results = await batchTolerant([
     q`SELECT to_jsonb(l) AS row FROM client_leads l
@@ -410,6 +421,10 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
             'clicked_at', m.clicked_at, 'replied_at', m.replied_at) AS row
         FROM mailing_messages m JOIN mailing_waves w ON w.id = m.wave_id
        WHERE m.email = ANY(${emails}::text[]) ORDER BY m.created_at`,
+    q`SELECT jsonb_build_object('email', n.title, 'type', e.type, 'url', e.url, 'at', e.occurred_at) AS row
+        FROM newsletter_events e JOIN newsletter_subscribers s ON s.id = e.subscriber_id
+        JOIN newsletter_sends n ON n.kind = e.kind AND n.ecomail_id = e.ecomail_id
+       WHERE s.email = ANY(${emails}::text[]) ORDER BY e.occurred_at`,
   ])
 
   const sections: Record<string, AdminRow[]> = { vsechny_adresy: (addressRows ?? []).map((r) => r.row as AdminRow) }

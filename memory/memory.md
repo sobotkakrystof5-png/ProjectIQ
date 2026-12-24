@@ -456,11 +456,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-214** · Tým: samostatný prostor pro lidi, kteří dělají weby pro VIZEON (2026-12-23)
 - **R-215** · Odběratelé newsletteru z vizeon.cz v adminu, rozesílka v Ecomailu (2026-12-24)
 - **R-216** · E-mailové vlny z adminu s měřením až ke klientovi (2026-12-24)
+- **R-217** · Newsletter se rozesílá z Ecomailu a všechna data se vracejí do ZakazIQ (2026-12-24)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Newsletter a Ecomail (R-217) — nasazení a průchod:** ~~migrace 209, spojení s R-216, `main`~~ (produkce 2026-12-24 se souhlasem Kryštofa; bez klíče se nic neposílá). Zbývá → Kryštof: účet Ecomail, ověřená doména, smlouva o zpracování, klíč `ECOMAIL_API_KEY` do Vercel Production → admin › Newsletter › Ecomail › Připojit. Projít: odběratel se objeví v seznamu Ecomailu; zkušební rozesílka jen na vlastní adresu → čísla, klik a odhlášení se vrátí; Smazat údaje ho smaže i v Ecomailu. Proti skutečnému Ecomailu neověřeno, jen proti napodobenině podle jeho dokumentace: hlídat pásmo časů bez zóny (`ecomailTime`), názvy událostí v záznamu a jestli je API i v účtu zdarma · od 2026-12-24
 - [ ] **E-mailové vlny (R-216) — nasazení a první vlna:** ~~(1) migrace 208 na produkci, sloučení a push~~ (2026-12-24, souhlas Kryštofa; testovací Neon migraci nemá), (2) ověřit plán a denní limit Resendu (sdílí ho faktury, připomínky i Growth OS), (3) volitelně subdoména v Resendu a `VIZEON_MAILING_FROM`, (4) projít přihlášený: Marketing › E-maily › Nová vlna → náhled → Poslat zkušebně sobě → Odeslat a Zpět → doručení, kliknutí, Odpověděl, Odhlásit z Gmailu; 390 a 1280 px. Ověřeno jen testy a vzhledem na dočasné stránce s vymyšlenými daty · od 2026-12-24
 - [ ] **Newsletter (R-215) — nasazení a průchod:** ~~migrace 207, klíč ve Vercelu ZakazIQ, sloučení a push~~ (produkce 2026-12-24 se souhlasem Kryštofa). Zbývá: tatáž hodnota z Klíčenky `zakaziq-vizeon-newsletter-secret` do Vercelu nového webu jako `ZAKAZIQ_NEWSLETTER_SECRET`, až tam projekt bude (vizeon.cz zatím běží ze starého); migrace 207 na testovacím Neonu není. Projít přihlášený: přihlásit se na webu vlastním e-mailem → potvrdit → řádek v Marketing › Newsletter, zvonek a e-mail → Domluvit hovor (Meet, pozvánka) → stav Domluvený → Odhlásit a Zpět → Stáhnout pro Ecomail → Smazat údaje; 390 a 1280 px. Ověřeno lokálně bez přihlášení: web → API → tabulka a vzhled stránky · od 2026-12-24
 - [ ] **Tým TM10 (R-214) — dokončit po nasazení:** ~~texty a lhůta~~ (schválené 2026-12-24), ~~migrace 195–204, role `team_app`, env, sloučení a push~~ (produkce 2026-12-24, `f23089af`).
@@ -1194,6 +1196,12 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **decision** R-216: vlny lidem od AI asistenta (chtěli ukázku) a z Hovorů posílá ZakazIQ, bez zapsaného souhlasu (rozhodl Kryštof po upozornění), odmítnutí a odhlášení se vynechají.
 - **feat** Marketing › E-maily: vlny s náhledem a zkušebním e-mailem, naplánování se Zpět, navazující vlna jen těm, kdo nereagovali, denní strop, automatické zastavení při vrácených e-mailech a spamu; čísla až k tržbám, rekordy, dny v týdnu, výpis Lidé s Neposílat. Soubory: `lib/admin/mailing/{model,people,store,send}.ts`, `app/mailing-actions.ts`, `app/dashboard/mailing/`, `app/m/[token]/`, `components/{admin/mailing,mailing}/`, `lib/admin/vizeon-mail.ts` (hlavičky), crony `meeting-reminders` a `client-retention`, `lib/admin/contact-gdpr.ts`, migrace 208 (aplikována na produkci 2026-12-24 běhounem s připojením vlastníka, v `schema_migrations`; ověřeno čtením: `admin_app` smí číst a psát, `anon`, `authenticated`, `ws_app`, `portal_app`, `team_app` nic; dotazy aplikace pod `admin_app` prošly), testy `mailing` (17), `admin-gdpr-kontakt` (+1). DECISIONS #114.
 - **chore** Ověřeno čtením produkce 2026-12-24: vlna může jít 146 lidem (48 chtělo ukázku), 2 vyřazení kvůli odmítnutí.
+
+### 2026-12-24 (Newsletter a Ecomail, R-217)
+- **decision** R-217: ZakazIQ je hlavní, Ecomail rozesílá a data vrací (Kryštof „ecomail bude posílat veškerá data do zakaziq a veškeré analýzy“).
+- **feat** Obousměrné napojení Ecomailu: předávání odběratelů, odhlášení a výmazů tam, rozesílky, statistiky a záznam po lidech zpátky. Newsletter má záložky Odběratelé, Rozesílky a Ecomail, detail rozesílky a detail odběratele, na kartě kontaktu blok Newsletter. Migrace 209 (aplikována na produkci 2026-12-24 běhounem s připojením vlastníka, v `schema_migrations`). Soubory: `migrations/209_newsletter_ecomail.sql`, `lib/admin/newsletter/`, `app/dashboard/newsletter/`, `components/admin/newsletter/`, `app/api/public/ecomail/`, `app/api/cron/{meeting-reminders,client-retention}/route.ts`, `lib/admin/contact-gdpr.ts`.
+- **test** `newsletter-ecomail` (22, podvržený Ecomail), `newsletter-analytics` (5), route oznámení (3), akce +1. Vzhled ověřený lokálně s vymyšlenými daty na 1280 a 390 px. Build prošel, celá sada 3787 z 3789: `ws-schema` čeká na migraci 208, `smlouvy-portal` občas spadne sám (náhodné číslo smlouvy v testu, třikrát po sobě pak prošel).
+
 ### 2026-12-24 (Newsletter z vizeon.cz, R-215)
 - **chore** `VIZEON_NEWSLETTER_SECRET` ve Vercel Production (sensitive, náhodný, Klíčenka `zakaziq-vizeon-newsletter-secret`).
 - **decision** R-215: odběratelé do vlastní tabulky, ne do Kontaktů; rozesílá Ecomail (Kryštof „pojďme propojit zakaziq a toto a ten newsletter“).

@@ -16,11 +16,14 @@ vi.mock('@/lib/admin/newsletter/store', () => ({
   saveSubscriber: vi.fn(async () => ({ state: 'new', callNew: true })),
 }))
 
+vi.mock('@/lib/admin/newsletter/sync', () => ({ pushSoon: vi.fn(async () => {}) }))
+
 import { POST } from '../route'
 import { isApiRateLimited, recordApiRequest } from '@/lib/api-rate-limit'
 import { createNotification } from '@/lib/notifications'
 import { sendBrandedEmail } from '@/lib/email'
 import { isNewsletterReady, saveSubscriber } from '@/lib/admin/newsletter/store'
+import { pushSoon } from '@/lib/admin/newsletter/sync'
 
 const SECRET = 'newsletter-test-secret-0123456789abcdef'
 const HEADER = 'x-vizeon-newsletter-signature'
@@ -69,6 +72,7 @@ describe('POST /api/public/vizeon-newsletter', () => {
     expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ type: 'newsletter_subscriber', link: '/dashboard/newsletter?pohled=hovor' }))
     expect(JSON.stringify(vi.mocked(createNotification).mock.calls)).not.toContain('salon.cz')
     expect(sendBrandedEmail).toHaveBeenCalledTimes(1)
+    expect(pushSoon).toHaveBeenCalledTimes(1)
 
     vi.mocked(saveSubscriber).mockResolvedValue({ state: 'new', callNew: false })
     await POST(request(payload({ callPromised: false })))
@@ -85,7 +89,7 @@ describe('POST /api/public/vizeon-newsletter', () => {
 
     vi.mocked(sendBrandedEmail).mockRejectedValueOnce(new Error('resend'))
     await POST(request(payload()))
-    await expect(Promise.resolve(afterCallbacks[1]())).resolves.toBeUndefined()
+    await expect(Promise.resolve(afterCallbacks[1]())).resolves.toBeDefined()
   })
 
   it('bez klíče, s klíčem na poptávky nebo bez nastavené proměnné 401', async () => {

@@ -326,7 +326,7 @@ export async function recordClick(messageId: string): Promise<void> {
                  WHERE id = ${messageId}::uuid AND sent_at < now() - interval '20 seconds'`
 }
 
-/** Odhlásí z vln i z newsletteru. */
+/** Odhlásí z vln i z newsletteru. `pending` = dozví se to i Ecomail (R-217). */
 export async function unsubscribeByToken(token: string): Promise<boolean> {
   const [rows] = await adminDb.batch([
     {
@@ -335,7 +335,8 @@ export async function unsubscribeByToken(token: string): Promise<boolean> {
       params: [token],
     },
     {
-      text: `UPDATE newsletter_subscribers SET unsubscribed_at = now(), updated_at = now()
+      text: `UPDATE newsletter_subscribers
+                SET unsubscribed_at = now(), unsubscribed_via = 'ecomail', ecomail_state = 'pending', ecomail_attempts = 0, updated_at = now()
               WHERE unsubscribed_at IS NULL AND email = (SELECT email FROM mailing_messages WHERE token = $1::uuid)`,
       params: [token],
     },

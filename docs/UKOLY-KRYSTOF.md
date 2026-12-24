@@ -238,6 +238,11 @@ Pořadí podle důležitosti:
 - [x] ~~Souhlas s nasazením: migrace 207, `VIZEON_NEWSLETTER_SECRET` ve Vercelu ZakazIQ, `main`~~ (2026-12-24).
 - [ ] Až bude nový web ve Vercelu: `ZAKAZIQ_NEWSLETTER_SECRET` se stejnou hodnotou (Klíčenka `zakaziq-vizeon-newsletter-secret`).
 - [ ] Zkušební přihlášení vlastním e-mailem na webu, domluvit si hovor a údaje zase smazat.
+- [ ] **Ecomail (R-217):**
+  - založit účet na ecomail.cz (do 200 kontaktů zdarma) a ověřit v něm doménu vizeon.cz,
+  - uzavřít smlouvu o zpracování osobních údajů,
+  - klíč (Správa účtu › Pro vývojáře) vložit do Vercel Production jako `ECOMAIL_API_KEY` a nasadit znovu,
+  - v adminu Marketing › Newsletter › Ecomail › Připojit.
 
 ### E-mailové vlny (R-216)
 

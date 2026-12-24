@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { requireAdminPage } from '@/lib/auth'
 import { PageHeader, PageShell } from '@/components/ws/app/page-header'
 import { PillNav, Toolbar } from '@/components/ws/app/toolbar'
@@ -5,20 +6,20 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardHead } from '@/components/admin/card'
 import { DataTable, type AdminColumn } from '@/components/admin/data-table'
 import { TableSearch } from '@/components/admin/table-search'
+import { czDay, PersonLink, Stat } from '@/components/admin/newsletter/bits'
 import { AddFromMail, ExportButton } from '@/components/admin/newsletter/header-actions'
 import { SubscriberActions } from '@/components/admin/newsletter/subscriber-actions'
+import { NewsletterTabs } from '@/components/admin/newsletter/tabs'
 import { parseTableParams, tableHref, tableLinks } from '@/lib/admin-table'
-import { ECOMAIL_FROM, NEWSLETTER_VIEWS, VIEW_LABEL, parseView, sourceLabel, type NewsletterView } from '@/lib/admin/newsletter/model'
+import { ECOMAIL_FROM, NEWSLETTER_VIEWS, VIA_LABEL, VIEW_LABEL, parseView, sourceLabel, type NewsletterView } from '@/lib/admin/newsletter/model'
 import { isNewsletterReady, loadNewsletter, NEWSLETTER_SORT, type NewsletterScreen, type Subscriber } from '@/lib/admin/newsletter/store'
+import { loadSettings } from '@/lib/admin/newsletter/sync'
 import { formatPragueShortDateTime } from '@/lib/prague-time'
 
 // Newsletter z vizeon.cz (R-215): kdo odebírá, komu jsme slíbili hovor a odkud
-// lidi přišli. Rozesílá se jinde (Ecomail), tady se jen eviduje a vyváží.
+// lidi přišli. Píše a rozesílá se v Ecomailu; kdo co otevřel a na co klikl, se vrací sem (R-217).
 
 const PATH = '/dashboard/newsletter'
-
-const day = (iso: string): string =>
-  new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', day: 'numeric', month: 'numeric', year: 'numeric' }).format(new Date(iso))
 
 const EMPTY: Record<NewsletterView, { title: string; description: string }> = {
   odebiraji: { title: 'Zatím nikdo neodebírá', description: 'Jakmile někdo na vizeon.cz potvrdí odběr odkazem v e-mailu, objeví se tady.' },
@@ -39,7 +40,7 @@ export default async function NewsletterPage(props: { searchParams: Promise<Reco
       <PageShell>
         <PageHeader title="Newsletter" />
         <Card>
-          <p className="text-sm text-quiet">Newsletter se ukáže, až databáze dostane migraci 207. Do té doby chodí odběratelé z webu na info@vizeon.cz.</p>
+          <p className="text-sm text-quiet">Newsletter se ukáže, až databáze dostane migraci 209. Do té doby chodí odběratelé z webu na info@vizeon.cz.</p>
         </Card>
       </PageShell>
     )
@@ -48,7 +49,7 @@ export default async function NewsletterPage(props: { searchParams: Promise<Reco
   const view = parseView(one('pohled'))
   const query = one('q') ?? ''
   const params = parseTableParams(searchParams, { allowed: NEWSLETTER_SORT, defaultSort: 'potvrzeno', pageSize: 50, tiebreak: 'x.id' })
-  const screen = await loadNewsletter(view, params, query)
+  const [screen, ecomail] = await Promise.all([loadNewsletter(view, params, query), loadSettings()])
   const links = tableLinks(PATH, searchParams)
 
   return (
@@ -65,11 +66,20 @@ export default async function NewsletterPage(props: { searchParams: Promise<Reco
         }
       />
 
+      <NewsletterTabs active="odberatele" />
+
+      {!ecomail && (
+        <p className="rounded-box border border-dashed border-input px-4 py-3 text-sm text-ink">
+          Ecomail není připojený, odběratelé zatím zůstávají jen tady.{' '}
+          <Link href={`${PATH}/ecomail`} className="font-medium text-navy-700 underline underline-offset-2 dark:text-navy-200">Připojit</Link>
+        </p>
+      )}
+
       <Numbers screen={screen} />
 
       <DataTable
         rows={screen.rows}
-        columns={COLUMNS}
+        columns={columns(ecomail !== null)}
         rowKey={(row) => row.id}
         sort={{ params, links }}
         page={{ params, total: screen.matched, links }}
@@ -128,16 +138,6 @@ function Numbers({ screen }: { screen: NewsletterScreen }) {
   )
 }
 
-function Stat({ label, value, hint }: { label: string; value: number; hint?: string }) {
-  return (
-    <div className="rounded-chip border border-navy-100 bg-surface px-4 py-3">
-      <p className="text-xs text-quiet">{label}</p>
-      <p className="mt-1 font-num text-xl font-semibold text-ink">{value}</p>
-      {hint && <p className="text-xs text-quiet">{hint}</p>}
-    </div>
-  )
-}
-
 function Call({ row }: { row: Subscriber }) {
   if (row.call === 'none') return <span className="text-quiet">neslíbený</span>
   if (row.call === 'waiting') return <Badge variant="signal">Čeká na termín</Badge>
@@ -149,19 +149,40 @@ function Call({ row }: { row: Subscriber }) {
   )
 }
 
-const COLUMNS: AdminColumn<Subscriber>[] = [
+/** Co je s předáním do Ecomailu špatně. V pořádku = nic, ať seznam neruší. */
+function problem(row: Subscriber, connected: boolean): string | null {
+  if (row.undeliverable) return 'e-mail na tuhle adresu nedochází'
+  if (row.ecomail === 'error') return row.ecomailError ?? 'Ecomail ho nepřijal'
+  if (connected && row.ecomail === 'pending') return 'čeká na předání do Ecomailu'
+  return null
+}
+
+function Interest({ row }: { row: Subscriber }) {
+  if (row.received === 0) return <span className="text-quiet">zatím nic nedostal</span>
+  return (
+    <span className="block">
+      <span className={row.clicked > 0 ? 'block font-medium' : 'block text-quiet'}>{row.clicked > 0 ? `klikl v ${row.clicked} z ${row.received}` : 'neklikl'}</span>
+      <span className="block text-xs text-quiet">otevřel {row.opened} z {row.received}</span>
+    </span>
+  )
+}
+
+const columns = (connected: boolean): AdminColumn<Subscriber>[] => [
   {
     key: 'email',
     header: 'E-mail',
     sortable: true,
     defaultDir: 'asc',
     mobile: 'title',
-    cell: (row) => (
-      <span className="block min-w-0">
-        <span className="block font-medium break-all">{row.email}</span>
-        <span className="block text-xs font-normal break-all text-quiet">{row.website ?? 'web neuvedl'}</span>
-      </span>
-    ),
+    cell: (row) => {
+      const note = problem(row, connected)
+      return (
+        <>
+          <PersonLink id={row.id} email={row.email} website={row.website} />
+          {note && <span className="block text-xs font-normal text-danger">{note}</span>}
+        </>
+      )
+    },
   },
   { key: 'odkud', header: 'Odkud', sortable: true, defaultDir: 'asc', cell: (row) => sourceLabel(row.source) },
   {
@@ -169,12 +190,17 @@ const COLUMNS: AdminColumn<Subscriber>[] = [
     header: 'Potvrzeno',
     sortable: true,
     cell: (row) => (
-      <span className="font-num text-sm whitespace-nowrap">
-        {day(row.confirmedAt)}
-        {row.unsubscribedAt && <span className="block text-xs text-quiet">odhlášen {day(row.unsubscribedAt)}</span>}
+      <span className="block">
+        <span className="block font-num text-sm whitespace-nowrap">{czDay(row.confirmedAt)}</span>
+        {row.unsubscribedAt && (
+          <span className="block text-xs text-quiet">
+            {row.unsubscribedVia ? VIA_LABEL[row.unsubscribedVia] : 'odhlášen'} {czDay(row.unsubscribedAt)}
+          </span>
+        )}
       </span>
     ),
   },
+  { key: 'zajem', header: 'Zájem', cell: (row) => <Interest row={row} /> },
   { key: 'hovor', header: 'Hovor', cell: (row) => <Call row={row} /> },
   {
     key: 'akce',

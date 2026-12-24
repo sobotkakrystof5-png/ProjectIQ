@@ -1029,3 +1029,11 @@ Důvod: Kryštof chce vlny měřit až ke klientovi v ZakazIQ. Doménu vizeon.cz
 Zvažované alternativy: měření otevření obrázkem (Apple Mail ho zkresluje, vynecháno); sledování odkazů Resendem (platí pro celou doménu, i pro faktury).
 Přijaté riziko: příjemci z Hovorů a od AI asistenta nemají zapsaný souhlas s obchodními sděleními (zákon 480/2004 Sb., § 7). Kryštof byl upozorněn 2026-12-24 a rozhodl posílat bez něj lidem, se kterými už byl kontakt. ZakazIQ proto o souhlasu nic netvrdí ani nezapisuje, patička uvádí důvod, odesílatele a odhlášení. Kliknutí poznáme jen podle tokenu: kdo e-mail přepošle, klikne „za" příjemce.
 Revize: po první vlně, a před přidáním cold callingu nebo firem, se kterými nikdo nemluvil.
+
+## 115 — Newsletter: napojení na Ecomail (R-217)
+Datum: 2026-12-24
+Rozhodnutí: `ECOMAIL_API_KEY` je jen na serveru, jde v hlavičce a do logu ani do chybových textů se nedostane (stejně jako e-maily lidí). Ecomail oznámení nepodepisuje, proto `POST /api/public/ecomail/<token>` slouží jen jako zvonek: ověří tajnou část adresy (HMAC z klíče, porovnání v konstantním čase), tělo nečte a data si server stáhne sám přes klíč. Podvržené oznámení tak může způsobit nejvýš jedno načtení za minutu. IP adresa, poloha a zařízení čtenáře se neberou. Odkazy z událostí se ukládají jen `http(s)` a vypisují se jako text.
+Důvod: data z nepodepsaného volání se nedají věřit a odhlášení nebo spam podle nich nesmí měnit nikoho.
+Zvažované alternativy: číst události přímo z oznámení (rychlejší, ale podvrhnutelné a s IP adresami); samostatné tajemství pro adresu (další proměnná, kterou by šlo zapomenout otočit).
+Přijaté riziko: klíč Ecomailu má plný přístup k účtu, užší Ecomail nenabízí; s uniklým klíčem by šlo číst odběratele i odeslat rozesílku, pak otočit v Ecomailu a znovu Připojit. Tajná adresa je vidět v lozích Vercelu a v nastavení Ecomailu. Výmaz v Ecomailu je po výpadku ve frontě, e-mail v ní zůstane do potvrzení.
+Revize: po prvním měsíci ostrého provozu.

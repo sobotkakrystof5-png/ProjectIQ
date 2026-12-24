@@ -3,17 +3,26 @@ import { adminDb, q } from '@/lib/admin/db'
 import type { TableParams } from '@/lib/admin-table'
 import { likeContains } from '@/lib/security/sql'
 import type { NewsletterSubscriberInput } from '@/types/newsletter-subscriber'
-import { KEEP_AFTER_UNSUBSCRIBE_YEARS, type CallState, type ExportRow, type NewsletterView } from './model'
+import {
+  KEEP_AFTER_UNSUBSCRIBE_YEARS,
+  KEEP_EVENTS_AFTER_UNSUBSCRIBE_DAYS,
+  KEEP_EVENTS_MONTHS,
+  type CallState,
+  type EcomailState,
+  type ExportRow,
+  type NewsletterView,
+  type UnsubscribedVia,
+} from './model'
 
-/** Odběratelé newsletteru z vizeon.cz (R-215, migrace 207). */
+/** Odběratelé newsletteru z vizeon.cz (R-215, migrace 207) a jejich stav v Ecomailu (R-217, migrace 209). */
 
 const EXPORT_LIMIT = 20_000
 
 let ready = false
-/** Bez migrace 207 stránka řekne, že čeká na nastavení, a příjem vrátí 503 (web pošle e-mail). */
+/** Bez migrací 207 a 209 stránka řekne, že čeká na nastavení, a příjem vrátí 503 (web pošle e-mail). */
 export async function isNewsletterReady(): Promise<boolean> {
   if (ready) return true
-  const rows = await adminDb`SELECT to_regclass('public.newsletter_subscribers') IS NOT NULL AS ok`
+  const rows = await adminDb`SELECT to_regclass('public.newsletter_sends') IS NOT NULL AS ok`
   ready = (rows[0] as { ok: boolean } | undefined)?.ok === true
   return ready
 }
@@ -35,7 +44,8 @@ export type SaveResult = {
  * - dvojklik na potvrzení (stejné přihlášení) nechá původní souhlas,
  * - nové přihlášení zapíše nový souhlas a starý odloží do `consent_history`,
  * - souhlas starší než odhlášení nikoho nevrátí,
- * - jednou slíbený hovor zůstává slíbený.
+ * - jednou slíbený hovor zůstává slíbený,
+ * - každá změna, kterou má vědět Ecomail, vrátí řádek do stavu `pending`.
  */
 export async function saveSubscriber(input: NewsletterSubscriberInput): Promise<SaveResult> {
   const rows = await adminDb<{ created: boolean; returned: boolean; call_new: boolean }>`
@@ -59,6 +69,11 @@ export async function saveSubscriber(input: NewsletterSubscriberInput): Promise<
           ELSE s.consent_history || jsonb_build_array(jsonb_build_object(
             'source', s.source, 'version', s.consent_version, 'text', s.consent_text,
             'requested_at', s.requested_at, 'confirmed_at', s.confirmed_at, 'unsubscribed_at', s.unsubscribed_at)) END,
+        ecomail_state = CASE WHEN s.unsubscribed_at IS NULL AND s.requested_at = excluded.requested_at
+                               AND coalesce(excluded.website, s.website) IS NOT DISTINCT FROM s.website THEN s.ecomail_state ELSE 'pending' END,
+        ecomail_attempts = 0,
+        undeliverable_at = CASE WHEN s.requested_at = excluded.requested_at THEN s.undeliverable_at END,
+        unsubscribed_via = NULL,
         unsubscribed_at = NULL,
         updated_at = now()
       WHERE s.unsubscribed_at IS NULL OR excluded.confirmed_at > s.unsubscribed_at
@@ -94,6 +109,15 @@ export type Subscriber = {
   callAt: string | null
   /** Kontakt se stejným e-mailem, když už v Kontaktech je. */
   contactId: string | null
+  ecomail: EcomailState
+  ecomailError: string | null
+  /** Ecomail e-mail trvale nedoručí (adresa neexistuje). */
+  undeliverable: boolean
+  unsubscribedVia: UnsubscribedVia | null
+  /** Kolik e-mailů dostal, kolik z nich otevřel a v kolika na něco klikl. */
+  received: number
+  opened: number
+  clicked: number
 }
 
 export type NewsletterScreen = {
@@ -124,6 +148,13 @@ const BASE = `
        ORDER BY e.starts_at DESC LIMIT 1
     ) m ON s.call_promised`
 
+/** Kolik různých e-mailů člověk dostal, otevřel a prokliknul. Klik znamená i otevření. */
+const ACTIVITY = `
+  SELECT count(DISTINCT (e.kind, e.ecomail_id)) FILTER (WHERE e.type IN ('send', 'open', 'click'))::int AS received,
+         count(DISTINCT (e.kind, e.ecomail_id)) FILTER (WHERE e.type IN ('open', 'click'))::int AS opened,
+         count(DISTINCT (e.kind, e.ecomail_id)) FILTER (WHERE e.type = 'click')::int AS clicked
+    FROM newsletter_events e WHERE e.subscriber_id = x.id`
+
 const VIEW_SQL: Record<NewsletterView, string> = {
   odebiraji: 'x.unsubscribed_at IS NULL',
   hovor: `x.call = 'waiting'`,
@@ -141,8 +172,11 @@ export async function loadNewsletter(view: NewsletterView, params: TableParams, 
       text: `WITH x AS (${BASE})
              SELECT x.id::text AS id, x.email, x.website, x.source, x.confirmed_at, x.unsubscribed_at, x.call,
                     CASE WHEN x.call = 'done' AND x.meeting_at IS NULL THEN x.call_done_at ELSE x.meeting_at END AS call_at,
-                    (SELECT c.id::text FROM contacts c WHERE lower(c.email) = x.email AND c.merged_into IS NULL LIMIT 1) AS contact_id
-               FROM x WHERE ${where} ${params.orderBy}
+                    (SELECT c.id::text FROM contacts c WHERE lower(c.email) = x.email AND c.merged_into IS NULL LIMIT 1) AS contact_id,
+                    x.ecomail_state, x.ecomail_error, x.undeliverable_at, x.unsubscribed_via, a.received, a.opened, a.clicked
+               FROM x
+               LEFT JOIN LATERAL (${ACTIVITY}) a ON true
+              WHERE ${where} ${params.orderBy}
               LIMIT $${args.length + 1} OFFSET $${args.length + 2}`,
       params: [...args, params.limit, params.offset],
     },
@@ -172,6 +206,13 @@ export async function loadNewsletter(view: NewsletterView, params: TableParams, 
       call: r.call as CallState,
       callAt: iso(r.call_at),
       contactId: (r.contact_id as string | null) ?? null,
+      ecomail: r.ecomail_state as EcomailState,
+      ecomailError: (r.ecomail_error as string | null) ?? null,
+      undeliverable: r.undeliverable_at != null,
+      unsubscribedVia: (r.unsubscribed_via as UnsubscribedVia | null) ?? null,
+      received: Number(r.received ?? 0),
+      opened: Number(r.opened ?? 0),
+      clicked: Number(r.clicked ?? 0),
     })),
     matched: Number(matched[0]?.n ?? 0),
     counts: { odebiraji: c.odebiraji ?? 0, hovor: c.hovor ?? 0, odhlaseni: c.odhlaseni ?? 0 },
@@ -201,7 +242,9 @@ const changed = (rows: unknown[]): boolean => rows.length > 0
 export async function setUnsubscribed(id: string, off: boolean): Promise<boolean> {
   return changed(await adminDb`
     UPDATE newsletter_subscribers
-       SET unsubscribed_at = CASE WHEN ${off}::boolean THEN coalesce(unsubscribed_at, now()) END, updated_at = now()
+       SET unsubscribed_at = CASE WHEN ${off}::boolean THEN coalesce(unsubscribed_at, now()) END,
+           unsubscribed_via = CASE WHEN ${off}::boolean THEN coalesce(unsubscribed_via, 'admin') END,
+           ecomail_state = 'pending', ecomail_attempts = 0, updated_at = now()
      WHERE id = ${id}::uuid RETURNING id`)
 }
 
@@ -212,16 +255,35 @@ export async function setCallDone(id: string, done: boolean): Promise<boolean> {
      WHERE id = ${id}::uuid AND call_promised RETURNING id`)
 }
 
-/** Výmaz na žádost (GDPR). Na běžné odhlášení je `setUnsubscribed`, ten nechá důkaz souhlasu. */
+/**
+ * Výmaz na žádost (GDPR). Na běžné odhlášení je `setUnsubscribed`, ten nechá důkaz souhlasu.
+ * Koho Ecomail zná, ten jde ve stejném příkazu do fronty výmazů (`pushNewsletter`).
+ */
 export async function deleteSubscriber(id: string): Promise<boolean> {
-  return changed(await adminDb`DELETE FROM newsletter_subscribers WHERE id = ${id}::uuid RETURNING id`)
+  return changed(await adminDb`
+    WITH gone AS (DELETE FROM newsletter_subscribers WHERE id = ${id}::uuid RETURNING id, email, ecomail_synced_at),
+    queued AS (INSERT INTO newsletter_ecomail_erase (email) SELECT email FROM gone WHERE ecomail_synced_at IS NOT NULL ON CONFLICT (email) DO NOTHING)
+    SELECT id FROM gone`)
 }
 
-/** Denní úklid (cron client-retention): odhlášení starší 3 let. Bez migrace 207 `null`. */
-export async function purgeNewsletterRetention(): Promise<number | null> {
+/**
+ * Denní úklid (cron client-retention). Odhlášení starší 3 let zmizí celé, i z Ecomailu.
+ * Co kdo otevřel a na co klikl, zůstává 2 roky, u odhlášených 30 dní: doklad
+ * o souhlasu potřebujeme dál, jejich chování už ne. Bez migrace 209 `null`.
+ */
+export async function purgeNewsletterRetention(): Promise<{ subscribers: number; events: number } | null> {
   if (!(await isNewsletterReady())) return null
   const rows = await adminDb`
-    DELETE FROM newsletter_subscribers
-     WHERE unsubscribed_at < now() - make_interval(years => ${KEEP_AFTER_UNSUBSCRIBE_YEARS}::int) RETURNING id`
-  return rows.length
+    WITH gone AS (
+      DELETE FROM newsletter_subscribers
+       WHERE unsubscribed_at < now() - make_interval(years => ${KEEP_AFTER_UNSUBSCRIBE_YEARS}::int) RETURNING id, email, ecomail_synced_at),
+    queued AS (INSERT INTO newsletter_ecomail_erase (email) SELECT email FROM gone WHERE ecomail_synced_at IS NOT NULL ON CONFLICT (email) DO NOTHING)
+    SELECT id FROM gone`
+  const events = await adminDb`
+    DELETE FROM newsletter_events e USING newsletter_subscribers s
+     WHERE s.id = e.subscriber_id
+       AND (e.occurred_at < now() - make_interval(months => ${KEEP_EVENTS_MONTHS}::int)
+         OR s.unsubscribed_at < now() - make_interval(days => ${KEEP_EVENTS_AFTER_UNSUBSCRIBE_DAYS}::int))
+    RETURNING e.event_key`
+  return { subscribers: rows.length, events: events.length }
 }

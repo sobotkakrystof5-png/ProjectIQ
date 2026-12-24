@@ -3,6 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // Akce stránky Newsletter (R-215): bez přihlášení nic, neplatný vstup se k databázi nedostane.
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: vi.fn() }))
+vi.mock('@/lib/admin/newsletter/sync', () => ({
+  connectEcomail: vi.fn(async () => ({ ok: true })),
+  disconnectEcomail: vi.fn(async () => {}),
+  pushSoon: vi.fn(async () => {}),
+  syncNewsletter: vi.fn(async () => ({ ran: true, ok: true, sends: 1, pushed: { sent: 0, failed: 0, erased: 0 } })),
+}))
 vi.mock('@/lib/auth', () => ({ requireAuth: vi.fn(async () => ({})) }))
 vi.mock('@/lib/admin/newsletter/store', () => ({
   deleteSubscriber: vi.fn(async () => true),
@@ -12,9 +19,13 @@ vi.mock('@/lib/admin/newsletter/store', () => ({
   setUnsubscribed: vi.fn(async () => true),
 }))
 
-import { addFromMailAction, callDoneAction, deleteSubscriberAction, exportSubscribersAction, unsubscribeAction } from '@/app/newsletter-actions'
+import {
+  addFromMailAction, callDoneAction, connectEcomailAction, deleteSubscriberAction, disconnectEcomailAction,
+  exportSubscribersAction, syncEcomailAction, unsubscribeAction,
+} from '@/app/newsletter-actions'
 import { requireAuth } from '@/lib/auth'
 import * as store from '@/lib/admin/newsletter/store'
+import * as sync from '@/lib/admin/newsletter/sync'
 
 const ID = '6f1c2f0e-3a59-4b0e-9a51-0c6f4c0f7a11'
 const MAIL = `E-mail: jana@salon.cz
@@ -34,8 +45,9 @@ describe('akce Newsletteru', () => {
     for (const run of [
       () => unsubscribeAction(ID, true), () => callDoneAction(ID, true), () => deleteSubscriberAction(ID),
       () => exportSubscribersAction(), () => addFromMailAction(MAIL),
+      () => connectEcomailAction(), () => disconnectEcomailAction(), () => syncEcomailAction(),
     ]) await expect(run()).rejects.toThrow('Neautorizovaný')
-    for (const fn of Object.values(store)) if (vi.isMockFunction(fn)) expect(fn).not.toHaveBeenCalled()
+    for (const fn of [...Object.values(store), ...Object.values(sync)]) if (vi.isMockFunction(fn)) expect(fn).not.toHaveBeenCalled()
     vi.mocked(requireAuth).mockResolvedValue({} as never)
   })
 
@@ -55,5 +67,15 @@ describe('akce Newsletteru', () => {
     expect(await addFromMailAction({ text: MAIL })).toMatchObject({ ok: false })
     expect(store.saveSubscriber).toHaveBeenCalledTimes(1)
     expect(await exportSubscribersAction()).toMatchObject({ ok: true, count: 1, csv: expect.stringContaining('jana@salon.cz') })
+  })
+
+  it('synchronizace řekne, jak dopadla', async () => {
+    expect(await syncEcomailAction()).toEqual({ ok: true, message: 'Data z Ecomailu jsou načtená.' })
+    vi.mocked(sync.syncNewsletter).mockResolvedValueOnce({ ran: false, reason: 'busy' })
+    expect(await syncEcomailAction()).toMatchObject({ ok: true, message: expect.stringContaining('před chvílí') })
+    vi.mocked(sync.syncNewsletter).mockResolvedValueOnce({ ran: false, reason: 'not_connected' })
+    expect(await syncEcomailAction()).toMatchObject({ ok: false })
+    vi.mocked(sync.syncNewsletter).mockResolvedValueOnce({ ran: true, ok: false, error: 'Ecomail klíč nepřijal.' })
+    expect(await syncEcomailAction()).toEqual({ ok: false, error: 'Ecomail klíč nepřijal.' })
   })
 })

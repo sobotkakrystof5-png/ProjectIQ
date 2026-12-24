@@ -9,6 +9,9 @@ export const ECOMAIL_FROM = 50
 export const CALL_MINUTES = 20
 /** Jak dlouho po odhlášení zůstává záznam o souhlasu (zásady na vizeon.cz/gdpr). */
 export const KEEP_AFTER_UNSUBSCRIBE_YEARS = 3
+/** Jak dlouho držíme, co kdo otevřel a na co klikl (zásady na vizeon.cz/gdpr). */
+export const KEEP_EVENTS_MONTHS = 24
+export const KEEP_EVENTS_AFTER_UNSUBSCRIBE_DAYS = 30
 
 /** Místa na webu. Názvy jsou shodné s `MISTA` v repu webu, podle nich se čte záložní e-mail. */
 export const SOURCES: Record<string, string> = {
@@ -37,16 +40,28 @@ export const parseView = (value: string | undefined): NewsletterView =>
 export type CallState = 'none' | 'waiting' | 'planned' | 'done'
 
 /** Úvod pozvánky na slíbený hovor. Kryštof ho před odesláním upraví, termín a odkaz doplní e-mail. */
-export function callIntro(website: string | null): string {
+export function callIntro(website: string | null, promised = true): string {
   return [
     'Dobrý den,',
     '',
-    `děkuji, že odebíráte náš newsletter. Jak jsme slíbili, projdeme spolu zdarma váš web${website ? ` ${website}` : ''} a ukážu vám, co ho brzdí a na čem zapracovat. Bude to trvat ${CALL_MINUTES} minut přes Google Meet, nic instalovat nemusíte.`,
+    `děkuji, že odebíráte náš newsletter. ${promised ? 'Jak jsme slíbili, projdeme' : 'Pokud budete chtít, projdeme'} spolu zdarma váš web${website ? ` ${website}` : ''} a ukážu vám, co ho brzdí a na čem zapracovat. Bude to trvat ${CALL_MINUTES} minut přes Google Meet, nic instalovat nemusíte.`,
     '',
     'Doporučuji připojit se z počítače, ať dobře vidíte, co budu ukazovat. Kdyby se vám termín nehodil, odpovězte na tento e-mail a najdeme jiný.',
     '',
     'Těším se na vás.',
   ].join('\n')
+}
+
+// ─── Ecomail ─────────────────────────────────────────────────────────────────
+
+/** `pending` = Ecomail o změně ještě neví, `error` = odmítl ji. */
+export type EcomailState = 'pending' | 'synced' | 'error'
+/** Odkud přišlo odhlášení: od nás, odkazem v e-mailu, nebo označil e-mail jako spam. */
+export type UnsubscribedVia = 'admin' | 'ecomail' | 'spam'
+export const VIA_LABEL: Record<UnsubscribedVia, string> = {
+  admin: 'odhlásili jsme ho my',
+  ecomail: 'odhlásil se v e-mailu',
+  spam: 'označil e-mail jako spam',
 }
 
 // ─── CSV ─────────────────────────────────────────────────────────────────────

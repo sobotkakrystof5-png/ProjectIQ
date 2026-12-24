@@ -10,7 +10,7 @@ import { toast } from '@/components/ui/toast'
 
 const FAILED = 'Něco se nepovedlo. Zkuste to prosím znovu.'
 
-/** Soubor pro import do Ecomailu: jen ti, kdo právě odebírají (R-215). */
+/** Seznam jako soubor: jen ti, kdo právě odebírají (R-215). Do Ecomailu se předávají sami (R-217), tohle je záloha. */
 export function ExportButton({ count }: { count: number }) {
   const [pending, start] = useTransition()
   const download = () =>
@@ -29,9 +29,9 @@ export function ExportButton({ count }: { count: number }) {
       URL.revokeObjectURL(url)
     })
   return (
-    <Button onClick={download} disabled={pending || count === 0}>
+    <Button variant="outline" onClick={download} disabled={pending || count === 0}>
       <Download size={15} strokeWidth={1.5} aria-hidden="true" />
-      {pending ? 'Připravuje se…' : 'Stáhnout pro Ecomail'}
+      {pending ? 'Připravuje se…' : 'Stáhnout seznam'}
     </Button>
   )
 }

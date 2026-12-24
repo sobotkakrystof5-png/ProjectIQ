@@ -32,7 +32,7 @@ export type ActionSubscriber = {
 }
 
 /** Akce u odběratele (R-215): slíbený hovor jedním tlačítkem, zbytek v nabídce. */
-export function SubscriberActions({ subscriber: s }: { subscriber: ActionSubscriber }) {
+export function SubscriberActions({ subscriber: s, promised = true }: { subscriber: ActionSubscriber; /** `false` = hovor jsme neslíbili, jen ho nabízíme. */ promised?: boolean }) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [erasing, setErasing] = useState(false)
@@ -80,8 +80,8 @@ export function SubscriberActions({ subscriber: s }: { subscriber: ActionSubscri
             title: `Hovor o webu: ${s.website ?? s.email}`,
             minutes: CALL_MINUTES,
             guests: [{ contactId: s.contactId, name: s.website ?? s.email, email: s.email, phone: '' }],
-            intro: callIntro(s.website),
-            hint: `Slíbili jsme ${CALL_MINUTES} minut zdarma nad jeho webem. Pozvánka s odkazem na Google Meet odejde na ${s.email}.`,
+            intro: callIntro(s.website, promised),
+            hint: `${promised ? `Slíbili jsme ${CALL_MINUTES} minut zdarma nad jeho webem.` : 'Hovor zatím nabídnutý nemá, napište si ho podle sebe.'} Pozvánka s odkazem na Google Meet odejde na ${s.email}.`,
           }}
         />
       )}
@@ -102,7 +102,7 @@ export function SubscriberActions({ subscriber: s }: { subscriber: ActionSubscri
               <Link href={`/dashboard/kontakty/${s.contactId}`}><UserRound {...ICON} />Otevřít kontakt</Link>
             </DropdownMenuItem>
           )}
-          {s.call === 'waiting' && (
+          {promised && s.call === 'waiting' && (
             <DropdownMenuItem onSelect={() => change(callDoneAction, true, 'Hovor je označený jako proběhlý')}>
               <Check {...ICON} />Hovor už proběhl
             </DropdownMenuItem>

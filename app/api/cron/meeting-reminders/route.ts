@@ -13,6 +13,7 @@ import { sendBriefingEmail } from '@/lib/email'
 import { syncRepoNews } from '@/lib/novinky/sync'
 import { syncMetaAccounts } from '@/lib/admin/ads/meta-sync'
 import { processMailing } from '@/lib/admin/mailing/send'
+import { syncNewsletter } from '@/lib/admin/newsletter/sync'
 import { warnUnansweredClients } from '@/lib/team/unanswered'
 
 // Připomínky schůzek e-mailem a SMS (R-137). Volá ho **každou minutu úloha
@@ -121,6 +122,14 @@ async function run(req: NextRequest) {
           if (r.ran) console.info('[cron] meeting-reminders: reklamy', { accounts: r.accounts, failed: r.failed, costs: r.costs })
         })
         .catch((err) => console.error('[cron] meeting-reminders: synchronizace reklam selhala', (err as Error).message)),
+    )
+    // Newsletter a Ecomail (R-217): nejvýš jednou za hodinu, po oznámení z Ecomailu dřív.
+    after(() =>
+      syncNewsletter({ budgetMs: 35_000 })
+        .then((r) => {
+          if (r.ran && r.ok) console.info('[cron] meeting-reminders: newsletter', { sends: r.sends, ...r.pushed })
+        })
+        .catch((err) => console.error('[cron] meeting-reminders: synchronizace newsletteru selhala', (err as Error).name)),
     )
     return NextResponse.json({ success: true, ...reminders, invites, timers, summaries, deferred, adopted, upcoming, unconfirmed, prep, unanswered, news })
   } catch (e) {

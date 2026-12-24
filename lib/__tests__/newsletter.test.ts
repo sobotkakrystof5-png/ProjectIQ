@@ -26,8 +26,9 @@ import {
 import { newsletterSubscriberSchema, type NewsletterSubscriberInput } from '@/types/newsletter-subscriber'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
 
-const MIGRATION = fs.readFileSync(path.resolve(__dirname, '../../migrations/207_newsletter.sql'), 'utf8')
+const MIGRATION = ['207_newsletter.sql', '209_newsletter_ecomail.sql'].map((f) => fs.readFileSync(path.resolve(__dirname, '../../migrations', f), 'utf8')).join('\n')
 const SCHEMA = `
+CREATE TABLE admin_settings (id boolean PRIMARY KEY DEFAULT true CHECK (id));
 CREATE TABLE contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text, merged_into uuid);
 CREATE TABLE calendar_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text, starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL);
 CREATE TABLE meeting_guests (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), event_id uuid NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
@@ -68,7 +69,7 @@ afterAll(async () => {
   await db.close()
 })
 
-describe('bez migrace 207', () => {
+describe('bez migrací 207 a 209', () => {
   it('řekne, že není připraveno, a úklid nic nedělá', async () => {
     resetNewsletterReadyForTests()
     expect(await isNewsletterReady()).toBe(false)
@@ -76,7 +77,7 @@ describe('bez migrace 207', () => {
   })
 })
 
-describe('s migrací 207', () => {
+describe('s migracemi 207 a 209', () => {
   beforeAll(async () => {
     await db.exec(MIGRATION)
     await db.exec(MIGRATION) // idempotentní
@@ -212,7 +213,7 @@ describe('s migrací 207', () => {
     expect(await deleteSubscriber(String((await row()).id))).toBe(true)
     await db.query(`UPDATE newsletter_subscribers SET unsubscribed_at = now() - interval '3 years 1 day' WHERE email = 'petr@dilna.cz'`)
     await db.query(`UPDATE newsletter_subscribers SET unsubscribed_at = now() - interval '2 years' WHERE email = 'eva@studio.cz'`)
-    expect(await purgeNewsletterRetention()).toBe(1)
+    expect(await purgeNewsletterRetention()).toMatchObject({ subscribers: 1 })
     expect((await db.query(`SELECT email FROM newsletter_subscribers`)).rows).toEqual([{ email: 'eva@studio.cz' }])
   })
 })

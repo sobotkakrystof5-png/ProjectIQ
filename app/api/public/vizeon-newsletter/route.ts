@@ -5,6 +5,7 @@ import { readJsonLimited } from '@/lib/security/request-body'
 import { newsletterSubscriberSchema } from '@/types/newsletter-subscriber'
 import { isNewsletterReady, saveSubscriber } from '@/lib/admin/newsletter/store'
 import { announceSubscriber } from '@/lib/admin/newsletter/announce'
+import { pushSoon } from '@/lib/admin/newsletter/sync'
 
 // Potvrzený odběratel newsletteru z vizeon.cz (R-215). Volá jen server webu
 // (www.zakaziq.cz, apex by hlavičku s klíčem přesměrováním zahodil), bez CORS.
@@ -13,7 +14,7 @@ import { announceSubscriber } from '@/lib/admin/newsletter/announce'
 // kdyby unikl, jde s ním jen přidat odběratele, ne číst ani zakládat termíny.
 //
 // Stejný odběratel podruhé nevadí, web po výpadku požadavek opakuje. Jiná
-// odpověď než 200 znamená pro web „pošli to e-mailem", proto bez tabulky 503.
+// odpověď než 200 znamená pro web „pošli to e-mailem", proto bez migrací 207 a 209 je 503.
 
 const ENDPOINT = 'vizeon_newsletter'
 const MAX_BODY_BYTES = 16 * 1024
@@ -44,8 +45,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     if (!(await isNewsletterReady())) return fail(503, 'Příjem odběratelů čeká na nastavení', 'NOT_READY')
     const saved = await saveSubscriber(parsed.data)
-    // Web na upozornění nečeká, odběratel už je zapsaný.
-    after(() => announceSubscriber(parsed.data, saved))
+    // Web na upozornění ani na Ecomail nečeká, odběratel už je zapsaný.
+    after(() => Promise.all([announceSubscriber(parsed.data, saved), pushSoon()]))
     return NextResponse.json({ success: true })
   } catch (err) {
     console.error('[newsletter] odběratel se nezapsal:', (err as { code?: string })?.code ?? 'unknown')
