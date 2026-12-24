@@ -239,9 +239,13 @@ export async function setMemberEnabled(memberId: string, enabled: boolean): Prom
   const id = teamIdSchema.safeParse(memberId)
   if (!id.success) return { ok: false, error: 'Neplatný člověk.' }
   try {
-    const before = await adminDb`SELECT status FROM team.members WHERE id = ${id.data}`
-    const previous = (before[0] as { status: TeamStatus } | undefined)?.status
+    const before = await adminDb`SELECT m.status, (to_jsonb(m) ->> 'anonymized_at') IS NOT NULL AS anonymized FROM team.members m WHERE m.id = ${id.data}`
+    const row = before[0] as { status: TeamStatus; anonymized: boolean } | undefined
+    const previous = row?.status
     if (!previous) return { ok: false, error: 'Člověk nebyl nalezen.' }
+    if (enabled && row.anonymized) {
+      return { ok: false, error: 'Údaje tohoto člověka jsou po třech letech od odchodu smazané. Pozvěte ho znovu jako nového.' }
+    }
     if (enabled) {
       await adminDb`
         UPDATE team.members

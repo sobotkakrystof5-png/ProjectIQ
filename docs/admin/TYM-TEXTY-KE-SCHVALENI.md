@@ -1,7 +1,8 @@
 # Tým: texty pro klienty ke schválení (R-214, TM10)
 
-> Návrh od agenta, 2026-12-24. Živé texty se nezměnily: doplní se až po souhlasu Kryštofa
-> (R-079, právní texty schvaluje Kryštof). Kontrola právníkem `[DOPLNIT]` (rozhodne Kryštof).
+> Návrh od agenta, 2026-12-24. **Schváleno Kryštofem 2026-12-24.** Oddíl 1 je v `/klient/soukromi`,
+> oddíl 2 patří do repa vizeon.cz (zatím nedoplněno), lhůta z oddílu 4 je migrace 205 (3 roky, bez jmen v textech).
+> Kontrola právníkem `[DOPLNIT]` (rozhodne Kryštof).
 
 ## 1. Klientský prostor `/klient/soukromi`, oddíl „Kdo s nimi pracuje“
 

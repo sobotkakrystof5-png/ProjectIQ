@@ -36,11 +36,20 @@ export default async function KlientSoukromiPage() {
             <p className="mt-2">
               Hlasovou zprávu pošlu k přepisu na text a nahrávku hned zahodím. Uložím jen text.
             </p>
+            <p className="mt-2">
+              Když vám někdo z týmu zavolá, zapíše si, co jste spolu domluvili, ať na to nikdo nezapomene.
+            </p>
           </section>
 
           <section>
             <h2 className={H2}>Kdo s nimi pracuje</h2>
-            <p className="mb-2">Správcem údajů je Kryštof Sobotka, IČO 29977231. Pomáhají mi tyto služby:</p>
+            <p className="mb-2">Správcem údajů je Kryštof Sobotka, IČO 29977231.</p>
+            <p className="mb-2">
+              Na některých zakázkách se mnou pracují lidé z mého týmu. Vidí jen zakázku, na které právě pracují:
+              zadání, etapy, vaše zprávy v chatu a podklady k ní. Faktury, ceny ani jiné zakázky nevidí. Píšou vám
+              svým jménem a mají podepsanou mlčenlivost. Když na zakázce skončí, přístup jim hned zavřu.
+            </p>
+            <p className="mb-2">Pomáhají mi tyto služby:</p>
             <ul className="space-y-1">
               {PROCESSORS.map((p) => (
                 <li key={p.name}>

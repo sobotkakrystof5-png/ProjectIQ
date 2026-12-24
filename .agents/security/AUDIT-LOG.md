@@ -16,6 +16,19 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-24 — review a nasazení: Tým na produkci, anonymizace po odchodu (R-214)
+
+- Produkce: migrace 195–204 přes připojení vlastníka z Klíčenky; schéma `team` nemá výchozí práva (pg_default_acl jen `public`, `ws`, `portal`, `storage`…),
+  takže tabulky `team` nedostaly práva `admin_app` ani rolím API. `team-create-role.js` na produkci: `team_app` bez BYPASSRLS, do `public` ani tabulek `team`
+  nevidí, bez člověka nevidí nic. Připojení `team_app` a `TEAM_INVITE_PEPPER` jen ve Vercel Production (sensitive) a v Klíčence, nikde vypsané;
+  `.env.local` během běhu skriptu zálohovaný a vrácený beze změny.
+- Nově `migrations/205_tym_odchod.sql` (`team.purge_departed_members`, SECURITY DEFINER s pevným `search_path`, EXECUTE jen `admin_app`; 42501 pro `team_app`,
+  `anon`, `authenticated` v testu `tym-odchod`), `lib/admin/team/retention.ts` (statické SQL), krok v cronu `client-retention`. Anonymizovaný člověk nejde zapnout.
+- Zůstává: migrace 205 zatím nikde (čeká na povolení), účet člověka v Supabase Auth se při anonymizaci nemaže (sdílený projekt s `/klient`; řešit ručně při odchodu),
+  Redirect URL `/tym` v Supabase a přesměrování Googlu nastaví Kryštof, `web-security-audit` po ostrém průchodu.
+
+---
+
 ## 2026-12-24 — web-security-review: Tým TM10, celá oblast a GDPR (R-214)
 
 - Scope: celá oblast Tým (migrace 195–204, `scripts/team-grants.sql`, `lib/team/`, `lib/admin/team/`, `app/tym/`, `app/api/tym/`, `components/team/`,

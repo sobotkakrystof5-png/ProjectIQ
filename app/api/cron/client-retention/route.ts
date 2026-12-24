@@ -16,6 +16,7 @@ import { purgeColdRetention, purgeContactRetention } from '@/lib/admin/contact-g
 import { purgeContractDrafts } from '@/lib/admin/contracts/gdpr'
 import { purgeOldSiteChecks } from '@/lib/admin/sites/monitor'
 import { purgeLandingInquiries } from '@/lib/admin/inquiry-retention'
+import { purgeDepartedTeamMembers } from '@/lib/admin/team/retention'
 
 // Denní úklid dat klientů po dokončených zakázkách (D-K10, R-076, vercel.json).
 //
@@ -31,6 +32,12 @@ export async function GET(req: NextRequest) {
   }
   try {
     const result = await withCronRun('client-retention', () => purgeClientRetention())
+    // Člověk z týmu tři roky po vypnutí bez jména, e-mailu, telefonu a fotky (R-214, migrace 205).
+    // Před úklidem příloh, aby fotka odešla z úložiště v témže běhu.
+    const teamDeparted = await purgeDepartedTeamMembers().catch((err: unknown) => {
+      console.error('[cron] anonymizace bývalých členů týmu selhala:', err instanceof Error ? err.name : 'unknown')
+      return null
+    })
     // Chybějící migrace 111 vrátí null; úklid klientských dat tím netrpí.
     const memory = await purgeMemoryRetention().catch(() => null)
     // Přepisy hovorů AI asistenta po 90 dnech, hovory po roce (R-118, migrace 116).
@@ -77,7 +84,7 @@ export async function GET(req: NextRequest) {
       console.error('[cron] úklid dotazů z webu selhal:', err instanceof Error ? err.name : 'unknown')
       return null
     })
-    return NextResponse.json({ success: true, ...result, memory, outreach, outreachEmails, attachments, voice, meetingNotes, offerResearch, offerProposals, clientSummaries, contacts, cold, contractDrafts, siteChecks, landingInquiries })
+    return NextResponse.json({ success: true, ...result, memory, outreach, outreachEmails, attachments, voice, meetingNotes, offerResearch, offerProposals, clientSummaries, contacts, cold, contractDrafts, siteChecks, landingInquiries, teamDeparted })
   } catch (e) {
     console.error('cron.client-retention: úklid selhal', { error: e instanceof Error ? e.message : 'unknown' })
     return NextResponse.json({ success: false, error: 'Retention failed' }, { status: 500 })
