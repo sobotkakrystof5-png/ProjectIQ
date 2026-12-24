@@ -24,7 +24,8 @@ Zůstává: co zůstává a proč
   `.env.local` během běhu skriptu zálohovaný a vrácený beze změny.
 - Nově `migrations/205_tym_odchod.sql` (`team.purge_departed_members`, SECURITY DEFINER s pevným `search_path`, EXECUTE jen `admin_app`; 42501 pro `team_app`,
   `anon`, `authenticated` v testu `tym-odchod`), `lib/admin/team/retention.ts` (statické SQL), krok v cronu `client-retention`. Anonymizovaný člověk nejde zapnout.
-- Zůstává: migrace 205 zatím nikde (čeká na povolení), účet člověka v Supabase Auth se při anonymizaci nemaže (sdílený projekt s `/klient`; řešit ručně při odchodu),
+- Migrace 205 na produkci 2026-12-24, ověřeno čtením: EXECUTE jen `admin_app`, tabulky `team` bez práv `team_app`, `portal_app` a rolí API.
+- Zůstává: účet člověka v Supabase Auth se při anonymizaci nemaže (sdílený projekt s `/klient`; řešit ručně při odchodu),
   Redirect URL `/tym` v Supabase a přesměrování Googlu nastaví Kryštof, `web-security-audit` po ostrém průchodu.
 
 ---
