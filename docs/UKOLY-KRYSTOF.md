@@ -135,6 +135,10 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
   `https://www.zakaziq.cz/api/tym/google/callback` (propojení Googlu lidí z týmu, TM08). Bez něj Propojit Google v `/tym/profil` skončí chybou Googlu.
 - [ ] NDA s každým člověkem před pozvánkou (Smlouvy › Nová smlouva › NDA).
 - [ ] Na TM10: jeden skutečný člověk a zkušební klient na ostrý průchod.
+- [ ] Schválit texty o týmu pro klienty (`docs/admin/TYM-TEXTY-KE-SCHVALENI.md`) a rozhodnout, jak dlouho držet údaje člověka, který z týmu odešel.
+- [ ] Souhlas s nasazením Týmu: migrace 195–204 a role `team_app` na produkci, `DATABASE_URL_TEAM` a `TEAM_INVITE_PEPPER` do Vercel Production,
+  Redirect URL `https://www.zakaziq.cz/tym/auth/potvrzeni?**` v Supabase, merge `admin/tym` do `main` a push (větev drží čísla 195–197 jako
+  `admin/provize`, při sloučení se přečíslují).
 
 ---
 

@@ -16,6 +16,22 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-24 — web-security-review: Tým TM10, celá oblast a GDPR (R-214)
+
+- Scope: celá oblast Tým (migrace 195–204, `scripts/team-grants.sql`, `lib/team/`, `lib/admin/team/`, `app/tym/`, `app/api/tym/`, `components/team/`,
+  `components/admin/team/`, `app/dashboard/tym/`, `app/api/tym-aktivita/`), nově `migrations/204_tym_gdpr.sql`, `lib/admin/contact-gdpr.ts`.
+- Kontroly: všech 20 rout `app/api/tym/*` ověřuje člověka (`getTeamContext`/`requireTeam`), všechny akce `app/tym/**/actions.ts` berou člověka ze session
+  (přihlašovací akce v `app/tym/actions.ts` jsou z TM02); každá funkce SECURITY DEFINER v 195–204 má pevné `search_path`; `team-create-role.js` po 204
+  potvrdil, že `team_app` nevidí do `public` ani do tabulek `team` a bez člověka nevidí nic; testy oddělení (`tym-oddeleni`) a peněz (D-T2) v každé sadě.
+- GDPR: výmaz kontaktu klienta nově smaže hovory týmu u jeho zakázek, zápisy práce a úkoly zbaví textu, odkazů a souborů (soubory do `storage_deletions`,
+  čas a čísla zůstanou), smaže upozornění týmu k zakázce a schůzky týmu smaže v Googlu tokenem toho člověka. `team.erase_for_contact` smí jen `admin_app`
+  (42501 pro `team_app` v testu). Export kontaktu má sekce `tym_hovory`, `tym_zapisy_prace`, `tym_ukoly`, `tym_schuzky`. Test `tym-gdpr` (4).
+- Zůstává: zprávy lidí z týmu v chatu s klientem zůstávají jako Kryštofovy odpovědi (`portal_erase_member` maže jen zprávy klienta); údaje člověka, který odešel
+  (jméno, e-mail, telefon, fotka), se zatím neanonymizují — lhůtu rozhodne Kryštof (`docs/admin/TYM-TEXTY-KE-SCHVALENI.md`). Texty pro klienty o týmu
+  čekají na schválení. Ostrý průchod, migrace na produkci a nasazení jen se souhlasem.
+
+---
+
 ## 2026-12-24 — web-security-review: Tým TM09, čísla týmu a novinky pro tým (R-214)
 
 - Scope: `migrations/203_tym_statistiky.sql`, `scripts/team-grants.sql`, `lib/team/{stats,stats-model,paths}.ts`, `lib/admin/team/stats.ts`, `app/tym/{page,novinky/page}.tsx`,

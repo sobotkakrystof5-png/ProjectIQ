@@ -161,3 +161,8 @@ export async function cancelTeamMeeting(memberId: string, id: string, deps: Deps
   )
   return { ok: true, googleFailed }
 }
+
+/** Výmaz kontaktu klienta (GDPR, TM10): událost schůzky týmu v Googlu toho člověka, bez zprávy hostům. */
+export async function deleteTeamMeetingInGoogle(memberId: string, googleEventId: string, deps: Deps = {}): Promise<void> {
+  await deleteGoogleEvent(googleEventId, { fetchImpl: deps.fetchImpl, token: (f) => teamAccessToken(memberId, f) })
+}

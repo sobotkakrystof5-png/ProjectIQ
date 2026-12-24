@@ -2,6 +2,7 @@ import 'server-only'
 import { adminDb, batchTolerant, q, type AdminRow } from '@/lib/admin/db'
 import { deleteMeetingInGoogle } from '@/lib/admin/meetings/google'
 import { eraseContactContracts } from '@/lib/admin/contracts/gdpr'
+import { deleteTeamMeetingInGoogle } from '@/lib/team/meetings'
 
 /**
  * GDPR kontaktu v adminu (plán Z3, R-172 D-Z2–D-Z4).
@@ -22,6 +23,11 @@ import { eraseContactContracts } from '@/lib/admin/contracts/gdpr'
  * jako doklad o smluvním vztahu, jen bez AI chatu. Běží před hlavním výmazem,
  * dokud vazby na kontakt a zakázky platí; bez migrace 190 se přeskočí.
  *
+ * Tým (R-214, TM10, migrace 204): `team.erase_for_contact` v téže dávce před
+ * hlavním výmazem smaže hovory týmu, zápisy práce a úkoly u zakázek kontaktu
+ * zbaví textu a souborů (čas a čísla zůstanou) a vrátí schůzky týmu; jejich
+ * události v Googlu se smažou tokenem toho člověka, ne Kryštofovým.
+ *
  * Export čte tytéž tabulky. Každá skupina je samostatný dotaz v jedné dávce,
  * a když tabulka na databázi chybí, skupina je prázdná a zbytek projde.
  */
@@ -30,7 +36,21 @@ export type EraseResult =
   | { ok: true; counts: Record<string, number>; googleFailed: number }
   | { ok: false; error: string }
 
-export type EraseDeps = { deleteGoogle?: (id: string) => Promise<void> }
+export type EraseDeps = {
+  deleteGoogle?: (id: string) => Promise<void>
+  /** Smazání schůzky týmu v Googlu člověka (TM10). */
+  deleteTeamGoogle?: (memberId: string, id: string) => Promise<void>
+}
+
+type TeamMeetingRef = { member: string; google: string }
+
+function teamMeetingsOf(raw: unknown): TeamMeetingRef[] {
+  const list = raw && typeof raw === 'object' ? (raw as { meetings?: unknown }).meetings : null
+  if (!Array.isArray(list)) return []
+  return list
+    .map((m) => (m && typeof m === 'object' ? (m as { member?: unknown; google?: unknown }) : {}))
+    .filter((m): m is { member: string; google: string } => typeof m.member === 'string' && typeof m.google === 'string')
+}
 
 export async function eraseContact(contactId: string, deps: EraseDeps = {}): Promise<EraseResult> {
   let raw: Record<string, unknown>
@@ -38,6 +58,7 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   let adsAttributions = 0
   let managedSites = 0
   let contracts = { drafts: 0, kept: 0 }
+  let team: Record<string, unknown> = {}
   try {
     contracts = await eraseContactContracts(contactId)
   } catch (err) {
@@ -47,21 +68,26 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   try {
     // Reklamy (R-206, RK06): přiřazení k reklamě nese `fbclid` a ID leadu z formuláře Mety.
     // Tabulka je až od migrace 188; bez ní se krok vynechá, ať výmaz funguje dál.
-    const [hasAds, hasSites] = await adminDb.batch([
+    const [hasAds, hasSites, hasTeam] = await adminDb.batch([
       q`SELECT to_regclass('public.ads_attributions') IS NOT NULL AS ok`,
       q`SELECT to_regclass('public.managed_sites') IS NOT NULL AS ok`,
+      q`SELECT to_regprocedure('team.erase_for_contact(uuid)') IS NOT NULL AS ok`,
     ])
     const adsStep = hasAds[0]?.ok === true ? [adsAttributionsEraseQuery(contactId)] : []
+    // Tým (migrace 204): dřív než admin_erase_contact, dokud zakázky nesou kontakt.
+    const teamStep = hasTeam[0]?.ok === true ? [q`SELECT team.erase_for_contact(${contactId}::uuid) AS r`] : []
     // Správa webů (R-210, migrace 192): weby a deník odejdou s kontaktem kaskádou,
     // pravidelnou fakturu webu a její neodeslané koncepty (nesou jméno a adresu) smaže tenhle krok.
     const sitesStep = hasSites[0]?.ok === true ? sitesEraseQueries(contactId) : []
     const results = await adminDb.batch([
       ...adsStep,
       ...sitesStep,
+      ...teamStep,
       q`SELECT admin_erase_cold_for_contact(${contactId}::uuid) AS n`,
       q`SELECT admin_erase_contact(${contactId}::uuid) AS r`,
     ])
-    const [cold, erased] = results.slice(adsStep.length + sitesStep.length)
+    const [cold, erased] = results.slice(adsStep.length + sitesStep.length + teamStep.length)
+    if (teamStep.length > 0) team = (results[adsStep.length + sitesStep.length][0]?.r as Record<string, unknown> | undefined) ?? {}
     if (adsStep.length > 0) adsAttributions = results[0].length
     if (sitesStep.length > 0) managedSites = Number(results[adsStep.length][0]?.n ?? 0)
     coldLeads = Number(cold[0]?.n ?? 0)
@@ -75,7 +101,10 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   }
 
   // Google: best effort. Schůzka v kalendáři Kryštofa nese jméno a e-mail klienta.
-  const google = Array.isArray(raw.google_event_ids) ? (raw.google_event_ids as unknown[]).map(String) : []
+  // Schůzky týmu jsou v kalendáři člověka: maže je jeho token (Kryštofův by dostal 404).
+  const teamMeetings = teamMeetingsOf(team)
+  const teamIds = new Set(teamMeetings.map((m) => m.google))
+  const google = (Array.isArray(raw.google_event_ids) ? (raw.google_event_ids as unknown[]).map(String) : []).filter((id) => !teamIds.has(id))
   const del = deps.deleteGoogle ?? ((id: string) => deleteMeetingInGoogle(id))
   let googleFailed = 0
   for (const id of google) {
@@ -83,11 +112,20 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
       googleFailed += 1
     })
   }
-  if (googleFailed > 0) console.error('[gdpr] smazání v Google Kalendáři selhalo', { count: googleFailed })
+  const delTeam = deps.deleteTeamGoogle ?? deleteTeamMeetingInGoogle
+  let teamGoogleFailed = 0
+  for (const m of teamMeetings) {
+    await delTeam(m.member, m.google).catch(() => {
+      teamGoogleFailed += 1
+    })
+  }
+  googleFailed += teamGoogleFailed
+  if (googleFailed > 0) console.error('[gdpr] smazání v Google Kalendáři selhalo', { count: googleFailed, team: teamGoogleFailed })
 
   const counts: Record<string, number> = {}
   for (const [key, value] of Object.entries(raw)) if (typeof value === 'number') counts[key] = value
-  counts.google_events = google.length - googleFailed
+  for (const [key, value] of Object.entries(team)) if (typeof value === 'number') counts[key] = value
+  counts.google_events = google.length + teamMeetings.length - googleFailed
   counts.cold_leads = coldLeads
   counts.ads_attributions = adsAttributions
   counts.managed_sites = managedSites
@@ -184,6 +222,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     'ai_leady', 'schuzky_voice', 'rozbory_firmy', 'nabidky', 'pamet',
     'cold_calling_firmy', 'cold_calling_hovory', 'ukazka_poslana_znovu', 'reklamy',
     'smlouvy', 'povinnosti_ze_smluv', 'weby_ve_sprave', 'denik_spravy', 'zpravy_o_webu',
+    'tym_hovory', 'tym_zapisy_prace', 'tym_ukoly', 'tym_schuzky',
   ] as const
   const results = await batchTolerant([
     q`SELECT to_jsonb(l) AS row FROM client_leads l
@@ -290,6 +329,25 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
             'sent_at', r.sent_at, 'sent_to', r.sent_to, 'data', r.data) AS row
         FROM site_reports r JOIN managed_sites s ON s.id = r.site_id
        WHERE s.contact_id = ANY(${ids}::uuid[]) ORDER BY r.period`,
+    // Tým (R-214, TM10): hovory, zápisy práce a úkoly lidí z týmu u zakázek kontaktu, bez souborů.
+    q`SELECT jsonb_build_object('called_at', c.called_at, 'direction', c.direction, 'minutes', c.minutes, 'summary', c.summary,
+            'next_step', c.next_step, 'next_on', c.next_on, 'who', m.name) AS row
+        FROM team.calls c LEFT JOIN team.members m ON m.id = c.member_id
+       WHERE c.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))
+       ORDER BY c.called_at`,
+    q`SELECT jsonb_build_object('day', l.day, 'what', l.what, 'how', l.how, 'place', l.place, 'link', l.link, 'minutes', l.minutes, 'who', m.name) AS row
+        FROM team.work_log l LEFT JOIN team.members m ON m.id = l.member_id
+       WHERE l.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))
+       ORDER BY l.day, l.created_at`,
+    q`SELECT jsonb_build_object('title', t.title, 'brief', t.brief, 'due_on', t.due_on, 'status', t.status, 'who', m.name) AS row
+        FROM team.tasks t LEFT JOIN team.members m ON m.id = t.member_id
+       WHERE t.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))
+       ORDER BY t.created_at`,
+    q`SELECT jsonb_build_object('title', e.title, 'starts_at', e.starts_at, 'ends_at', e.ends_at, 'invite_to', e.invite_to, 'who', m.name) AS row
+        FROM calendar_events e JOIN team.members m ON m.id::text = to_jsonb(e) ->> 'organizer_member_id'
+       WHERE lower(e.invite_to) = ANY(${emails}::text[])
+          OR e.project_id IN (SELECT id FROM projects WHERE contact_id = ANY(${ids}::uuid[]) OR lower(client_email) = ANY(${emails}::text[]) OR client_phone = ANY(${phones}::text[]))
+       ORDER BY e.starts_at`,
   ])
 
   const sections: Record<string, AdminRow[]> = { vsechny_adresy: (addressRows ?? []).map((r) => r.row as AdminRow) }
