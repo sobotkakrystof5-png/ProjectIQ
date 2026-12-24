@@ -119,7 +119,7 @@ export function NewsEditor({ news, fontClassName }: { news: EditorNews | null; f
                 disabled={news?.emailed && a !== audience}
                 onClick={() => {
                   setAudience(a)
-                  if (a === 'klient') setTab('app')
+                  if (a !== 'workspace') setTab('app')
                 }}
                 className={cn(
                   'inline-flex min-h-11 items-center rounded-full border px-4 text-sm transition-colors disabled:opacity-60',
@@ -223,7 +223,7 @@ export function NewsEditor({ news, fontClassName }: { news: EditorNews | null; f
 
       <div className="space-y-3 lg:sticky lg:top-20">
         <div className="flex gap-1.5" role="tablist" aria-label="Náhled">
-          {(audience === 'klient' ? (['app'] as const) : (['app', 'email'] as const)).map((t) => (
+          {(audience !== 'workspace' ? (['app'] as const) : (['app', 'email'] as const)).map((t) => (
             <button
               key={t}
               type="button"
@@ -232,7 +232,7 @@ export function NewsEditor({ news, fontClassName }: { news: EditorNews | null; f
               onClick={() => setTab(t)}
               className={cn('inline-flex min-h-11 items-center rounded-chip px-4 text-sm', tab === t ? 'border border-navy-100 bg-surface font-medium' : 'text-quiet hover:bg-muted')}
             >
-              {t === 'email' ? 'V e-mailu' : audience === 'klient' ? 'V prostoru' : 'V aplikaci'}
+              {t === 'email' ? 'V e-mailu' : audience === 'klient' ? 'V prostoru' : audience === 'tym' ? 'V týmu' : 'V aplikaci'}
             </button>
           ))}
         </div>

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Bell, CalendarDays, FolderKanban, LayoutGrid, ListChecks, LogOut, MessagesSquare, PhoneCall, UserRound } from 'lucide-react'
+import { Bell, CalendarDays, FolderKanban, LayoutGrid, ListChecks, LogOut, MessagesSquare, Newspaper, PhoneCall, UserRound } from 'lucide-react'
 import { signOutTeam } from '@/app/tym/actions'
 import { Logo } from '@/components/ws/brand'
 import {
@@ -7,6 +7,7 @@ import {
   TEAM_CALLS_PATH,
   TEAM_HOME_PATH,
   TEAM_MESSAGES_PATH,
+  TEAM_NEWS_PATH,
   TEAM_NOTIFICATIONS_PATH,
   TEAM_PROFILE_PATH,
   TEAM_PROJECTS_PATH,
@@ -31,7 +32,7 @@ import { cn } from '@/lib/utils'
  * plovoucí tlačítko nad lištou; běžící stopky ukazuje pruh nahoře.
  */
 
-export type TeamSection = 'prehled' | 'zakazky' | 'ukoly' | 'kalendar' | 'hovory' | 'zpravy' | 'upozorneni' | 'profil'
+export type TeamSection = 'prehled' | 'zakazky' | 'ukoly' | 'kalendar' | 'hovory' | 'zpravy' | 'upozorneni' | 'novinky' | 'profil'
 
 type NavItem = {
   section: TeamSection
@@ -51,6 +52,7 @@ const NAV: NavItem[] = [
   { section: 'hovory', href: TEAM_CALLS_PATH, label: 'Hovory', icon: PhoneCall, desktopOnly: true },
   { section: 'zpravy', href: TEAM_MESSAGES_PATH, label: 'Zprávy', icon: MessagesSquare, badge: 'unreadMessages' },
   { section: 'upozorneni', href: TEAM_NOTIFICATIONS_PATH, label: 'Upozornění', icon: Bell, badge: 'unreadNotifications' },
+  { section: 'novinky', href: TEAM_NEWS_PATH, label: 'Novinky', icon: Newspaper, desktopOnly: true },
   { section: 'profil', href: TEAM_PROFILE_PATH, label: 'Profil', icon: UserRound, desktopOnly: true },
 ]
 

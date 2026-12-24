@@ -16,6 +16,18 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-24 — web-security-review: Tým TM09, čísla týmu a novinky pro tým (R-214)
+
+- Scope: `migrations/203_tym_statistiky.sql`, `scripts/team-grants.sql`, `lib/team/{stats,stats-model,paths}.ts`, `lib/admin/team/stats.ts`, `app/tym/{page,novinky/page}.tsx`,
+  `components/team/{stats-grid,news-list,team-shell}.tsx`, `components/admin/team/team-stats.tsx`, `app/dashboard/tym/{page,clovek/[id]/page}.tsx`,
+  `lib/ws/news-format.ts`, `lib/novinky/format.ts`, `scripts/novinky-check.mjs`, `app/dashboard/novinky/{editor,news-list}.tsx`.
+- Findings: žádný. `team.member_stats(člověk)` je SECURITY DEFINER a smí ho jen `admin_app`; `team_app` jen `team.my_stats()` za sebe (člověk ze session,
+  vypnutý nic; 42501 na `member_stats` v testu i na testovacím Neonu). Čísla jsou počty a minuty, žádné ceny (D-T2). `team.news()` vydá jen zveřejněné novinky
+  s publikem `tym` (nadpis, text, štítek, odkaz, datum), do `ws` tým dál nevidí; text React escapuje, odkaz jen `https://` s `rel="noopener noreferrer"`.
+  Publikum `tym` nejde e-mailem (rozesílka jen `workspace`), Workspace a klientský prostor ho nečtou. Test `tym-statistiky` (8).
+
+---
+
 ## 2026-12-24 — web-security-review: Tým TM08, Google účet člověka a schůzky s klientem (R-214)
 
 - Scope: `migrations/202_tym_schuzky.sql`, `scripts/team-grants.sql`, `lib/admin/google/{oauth,calendar}.ts` (token jako parametr, chování Kryštofa beze změny),

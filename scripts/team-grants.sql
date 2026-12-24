@@ -86,3 +86,9 @@ GRANT EXECUTE ON FUNCTION team.add_meeting(uuid, uuid, text, timestamptz, timest
 GRANT EXECUTE ON FUNCTION team.move_meeting(uuid, timestamptz, timestamptz) TO team_app;
 GRANT EXECUTE ON FUNCTION team.cancel_meeting(uuid) TO team_app;
 GRANT EXECUTE ON FUNCTION team.my_meetings() TO team_app
+
+;
+
+-- TM09 (migrace 203): čísla člověka a novinky pro tým.
+GRANT EXECUTE ON FUNCTION team.my_stats() TO team_app;
+GRANT EXECUTE ON FUNCTION team.news(integer) TO team_app

@@ -14,15 +14,17 @@ export const isNewsTag = (v: unknown): v is NewsTag => typeof v === 'string' && 
 
 /**
  * Komu novinka patří (R-195, migrace 182): klientům Workspace (zvonek „Co je
- * nového“, e-mail všem) nebo klientům v klientském prostoru (Přehled › Co je
- * nového, migrace 183). E-mailem všem jde jen novinka pro Workspace.
+ * nového“, e-mail všem), klientům v klientském prostoru (Přehled › Co je
+ * nového, migrace 183), nebo lidem z týmu v `/tym` (R-214, migrace 203).
+ * E-mailem všem jde jen novinka pro Workspace.
  */
-export const NEWS_AUDIENCES = ['workspace', 'klient'] as const
+export const NEWS_AUDIENCES = ['workspace', 'klient', 'tym'] as const
 export type NewsAudience = (typeof NEWS_AUDIENCES)[number]
 
 export const NEWS_AUDIENCE_LABELS: Record<NewsAudience, string> = {
   workspace: 'Workspace',
   klient: 'Klientský prostor',
+  tym: 'Tým',
 }
 
 export const isNewsAudience = (v: unknown): v is NewsAudience => typeof v === 'string' && (NEWS_AUDIENCES as readonly string[]).includes(v)

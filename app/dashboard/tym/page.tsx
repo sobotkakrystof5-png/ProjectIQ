@@ -13,6 +13,8 @@ import { listWorkReviews } from '@/lib/admin/team/work'
 import { WorkReviewList } from '@/components/admin/team/work-review-list'
 import { TeamActivityFeed } from '@/components/admin/team/activity-feed'
 import { loadTeamActivity } from '@/lib/admin/team/activity'
+import { loadTeamStatsAll } from '@/lib/admin/team/stats'
+import { TeamStatsTable } from '@/components/admin/team/team-stats'
 import Link from 'next/link'
 import { pragueToday } from '@/lib/ws/time'
 
@@ -20,16 +22,17 @@ export const metadata: Metadata = { title: 'Tým' }
 export const dynamic = 'force-dynamic'
 
 /**
- * Tým (R-214, TM01, TM04–TM06): lidé, kteří dělají weby pro VIZEON. Ke kontrole
+ * Tým (R-214, TM01, TM04–TM06, TM09): lidé, kteří dělají weby pro VIZEON. Ke kontrole
  * (hotová práce pro klienta a odevzdané úkoly), Co se děje (posledních 8, celé
  * a živě na /dashboard/tym/deje), zadat úkol, otevřené úkoly, pak lidé: pozvat,
- * vypnout, zapsat NDA, detail člověka. Zakázku člověku přidělíte v jejím detailu.
+ * vypnout, zapsat NDA, detail člověka, čísla po lidech (TM09). Zakázku člověku
+ * přidělíte v jejím detailu.
  */
 
 export default async function TeamPage() {
   await requireAdminPage()
   const ready = await isTeamReady()
-  const members = ready ? await listTeamMembers() : []
+  const [members, statsRows] = ready ? await Promise.all([listTeamMembers(), loadTeamStatsAll()]) : [[], []]
   const withoutNda = members.filter((m) => m.status !== 'disabled' && !m.ndaOn).length
   const tasksReady = ready && (await isTasksReady())
   const [tasks, targets, work, activity] = tasksReady
@@ -115,6 +118,13 @@ export default async function TeamPage() {
                   </div>
                 </details>
               )}
+            </Card>
+          )}
+
+          {statsRows.length > 0 && (
+            <Card id="cisla">
+              <CardHead title="Čísla týmu" hint="Stejná čísla, jaká vidí každý ve svém Přehledu. Zakázka se počítá tomu, kdo ji měl při uzavření." />
+              <TeamStatsTable rows={statsRows} />
             </Card>
           )}
 

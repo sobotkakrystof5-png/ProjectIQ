@@ -64,7 +64,7 @@ function Row({ item }: { item: ListNews }) {
   const status = item.emailedAt
     ? { label: `E-mailem ${item.emailRecipients ?? 0}×`, cls: 'bg-navy-100 text-navy-900 ring-navy-200' }
     : item.publishedAt
-      ? { label: item.audience === 'klient' ? 'V prostoru' : 'V aplikaci', cls: 'bg-navy-50 text-quiet ring-navy-100' }
+      ? { label: item.audience === 'klient' ? 'V prostoru' : item.audience === 'tym' ? 'V týmu' : 'V aplikaci', cls: 'bg-navy-50 text-quiet ring-navy-100' }
       : item.fromRepo
         ? { label: 'Skrytá', cls: 'bg-muted text-quiet ring-border' }
         : { label: 'Koncept', cls: 'bg-muted text-quiet ring-border' }
@@ -109,11 +109,16 @@ function Row({ item }: { item: ListNews }) {
             <button
               type="button"
               disabled={pending}
-              onClick={() => run(() => publishNewsAction({ id: item.id }), item.audience === 'klient' ? 'Novinka je v klientském prostoru.' : 'Novinka je v aplikaci klientů.')}
+              onClick={() =>
+                run(
+                  () => publishNewsAction({ id: item.id }),
+                  item.audience === 'klient' ? 'Novinka je v klientském prostoru.' : item.audience === 'tym' ? 'Novinka je v prostoru týmu.' : 'Novinka je v aplikaci klientů.',
+                )
+              }
               className={BUTTON}
             >
               <Eye size={13} strokeWidth={1.5} />
-              {item.audience === 'klient' ? 'Zveřejnit v prostoru' : 'Zveřejnit v aplikaci'}
+              {item.audience === 'klient' ? 'Zveřejnit v prostoru' : item.audience === 'tym' ? 'Zveřejnit v týmu' : 'Zveřejnit v aplikaci'}
             </button>
           )}
           {item.publishedAt && !item.emailedAt && (

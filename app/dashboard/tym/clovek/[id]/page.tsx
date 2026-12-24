@@ -18,6 +18,8 @@ import { isTeamReady } from '@/lib/admin/team/service'
 import { listAdminTasks, taskTargets } from '@/lib/admin/team/tasks'
 import { listWorkReviews } from '@/lib/admin/team/work'
 import { loadMemberDetail, memberIdFrom } from '@/lib/admin/team/member-detail'
+import { loadMemberStats } from '@/lib/admin/team/stats'
+import { TeamStatsGrid } from '@/components/team/stats-grid'
 import { formatHours } from '@/lib/process/time'
 import { pragueToday } from '@/lib/ws/time'
 import { plural } from '@/lib/ws/plural'
@@ -43,11 +45,12 @@ export default async function TeamMemberPage({ params }: { params: Promise<{ id:
   const memberId = memberIdFrom((await params).id)
   if (!memberId || !(await isTeamReady())) notFound()
 
-  const [detail, tasks, reviews, targets] = await Promise.all([
+  const [detail, tasks, reviews, targets, stats] = await Promise.all([
     loadMemberDetail(memberId),
     listAdminTasks({ memberId }),
     listWorkReviews({ memberId }),
     taskTargets(),
+    loadMemberStats(memberId),
   ])
   if (!detail) notFound()
 
@@ -104,6 +107,10 @@ export default async function TeamMemberPage({ params }: { params: Promise<{ id:
           </div>
         </div>
       </Card>
+
+      <section aria-label="Čísla">
+        <TeamStatsGrid stats={stats} />
+      </section>
 
       {toReview > 0 && (
         <Card id="ke-kontrole">

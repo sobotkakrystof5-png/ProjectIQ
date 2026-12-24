@@ -35,7 +35,7 @@ const fail = (error: string): ParseResult => ({ ok: false, error })
 /** Bez diakritiky a malými písmeny: „Vylepšení“ = „vylepseni“. */
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
-const AUDIENCES: Record<string, NewsAudience> = { workspace: 'workspace', klient: 'klient' }
+const AUDIENCES: Record<string, NewsAudience> = { workspace: 'workspace', klient: 'klient', tym: 'tym' }
 const TAGS: Record<string, NewsTag> = { nove: 'new', vylepseni: 'improvement', oprava: 'fix' }
 const KEYS = ['pro', 'stitek', 'nadpis', 'odkaz'] as const
 type HeaderKey = (typeof KEYS)[number]
@@ -54,7 +54,7 @@ function unquote(v: string): string {
  * Přečte jeden soubor novinky. Tvar:
  *
  *   ---
- *   pro: workspace            (workspace | klient)
+ *   pro: workspace            (workspace | klient | tym)
  *   stitek: vylepseni         (nove | vylepseni | oprava)
  *   nadpis: Krátký nadpis
  *   odkaz: https://…          (nepovinné)
@@ -87,7 +87,7 @@ export function parseNovinka(fileName: string, text: string): ParseResult {
   }
 
   const audience = AUDIENCES[plain(header.pro ?? '')]
-  if (!audience) return fail(`${fileName}: „pro“ musí být workspace, nebo klient.`)
+  if (!audience) return fail(`${fileName}: „pro“ musí být workspace, klient, nebo tym.`)
   const tag = TAGS[plain(header.stitek ?? '')]
   if (!tag) return fail(`${fileName}: „stitek“ musí být nove, vylepseni, nebo oprava.`)
   const title = (header.nadpis ?? '').replace(/\s+/g, ' ').trim()
@@ -115,7 +115,10 @@ export function parseNovinka(fileName: string, text: string): ParseResult {
 
 // --- Které změny novinku potřebují (git hook) ---------------------------------------
 
-/** Cesty, které klient uvidí. Admin, testy a dokumentace novinku nepotřebují. */
+/**
+ * Cesty, které klient uvidí. Admin, testy a dokumentace novinku nepotřebují.
+ * Tým (`/tym`) je interní: novinka pro něj je nepovinná, hook ji nevynucuje.
+ */
 const AUDIENCE_PATHS: Record<NewsAudience, RegExp[]> = {
   workspace: [
     /^app\/w\//,
@@ -125,13 +128,14 @@ const AUDIENCE_PATHS: Record<NewsAudience, RegExp[]> = {
     /^lib\/ws\/(?!admin\/)/,
   ],
   klient: [/^app\/klient\//, /^app\/api\/klient\//, /^components\/portal\//, /^lib\/portal\//],
+  tym: [],
 }
 
 const IGNORED = [/(^|\/)__tests__\//, /\.test\.[cm]?[jt]sx?$/, /\.md$/]
 
 /** Pro každé publikum soubory z commitu, které ho mění. */
 export function touchedAudiences(paths: readonly string[]): Record<NewsAudience, string[]> {
-  const out: Record<NewsAudience, string[]> = { workspace: [], klient: [] }
+  const out: Record<NewsAudience, string[]> = { workspace: [], klient: [], tym: [] }
   for (const p of paths) {
     if (IGNORED.some((re) => re.test(p))) continue
     for (const audience of Object.keys(AUDIENCE_PATHS) as NewsAudience[]) {

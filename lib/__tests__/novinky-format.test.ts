@@ -33,7 +33,7 @@ describe('parseNovinka', () => {
     expect(err('2026-12-12-a.md', 'pro: workspace')).toContain('začínat')
     expect(err('2026-12-12-a.md', '---\npro: workspace\n')).toContain('konec')
     expect(err('2026-12-12-a.md', ok('pro: workspace\nstitek: nove'))).toContain('nadpis')
-    expect(err('2026-12-12-a.md', ok('pro: vsichni\nstitek: nove\nnadpis: X'))).toContain('workspace, nebo klient')
+    expect(err('2026-12-12-a.md', ok('pro: vsichni\nstitek: nove\nnadpis: X'))).toContain('workspace, klient, nebo tym')
     expect(err('2026-12-12-a.md', ok('pro: workspace\nstitek: super\nnadpis: X'))).toContain('nove, vylepseni')
     expect(err('2026-12-12-a.md', ok(`${head}\nautor: AI`))).toContain('neznámý klíč')
     expect(err('2026-12-12-a.md', ok(`${head}\nnadpis: Y`))).toContain('dvakrát')
@@ -77,6 +77,8 @@ describe('které změny potřebují novinku', () => {
     ).toEqual({
       workspace: ['app/w/[business]/page.tsx', 'components/ws/app/news-entry.tsx', 'lib/ws/email/inbox.ts', 'app/r/[slug]/page.tsx', 'app/api/public/v1/requests/route.ts'],
       klient: ['app/klient/page.tsx', 'lib/portal/product-news.ts', 'components/portal/dashboard.tsx'],
+      // Tým je interní, novinku hook nevynucuje (R-214, TM09).
+      tym: [],
     })
   })
 

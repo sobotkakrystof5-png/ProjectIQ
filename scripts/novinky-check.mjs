@@ -17,7 +17,7 @@ import { hasSkipMarker, isNewsFileName, NOVINKY_DIR, parseNovinka, SKIP_MARKER, 
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 const root = git('rev-parse', '--show-toplevel')
-const LABEL = { workspace: 'Workspace', klient: 'klientský prostor' }
+const LABEL = { workspace: 'Workspace', klient: 'klientský prostor', tym: 'Tým' }
 
 function fail(lines) {
   console.error(['', '✗ Commit se zastavil: chybí novinka pro klienty (R-195).', ...lines, ''].join('\n'))
@@ -65,7 +65,7 @@ const staged = git('diff', '--cached', '--name-status', '--no-renames')
     return { status, file: rest.join('\t') }
   })
 
-const newsInCommit = { workspace: [], klient: [] }
+const newsInCommit = { workspace: [], klient: [], tym: [] }
 const errors = []
 for (const { status, file } of staged) {
   if (status === 'D') continue

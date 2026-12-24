@@ -5,7 +5,9 @@ krátkou novinku. Píše ji ten, kdo změnu udělal (Claude Code, Codex, člově
 se novinka sama zapíše do admin › Novinky a zveřejní:
 
 - `pro: workspace` → zvonek „Co je nového“ v aplikaci `/w`,
-- `pro: klient` → Přehled › Co je nového v klientském prostoru `/klient`.
+- `pro: klient` → Přehled › Co je nového v klientském prostoru `/klient`,
+- `pro: tym` → Přehled a Novinky v prostoru týmu `/tym` (R-214). Nepovinná: tým je interní, hook ji nevynucuje.
+  Píše se lidem z týmu (vy), co teď v prostoru můžou.
 
 E-mailem všem jde novinka pro Workspace jen po kliknutí v adminu (R-052). Upravit nebo skrýt ji jde
 v adminu, smazat ne (po dalším nasazení by se vrátila).

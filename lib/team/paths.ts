@@ -11,6 +11,8 @@ export const TEAM_MESSAGES_PATH = '/tym/zpravy'
 export const TEAM_CALENDAR_PATH = '/tym/kalendar'
 /** Hovory s klienty (TM07). */
 export const TEAM_CALLS_PATH = '/tym/hovory'
+/** Novinky pro tým a oznámení od Kryštofa (TM09). */
+export const TEAM_NEWS_PATH = '/tym/novinky'
 /** Zvonek: upozornění na zprávy od klientů (TM03). */
 export const TEAM_NOTIFICATIONS_PATH = '/tym/upozorneni'
 export const TEAM_SIGN_IN_PATH = '/tym/prihlaseni'
