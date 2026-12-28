@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-28 — review: Warm Calls (R-219)
+Spouštěč: nová sekce adminu před commitem (`web-security-review` podle pravidel projektu)
+Rozsah: `migrations/213_warm_calls.sql`, `app/warm-calls-actions.ts`, `lib/admin/warm/`, `components/admin/warm/`, úpravy schůzek, cold callingu a exportu kontaktu
+Výsledek: bez nálezu po jedné opravě
+Nálezy: migrace neodebírala práva rolím `anon` a `authenticated` (výchozí práva Supabase)
+Opraveno: `REVOKE` v migraci 213 a kontrola v testu `warm-calls`; interpolace SQL přečtené a zapsané v `sql-guard` REVIEWED; každá akce bez přihlášení odmítne (test)
+Zůstává: migrace zatím nikde neaplikovaná, za přihlášením neověřeno
+
 ## 2026-12-24 — audit: po nasazení e-mailových vln (R-216)
 Spouštěč: po deployi (`web-security-audit`), `a334531a`, `dpl_5c8u…`
 Rozsah: celý web skriptem, nově `/m/<token>/…`.

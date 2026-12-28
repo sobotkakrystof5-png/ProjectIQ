@@ -2,7 +2,7 @@
 
 > Co se děje, proč je to takhle a co se stalo. Formát a pravidla zápisu: [`pravidla.md`](pravidla.md). Stručné instrukce: [`../AGENTS.md`](../AGENTS.md); technická fakta: [`../docs/AGENTS-REFERENCE.md`](../docs/AGENTS-REFERENCE.md).
 >
-> **Poslední aktualizace:** 2026-12-23 · podrobně v Changelogu níž. Dřívější odstavce „Poslední aktualizace / Předchozí"
+> **Poslední aktualizace:** 2026-12-28 · podrobně v Changelogu níž. Dřívější odstavce „Poslední aktualizace / Předchozí"
 > jsou v `archiv/2026-11.md` → Dřívější záhlaví paměti. Rozhodnutí v plném znění: [`rozhodnuti.md`](rozhodnuti.md).
 
 ---
@@ -457,11 +457,13 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-215** · Odběratelé newsletteru z vizeon.cz v adminu, rozesílka v Ecomailu (2026-12-24)
 - **R-216** · E-mailové vlny z adminu s měřením až ke klientovi (2026-12-24)
 - **R-217** · Newsletter se rozesílá z Ecomailu a všechna data se vracejí do ZakazIQ (2026-12-24)
+- **R-219** · Warm Calls: seznamy ohřátých lidí s vlastním voláním a měřením (2026-12-28; R-218 drží větev `admin/provize`)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Warm Calls (R-219) — migrace, nasazení a průchod:** kód na větvi `admin/warm-calls` (worktree `.claude/worktrees/warm-calls`), migrace 213 nikde. Do sloučení `admin/provize` (migrace 210–212) padá `ws-schema` na mezeře v číslování. Projít přihlášený: cold calling › Warm call s výběrem seznamu → člověk v Hovorech, v kalendáři i ve Warm Calls, Zpět; Volat (1 a 2, Zavolat jindy s termínem, Backspace); schůzka na vlastní e-mail (Meet, pozvánka) a Zpět; panel člověka na telefonu; Přidat z Hovorů všechny se zájmem a Zpět; Přehled; karta na Dnes. Ověřeno testy a v prohlížeči jen nad databází v paměti s vymyšlenými lidmi (390 a 1280 px); schůzka se skutečným Googlem a karta na Dnes ne · od 2026-12-28
 - [ ] **Newsletter a Ecomail (R-217) — nasazení a průchod:** ~~migrace 209, spojení s R-216, `main`~~ (produkce 2026-12-24 se souhlasem Kryštofa; bez klíče se nic neposílá). Zbývá → Kryštof: účet Ecomail, ověřená doména, smlouva o zpracování, klíč `ECOMAIL_API_KEY` do Vercel Production → admin › Newsletter › Ecomail › Připojit. Projít: odběratel se objeví v seznamu Ecomailu; zkušební rozesílka jen na vlastní adresu → čísla, klik a odhlášení se vrátí; Smazat údaje ho smaže i v Ecomailu. Proti skutečnému Ecomailu neověřeno, jen proti napodobenině podle jeho dokumentace: hlídat pásmo časů bez zóny (`ecomailTime`), názvy událostí v záznamu a jestli je API i v účtu zdarma · od 2026-12-24
 - [ ] **E-mailové vlny (R-216) — nasazení a první vlna:** ~~(1) migrace 208 na produkci, sloučení a push~~ (2026-12-24, souhlas Kryštofa; testovací Neon migraci nemá), (2) ověřit plán a denní limit Resendu (sdílí ho faktury, připomínky i Growth OS), (3) volitelně subdoména v Resendu a `VIZEON_MAILING_FROM`, (4) projít přihlášený: Marketing › E-maily › Nová vlna → náhled → Poslat zkušebně sobě → Odeslat a Zpět → doručení, kliknutí, Odpověděl, Odhlásit z Gmailu; 390 a 1280 px. Ověřeno jen testy a vzhledem na dočasné stránce s vymyšlenými daty · od 2026-12-24
 - [ ] **Newsletter (R-215) — nasazení a průchod:** ~~migrace 207, klíč ve Vercelu ZakazIQ, sloučení a push~~ (produkce 2026-12-24 se souhlasem Kryštofa). Zbývá: tatáž hodnota z Klíčenky `zakaziq-vizeon-newsletter-secret` do Vercelu nového webu jako `ZAKAZIQ_NEWSLETTER_SECRET`, až tam projekt bude (vizeon.cz zatím běží ze starého); migrace 207 na testovacím Neonu není. Projít přihlášený: přihlásit se na webu vlastním e-mailem → potvrdit → řádek v Marketing › Newsletter, zvonek a e-mail → Domluvit hovor (Meet, pozvánka) → stav Domluvený → Odhlásit a Zpět → Stáhnout pro Ecomail → Smazat údaje; 390 a 1280 px. Ověřeno lokálně bez přihlášení: web → API → tabulka a vzhled stránky · od 2026-12-24
@@ -1197,6 +1199,11 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2026-12-28 (Warm Calls, R-219)
+- **decision** R-219: samostatná sekce s vlastními seznamy, stejný postup volání jako cold calling, termín jen v Hovorech.
+- **feat** Marketing › Warm Calls: Lidé (seznamy, kdy jste spolu naposledy mluvili, poslední hovor, další hovor, hledání, panel s výsledkem hovoru a hovory z obou sekcí), Volat (Zvedl / Nezvedl, výsledky, zkratky, Zpět i O krok zpět), Přehled (dovoláno, schůzky, klienti, cesta, kdy volat, podle seznamů, výsledky hovorů, na kolikátý hovor padla schůzka, warm proti cold) a Proběhla schůzka?. Warm call v cold callingu zařadí do obou sekcí s výběrem seznamu; z Hovorů jde přidat jednoho i všechny se zájmem; odznak v menu, karta na Dnes, export kontaktu se sekcí `warm_calls`, výmaz vezme osobní údaje. Soubory: `migrations/213_warm_calls.sql` (aplikována: ne), `lib/admin/warm/`, `app/warm-calls-actions.ts`, `app/dashboard/warm-calls/`, `components/admin/warm/`, úpravy v `lib/admin/{cold/calls,meetings/entry,meetings/service,contact-gdpr}.ts` a `components/admin/cold/`. DECISIONS #117, AUDIT-LOG.
+- **chore** Ověřeno: `tsc`, `warm-calls.test.ts` (26, PGlite), celá sada 3848 prošlo, 1 pád (`ws-schema`, čísla 210–212 drží `admin/provize`), `npm run build:check`, proklikání v prohlížeči nad databází v paměti na 390 a 1280 px (bez přetečení, konzole čistá).
+
 ### 2026-12-24 (propojení starých záznamů, doklady z e-mailu a šablony smluv v main)
 - **db** Staré záznamy bez kontaktu propojené na produkci (`scripts/admin-contacts-backfill.mjs --ano`, role `admin_app`, pokyn Kryštofa): 95 řádků (12 zakázek, 72 v Hovorech, 1 konzultace, 10 poptávek od agenta), 76 nových kontaktů, 7 stávajících, žádný telefon dvakrát. Nic se neodeslalo, koncepty nabídek beze změny.
 - **fix** Skript hledá stávající kontakt i podle dřívějších adres (`contact_addresses`, R-199) a v náhledu řekne, kolik záznamů připojí k existujícímu.

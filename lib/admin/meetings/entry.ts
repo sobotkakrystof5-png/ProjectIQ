@@ -7,6 +7,9 @@ import { finishWebLeadMeeting, webLeadForMeeting } from '@/lib/admin/web-lead-ha
 import { normalizeEmail, normalizePhone } from '@/lib/contacts/normalize'
 import { recordColdCall } from '@/lib/admin/cold/calls'
 import { ensureColdContact, handoffNote, loadColdHandoff, setColdLeadEmail } from '@/lib/admin/cold/handoff'
+import { recordWarmCall } from '@/lib/admin/warm/calls'
+import { setWarmEmail } from '@/lib/admin/warm/manage'
+import { loadWarmPerson } from '@/lib/admin/warm/people'
 import type { GuestRef } from './guests'
 import {
   convertToMeeting,
@@ -34,6 +37,8 @@ export type MeetingContext =
   | { kind: 'poptavka'; projectId: string }
   /** Cold calling (R-179, CC03): hovor s výsledkem Schůzka z volacího režimu. */
   | { kind: 'cold'; leadId: string; callerId: string | null; callNote: string | null; durationS: number | null }
+  /** Warm Calls (R-219): hovor s výsledkem Schůzka; `leadId` je člověk ve Warm Calls. */
+  | { kind: 'warm'; leadId: string; callerId: string | null; callNote: string | null; durationS: number | null }
 
 export type MeetingFormInput = {
   context: MeetingContext
@@ -96,6 +101,8 @@ export async function scheduleFromContext(input: MeetingFormInput, deps: Meeting
       return webLeadMeeting(ctx.projectId, base, deps)
     case 'cold':
       return coldMeeting(ctx, base, deps)
+    case 'warm':
+      return warmMeeting(ctx, base, deps)
   }
 }
 
@@ -254,4 +261,43 @@ async function coldMeeting(
   })
   const warning = call.ok ? null : `Schůzka je v kalendáři, ale u firmy se hovor nezapsal: ${call.error}`
   return created(r, 'delete', warning)
+}
+
+/**
+ * Warm Calls (R-219): schůzka patří k řádku člověka v Hovorech a zapíše se
+ * k ní hovor Schůzka. „Zpět" schůzky vrátí i hovor (`forgetWarmMeeting`).
+ */
+async function warmMeeting(
+  ctx: Extract<MeetingContext, { kind: 'warm' }>,
+  base: Base,
+  deps: MeetingDeps,
+): Promise<MeetingFormResult> {
+  const person = await loadWarmPerson(ctx.leadId)
+  if (!person) return { ok: false, error: 'Tenhle člověk už ve Warm Calls není. Obnovte prosím stránku.' }
+  if (person.status === 'do_not_call') return { ok: false, error: 'Tenhle člověk si nepřeje, abyste mu volali.' }
+  const phone = normalizePhone(person.phone)
+  const email = normalizeEmail(person.email)
+  const guests: GuestRef[] = base.guests.map((g) => {
+    if ('contactId' in g || !person.contactId) return g
+    const typed = normalizeEmail(g.email ?? null)
+    // Nový e-mail z formuláře nechat: kontakt by pozvánku poslal na starý, nebo žádný.
+    const same = typed === email && ((email !== null && typed !== null) || (phone !== null && normalizePhone(g.phone ?? null) === phone))
+    return same ? { contactId: person.contactId } : g
+  })
+  // E-mail napsaný u schůzky zůstane i u člověka (jako u cold callingu, R-192).
+  const own = guests.find((g): g is Exclude<GuestRef, { contactId: string }> => !('contactId' in g) && phone !== null && normalizePhone(g.phone ?? null) === phone)
+  const typed = own ? normalizeEmail(own.email ?? null) : null
+  if (typed && typed !== email) await setWarmEmail(person, typed)
+  const r = await createMeeting({ ...base, guests, source: 'warm', leadId: person.clientLeadId }, deps)
+  if (!r.ok) return r
+  const call = await recordWarmCall({
+    leadId: person.id,
+    outcome: 'meeting',
+    note: ctx.callNote,
+    callbackAt: null,
+    callerId: ctx.callerId,
+    durationS: ctx.durationS,
+    meeting: { eventId: r.eventId, startsAt: new Date(base.startsAt).toISOString() },
+  })
+  return created(r, 'delete', call.ok ? null : `Schůzka je v kalendáři, ale hovor se nezapsal: ${call.error}`)
 }

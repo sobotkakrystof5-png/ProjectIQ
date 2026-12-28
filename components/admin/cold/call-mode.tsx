@@ -14,6 +14,7 @@ import { ColdDeleteConfirm, ColdLeadPanel, FIELD_CLASS } from '@/components/admi
 import { COLD_SELECT_CLASS } from '@/components/admin/cold/filters'
 import { MeetingDialog, type MeetingFormInitial } from '@/components/admin/meetings/meeting-form'
 import { ColdPortfolioDialog } from '@/components/admin/cold/portfolio-dialog'
+import { WarmListPicker } from '@/components/admin/warm/list-picker'
 import { QuickMeeting } from '@/components/admin/cold/quick-meeting'
 import { recordColdCallAction, undoColdCallAction } from '@/app/cold-calling-actions'
 import {
@@ -152,6 +153,8 @@ export function CallMode({
   const [customDate, setCustomDate] = useState('')
   const [customTime, setCustomTime] = useState('09:00')
   const [busy, setBusy] = useState(false)
+  // Seznam ve Warm Calls (R-219); drží se přes firmy, ať se při volání nevybírá pokaždé.
+  const [warmList, setWarmList] = useState<string | null>(null)
   const [panel, setPanel] = useState(false)
   // Velký formulář schůzky („Víc možností") s tím, co bylo v kartě.
   const [meetingInitial, setMeetingInitial] = useState<MeetingFormInitial | null>(null)
@@ -203,6 +206,7 @@ export function CallMode({
         outcome,
         note: note.trim() === '' ? null : note,
         warmAt: outcome === 'warm' && at ? at.toISOString() : null,
+        warmListId: outcome === 'warm' ? warmList : null,
         callbackAt: outcome === 'callback' && at ? at.toISOString() : null,
         callerId,
         // Nezvedl nemá délku hovoru, jen vyzvánění.
@@ -226,8 +230,8 @@ export function CallMode({
       const description =
         outcome === 'warm'
           ? at
-            ? `Je v Hovorech a v kalendáři: zavolat ${formatColdWhen(at.toISOString(), now)}.`
-            : 'Je v Hovorech a v Kontaktech, termín doplníte v Hovorech.'
+            ? `Je ve Warm Calls, v Hovorech a v kalendáři: zavolat ${formatColdWhen(at.toISOString(), now)}.`
+            : 'Je ve Warm Calls a v Hovorech, zatím bez termínu.'
           : outcome === 'callback'
             ? at
               ? `Vrátí se do fronty ${formatColdWhen(at.toISOString(), now)}.`
@@ -259,7 +263,7 @@ export function CallMode({
       })
       refresh()
     },
-    [lead, busy, note, callerId, front, refresh, talkSeconds],
+    [lead, busy, note, callerId, front, refresh, talkSeconds, warmList],
   )
 
   const skip = useCallback(() => {
@@ -542,10 +546,11 @@ export function CallMode({
         <p className="text-sm font-semibold text-ink">{kind === 'warm' ? 'Warm call: kdy zavolat?' : 'Zavolat jindy: kdy?'}</p>
         <p className="mt-0.5 text-sm text-quiet">
           {kind === 'warm'
-            ? 'Firma půjde do Hovorů s tímhle termínem a objeví se v kalendáři.'
+            ? 'Firma půjde do Warm Calls i do Hovorů a s termínem se objeví v kalendáři.'
             : 'S termínem se firma vrátí do fronty sama. Bez termínu čeká v Zavolat jindy, dokud ji nevrátíte.'}
         </p>
       </div>
+      {kind === 'warm' && <WarmListPicker value={warmList} onChange={setWarmList} disabled={busy} />}
       <div className="flex flex-wrap gap-2">
         {presets.map((p) => (
           <Button key={p.key} type="button" variant="outline" disabled={busy} onClick={() => void record(kind, p.at)}>
@@ -577,7 +582,7 @@ export function CallMode({
           <Input type="time" value={customTime} onChange={(e) => setCustomTime(e.target.value)} className={FIELD_CLASS} />
         </label>
         <Button type="submit" variant="outline" disabled={busy}>
-          {kind === 'warm' ? 'Do Hovorů' : 'Uložit termín'}
+          Uložit termín
         </Button>
         <Button type="button" variant="ghost" onClick={() => setPicking(null)}>
           Zrušit

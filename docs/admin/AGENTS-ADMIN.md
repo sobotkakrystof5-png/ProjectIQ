@@ -356,6 +356,7 @@ Detail sloupců hledej v příslušné migraci a v `lib/types.ts` — tady je je
 | `diary_items` | 175 | **Efektivita**: úkoly a priority dne (`status` open/done/dropped/moved, `moved_count`, `moved_from`, `source`, `uncertain`, návrh či potvrzený odkaz `link_*` na kontakt nebo zakázku). Přesun na zítřek nechá původní řádek jako `moved` |
 | `diary_scans` | 175 | **Efektivita**: fotky stránek papírového deníku a fronta pro přepis cloudovou úlohou (EF02), `sha256` unikátní |
 | `cold_stats_monthly` | 167 | **Cold calling** (R-180, CC06): měsíční souhrn firem smazaných retencí nebo na žádost — řádek `calls` (měsíc, den, hodina, obor, volající, seznam, hovory, dovoláno) a `firms` (firmy, dovolané, warm, schůzky a jejich výsledek). Bez osobních údajů; Přehled za „Vše" ho přičte (`lib/admin/cold/archive.ts`). `cold_leads.anonymized_at` značí firmu, ze které zůstal jen telefon (Nevolat) |
+| `warm_lists`, `warm_leads`, `warm_calls` | 213 | **Warm Calls** (R-219): vlastní seznamy, řádek Hovorů zařazený do Warm Calls (stav, pokusy, schůzka; jméno, telefon a termín jsou jen v `client_leads`) a jeden řádek na pokus se snímkem `lead_before` pro Zpět. Smazání řádku Hovorů smaže triggerem poznámky a vazby, čísla zůstanou |
 | `cold_callers`, `cold_lists`, `cold_leads`, `cold_calls` | 165, 171, 172 | **Cold calling** (R-179): volající (od 171 `daily_goal`, denní cíl hovorů 1–500, výchozí 30, R-184), nahrané seznamy, firmy k obvolání (telefon E.164 a unikátní, stav, pokusy, příští hovor, výsledek schůzky) a jeden řádek na každý hovor. Do `contacts` a `client_leads` jde firma až s Warm nebo schůzkou (CC03, `lib/admin/cold/handoff.ts`). Popis v sekci „Cold calling". Migrace 172 (R-187): stavy a výsledky `later` (Zavolat jindy, mimo frontu, vrací Kryštof v pohledu Zavolat jindy, `lib/admin/cold/later.ts`) a `no_point` (Nemá cenu volat), `cold_leads.portfolio_sent_at` (Poslat portfolio, `lib/admin/cold/portfolio.ts`) |
 | `client_requests` | 092 | Požadavky klientů z portálu `/p/[token]` (text nebo přepis hlasu, shrnutí a zadání od AI, stav nové/hotovo/zahozeno); audio se neukládá |
 | `invoices` | 053, 056, **107**, **108**, 132, 140, 160, 161, 168, 169, 186 | Faktury. Archiv cizích PDF (AI přepis, vazba na transakci) **i doklady vystavené tady** (AD12): `direction` (`issued`/`received`), `pdf_generated`, `items`, `issuer` (snímek dodavatele), `client_address`, `supplied_on`, `vat_total`, `number_seq`, `cancelled_at`, `sent_at`, `client_contact` (e-mail a telefon odběratele vytištěné na faktuře, zamčené po vystavení; `client_email` je dál jen „kam poslat“ a měnit se smí, R-153). Vystavená tady = `number_seq IS NOT NULL`. Unikátnost čísla je částečná (`WHERE direction='issued'`), aby přijatá faktura mohla nést číslo dodavatele. `client_vat_payer` + `client_vat_source` (`rejstrik`/`rucne`/`nenalezeno`, 168, R-181): je odběratel plátce DPH; trigger zámku je nehlídá, mění se i u vystavené. Logika `lib/admin/invoice-vat.ts`. Od 169 trigger `trg_admin_invoice_vat_contact` doplní zařazení z kontaktu (přes zakázku nebo IČO) u nové faktury a konceptu, kterému se změní zakázka nebo IČO (R-182). Od 186 čte trigger tabulky se schématem `public.` a má vlastní `search_path`: volá ho `admin_invoice_issue` s cestou `pg_catalog, pg_temp`, která platí i pro triggery. **Každá nová triggerová funkce na `invoices` musí tabulky psát se schématem** |
@@ -2750,6 +2751,25 @@ podle vlastníka (`owner_caller_id`), hovory podle volajícího hovoru. Testy `c
   v hlavičce volacího režimu a na kartě Dnes), `goal-tiles.tsx`, `goal-editor.tsx`, `copy-prompt.tsx`. Volací režim
   porovná snímek před a po `router.refresh()` a ukáže oslavu 8 s v pruhu (`aria-live`), ne toastem. Karta na Dnes
   se ukáže i jen s firmami ve frontě. Test `cold-progress` (29).
+
+## Warm Calls (R-219)
+
+`/dashboard/warm-calls` (Marketing, za Cold calling): lidé, se kterými už někdo mluvil. Pohledy v adrese: Lidé (výchozí,
+`?seznam=<id>|bez`, `?stav=uspech|uzavreni`, panel `?clovek=<id>`), Volat (`?pohled=volat`), Přehled (`?pohled=prehled`).
+
+- **Jeden člověk = jeden řádek v Hovorech.** Jméno, telefon, e-mail, poznámka a termín dalšího hovoru jsou jen v `client_leads`,
+  takže přesun v Hovorech nebo v kalendáři posune i frontu. `warm_leads` drží seznam, stav a schůzku, `warm_calls` hovory.
+- `lib/admin/warm/model.ts` (čisté: stavy, `warmTransition` nad `coldTransition`, výpočty přehledu), `people.ts` (fronta, výpis,
+  detail; historie skládá `warm_calls` i `cold_calls`), `calls.ts` (`recordWarmCall`, `undoWarmCall` 15 minut a jen poslední hovor, háčky
+  schůzek a převodu na zakázku), `manage.ts` (seznamy, přidání, odebrání), `overview.ts` (`coldMetrics` nad warm hovory a srovnání).
+- **Zařazení:** výsledek Warm call v cold callingu ve stejné dávce jako řádek Hovorů (`enrollFromColdCall`, `warmListId`), ručně, z rozbaleného
+  řádku Hovorů nebo hromadně všichni se zájmem a telefonem. Klient a člověk s domluvenou schůzkou se hromadně nepřidá.
+- **Hovor:** Nezvedl znovu za 2 pracovní dny v 9:00; Nezájem, Nemá cenu volat a Nevolat dají v Hovorech Ztracen a stejný stav firmě
+  v cold callingu. Obyčejný termín v kalendáři se posune nebo smaže, domluvenou schůzku s Meetem výsledek hovoru nemění (jen Nezvedl projde).
+- **Schůzka** jde službou schůzek (kontext a zdroj `warm`), Zpět schůzky vrátí i hovor. „Proběhla?“ zapsaná tady nebo v cold callingu platí
+  v obou podle `meeting_event_id`.
+- Bez migrace 213 sekce ukáže, že čeká na nastavení, a cold calling zapisuje Warm call jen do Hovorů jako dřív.
+- Test `lib/__tests__/warm-calls.test.ts`.
 
 ## Ranní přehled (RP01, R-190)
 

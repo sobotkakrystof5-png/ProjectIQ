@@ -13,6 +13,7 @@ import { notifyClientOfProjectChange } from '@/app/actions'
 import { pragueDateTimeToISO } from '@/lib/prague-time'
 import { cancelMeeting, moveMeeting } from '@/lib/admin/meetings'
 import { noteColdWon } from '@/lib/admin/cold/handoff'
+import { noteWarmWon } from '@/lib/admin/warm/calls'
 import type { ClientLead, LeadNote, LeadStatus, LeadActionType } from '@/lib/types'
 
 export type LeadPayload = {
@@ -375,6 +376,7 @@ export async function convertLeadToProject(leadId: string) {
   const created = projectRows[0] as { id: string; public_token: string; calendar_event_id: string | null }
   // Firma z cold callingu je teď Klient (R-179, CC03).
   await noteColdWon(leadId, created.id)
+  await noteWarmWon(leadId, created.id)
 
   // Termín z Hovorů se naváže na zakázku, aby v kalendáři nebyla událost
   // „bez zakázky". Je to vlastní příkaz: `calendar_events` má překryvový
@@ -405,6 +407,7 @@ export async function convertLeadToProject(leadId: string) {
   revalidatePath('/dashboard')
   revalidatePath('/dashboard/kontakty')
   revalidatePath('/dashboard/cold-calling')
+  revalidatePath('/dashboard/warm-calls')
   // Dřív to vyhodilo na Dnes, takže se nová zakázka musela hledat.
   redirect(`/dashboard/${created.id}`)
 }

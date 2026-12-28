@@ -14,6 +14,7 @@ import type { SortDir } from '@/lib/admin-table'
 import { LeadEmailDialog, type LeadEmailReadiness } from '@/components/LeadEmailDialog'
 import { MeetingButton } from '@/components/admin/meetings/meeting-button'
 import { ColdHistoryLink } from '@/components/admin/cold/history-link'
+import { WarmLink } from '@/components/admin/warm/warm-link'
 import { MeetingPanelButton } from '@/components/admin/meetings/meeting-panel'
 import { undoMoveCalendarEvent } from '@/app/calendar-actions'
 import { meetingWhen } from '@/lib/admin/meeting-email'
@@ -714,6 +715,8 @@ function LeadDetailRow({
           <div className="flex flex-col gap-3 md:items-end">
             {/* Firma z cold callingu: všechny hovory a výsledky (R-179, CC03). */}
             <ColdHistoryLink clientLeadId={lead.id} />
+            {/* Warm Calls (R-219): přidat, nebo otevřít tam, kde už je. */}
+            <WarmLink clientLeadId={lead.id} canAdd={Boolean(lead.phone) && lead.lead_status !== 'converted'} />
             {/* Volat, SMS, e-mail, WhatsApp i šablony z jednoho místa (AD10). */}
             <ContactActions
               className="md:justify-end"

@@ -6,6 +6,7 @@ import { normalizeEmail, normalizeIco, normalizePhone, trimOrNull } from '@/lib/
 import { COLD_LIMITS, industryKey, normalizeWebsite } from '@/lib/admin/cold/columns'
 import { loadIndustryAliasMap } from '@/lib/admin/cold/industry-aliases'
 import { ensureColdContact, handoffNote, HOVORY_UNDO_CTES, loadColdHandoff, pushColdLeadDetails, RESTORE_FROM_BEFORE } from '@/lib/admin/cold/handoff'
+import { enrollFromColdCall, withdrawColdCall } from '@/lib/admin/warm/manage'
 import { isoToPragueDateAndTime } from '@/lib/prague-time'
 import {
   coldCallsNote,
@@ -46,6 +47,8 @@ export type RecordColdCallInput = {
   callbackAt: Date | null
   /** Warm call: termín hovoru v Hovorech (R-187). Bez něj řádek v Hovorech termín nemá. */
   warmAt?: Date | null
+  /** Warm call: do kterého seznamu Warm Calls (R-219); bez něj Bez seznamu. */
+  warmListId?: string | null
   callerId: string | null
   durationS: number | null
   now?: Date
@@ -114,6 +117,11 @@ export async function recordColdCall(input: RecordColdCallInput): Promise<ColdRe
         )
       }
     }
+    // Warm Calls (R-219): tentýž řádek Hovorů rovnou i do sekce ohřátých.
+    const warmQueries =
+      input.outcome === 'warm' && clientLeadId
+        ? await enrollFromColdCall({ clientLeadId, coldLeadId: input.leadId, callId, listId: input.warmListId ?? null, at: now })
+        : []
     // Schůzka: řádek v Hovorech je „Velký zájem" (R-192); „Zpět" vrátí, co tam bylo.
     if (input.meeting) {
       hovoryBefore = await loadHovoryBefore(input.meeting.clientLeadId, true)
@@ -147,6 +155,7 @@ export async function recordColdCall(input: RecordColdCallInput): Promise<ColdRe
         WHERE l.id = ${input.leadId} AND l.status <> 'do_not_call'
         RETURNING id`,
       ...hovory,
+      ...warmQueries,
       // Schůzka z volacího režimu: do čísel jde první domluvená (`meeting_booked_at`),
       // čas, událost a výsledek drží ta poslední. Již domluvená schůzka jen přičte
       // `meeting_booked_at`, termín a událost nechá, jak jsou.
@@ -237,6 +246,7 @@ export async function undoColdCall(callId: string, now: Date = new Date()): Prom
                SELECT id::text AS id FROM u`,
         params: [callId, since],
       },
+      ...(await withdrawColdCall(callId)),
     ])
     if (rows.length === 0) return { ok: false, error: 'Tenhle hovor už vrátit nejde.' }
     return { ok: true, leadId: String(rows[0].id) }

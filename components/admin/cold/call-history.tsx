@@ -48,6 +48,8 @@ export function CallHistory({
           >
             <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
               <span className="font-semibold text-ink">{COLD_OUTCOME_LABELS[c.outcome]}</span>
+              {/* Warm Calls (R-219) skládají hovory z obou sekcí. Warm call ze studeného hovoru má původ už v názvu. */}
+              {c.origin && c.outcome !== 'warm' && <span className="text-xs text-quiet">{c.origin === 'cold' ? 'cold call' : 'warm call'}</span>}
               <span className="font-num text-xs text-quiet">
                 {formatColdWhen(c.calledAt, now)}
                 {c.durationS !== null && c.durationS > 0 ? ` · ${formatColdDuration(c.durationS)}` : ''}

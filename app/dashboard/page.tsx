@@ -19,6 +19,7 @@ import { whatsappConfigured } from '@/lib/admin/whatsapp-api'
 import { WorkTodayCard } from '@/components/admin/process/today-card'
 import { SummaryTodayCard } from '@/components/admin/client-summary/today-card'
 import { ColdTodayCard } from '@/components/admin/cold/today-card'
+import { WarmTodayCard } from '@/components/admin/warm/today-card'
 import { AdsTodayCard } from '@/components/admin/ads/today-card'
 import { SitesTodayCard } from '@/components/admin/sites/today-card'
 import { CostDocsTodayCard } from '@/components/admin/costs/today-card'
@@ -277,6 +278,10 @@ export default async function TodayPage() {
           {/* Cold calling (R-179, CC05): Zavolat znovu na dnešek a Proběhla schůzka?. */}
           <Suspense fallback={null}>
             <ColdTodayCard nowIso={now.toISOString()} />
+          </Suspense>
+          {/* Warm Calls (R-219): komu dnes zavolat znovu. */}
+          <Suspense fallback={null}>
+            <WarmTodayCard nowIso={now.toISOString()} />
           </Suspense>
           {/* Reklamy (R-206, RK03): upozornění, vyhodnocení změn a změny bez „proč". */}
           <Suspense fallback={null}>

@@ -1047,3 +1047,14 @@ Revize: po prvním měsíci ostrého provozu.
 - Klíč dostane jen n8n jako credential *Header Auth*; v textu uzlu ani v logu nemá být. Kdo klíč získá, může do Ke kontrole posílat soubory (nejvýš 20/min, jen PDF a fotky, nic se samo neuloží jako náklad, AI je pod denním stropem). Přijaté riziko; při úniku klíč otočit ve Vercelu a v n8n.
 - Export `GET /api/costs/export` jen za přihlášením, jen čtení, `Cache-Control: private, no-store`, `nosniff`, `Content-Disposition: attachment` s pevným jménem z čísla roku, `sandbox` CSP. Rok jen čtyři číslice 2000 až příští rok, část jen kladné celé číslo. CSV přes `toCsv` (apostrof před `=`, `+`, `-`, `@` proti vzorcům v Excelu). Názvy souborů v ZIP se skládají jen z písmen, číslic a pomlček (bez cest a diakritiky), takže ZIP nejde použít k zápisu mimo složku.
 - Retence: cron `client-retention` maže doklad i soubor po `retain_until` (10 let, D-NA6, `[DOPLNIT]` lhůta s účetní) a zahozený doklad po 30 dnech. Bez úložiště nemaže nic, aby nevznikly soubory bez záznamu. CSP beze změny, žádná nová závislost.
+
+## 117 — Warm Calls: osobní údaje jen v Hovorech, mazání triggerem (R-219)
+
+- **Co:** tabulky `warm_lists`, `warm_leads`, `warm_calls` (migrace 213) čte a píše jen `admin_app`, role `anon` a `authenticated` mají práva odebraná.
+  Všechny akce v `app/warm-calls-actions.ts` začínají `requireAuth()` a ověřují vstup Zodem včetně délek; veřejný vstup žádný nepřibyl.
+- **Osobní údaje:** jméno, telefon a e-mail se nekopírují, jsou jen v `client_leads`. Poznámky k hovorům a snímek pro Zpět (`lead_before`) smaže
+  trigger `warm_forget_client_lead` při každém smazání řádku Hovorů, tedy i při výmazu kontaktu na žádost. Zůstanou jen čísla bez osoby.
+  Export kontaktu má sekci `warm_calls`.
+- **Trigger** je `SECURITY DEFINER` s pevnou `search_path` (`pg_catalog, pg_temp`), bez dynamického SQL, přímé spuštění má odebrané `PUBLIC` i role API.
+- **Přijaté riziko:** volání podle R-180 (telemarketing) beze změny; výsledek Nevolat z Warm Calls platí i v cold callingu.
+- **Revize:** 2027-12.

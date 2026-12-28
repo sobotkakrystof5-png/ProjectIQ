@@ -1,5 +1,5 @@
 import {
-  Bell, BookCheck, Bot, Building2, CalendarDays, CircleCheck, FileSignature, FileText, Inbox, Layers, ListChecks, Mail, Megaphone, Send,
+  Bell, BookCheck, Bot, Building2, CalendarDays, CircleCheck, Flame, FileSignature, FileText, Inbox, Layers, ListChecks, Mail, Megaphone, Send,
   MessageSquarePlus, MessagesSquare, Mic, Video, PhoneCall, PhoneOutgoing, Timer, Receipt, Rocket, Sun, Tag, Target, Globe, UserCircle, Users, UsersRound, Wallet, FolderOpen,
   type LucideIcon,
 } from 'lucide-react'
@@ -32,6 +32,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   process: Timer,
   meetings: Video,
   coldCalling: PhoneOutgoing,
+  warmCalls: Flame,
   contracts: FileSignature,
   ads: Target,
   sites: Globe,

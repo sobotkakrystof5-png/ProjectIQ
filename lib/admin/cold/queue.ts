@@ -24,6 +24,8 @@ export type ColdCallRow = {
   note: string | null
   callerName: string | null
   durationS: number | null
+  /** Warm Calls (R-219) skládají historii z obou sekcí; v cold callingu chybí. */
+  origin?: 'cold' | 'warm'
 }
 
 export type ColdLeadCore = {

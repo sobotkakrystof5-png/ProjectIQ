@@ -289,6 +289,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     'cold_calling_firmy', 'cold_calling_hovory', 'ukazka_poslana_znovu', 'reklamy',
     'smlouvy', 'povinnosti_ze_smluv', 'weby_ve_sprave', 'denik_spravy', 'zpravy_o_webu',
     'tym_hovory', 'tym_zapisy_prace', 'tym_ukoly', 'tym_schuzky', 'newsletter', 'emaily_z_vln', 'newsletter_aktivita',
+    'warm_calls',
   ] as const
   const results = await batchTolerant([
     q`SELECT to_jsonb(l) AS row FROM client_leads l
@@ -425,6 +426,11 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
         FROM newsletter_events e JOIN newsletter_subscribers s ON s.id = e.subscriber_id
         JOIN newsletter_sends n ON n.kind = e.kind AND n.ecomail_id = e.ecomail_id
        WHERE s.email = ANY(${emails}::text[]) ORDER BY e.occurred_at`,
+    // Warm Calls (R-219, migrace 213): hovory s ohřátým kontaktem. Výmaz dělá trigger na `client_leads`.
+    q`SELECT jsonb_build_object('called_at', c.called_at, 'outcome', c.outcome, 'note', c.note, 'duration_s', c.duration_s) AS row
+        FROM warm_calls c JOIN warm_leads w ON w.id = c.lead_id JOIN client_leads l ON l.id = w.client_lead_id
+       WHERE l.contact_id = ANY(${ids}::uuid[]) OR lower(l.email) = ANY(${emails}::text[]) OR l.phone = ANY(${phones}::text[])
+       ORDER BY c.called_at`,
   ])
 
   const sections: Record<string, AdminRow[]> = { vsechny_adresy: (addressRows ?? []).map((r) => r.row as AdminRow) }

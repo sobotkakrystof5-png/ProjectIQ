@@ -11,14 +11,16 @@ import { restoreColdMeetingOutcomeAction, setColdMeetingOutcomeAction } from '@/
 import { COLD_MEETING_OUTCOMES, COLD_MEETING_OUTCOME_LABELS, formatColdWhen, type ColdMeetingOutcome } from '@/lib/admin/cold/model'
 import type { ColdMeetingToConfirm } from '@/lib/admin/cold/handoff'
 import { coldFirmHrefFor } from '@/lib/admin/cold/links'
+import { setWarmMeetingOutcomeAction } from '@/app/warm-calls-actions'
+import { warmPersonHref } from '@/lib/admin/warm/links'
 import { cn } from '@/lib/utils'
 
 /**
  * Proběhla? (R-179, plán oddíl 4, CC03): firmy, jejichž schůzka už začala
  * a nikdo nezapsal, jak dopadla. Jedno kliknutí, Zpět v upozornění.
- * Nahrávka z Voice u schůzky napoví Proběhla.
+ * Nahrávka z Voice u schůzky napoví Proběhla. Stejná karta je i ve Warm Calls (R-219).
  */
-export function MeetingOutcomeCard({ items, nowIso }: { items: ColdMeetingToConfirm[]; nowIso: string }) {
+export function MeetingOutcomeCard({ items, nowIso, kind = 'cold' }: { items: Omit<ColdMeetingToConfirm, 'eventId'>[]; nowIso: string; kind?: 'cold' | 'warm' }) {
   const router = useRouter()
   const [, startTransition] = useTransition()
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
@@ -35,9 +37,19 @@ export function MeetingOutcomeCard({ items, nowIso }: { items: ColdMeetingToConf
       return next
     })
 
-  async function mark(item: ColdMeetingToConfirm, outcome: ColdMeetingOutcome) {
+  /** Zapíše výsledek a vrátí, jak ho vzít zpátky. */
+  async function save(leadId: string, outcome: ColdMeetingOutcome): Promise<{ ok: false; error: string } | { ok: true; undo: () => Promise<{ ok: true } | { ok: false; error: string }> }> {
+    if (kind === 'warm') {
+      const res = await setWarmMeetingOutcomeAction({ leadId, outcome })
+      return res.ok ? { ok: true, undo: () => setWarmMeetingOutcomeAction({ leadId, outcome: null }) } : res
+    }
+    const res = await setColdMeetingOutcomeAction({ leadId, outcome })
+    return res.ok ? { ok: true, undo: () => restoreColdMeetingOutcomeAction({ leadId, previous: res.previous }) } : res
+  }
+
+  async function mark(item: Omit<ColdMeetingToConfirm, 'eventId'>, outcome: ColdMeetingOutcome) {
     setBusy(item.leadId)
-    const res = await setColdMeetingOutcomeAction({ leadId: item.leadId, outcome })
+    const res = await save(item.leadId, outcome)
     setBusy(null)
     if (!res.ok) {
       toast.error(res.error)
@@ -47,7 +59,7 @@ export function MeetingOutcomeCard({ items, nowIso }: { items: ColdMeetingToConf
     toast.success(`${item.company}: ${COLD_MEETING_OUTCOME_LABELS[outcome]}`, {
       duration: 10_000,
       undo: async () => {
-        const back = await restoreColdMeetingOutcomeAction({ leadId: item.leadId, previous: res.previous })
+        const back = await res.undo()
         if (!back.ok) {
           toast.error(back.error)
           return
@@ -73,7 +85,7 @@ export function MeetingOutcomeCard({ items, nowIso }: { items: ColdMeetingToConf
           >
             <div className="min-w-0">
               <Link
-                href={coldFirmHrefFor(item.leadId)}
+                href={kind === 'warm' ? warmPersonHref(item.leadId) : coldFirmHrefFor(item.leadId)}
                 className="inline-flex min-h-11 items-center font-semibold text-ink underline-offset-4 hover:underline"
               >
                 {item.company}
@@ -84,7 +96,7 @@ export function MeetingOutcomeCard({ items, nowIso }: { items: ColdMeetingToConf
                 {item.recorded ? ' · ke schůzce je nahrávka' : ''}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2" role="group" aria-label={`Jak dopadla schůzka s firmou ${item.company}`}>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={`Jak dopadla schůzka: ${item.company}`}>
               {COLD_MEETING_OUTCOMES.map((o) => (
                 <Button
                   key={o}

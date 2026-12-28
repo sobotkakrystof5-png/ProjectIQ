@@ -35,6 +35,7 @@ import {
 import { setColdDailyGoal } from '@/lib/admin/cold/goal'
 import { setColdListIndustry, undoColdListIndustry, type ColdListIndustryOk } from '@/lib/admin/cold/lists'
 import { COLD_GOAL_MAX, COLD_GOAL_MIN } from '@/lib/admin/cold/progress'
+import { syncWarmMeetingOutcome } from '@/lib/admin/warm/calls'
 import { coldLeadIdFor, restoreColdMeetingOutcome, setColdMeetingOutcome, type ColdMeetingOutcomeResult } from '@/lib/admin/cold/handoff'
 
 // Cold calling (R-179, CC02, CC03): hovor, Zpět, Vzdát, doplnění údajů, ARES a Proběhla?.
@@ -49,6 +50,7 @@ function revalidate() {
   // Warm a jeho Zpět mění Hovory a Kontakty (CC03).
   revalidatePath('/dashboard/calls')
   revalidatePath('/dashboard/kontakty')
+  revalidatePath('/dashboard/warm-calls')
 }
 
 const MAX_CALLBACK_DAYS = 366
@@ -59,6 +61,8 @@ const recordSchema = z.object({
   leadId: UUID,
   outcome: z.enum(COLD_OUTCOME_BUTTONS).exclude(['meeting']),
   warmAt: z.string().datetime({ offset: true }).nullable().optional(),
+  /** Warm call: seznam ve Warm Calls (R-219). */
+  warmListId: z.string().uuid('Seznam nenalezen.').nullable().optional(),
   /** Zavolat jindy: kdy (R-192). Bez něj firma čeká v Zavolat jindy. */
   callbackAt: z.string().datetime({ offset: true }).nullable().optional(),
   note: z.string().max(2000, 'Poznámka je moc dlouhá (nejvýš 2 000 znaků).').nullable().optional(),
@@ -91,6 +95,7 @@ export async function recordColdCallAction(raw: unknown): Promise<ColdResult<Rec
     note: d.note ?? null,
     callbackAt,
     warmAt,
+    warmListId: d.outcome === 'warm' ? (d.warmListId ?? null) : null,
     callerId: d.callerId ?? null,
     durationS: d.durationS ?? null,
     now,
@@ -285,7 +290,10 @@ export async function setColdMeetingOutcomeAction(raw: unknown): Promise<ColdMee
   const parsed = meetingOutcomeSchema.safeParse(raw)
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
   const res = await setColdMeetingOutcome(parsed.data.leadId, parsed.data.outcome)
-  if (res.ok) revalidatePath(PATH)
+  if (res.ok) {
+    await syncWarmMeetingOutcome(parsed.data.leadId, parsed.data.outcome)
+    revalidatePath(PATH)
+  }
   return res
 }
 
@@ -302,6 +310,7 @@ export async function restoreColdMeetingOutcomeAction(raw: unknown): Promise<Col
   const parsed = restoreOutcomeSchema.safeParse(raw)
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
   const done = await restoreColdMeetingOutcome(parsed.data.leadId, parsed.data.previous)
+  if (done) await syncWarmMeetingOutcome(parsed.data.leadId, parsed.data.previous.outcome)
   revalidatePath(PATH)
   return done ? { ok: true } : { ok: false, error: 'Firma nenalezena.' }
 }
