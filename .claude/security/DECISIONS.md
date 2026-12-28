@@ -1028,7 +1028,7 @@ Komu se nepošle (jedno SQL `PEOPLE_CTE` pro náhled, spuštění i těsně pře
 Důvod: Kryštof chce vlny měřit až ke klientovi v ZakazIQ. Doménu vizeon.cz sdílí faktury a pozvánky, proto stropy a automatické zastavení.
 Zvažované alternativy: měření otevření obrázkem (Apple Mail ho zkresluje, vynecháno); sledování odkazů Resendem (platí pro celou doménu, i pro faktury).
 Přijaté riziko: příjemci z Hovorů a od AI asistenta nemají zapsaný souhlas s obchodními sděleními (zákon 480/2004 Sb., § 7). Kryštof byl upozorněn 2026-12-24 a rozhodl posílat bez něj lidem, se kterými už byl kontakt. ZakazIQ proto o souhlasu nic netvrdí ani nezapisuje, patička uvádí důvod, odesílatele a odhlášení. Kliknutí poznáme jen podle tokenu: kdo e-mail přepošle, klikne „za" příjemce.
-Revize: po první vlně, a před přidáním cold callingu nebo firem, se kterými nikdo nemluvil.
+Revize: po první vlně, a před přidáním cold callingu nebo firem, se kterými nikdo nemluvil. Riziko bez souhlasu zrušeno v #118 (2026-12-28).
 
 ## 115 — Newsletter: napojení na Ecomail (R-217)
 Datum: 2026-12-24
@@ -1058,3 +1058,11 @@ Revize: po prvním měsíci ostrého provozu.
 - **Trigger** je `SECURITY DEFINER` s pevnou `search_path` (`pg_catalog, pg_temp`), bez dynamického SQL, přímé spuštění má odebrané `PUBLIC` i role API.
 - **Přijaté riziko:** volání podle R-180 (telemarketing) beze změny; výsledek Nevolat z Warm Calls platí i v cold callingu.
 - **Revize:** 2027-12.
+
+## 118 — E-mailové vlny jen s doloženým souhlasem (R-220)
+Datum: 2026-12-28
+Rozhodnutí: `mailing_consents` (migrace 214) drží na adresu nejvýš jeden platný záznam: souhlas s otázkou a odpovědí, nebo výjimku pro klienty (§ 7 odst. 3 zákona 480/2004 Sb.) s popisem, jak šlo nabídky odmítnout. Podmínka `permitted` je v témže SQL jako zákazy (`PEOPLE_CTE`) a platí pro náhled, spuštění i těsně před odesláním. Selhává bezpečně: bez tabulky vrací `isMailingReady()` false a neodejde nic. Zpráva nese `consent_id`. Zápis hlídá server (`requireAuth`, Zod s délkami, čas ne v budoucnu, zákaz a odhlášení mají přednost, klient jen s potvrzenou zakázkou s cenou). Tabulku čte jen `admin_app`, `anon` a `authenticated` mají práva odebraná.
+Důvod: nahrazuje přijaté riziko z #114 (posílání bez zapsaného souhlasu). Kryštof to schválil 2026-12-28.
+Osobní údaje: export kontaktu má sekci `souhlasy_s_emaily`, výmaz na žádost záznam smaže, cron `client-retention` maže 3 roky po odvolání nebo odhlášení.
+Přijaté riziko: pravdivost zápisu nejde ověřit, je to slovo admina; formulář odpověď schválně nepředvyplňuje. Souhlas patří adrese, po opravě e-mailu kontaktu se musí zapsat znovu. Studené e-maily, které posílá Growth OS ze svého repa, tahle pojistka nehlídá.
+Revize: při účinnosti zákona o digitální ekonomice (čeká se na začátku 2027, nahradí 480/2004 Sb. a omezí výjimku pro klienty na dva roky).

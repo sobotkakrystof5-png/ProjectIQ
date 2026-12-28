@@ -9,6 +9,10 @@ import 'server-only'
  * v cold callingu, odhlášení z newsletteru a adresa, ze které se náš e-mail
  * natrvalo vrátil nebo ho člověk označil jako spam.
  *
+ * `permitted` (R-220): platný souhlas nebo výjimka pro klienty. Bez řádku tady
+ * nikdo nic nedostane, ať je ve kterékoli skupině. Skupiny `souhlas` a `klienti`
+ * berou i lidi, kteří v Hovorech ani u AI asistenta nejsou.
+ *
  * Odběratelé newsletteru z webu tu skupinu nemají: těm píše Ecomail (R-215, R-217),
  * jinak by jim chodilo totéž dvakrát.
  */
@@ -19,6 +23,13 @@ export const PEOPLE_CTE = `
      WHERE o.demo_url IS NOT NULL OR o.status IN ('accepted', 'email_sent', 'demo_viewed')
     UNION ALL
     SELECT lower(btrim(l.email)), l.company_name, NULL, 'hovory_' || l.lead_status, 2 FROM client_leads l
+    UNION ALL
+    SELECT c.email, (SELECT k.company FROM contacts k WHERE lower(k.email) = c.email AND k.merged_into IS NULL LIMIT 1), NULL,
+           CASE c.basis WHEN 'client' THEN 'klienti' ELSE 'souhlas' END, 3
+      FROM mailing_consents c WHERE c.revoked_at IS NULL
+  ),
+  permitted AS (
+    SELECT email, id, basis, source, given_at FROM mailing_consents WHERE revoked_at IS NULL
   ),
   people AS (
     SELECT email,

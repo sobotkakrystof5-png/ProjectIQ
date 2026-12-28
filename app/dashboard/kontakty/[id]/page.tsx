@@ -29,6 +29,8 @@ import { ContactAdCard } from '@/components/admin/ads/contact-ad'
 import { loadContactAd } from '@/lib/admin/ads/contact-ad'
 import { ContactNewsletterCard } from '@/components/admin/newsletter/contact-newsletter'
 import { loadContactNewsletter } from '@/lib/admin/newsletter/sends'
+import { EmailConsent } from '@/components/admin/mailing/consent'
+import { loadConsentState } from '@/lib/admin/mailing/consents'
 import { formatDate } from '@/lib/utils'
 import { nameKey } from '@/lib/contacts/normalize'
 
@@ -109,6 +111,10 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
     seen.add(key)
     alsoKnownAs.push(written)
   }
+
+  // Souhlas s obchodními e-maily (R-220) platí pro hlavní e-mail kontaktu; bez migrace 214 `null`.
+  const mainEmail = contact.email?.trim().toLowerCase() || null
+  const consent = mainEmail && contact.merged_into === null ? await loadConsentState(mainEmail) : null
 
   const byKind = KIND_ORDER.map((kind) => ({ kind, rows: occurrences.filter((o) => o.kind === kind) })).filter(
     (group) => group.rows.length > 0,
@@ -363,6 +369,12 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
           )}
 
           {adInfo && <ContactAdCard contactId={contact.id} name={contact.display_name} data={adInfo} />}
+
+          {mainEmail && consent && (
+            <Section title="E-maily s nabídkou" hint="Bez zapsaného souhlasu mu žádná vlna z E-mailů nepřijde.">
+              <EmailConsent key={mainEmail} email={mainEmail} name={contact.company ?? contact.display_name} initial={consent} detail />
+            </Section>
+          )}
 
           {newsletter && <ContactNewsletterCard data={newsletter} />}
 

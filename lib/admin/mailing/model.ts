@@ -1,4 +1,5 @@
 import { escapeHtml, safeHttpUrl } from '@/lib/security/html'
+import { consentReason, type ConsentBasis } from './consent-model'
 
 /** E-mailové vlny (R-216): čisté funkce bez databáze. Text, odkazy, okno odesílání, podíly a rekordy. */
 
@@ -9,6 +10,8 @@ export const SEGMENTS = {
   hovory_waiting: 'Hovory: čeká',
   hovory_new: 'Hovory: nové',
   hovory_cold: 'Hovory: studené',
+  souhlas: 'Všichni, kdo souhlasili',
+  klienti: 'Klienti',
 } as const
 export type Segment = keyof typeof SEGMENTS
 export const SEGMENT_KEYS = Object.keys(SEGMENTS) as Segment[]
@@ -75,17 +78,11 @@ export function linkTarget(body: string, to: Recipient, index: number): string |
   return links[index]?.url ?? null
 }
 
-/** Proč člověku píšeme, podle toho, odkud ho máme. Nic, co není pravda (R-216). */
-function reasonFor(segment: string): string {
-  if (segment === 'ukazka') return 'Píšu vám, protože jste po telefonu měli zájem o ukázku webu.'
-  return 'Píšu vám, protože jsme spolu byli v kontaktu kvůli webu.'
-}
-
 export type RenderedMail = { subject: string; text: string; html: string }
 
 export function renderMail(
   wave: { subject: string; body: string },
-  to: Recipient & { segment: string },
+  to: Recipient & { consent: { basis: ConsentBasis; givenAt: string } },
   links: { track: (index: number) => string; unsubscribe: string },
 ): RenderedMail {
   const body = fillVariables(wave.body, to).replace(/\r\n/g, '\n').trim()
@@ -103,7 +100,7 @@ export function renderMail(
     .map((b) => `<p style="margin:0 0 16px;">${b.replace(/\n/g, '<br>')}</p>`)
     .join('')
   const plain = parts.map((p) => ('url' in p ? (p.label === p.url || p.url.startsWith(p.label) ? p.url : `${p.label}: ${p.url}`) : p.text)).join('')
-  const reason = reasonFor(to.segment)
+  const reason = consentReason(to.consent)
   const sender = 'Obchodní sdělení. Kryštof Sobotka, VIZEON, IČO 29977231, vizeon.cz.'
   return {
     subject: fillVariables(wave.subject, to).replace(/[\r\n]+/g, ' ').trim(),

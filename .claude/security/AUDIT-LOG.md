@@ -1866,3 +1866,8 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
 - Ověřeno: nové funkce bez práv pro PUBLIC, anon a authenticated; `team_app` dál bez přístupu k tabulkám (`client_availability` 42501); klient vidí jen začátky a konce časů svých zakázek (cizí zakázka P0002); id člověka pro Google jen z rezervace v databázi; admin konzultaci týmu nezmění (42501 z hlídače 202); odkaz na Meet jen `https://meet.google.com/…`; zvonek týmu jen s pevnou cestou `/tym/kalendar`. Test `tym-volno` (8), celá sada 3729 prošlo, `tsc`, `npm run build:check`.
 - Nález: žádný. Rozhodnutí v DECISIONS #112.
 - Nasazení 2026-12-24 (souhlas Kryštofa): migrace 206 na testovacím Neonu a na produkci (běhoun s připojením vlastníka, v `schema_migrations`); na produkci ověřeno čtením, že nové funkce nemají anon ani authenticated a `portal_app` a `team_app` mají jen svoje. Zbývá ostrý průchod se skutečným Googlem člověka.
+
+## 2026-12-28 — web-security-review: souhlas s obchodními e-maily (R-220)
+- Rozsah: migrace 214 `mailing_consents`, `lib/admin/mailing/{consents,people,store,send}.ts`, `app/mailing-consent-actions.ts`, `components/admin/mailing/consent.tsx`, výmaz a export kontaktu.
+- Ověřeno: všechny akce začínají `requireAuth()`, vstup přes Zod s délkami, SQL jen parametry (`sql-guard`), text souhlasu se vykresluje jako text, do logu jde jen kód chyby. Veřejný vstup žádný nepřibyl. `anon` a `authenticated` mají práva na tabulku odebraná. Bez tabulky se neposílá nic.
+- Nález: žádný. Rozhodnutí v DECISIONS #118. Migrace 214 nikde neaplikovaná.

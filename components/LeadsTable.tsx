@@ -14,6 +14,7 @@ import type { SortDir } from '@/lib/admin-table'
 import { LeadEmailDialog, type LeadEmailReadiness } from '@/components/LeadEmailDialog'
 import { MeetingButton } from '@/components/admin/meetings/meeting-button'
 import { ColdHistoryLink } from '@/components/admin/cold/history-link'
+import { EmailConsent } from '@/components/admin/mailing/consent'
 import { WarmLink } from '@/components/admin/warm/warm-link'
 import { MeetingPanelButton } from '@/components/admin/meetings/meeting-panel'
 import { undoMoveCalendarEvent } from '@/app/calendar-actions'
@@ -725,6 +726,8 @@ function LeadDetailRow({
               context={{ at: pragueDateTimeToISO(lead.next_action_date, lead.next_action_time) }}
               emptyHint="Kontakt nemá telefon ani e-mail. Doplňte je úpravou kontaktu a zavoláte jedním klikem."
             />
+            {/* Souhlas s obchodními e-maily (R-220): bez něj člověku žádná vlna nepřijde. */}
+            {lead.email && <EmailConsent key={lead.email} email={lead.email} name={lead.company_name} />}
             {/* Schůzka s Google Meet jedním formulářem pro celý admin (R-177); domluvená má společný detail (SC03). */}
             {meetingAt && lead.calendar_event_id ? (
               <MeetingPanelButton

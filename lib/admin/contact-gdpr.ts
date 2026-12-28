@@ -77,12 +77,13 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
   try {
     // Reklamy (R-206, RK06): přiřazení k reklamě nese `fbclid` a ID leadu z formuláře Mety.
     // Tabulka je až od migrace 188; bez ní se krok vynechá, ať výmaz funguje dál.
-    const [hasAds, hasSites, hasTeam, hasNewsletter, hasMailing] = await adminDb.batch([
+    const [hasAds, hasSites, hasTeam, hasNewsletter, hasMailing, hasConsents] = await adminDb.batch([
       q`SELECT to_regclass('public.ads_attributions') IS NOT NULL AS ok`,
       q`SELECT to_regclass('public.managed_sites') IS NOT NULL AS ok`,
       q`SELECT to_regprocedure('team.erase_for_contact(uuid)') IS NOT NULL AS ok`,
       q`SELECT to_regclass('public.newsletter_ecomail_erase') IS NOT NULL AS ok`,
       q`SELECT to_regclass('public.mailing_messages') IS NOT NULL AS ok`,
+      q`SELECT to_regclass('public.mailing_consents') IS NOT NULL AS ok`,
     ])
     const adsStep = hasAds[0]?.ok === true ? [adsAttributionsEraseQuery(contactId)] : []
     // Tým (migrace 204): dřív než admin_erase_contact, dokud zakázky nesou kontakt.
@@ -94,7 +95,11 @@ export async function eraseContact(contactId: string, deps: EraseDeps = {}): Pro
     const newsStep = hasNewsletter[0]?.ok === true ? [newsletterEraseQuery(contactId)] : []
     // E-mailové vlny (R-216, migrace 208): zprávy pryč, zákaz posílání (`mailing_optouts`) zůstává,
     // jinak by člověku po výmazu mohl znovu přijít e-mail.
-    const mailStep = hasMailing[0]?.ok === true ? [mailingEraseQuery(contactId)] : []
+    // Doklady o souhlasu (R-220, migrace 214) odejdou taky, stejně jako u newsletteru.
+    const mailStep = [
+      ...(hasMailing[0]?.ok === true ? [mailingEraseQuery(contactId)] : []),
+      ...(hasConsents[0]?.ok === true ? [consentsEraseQuery(contactId)] : []),
+    ]
     const results = await adminDb.batch([
       ...adsStep,
       ...sitesStep,
@@ -225,6 +230,24 @@ function mailingEraseQuery(contactId: string) {
     RETURNING s.id`
 }
 
+/** Souhlasy s e-maily (R-220), stejné pravidlo pro sdílenou adresu. */
+function consentsEraseQuery(contactId: string) {
+  return q`
+    WITH fam AS (
+      SELECT f.id, lower(f.email) AS email FROM contacts f
+       WHERE f.id = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid)
+          OR f.merged_into = (SELECT coalesce(merged_into, id) FROM contacts WHERE id = ${contactId}::uuid)
+    ), mine AS (
+      SELECT email FROM fam WHERE email IS NOT NULL
+      UNION SELECT a.value FROM contact_addresses a WHERE a.kind = 'email' AND a.contact_id IN (SELECT id FROM fam)
+    )
+    DELETE FROM mailing_consents s
+     WHERE s.email IN (SELECT email FROM mine)
+       AND NOT EXISTS (SELECT 1 FROM contacts o WHERE lower(o.email) = s.email AND o.id NOT IN (SELECT id FROM fam))
+       AND NOT EXISTS (SELECT 1 FROM contact_addresses b WHERE b.kind = 'email' AND b.value = s.email AND b.contact_id NOT IN (SELECT id FROM fam))
+    RETURNING s.id`
+}
+
 /**
  * Weby ve správě (R-210): počet pro souhrn, pak neodeslané koncepty a pravidelná
  * faktura webů kontaktu a jeho sloučených. Weby samy a deník smaže kaskáda s řádkem kontaktu.
@@ -289,7 +312,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     'cold_calling_firmy', 'cold_calling_hovory', 'ukazka_poslana_znovu', 'reklamy',
     'smlouvy', 'povinnosti_ze_smluv', 'weby_ve_sprave', 'denik_spravy', 'zpravy_o_webu',
     'tym_hovory', 'tym_zapisy_prace', 'tym_ukoly', 'tym_schuzky', 'newsletter', 'emaily_z_vln', 'newsletter_aktivita',
-    'warm_calls',
+    'warm_calls', 'souhlasy_s_emaily',
   ] as const
   const results = await batchTolerant([
     q`SELECT to_jsonb(l) AS row FROM client_leads l
@@ -431,6 +454,8 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
         FROM warm_calls c JOIN warm_leads w ON w.id = c.lead_id JOIN client_leads l ON l.id = w.client_lead_id
        WHERE l.contact_id = ANY(${ids}::uuid[]) OR lower(l.email) = ANY(${emails}::text[]) OR l.phone = ANY(${phones}::text[])
        ORDER BY c.called_at`,
+    // Souhlas s obchodními e-maily (R-220, migrace 214), i odvolaný.
+    q`SELECT to_jsonb(c) - 'id' AS row FROM mailing_consents c WHERE c.email = ANY(${emails}::text[]) ORDER BY c.given_at`,
   ])
 
   const sections: Record<string, AdminRow[]> = { vsechny_adresy: (addressRows ?? []).map((r) => r.row as AdminRow) }
