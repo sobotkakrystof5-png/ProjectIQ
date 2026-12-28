@@ -49,9 +49,15 @@ export function SiteReportView({
   return (
     <article className={cn('flex flex-col gap-6', className)}>
       <header>
-        <p className="font-num text-xs uppercase tracking-[0.12em] text-quiet">{periodName(data.period)}</p>
-        <Title className="mt-1 text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-4xl">
-          Váš web <span className="break-all">{data.domain || data.siteName}</span>
+        <p className={heading === 'h1' ? 'text-[16px] font-semibold text-ink first-letter:uppercase' : 'font-num text-xs uppercase tracking-[0.12em] text-quiet'}>{periodName(data.period)}</p>
+        <Title
+          className={cn(
+            'mt-1 text-[28px] leading-tight text-ink sm:text-4xl',
+            // Veřejná zpráva je pod značkou VIZEON, v prostoru klienta platí Dílky.
+            heading === 'h1' ? 'font-vizeon font-medium tracking-[-0.01em]' : 'font-semibold tracking-[-0.02em]',
+          )}
+        >
+          Váš web <span className="[overflow-wrap:anywhere]">{data.domain || data.siteName}</span>
         </Title>
       </header>
 

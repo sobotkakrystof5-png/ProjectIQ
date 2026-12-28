@@ -1,10 +1,10 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { CalendarClock, CircleCheck, Loader2, Video } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Pixel, VizeonPage, vizeonButton } from '@/components/vizeon/brand'
 import { respondAttendanceAction } from '@/app/schuzka/[token]/actions'
 import type { PublicMeeting } from '@/lib/admin/attendance'
+import { cn } from '@/lib/utils'
 
 /**
  * Stránka schůzky pro klienta (Z7, R-174): termín, odkaz na Google Meet
@@ -51,58 +51,38 @@ export function MeetingAttendance({ token, meeting }: { token: string; meeting: 
     })
   }
 
+  const status =
+    state === 'confirmed'
+      ? 'Děkuji, účast máte potvrzenou. Těším se na vás.'
+      : state === 'reschedule' && !asking
+        ? 'Díky, dám vám vědět s novým termínem. Ozvu se co nejdřív.'
+        : null
+
   return (
-    <main className="min-h-screen bg-ground px-4 py-10 sm:py-16">
-      <div className="mx-auto flex max-w-lg flex-col gap-6">
-        <p className="text-lg font-semibold tracking-[0.06em] text-ink">VIZEON</p>
+    <VizeonPage>
+      <p className="text-[16px] font-semibold">Schůzka s Kryštofem Sobotkou přes Google Meet</p>
+      <h1 className="mt-2 font-vizeon text-[40px] font-medium leading-[1.05] tracking-[-0.01em] text-balance sm:text-[56px]">{day}</h1>
+      <p className="mt-3 font-vizeon text-[28px] font-medium leading-tight tabular-nums">{time}</p>
 
-        <section className="rounded-box border border-navy-100 bg-surface p-5 sm:p-6">
-          <p className="text-sm text-quiet">Schůzka s Kryštofem Sobotkou přes Google Meet</p>
-          <h1 className="mt-2 text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[30px]">{day}</h1>
-          <p className="mt-1 font-num text-lg text-ink">{time}</p>
-          {!meeting.past && meeting.meetUrl && (
-            <a
-              href={meeting.meetUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-navy-700 underline underline-offset-4"
-            >
-              <Video size={18} strokeWidth={1.75} aria-hidden />
-              Odkaz na připojení
-            </a>
-          )}
-        </section>
-
-        {meeting.past ? (
-          <p className="text-[15px] text-quiet">Schůzka už proběhla. Děkuji.</p>
-        ) : (
-          <section className="flex flex-col gap-4" aria-live="polite">
-            {state === 'confirmed' && (
-              <div role="status" className="flex items-start gap-3 rounded-box border border-navy-100 bg-navy-50 px-5 py-4">
-                <CircleCheck size={20} strokeWidth={1.75} className="mt-0.5 shrink-0 text-navy-700" aria-hidden />
-                <p className="text-[15px] text-ink">Děkuji, účast máte potvrzenou. Těším se na vás.</p>
-              </div>
-            )}
-            {state === 'reschedule' && !asking && (
-              <div role="status" className="flex items-start gap-3 rounded-box border border-navy-100 bg-navy-50 px-5 py-4">
-                <CalendarClock size={20} strokeWidth={1.75} className="mt-0.5 shrink-0 text-navy-700" aria-hidden />
-                <p className="text-[15px] text-ink">Díky, dám vám vědět s novým termínem. Ozvu se co nejdřív.</p>
-              </div>
+      {meeting.past ? (
+        <p className="mt-8 text-[18px] leading-[1.6]">Schůzka už proběhla. Děkuji.</p>
+      ) : (
+        <>
+          <section className="mt-9 flex flex-col gap-5" aria-live="polite">
+            {status && (
+              <p role="status" className="flex gap-3.5 rounded-vz border border-vz-line bg-surface px-5 py-4 text-[17px] leading-[1.5]">
+                <Pixel className="mt-[9px]" />
+                {status}
+              </p>
             )}
 
             {state !== 'confirmed' && !asking && (
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Button size="lg" disabled={pending} onClick={() => send('confirmed')}>
-                  {pending ? <Loader2 className="animate-spin" size={18} aria-hidden /> : <CircleCheck size={18} aria-hidden />}
-                  Potvrdit účast
-                </Button>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+                <button type="button" className={vizeonButton.cta} disabled={pending} onClick={() => send('confirmed')}>
+                  {pending ? 'Ukládám…' : 'Potvrdit účast'}
+                </button>
                 {state !== 'reschedule' && (
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => setAsking(true)}
-                    className="inline-flex h-12 items-center justify-center rounded-full px-5 text-[15px] font-semibold text-navy-700 hover:bg-navy-50 disabled:opacity-50"
-                  >
+                  <button type="button" disabled={pending} onClick={() => setAsking(true)} className={cn(vizeonButton.link, 'self-center')}>
                     Potřebuji jiný termín
                   </button>
                 )}
@@ -110,11 +90,7 @@ export function MeetingAttendance({ token, meeting }: { token: string; meeting: 
             )}
 
             {state === 'confirmed' && !asking && (
-              <button
-                type="button"
-                onClick={() => setAsking(true)}
-                className="self-start text-sm font-medium text-navy-700 underline underline-offset-4 min-h-11"
-              >
+              <button type="button" onClick={() => setAsking(true)} className={cn(vizeonButton.link, 'self-start')}>
                 Nehodí se mi to, potřebuji jiný termín
               </button>
             )}
@@ -127,8 +103,8 @@ export function MeetingAttendance({ token, meeting }: { token: string; meeting: 
                   send('reschedule')
                 }}
               >
-                <label htmlFor="schuzka-zprava" className="text-[15px] font-medium text-ink">
-                  Kdy by se vám to hodilo? (nepovinné)
+                <label htmlFor="schuzka-zprava" className="text-[17px] font-semibold">
+                  Kdy by se vám to hodilo? <span className="font-normal">(nepovinné)</span>
                 </label>
                 <textarea
                   id="schuzka-zprava"
@@ -137,20 +113,14 @@ export function MeetingAttendance({ token, meeting }: { token: string; meeting: 
                   maxLength={500}
                   rows={4}
                   placeholder="Třeba: příští týden odpoledne"
-                  className="w-full rounded-box border border-navy-200 bg-surface px-4 py-3 text-[15px] text-ink placeholder:text-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-700"
+                  className="w-full rounded-md border border-vz-field bg-surface px-3.5 py-3 text-[16px] leading-[1.5] placeholder:text-quiet focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink"
                 />
-                <p className="text-right font-num text-xs text-quiet">{note.length}/500</p>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Button type="submit" size="lg" disabled={pending}>
-                    {pending && <Loader2 className="animate-spin" size={18} aria-hidden />}
-                    Poslat
-                  </Button>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => setAsking(false)}
-                    className="inline-flex h-12 items-center justify-center rounded-full px-5 text-[15px] font-semibold text-ink hover:bg-navy-50"
-                  >
+                <p className="text-right text-[13px] tabular-nums">{note.length}/500</p>
+                <div className="flex items-center gap-6">
+                  <button type="submit" className={vizeonButton.cta} disabled={pending}>
+                    {pending ? 'Odesílám…' : 'Poslat'}
+                  </button>
+                  <button type="button" disabled={pending} onClick={() => setAsking(false)} className={vizeonButton.link}>
                     Zpět
                   </button>
                 </div>
@@ -158,20 +128,23 @@ export function MeetingAttendance({ token, meeting }: { token: string; meeting: 
             )}
 
             {error && (
-              <p role="alert" className="text-[15px] text-danger">
+              <p role="alert" className="flex gap-3 text-[16px] leading-[1.5]">
+                <Pixel className="mt-2 bg-danger" />
                 {error}
               </p>
             )}
           </section>
-        )}
 
-        <p className="text-sm text-quiet">
-          Kryštof Sobotka, VIZEON ·{' '}
-          <a href="mailto:krystof@vizeon.cz" className="underline underline-offset-4">
-            krystof@vizeon.cz
-          </a>
-        </p>
-      </div>
-    </main>
+          {meeting.meetUrl && (
+            <p className="mt-9 flex flex-wrap items-center gap-x-4 border-t border-vz-line pt-4 text-[17px]">
+              Ve správný čas stačí kliknout:
+              <a href={meeting.meetUrl} target="_blank" rel="noopener noreferrer" className={cn(vizeonButton.link, 'text-[17px]')}>
+                Připojit se ke schůzce
+              </a>
+            </p>
+          )}
+        </>
+      )}
+    </VizeonPage>
   )
 }

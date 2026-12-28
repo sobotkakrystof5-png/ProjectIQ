@@ -1058,3 +1058,12 @@ Revize: po prvním měsíci ostrého provozu.
 - **Trigger** je `SECURITY DEFINER` s pevnou `search_path` (`pg_catalog, pg_temp`), bez dynamického SQL, přímé spuštění má odebrané `PUBLIC` i role API.
 - **Přijaté riziko:** volání podle R-180 (telemarketing) beze změny; výsledek Nevolat z Warm Calls platí i v cold callingu.
 - **Revize:** 2027-12.
+
+## 120 — Logo VIZEON v e-mailech: výjimka CORP pro jeden soubor (R-221)
+
+- **Co:** `/vizeon/logo-email.png` má v `next.config.mjs` `Cross-Origin-Resource-Policy: cross-origin`. Zbytek webu včetně ostatních souborů v `/vizeon/` zůstává `same-origin`.
+- **Proč:** webmail načítá obrázek z cizí domény a se `same-origin` by ho prohlížeč zahodil. Stejný důvod jako u obrázku novinky (#013).
+- **Riziko:** žádná data, jen veřejné logo. Obrázek nemá v adrese nic o příjemci, takže neslouží k měření otevření.
+- **Zamítnuto:** logo jako `data:` (Gmail ho nezobrazí) a příloha `cid:` (sponka u každého e-mailu).
+- CSP beze změny; písma a obrázky značky jdou z vlastní domény.
+- **Revize:** při změně loga nebo domény.

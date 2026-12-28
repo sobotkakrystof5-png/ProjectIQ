@@ -1,5 +1,6 @@
 import { SIGNATURE } from '@/lib/admin/meeting-email'
 import { escapeHtml, safeHttpUrl } from '@/lib/security/html'
+import { mailButton, mailP, mailSignature, vizeonMail } from '@/lib/vizeon/email'
 import { czDay, type SummaryContent } from './model'
 
 /**
@@ -7,9 +8,6 @@ import { czDay, type SummaryContent } from './model'
  * text a HTML. Veškerý text se v HTML escapuje, odkaz projde `safeHttpUrl`.
  * Poznámky jen pro Kryštofa tu nejsou a být nemůžou.
  */
-
-const C = { ink: '#0c1a36', quiet: '#4a5878', navy700: '#23478b' } as const
-const SANS = "'Instrument Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 
 export type SummaryEmailInput = {
   content: SummaryContent
@@ -47,35 +45,29 @@ export function summaryEmail(input: SummaryEmailInput): { subject: string; text:
     ...SIGNATURE,
   ].join('\n')
 
-  const p = (s: string) => `<p style="margin:0 0 14px">${s}</p>`
   const list = (title: string, items: string[]) =>
     items.length
-      ? `<p style="margin:0 0 6px;font-weight:600">${escapeHtml(title)}</p><ul style="margin:0 0 14px;padding-left:20px">${items
+      ? `<p style="margin:0 0 6px;font-weight:600">${escapeHtml(title)}</p><ul style="margin:0 0 18px;padding-left:20px">${items
           .map((i) => `<li style="margin:0 0 4px">${escapeHtml(i)}</li>`)
           .join('')}</ul>`
       : ''
   const introHtml = c.intro
     .split(/\n{2,}/)
     .filter(Boolean)
-    .map((para) => p(escapeHtml(para).replace(/\n/g, '<br>')))
+    .map((para) => mailP(escapeHtml(para).replace(/\n/g, '<br>')))
     .join('')
   const href = safeHttpUrl(input.link)
-  const html = `<!doctype html><html lang="cs"><body style="margin:0;padding:24px;background:#ffffff;font-family:${SANS};font-size:15px;line-height:1.55;color:${C.ink}">
-<div style="max-width:560px">
-${p('Dobrý den,')}
-${p(escapeHtml(lead))}
-${introHtml}
-${list('Na čem jsme se domluvili', c.agreements)}
-${list('Co udělám já', c.mySteps)}
-${list('Co od vás potřebuji', c.clientSteps)}
-${list('Co zůstalo otevřené', c.openQuestions)}
-${
-  href
-    ? `<p style="margin:18px 0"><a href="${escapeHtml(href)}" style="display:inline-block;background:${C.navy700};color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:999px">Odpovědět v chatu</a></p>`
-    : ''
-}
-<p style="margin-top:18px;color:${C.quiet}">${SIGNATURE.map(escapeHtml).join('<br>')}</p>
-</div></body></html>`
+  const html = vizeonMail(
+    mailP('Dobrý den,') +
+      mailP(escapeHtml(lead)) +
+      introHtml +
+      list('Na čem jsme se domluvili', c.agreements) +
+      list('Co udělám já', c.mySteps) +
+      list('Co od vás potřebuji', c.clientSteps) +
+      list('Co zůstalo otevřené', c.openQuestions) +
+      (href ? `<div style="margin:24px 0">${mailButton(href, 'Odpovědět v chatu')}</div>` : '') +
+      mailSignature(SIGNATURE),
+  )
 
   return { subject, text, html }
 }

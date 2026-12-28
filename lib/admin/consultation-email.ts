@@ -1,5 +1,6 @@
 import { meetingWhen, SIGNATURE } from '@/lib/admin/meeting-email'
 import { escapeHtml } from '@/lib/security/html'
+import { mailBox, mailButton, mailFact, mailLink, mailP, mailSignature, vizeonMail } from '@/lib/vizeon/email'
 
 /**
  * Potvrzení konzultace klientovi (KP14, R-126) — po rezervaci i po přesunu.
@@ -8,9 +9,6 @@ import { escapeHtml } from '@/lib/security/html'
  * Čistá funkce. Text tématu napsal klient, takže se v HTML escapuje; odkazy
  * jen `https:` nebo `tel:` (WhatsApp, Teams a telefon z odkazu `/p`).
  */
-
-const C = { ink: '#0c1a36', quiet: '#4a5878', line: '#dce7f7', navy700: '#23478b', surface: '#ffffff' } as const
-const SANS = "'Instrument Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 
 export type ConsultationEmailInput = {
   kind: 'booked' | 'moved'
@@ -73,27 +71,21 @@ export function renderConsultationEmail(input: ConsultationEmailInput): { subjec
     ...SIGNATURE,
   ].join('\n')
 
-  const p = (s: string) => `<p style="margin:0 0 14px">${s}</p>`
-  const link = (href: string, label: string) =>
-    `<a href="${escapeHtml(href)}" style="color:${C.navy700}">${escapeHtml(label)}</a>`
-  const button = join
-    ? `<a href="${escapeHtml(join)}" style="display:inline-block;background:${C.navy700};color:${C.surface};text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:999px">Připojit se ke konzultaci</a>`
-    : `<p style="margin:0">${escapeHtml(joinLine)}</p>`
-
-  const html = `<!doctype html><html lang="cs"><body style="margin:0;padding:24px;background:${C.surface};font-family:${SANS};font-size:15px;line-height:1.55;color:${C.ink}">
-<div style="max-width:560px">
-${p('Dobrý den,')}
-${p(escapeHtml(opening))}
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0;border:1px solid ${C.line};border-radius:10px;width:100%">
-<tr><td style="padding:16px 18px">
-<p style="margin:0 0 6px;font-size:13px;color:${C.quiet}">Kdy</p>
-<p style="margin:0 0 14px;font-weight:bold">${escapeHtml(when)}</p>
-${button}
-${topic ? `<p style="margin:14px 0 0;font-size:13px;color:${C.quiet}">O čem</p><p style="margin:4px 0 0;white-space:pre-wrap">${escapeHtml(topic)}</p>` : ''}
-</td></tr></table>
-${manage ? p(`Přesunout nebo zrušit ji můžete nejpozději 24 hodin předem ${link(manage, 've vašem prostoru')}.`) : p(escapeHtml(manageLine))}
-<p style="margin:18px 0 0">${SIGNATURE.map(escapeHtml).join('<br>')}</p>
-</div></body></html>`
+  const html = vizeonMail(
+    mailP('Dobrý den,') +
+      mailP(escapeHtml(opening)) +
+      mailBox(
+        mailFact('Kdy', when) +
+          (join ? mailButton(join, 'Připojit se ke konzultaci') : `<p style="margin:0">${escapeHtml(joinLine)}</p>`) +
+          (topic
+            ? `<p style="margin:18px 0 0;font-size:14px">O čem</p><p style="margin:4px 0 0;white-space:pre-wrap">${escapeHtml(topic)}</p>`
+            : ''),
+      ) +
+      (manage
+        ? mailP(`Přesunout nebo zrušit ji můžete nejpozději 24 hodin předem ${mailLink(manage, 've vašem prostoru')}.`)
+        : mailP(escapeHtml(manageLine))) +
+      mailSignature(SIGNATURE),
+  )
 
   return { subject: consultationSubject(input.kind, input.startsAt), text, html }
 }

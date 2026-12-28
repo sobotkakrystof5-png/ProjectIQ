@@ -1,5 +1,5 @@
 import 'server-only'
-import { documentStyles, escapeHtml, renderPdf } from './render'
+import { escapeHtml, renderPdf, vizeonLogo, vizeonStyles } from './render'
 import { isAgreement, STATUS_SHORT, type WorkItem } from '@/lib/process/model'
 
 /**
@@ -22,10 +22,11 @@ export type AgreementsPdf = {
 const CSS =
   '@page{size:A4;margin:18mm}*{box-sizing:border-box}' +
   'body[data-app="ws"]{font-family:InvoiceSans,sans-serif;font-size:13px;color:rgb(var(--ink));background:rgb(var(--surface))}' +
-  'h1{font-size:28px;letter-spacing:-.03em;margin:0}' +
+  'h1{font-size:36px;line-height:1.05;margin:0}' +
   'p{margin:5px 0;white-space:pre-line;overflow-wrap:anywhere}' +
-  '.brand{display:flex;align-items:center;gap:16px;border-bottom:2px solid rgb(var(--navy-100));padding-bottom:16px}' +
-  '.tiles{display:grid;grid-template-columns:12px 12px;gap:4px}.tiles i{height:12px;border-radius:3px;background:rgb(var(--navy-700))}' +
+  '.brand{position:relative;border-bottom:1px solid rgb(var(--navy-100));padding-bottom:20px}' +
+  '.brand::after{content:"";position:absolute;left:0;bottom:-4px;width:7px;height:7px;background:rgb(var(--vz-orange))}' +
+  '.brand img{display:block;height:38px;margin:0 0 26px -2px}' +
   'small{display:block;margin-bottom:4px;color:rgb(var(--quiet))}' +
   '.numbers{font-family:InvoiceMono,monospace}' +
   '.meta{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin:20px 0}' +
@@ -77,12 +78,11 @@ export async function agreementsHtml(doc: AgreementsPdf): Promise<string> {
     escapeHtml("'unsafe-inline'") +
     '">' +
     '<style>' +
-    (await documentStyles(CSS)) +
+    (await vizeonStyles(CSS)) +
     '</style></head><body data-app="ws">' +
-    '<div class="brand"><div class="tiles"><i></i><i></i><i></i><i></i></div>' +
-    '<div><small>' +
-    escapeHtml(doc.studioName) +
-    '</small><h1>Co jsme si domluvili</h1></div></div>' +
+    '<div class="brand"><img alt="VIZEON" src="' +
+    (await vizeonLogo()) +
+    '"><h1>Co jsme si domluvili</h1></div>' +
     '<div class="meta"><section><small>Zakázka</small><strong>' +
     escapeHtml(doc.projectName) +
     '</strong><p>' +

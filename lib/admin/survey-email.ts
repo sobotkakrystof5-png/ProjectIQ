@@ -13,18 +13,7 @@
 
 import { SIGNATURE } from '@/lib/admin/meeting-email'
 import { escapeHtml } from '@/lib/security/html'
-
-// E-mailové klienty CSS proměnné neumí — hodnoty tokenů Dílků zapsané napřímo
-// (výjimka z „barvy natvrdo" jen pro e-maily, stejně jako `meeting-email.ts`).
-const C = {
-  ink: '#0c1a36',
-  quiet: '#4a5878',
-  line: '#dce7f7',
-  navy50: '#eef2fb',
-  navy700: '#23478b',
-  surface: '#ffffff',
-} as const
-const SANS = "'Instrument Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+import { mailBox, mailP, mailSignature, vizeonMail, VZ_MAIL, VZ_SANS, VZ_SERIF } from '@/lib/vizeon/email'
 
 export const SURVEY_QUESTION = 'Doporučili byste mě známému, který potřebuje něco podobného?'
 
@@ -82,27 +71,21 @@ export function renderSurveyEmail(input: SurveyEmailInput): { subject: string; t
 
   const cell = (n: number) =>
     `<td align="center" style="padding:0 2px"><a href="${escapeHtml(scoreUrl(input.surveyUrl, n))}" ` +
-    `style="display:block;min-width:24px;padding:11px 0;border:1px solid ${C.line};border-radius:8px;` +
-    `background:${C.navy50};color:${C.navy700};font-weight:bold;font-size:15px;text-decoration:none;` +
-    `font-family:${SANS}">${n}</a></td>`
+    `style="display:block;min-width:24px;padding:12px 0;border:1px solid ${VZ_MAIL.quiet};border-radius:6px;` +
+    `background:${VZ_MAIL.surface};color:${VZ_MAIL.ink};font-weight:600;font-size:15px;text-decoration:none;` +
+    `font-family:${VZ_SANS}">${n}</a></td>`
 
-  const p = (s: string) => `<p style="margin:0 0 14px">${s}</p>`
-
-  const html = `<!doctype html><html lang="cs"><body style="margin:0;padding:24px;background:${C.surface};font-family:${SANS};font-size:15px;line-height:1.55;color:${C.ink}">
-<div style="max-width:560px">
-${intro.map((line) => p(escapeHtml(line))).join('')}
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0;border:1px solid ${C.line};border-radius:12px;width:100%">
-<tr><td style="padding:18px 14px">
-<p style="margin:0 0 14px;font-weight:bold;font-size:16px">${escapeHtml(SURVEY_QUESTION)}</p>
-<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;table-layout:fixed"><tr>${scores.map(cell).join('')}</tr></table>
-<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin-top:6px"><tr>
-<td style="font-size:12px;color:${C.quiet}">Určitě ne</td>
-<td align="right" style="font-size:12px;color:${C.quiet}">Určitě ano</td>
-</tr></table>
-</td></tr></table>
-${p(`<span style="color:${C.quiet}">Po kliknutí se otevře krátký formulář. Napsat můžete víc, ale nemusíte.</span>`)}
-<p style="margin:18px 0 0">${SIGNATURE.map(escapeHtml).join('<br>')}</p>
-</div></body></html>`
+  const html = vizeonMail(
+    intro.map((line) => mailP(escapeHtml(line))).join('') +
+      mailBox(
+        `<p style="margin:0 0 16px;font-family:${VZ_SERIF};font-size:22px;line-height:1.3;font-weight:500">${escapeHtml(SURVEY_QUESTION)}</p>` +
+          `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;table-layout:fixed"><tr>${scores.map(cell).join('')}</tr></table>` +
+          '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin-top:8px"><tr>' +
+          '<td style="font-size:14px">Určitě ne</td><td align="right" style="font-size:14px">Určitě ano</td></tr></table>',
+      ) +
+      mailP('Po kliknutí se otevře krátký formulář. Napsat můžete víc, ale nemusíte.') +
+      mailSignature(SIGNATURE),
+  )
 
   return { subject: surveySubject(input.reminder), text, html }
 }

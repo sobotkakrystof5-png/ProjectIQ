@@ -5,6 +5,8 @@ description: Design systém „Dílky" pro ZakazIQ — barvy a motiv 2×2 dílk�
 
 # Design systém Dílky
 
+> **Neplatí pro plochy značky VIZEON** (nabídka, dotazník, účast na schůzce, zpráva o webu, odhlášení, e-maily a PDF od Kryštofa klientům). Ty mají vlastní vzhled: `docs/vizeon/DESIGN.md` (R-221).
+
 Závazný vzhled ZakazIQ mimo admin konzoli. Vzor: mockup **LP-D · Podle loga ZakazIQ**
 (plátno „ZakazIQ Workspace – mockupy"). Starší mockupy platí jen pro rozložení.
 
