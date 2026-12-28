@@ -22,7 +22,9 @@ Rozsah: `migrations/213_warm_calls.sql`, `app/warm-calls-actions.ts`, `lib/admin
 Výsledek: bez nálezu po jedné opravě
 Nálezy: migrace neodebírala práva rolím `anon` a `authenticated` (výchozí práva Supabase)
 Opraveno: `REVOKE` v migraci 213 a kontrola v testu `warm-calls`; interpolace SQL přečtené a zapsané v `sql-guard` REVIEWED; každá akce bez přihlášení odmítne (test)
-Zůstává: migrace zatím nikde neaplikovaná, za přihlášením neověřeno
+Zůstává: za přihlášením neověřeno
+
+Po nasazení (2026-12-28, `cb3346d5`, `dpl_9BjB…`): migrace 213 na produkci, práva ověřená čtením (`anon`, `authenticated`, `ws_app`, `portal_app`, `team_app` nic). `security-check.sh` proti www.zakaziq.cz: 31 prošlo, 0 chyb, varování security.txt a DMARC `p=none` (známé otevřené položky).
 
 ## 2026-12-24 — audit: po nasazení e-mailových vln (R-216)
 Spouštěč: po deployi (`web-security-audit`), `a334531a`, `dpl_5c8u…`
