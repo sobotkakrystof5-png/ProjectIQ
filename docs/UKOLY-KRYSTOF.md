@@ -242,7 +242,8 @@ Pořadí podle důležitosti:
 - [ ] Až bude nový web ve Vercelu: `ZAKAZIQ_NEWSLETTER_SECRET` se stejnou hodnotou (Klíčenka `zakaziq-vizeon-newsletter-secret`).
 - [ ] Zkušební přihlášení vlastním e-mailem na webu, domluvit si hovor a údaje zase smazat.
 - [ ] **Ecomail (R-217):**
-  - založit účet na ecomail.cz (do 200 kontaktů zdarma) a ověřit v něm doménu vizeon.cz,
+  - založit účet na ecomail.cz (zdarma do 200 kontaktů a 200 e-mailů měsíčně, API i v tarifu zdarma) a ověřit doménu vizeon.cz:
+    e-mail vpravo nahoře › Domény › Nová odesílací doména › 2. řádu; u WEDOS jen TXT `ecomail._domainkey` (`_dmarc` už existuje, SPF se nemění),
   - uzavřít smlouvu o zpracování osobních údajů,
   - klíč (Správa účtu › Pro vývojáře) vložit do Vercel Production jako `ECOMAIL_API_KEY` a nasadit znovu,
   - v adminu Marketing › Newsletter › Ecomail › Připojit.

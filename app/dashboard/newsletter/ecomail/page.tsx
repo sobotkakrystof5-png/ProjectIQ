@@ -51,8 +51,10 @@ export default async function EcomailPage() {
           <CardHead title="Připojit" hint="V Ecomailu vznikne seznam Newsletter VIZEON a všichni odběratelé se do něj předají. Nikomu se nic neodešle." />
           {!hasKey && (
             <ol className="mb-5 flex list-decimal flex-col gap-2 pl-5 text-sm text-ink">
-              <li>Založte účet na ecomail.cz a ověřte v něm doménu vizeon.cz.</li>
-              <li>V Ecomailu otevřete Správa účtu, Pro vývojáře a zkopírujte klíč.</li>
+              <li>Založte účet na ecomail.cz. Do 200 kontaktů a 200 e-mailů měsíčně je zdarma.</li>
+              <li>V Ecomailu klikněte vpravo nahoře na svůj e-mail, pak Domény a Nová odesílací doména. Zadejte vizeon.cz a zvolte doménu 2. řádu.</li>
+              <li>U WEDOS přidejte do DNS TXT záznam ecomail._domainkey s hodnotou, kterou Ecomail ukáže. Záznam _dmarc už tam je, druhý nepřidávejte.</li>
+              <li>Ve správě účtu otevřete Pro vývojáře a zkopírujte klíč.</li>
               <li>Vložte ho do Vercelu projektu ZakazIQ jako ECOMAIL_API_KEY a nasaďte znovu.</li>
             </ol>
           )}
