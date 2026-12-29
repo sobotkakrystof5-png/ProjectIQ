@@ -1,24 +1,26 @@
 import 'server-only'
-import { documentStyles, escapeHtml, renderPdf } from '@/lib/invoice-pdf/render'
+import { escapeHtml, renderPdf, vizeonLogo, vizeonStyles, VIZEON_PAGE_BOX } from '@/lib/invoice-pdf/render'
 import { toHtmlBody, type ContractDoc } from './document'
 
 /**
  * PDF smlouvy (R-205). Stejná cesta jako faktura a předávací dokument:
- * tokeny Dílků, vložená písma, Chromium bez sítě a bez JavaScriptu.
+ * značka VIZEON (R-221), vložená písma, Chromium bez sítě a bez JavaScriptu.
  * Koncept nese nápis „Koncept, není podepsaný“; podepsaná verze má SVG
  * podpisu (vyčištěné v `signature.ts`), datum, čas a otisk obsahu.
  */
 
 const CSS =
   '@page{size:A4;margin:20mm 18mm 22mm}' +
-  '@page{@bottom-right{content:"Strana " counter(page) " z " counter(pages);font-family:InvoiceSans,sans-serif;font-size:8.5px;color:rgb(74 88 120)}}' +
+  '@page{@bottom-right{content:"Strana " counter(page) " z " counter(pages);' + VIZEON_PAGE_BOX + '}}' +
   '*{box-sizing:border-box}' +
   'body[data-app="ws"]{font-family:InvoiceSans,sans-serif;font-size:12.5px;line-height:1.55;color:rgb(var(--ink));background:#fff}' +
-  '.doc-head{border-bottom:2px solid rgb(var(--navy-100));padding-bottom:12px;margin-bottom:16px}' +
-  'h1{font-size:24px;letter-spacing:-.02em;margin:0}' +
+  '.doc-head{position:relative;border-bottom:1px solid rgb(var(--navy-100));padding-bottom:16px;margin-bottom:22px}' +
+  '.doc-head::after{content:"";position:absolute;left:0;bottom:-4px;width:7px;height:7px;background:rgb(var(--vz-orange))}' +
+  '.vz-logo{display:block;height:34px;margin:0 0 24px -2px}' +
+  'h1{font-size:32px;line-height:1.08;margin:0}' +
   '.sub{margin:4px 0 0;color:rgb(var(--quiet))}' +
   '.parties{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:0 0 18px}' +
-  '.party small,.signbox small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:rgb(var(--quiet));margin-bottom:3px}' +
+  '.party small,.signbox small{display:block;font-size:11px;color:rgb(var(--quiet));margin-bottom:3px}' +
   '.party strong,.party span{display:block;overflow-wrap:anywhere}' +
   'article{break-inside:auto}' +
   'h2{font-size:13.5px;margin:16px 0 4px;break-after:avoid}' +
@@ -30,7 +32,12 @@ const CSS =
   '.sig svg{max-height:60px;max-width:220px}' +
   '.proof{margin-top:18px;font-size:10px;color:rgb(var(--quiet))}' +
   '.mono{font-family:InvoiceMono,monospace;word-break:break-all}' +
-  '.draft-mark{position:fixed;top:-12mm;right:0;font-size:10px;font-weight:600;color:rgb(161 75 0);letter-spacing:.06em;text-transform:uppercase}'
+  // Nápis konceptu tiskne DRAFT_PAGE na každou stranu, v textu by se opakoval.
+  '.draft-mark{display:none}'
+
+/** „Koncept, není podepsaný“ do horního okraje každé strany. */
+const DRAFT_PAGE =
+  '@page{@top-right{content:"Koncept, není podepsaný";font-family:VizeonSans,InvoiceSans,sans-serif;font-size:9.5px;font-weight:600;color:rgb(161 75 0)}}'
 
 export async function contractHtml(doc: ContractDoc, opts: { signatureSvg?: string | null; draft?: boolean } = {}): Promise<string> {
   return (
@@ -43,8 +50,10 @@ export async function contractHtml(doc: ContractDoc, opts: { signatureSvg?: stri
     '<title>' +
     escapeHtml(doc.heading) +
     '</title><style>' +
-    (await documentStyles(CSS)) +
-    '</style></head><body data-app="ws">' +
+    (await vizeonStyles(CSS + (opts.draft ? DRAFT_PAGE : ''))) +
+    '</style></head><body data-app="ws"><img class="vz-logo" alt="VIZEON" src="' +
+    (await vizeonLogo()) +
+    '">' +
     toHtmlBody(doc, opts) +
     '</body></html>'
   )

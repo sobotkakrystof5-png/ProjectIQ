@@ -1066,3 +1066,12 @@ Důvod: nahrazuje přijaté riziko z #114 (posílání bez zapsaného souhlasu).
 Osobní údaje: export kontaktu má sekci `souhlasy_s_emaily`, výmaz na žádost záznam smaže, cron `client-retention` maže 3 roky po odvolání nebo odhlášení.
 Přijaté riziko: pravdivost zápisu nejde ověřit, je to slovo admina; formulář odpověď schválně nepředvyplňuje. Souhlas patří adrese, po opravě e-mailu kontaktu se musí zapsat znovu. Studené e-maily, které posílá Growth OS ze svého repa, tahle pojistka nehlídá.
 Revize: při účinnosti zákona o digitální ekonomice (čeká se na začátku 2027, nahradí 480/2004 Sb. a omezí výjimku pro klienty na dva roky).
+
+## 120 — Logo VIZEON v e-mailech: výjimka CORP pro jeden soubor (R-221)
+
+- **Co:** `/vizeon/logo-email.png` má v `next.config.mjs` `Cross-Origin-Resource-Policy: cross-origin`. Zbytek webu včetně ostatních souborů v `/vizeon/` zůstává `same-origin`.
+- **Proč:** webmail načítá obrázek z cizí domény a se `same-origin` by ho prohlížeč zahodil. Stejný důvod jako u obrázku novinky (#013).
+- **Riziko:** žádná data, jen veřejné logo. Obrázek nemá v adrese nic o příjemci, takže neslouží k měření otevření.
+- **Zamítnuto:** logo jako `data:` (Gmail ho nezobrazí) a příloha `cid:` (sponka u každého e-mailu).
+- CSP beze změny; písma a obrázky značky jdou z vlastní domény.
+- **Revize:** při změně loga nebo domény.

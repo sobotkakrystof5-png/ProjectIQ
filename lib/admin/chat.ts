@@ -3,6 +3,7 @@ import { adminDb } from '@/lib/admin/db'
 import { chatEtag, THREAD_MESSAGES_SQL, THREAD_REQUESTS_SQL, toChatMessages, toThreadSummary } from '@/lib/chat/map'
 import type { ChatMessage, ChatReads, ChatThreadSummary } from '@/lib/chat/types'
 import { sendBrandedEmail } from '@/lib/email'
+import { mailBox, mailButton, mailP, mailSignature, vizeonMail } from '@/lib/vizeon/email'
 import { adminEmail, projectPath } from '@/lib/lead-origins'
 import { createNotification } from '@/lib/notifications'
 import { sendVizeonMail } from '@/lib/admin/vizeon-mail'
@@ -239,11 +240,13 @@ export async function notifyNewMessage(
   const link = `${appUrl()}/klient/zpravy/${projectId}`
   const signature = signatureFor(author, message.authorName ?? null)
   const plain = ['Dobrý den,', '', `u zakázky ${String(p.name)} máte novou zprávu:`, '', text, '', `Odpovědět můžete tady: ${link}`, '', ...signature].join('\n')
-  const html = `<!doctype html><html lang="cs"><body style="margin:0;padding:24px;font-family:'Instrument Sans',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#0c1a36">
-<div style="max-width:560px"><p>Dobrý den,</p><p>u zakázky ${esc(String(p.name))} máte novou zprávu:</p>
-<blockquote style="margin:0 0 16px;padding:10px 14px;border-left:3px solid #dce7f7;white-space:pre-wrap">${esc(text)}</blockquote>
-<p><a href="${esc(link)}" style="display:inline-block;background:#23478b;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:999px">Otevřít zprávy</a></p>
-<p style="margin-top:18px">${signature.map(esc).join('<br>')}</p></div></body></html>`
+  const html = vizeonMail(
+    mailP('Dobrý den,') +
+      mailP(`u zakázky ${esc(String(p.name))} máte novou zprávu:`) +
+      mailBox(`<div style="white-space:pre-wrap">${esc(text)}</div>`) +
+      mailButton(link, 'Otevřít zprávy') +
+      mailSignature(signature),
+  )
   for (const m of members) {
     const res = await (deps.send ?? sendVizeonMail)({
       to: m.email,

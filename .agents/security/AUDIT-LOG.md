@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-28 — review: vzhled VIZEON na nabídce, veřejných stránkách, v e-mailech a PDF (R-221)
+Spouštěč: změna veřejných stránek, HTML e-mailů a PDF, před commitem
+Rozsah: `lib/vizeon/email.ts`, `lib/email.ts`, `components/{offers,vizeon,mailing,meeting}/`, `lib/invoice-pdf/`, `next.config.mjs`
+Výsledek: bez nálezu
+Nálezy: žádné. Cizí text v e-mailech jde přes `escapeHtml`/`linkifyHtml`, tlačítko místo adresy dostane jen přesná adresa nabídky, zprávy nebo `navrhy.vizeon.cz` přes https (test `vizeon-email`, podvržené domény odmítnuté). Žádné `dangerouslySetInnerHTML`, žádná nová env ani závislost, CSP beze změny, CORP výjimka pro jeden soubor (#120)
+Opraveno: test `email-xss` hlídá, že jediný obrázek v e-mailu je logo z naší adresy
+Zůstává: na produkci neověřeno; po nasazení `web-security-audit`
+
 ## 2026-12-28 — review: Warm Calls (R-219)
 Spouštěč: nová sekce adminu před commitem (`web-security-review` podle pravidel projektu)
 Rozsah: `migrations/213_warm_calls.sql`, `app/warm-calls-actions.ts`, `lib/admin/warm/`, `components/admin/warm/`, úpravy schůzek, cold callingu a exportu kontaktu

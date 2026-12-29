@@ -91,7 +91,7 @@ export function renderMail(
   const inline = parts
     .map((p) =>
       'url' in p
-        ? `<a href="${escapeHtml(links.track(index++))}" style="color:#1b3868;">${escapeHtml(p.label)}</a>`
+        ? `<a href="${escapeHtml(links.track(index++))}" style="color:#1B1C1A;">${escapeHtml(p.label)}</a>`
         : escapeHtml(p.text),
     )
     .join('')
@@ -107,8 +107,8 @@ export function renderMail(
     text: `${plain}\n\n--\n${reason} ${sender}\nOdhlásit se: ${links.unsubscribe}`,
     html: `<!DOCTYPE html><html lang="cs"><head><meta charset="UTF-8"></head>
 <body style="margin:0;padding:24px 16px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-<div style="max-width:560px;color:#1f2937;font-size:15px;line-height:1.6;">${paragraphs}
-<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;">${escapeHtml(reason)} ${escapeHtml(sender)}<br><a href="${escapeHtml(links.unsubscribe)}" style="color:#6b7280;">Odhlásit se z dalších e-mailů</a></p>
+<div style="max-width:560px;color:#1B1C1A;font-size:15px;line-height:1.6;">${paragraphs}
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #E2E0D8;color:#504F49;font-size:12px;">${escapeHtml(reason)} ${escapeHtml(sender)}<br><a href="${escapeHtml(links.unsubscribe)}" style="color:#504F49;">Odhlásit se z dalších e-mailů</a></p>
 </div></body></html>`,
   }
 }

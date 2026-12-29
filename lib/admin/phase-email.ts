@@ -3,6 +3,7 @@ import { createHash } from 'crypto'
 import { adminDb } from '@/lib/admin/db'
 import { SIGNATURE } from '@/lib/admin/meeting-email'
 import { escapeHtml } from '@/lib/security/html'
+import { mailButton, mailP, mailSignature, vizeonMail } from '@/lib/vizeon/email'
 import { sendVizeonMail, type SendResult, type VizeonMail } from '@/lib/admin/vizeon-mail'
 import { pgDate } from '@/lib/pg-date'
 
@@ -35,9 +36,6 @@ export type PhaseEmailContent = {
   tasks: string[]
   link: string
 }
-
-const C = { ink: '#0c1a36', quiet: '#4a5878', line: '#dce7f7', navy700: '#23478b' } as const
-const SANS = "'Instrument Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 
 /** 12. prosince 2026 — bez času, pražské datum etapy. */
 function czDate(iso: string): string {
@@ -72,20 +70,16 @@ export function phaseEmail(c: PhaseEmailContent): { subject: string; text: strin
     ...SIGNATURE,
   ].join('\n')
 
-  const p = (s: string) => `<p style="margin:0 0 14px">${s}</p>`
-  const html = `<!doctype html><html lang="cs"><body style="margin:0;padding:24px;background:#ffffff;font-family:${SANS};font-size:15px;line-height:1.55;color:${C.ink}">
-<div style="max-width:560px">
-${p('Dobrý den,')}
-${p(`u zakázky <strong>${escapeHtml(c.projectName)}</strong> se pohnulo. ${escapeHtml(doneLine)}`)}
-${p(escapeHtml(nextLine))}
-${
-  tasks.length
-    ? `<p style="margin:0 0 6px;font-weight:600">Od vás potřebuji:</p><ul style="margin:0 0 14px;padding-left:20px">${tasks.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}${moreTasks > 0 ? `<li style="color:${C.quiet}">a ještě ${moreTasks} další</li>` : ''}</ul>`
-    : ''
-}
-<p style="margin:18px 0"><a href="${escapeHtml(c.link)}" style="display:inline-block;background:${C.navy700};color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:999px">Otevřít váš prostor</a></p>
-<p style="margin-top:18px;color:${C.quiet}">${SIGNATURE.map(escapeHtml).join('<br>')}</p>
-</div></body></html>`
+  const html = vizeonMail(
+    mailP('Dobrý den,') +
+      mailP(`u zakázky <strong>${escapeHtml(c.projectName)}</strong> se pohnulo. ${escapeHtml(doneLine)}`) +
+      mailP(escapeHtml(nextLine)) +
+      (tasks.length
+        ? `<p style="margin:0 0 6px;font-weight:600">Od vás potřebuji:</p><ul style="margin:0 0 16px;padding-left:20px">${tasks.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}${moreTasks > 0 ? `<li>a ještě ${moreTasks} další</li>` : ''}</ul>`
+        : '') +
+      `<div style="margin:24px 0">${mailButton(c.link, 'Otevřít váš prostor')}</div>` +
+      mailSignature(SIGNATURE),
+  )
 
   return { subject, text, html }
 }

@@ -1,4 +1,5 @@
 import { escapeHtml } from '@/lib/security/html'
+import { mailLink, mailP, mailSignature, vizeonMail, VZ_MAIL } from '@/lib/vizeon/email'
 import type { MeetingSummary } from './meeting-summary'
 
 /**
@@ -88,10 +89,6 @@ export function emailText(body: string, withPdf: boolean): string {
     .join('\n\n')
 }
 
-// E-mailové klienty CSS proměnné neumí: hodnoty tokenů Dílků jako v `meeting-email.ts`.
-const C = { ink: '#0c1a36', quiet: '#4a5878', line: '#dce7f7', navy700: '#23478b', surface: '#ffffff' } as const
-const SANS = "'Instrument Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
-
 /**
  * Text zprávy do HTML. Odstavce jsou oddělené prázdným řádkem; řádky začínající
  * „- " jsou odrážky a řádek před nimi končící dvojtečkou je jejich nadpis.
@@ -130,15 +127,14 @@ export function bodyToHtml(body: string): string {
     .join('')
 }
 
+/** Dopis ve značce VIZEON (R-221); PDF v příloze zůstává vizitkou ZakazIQ (R-167). */
 export function emailHtml(body: string, withPdf: boolean): string {
-  const signature = SHARE_SIGNATURE.map(escapeHtml).join('<br>')
-  return `<!doctype html><html lang="cs"><body style="margin:0;padding:24px;background:${C.surface};font-family:${SANS};font-size:15px;line-height:1.55;color:${C.ink}">
-<div style="max-width:560px">
-${bodyToHtml(body)}
-${withPdf ? `<p style="margin:0 0 14px;color:${C.quiet}">${escapeHtml(ATTACHMENT_LINE)}</p>` : ''}
-<p style="margin:18px 0 0">${signature}</p>
-<p style="margin:28px 0 0;padding-top:12px;border-top:1px solid ${C.line};font-size:12px;color:${C.quiet}">Vytvořeno v <a href="${ZAKAZIQ_URL}" style="color:${C.navy700};text-decoration:none;font-weight:bold">ZakazIQ</a> · zakaziq.cz</p>
-</div></body></html>`
+  return vizeonMail(
+    bodyToHtml(body) +
+      (withPdf ? mailP(escapeHtml(ATTACHMENT_LINE)) : '') +
+      mailSignature(SHARE_SIGNATURE) +
+      `<p style="margin:28px 0 0;padding-top:14px;border-top:1px solid ${VZ_MAIL.line};font-size:13px">Vytvořeno v ${mailLink(ZAKAZIQ_URL, 'ZakazIQ')} · zakaziq.cz</p>`,
+  )
 }
 
 /** Název přílohy: „Shrnuti-schuzky-2026-11-30.pdf" (bez diakritiky a mezer). */

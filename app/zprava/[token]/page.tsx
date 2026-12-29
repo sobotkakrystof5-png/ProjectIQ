@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { Logo } from '@/components/ws/brand'
+import { EditorialRule, VizeonLogo, VizeonRoot, vizeonLink } from '@/components/vizeon/brand'
 import { SiteReportView } from '@/components/sites/site-report-view'
 import { loadPublicReport } from '@/lib/admin/sites/reports'
 
@@ -24,14 +24,19 @@ export default async function SiteReportPage(props: { params: Promise<{ token: s
   const report = await loadPublicReport(typeof token === 'string' ? token : '')
   if (report === null) notFound()
   return (
-    <main className="min-h-screen bg-ground px-4 py-10 sm:py-16">
-      <div className="mx-auto max-w-2xl">
+    <VizeonRoot className="px-5 py-8 sm:px-6 sm:py-12">
+      <main className="mx-auto max-w-[44rem]">
+        <VizeonLogo height={32} />
+        <EditorialRule className="mb-10 mt-6 sm:mb-14" />
         <SiteReportView data={report.data} intro={report.intro} heading="h1" />
-        <footer className="mt-10 flex items-center gap-3 border-t border-navy-100 pt-5 text-xs text-quiet">
-          <Logo size={20} />
-          <span>Správu webu dělá Kryštof Sobotka. Na e-mail se zprávou stačí odpovědět.</span>
+        <footer className="mt-14 border-t border-vz-line pt-5 text-[15px] leading-[1.6]">
+          O váš web se stará Kryštof Sobotka z{' '}
+          <a href="https://vizeon.cz" className={vizeonLink}>
+            VIZEONu
+          </a>
+          . Na e-mail se zprávou stačí odpovědět.
         </footer>
-      </div>
-    </main>
+      </main>
+    </VizeonRoot>
   )
 }

@@ -1,5 +1,6 @@
 import { sendVizeonMail, vizeonMailConfigured } from '@/lib/admin/vizeon-mail'
-import { escapeHtml, linkifyHtml, safeHttpUrl } from '@/lib/security/html'
+import { escapeHtml, safeHttpUrl } from '@/lib/security/html'
+import { vizeonLetter } from '@/lib/vizeon/email'
 
 // Odesílatel automatických upozornění (zvonek, připomínky) přes Resend.
 const NOTIFY_FROM = 'ZakazIQ <info@vizeon.cz>'
@@ -121,12 +122,13 @@ export async function sendBriefingEmail(opts: { to: string; subject: string; htm
   return deliver({ to: opts.to, subject: opts.subject, html: opts.html, text: opts.text, from: NOTIFY_FROM })
 }
 
-function buildPlainLayout(text: string, linkify = true): string {
+/** Prostá podoba jen pro vnitřní hlášení Kryštofovi, bez klikacích odkazů. Dopisy klientům: `vizeonLetter`. */
+function buildPlainLayout(text: string): string {
   const paragraphs = text
     .split(/\n{2,}/)
     .map(
       (block) =>
-        `<p style="margin:0 0 18px;color:#1f2937;font-size:15px;line-height:1.7;white-space:pre-line;">${linkify ? linkifyHtml(block, 'color:#1b3868;') : escapeHtml(block)}</p>`
+        `<p style="margin:0 0 18px;color:#1f2937;font-size:15px;line-height:1.7;white-space:pre-line;">${escapeHtml(block)}</p>`
     )
     .join('')
 
@@ -141,16 +143,15 @@ function buildPlainLayout(text: string, linkify = true): string {
 </body></html>`
 }
 
-// Sends a plain, personal-letter-style email (no ZakazIQ branded header/CTA
-// card) — used when the message should read as coming directly from the
-// admin rather than as an automated notification.
+// Osobní dopis klientovi z krystof@vizeon.cz ve značce VIZEON (R-221), ne
+// automatické upozornění ZakazIQ.
 export async function sendPlainEmail(opts: { to: string; subject: string; text: string }): Promise<boolean> {
-  return deliver({ to: opts.to, subject: opts.subject, text: opts.text, html: buildPlainLayout(opts.text) })
+  return deliver({ to: opts.to, subject: opts.subject, text: opts.text, html: vizeonLetter(opts.text) })
 }
 
 /** Jako `sendPlainEmail`, ale vrátí i id e-mailu od Resendu pro sledování doručení (R-146). */
 export async function sendPlainEmailWithId(opts: { to: string; subject: string; text: string }): Promise<{ ok: boolean; id: string | null }> {
-  return deliverWithId({ to: opts.to, subject: opts.subject, text: opts.text, html: buildPlainLayout(opts.text) })
+  return deliverWithId({ to: opts.to, subject: opts.subject, text: opts.text, html: vizeonLetter(opts.text) })
 }
 
 /**
@@ -159,7 +160,7 @@ export async function sendPlainEmailWithId(opts: { to: string; subject: string; 
  * Bez klikacích odkazů: názvy účtů i zdroje z hlášení CSP píše někdo cizí.
  */
 export async function sendOpsSummaryEmail(opts: { to: string; subject: string; text: string }): Promise<boolean> {
-  return deliver({ to: opts.to, subject: opts.subject, text: opts.text, html: buildPlainLayout(opts.text, false), from: NOTIFY_FROM })
+  return deliver({ to: opts.to, subject: opts.subject, text: opts.text, html: buildPlainLayout(opts.text), from: NOTIFY_FROM })
 }
 
 /**
@@ -181,7 +182,7 @@ export async function sendInvoiceEmail(opts: {
     to: opts.to,
     subject: opts.subject,
     text: opts.text,
-    html: buildPlainLayout(opts.text),
+    html: vizeonLetter(opts.text),
     attachments: opts.pdfs.map(pdf => ({ filename: pdf.filename, content: pdf.content, contentType: 'application/pdf' })),
   })
 }

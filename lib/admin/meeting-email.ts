@@ -9,16 +9,21 @@
  */
 
 import { escapeHtml } from '@/lib/security/html'
+import {
+  mailBox,
+  mailButton,
+  mailFact,
+  mailLink,
+  mailOutlineButton,
+  mailP,
+  mailSignature,
+  vizeonMail,
+} from '@/lib/vizeon/email'
 
 export const VIZEON_WEB = 'https://vizeon.cz'
 export const SIGNATURE = ['Kryštof Sobotka', 'VIZEON', 'krystof@vizeon.cz']
 
 const PRAGUE = 'Europe/Prague'
-
-// E-mailové klienty CSS proměnné neumí — barvy a písmo jsou hodnoty tokenů Dílků
-// zapsané stejně jako v `lib/ws/email/layout.ts` (výjimka z „barvy natvrdo" jen pro e-maily).
-const C = { ink: '#0c1a36', quiet: '#4a5878', line: '#dce7f7', navy700: '#23478b', surface: '#ffffff' } as const
-const SANS = "'Instrument Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 
 /** „čtvrtek 20. listopadu v 15:00" */
 export function meetingWhen(startsAt: string): string {
@@ -295,37 +300,29 @@ export function renderMeetingEmail(input: MeetingEmailInput): { text: string; ht
     ...SIGNATURE,
   ].join('\n')
 
-  const p = (s: string) => `<p style="margin:0 0 14px">${s}</p>`
   const introHtml = intro
     .split(/\n{2,}/)
-    .map((block) => p(escapeHtml(block).replace(/\n/g, '<br>')))
+    .map((block) => mailP(escapeHtml(block).replace(/\n/g, '<br>')))
     .join('')
-  const link = (href: string, label: string) =>
-    `<a href="${escapeHtml(href)}" style="color:${C.navy700}">${escapeHtml(label)}</a>`
 
-  const html = `<!doctype html><html lang="cs"><body style="margin:0;padding:24px;background:${C.surface};font-family:${SANS};font-size:15px;line-height:1.55;color:${C.ink}">
-<div style="max-width:560px">
-${introHtml}
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0;border:1px solid ${C.line};border-radius:10px;width:100%">
-<tr><td style="padding:16px 18px">
-<p style="margin:0 0 6px;font-size:13px;color:${C.quiet}">Kdy</p>
-<p style="margin:0 0 14px;font-weight:bold">${escapeHtml(when)}</p>
-<a href="${escapeHtml(meet)}" style="display:inline-block;background:${C.navy700};color:${C.surface};text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:999px">Připojit se ke schůzce</a>
-<p style="margin:12px 0 0;font-size:13px;color:${C.quiet}">Stačí kliknout ve správný čas. Odkaz: ${link(meet, meet)}</p>
-${note ? `<p style="margin:8px 0 0;font-size:13px;color:${C.quiet}">${escapeHtml(note)}</p>` : ''}
-</td></tr></table>
-${
-  attend
-    ? input.attendanceConfirmed
-      ? p(`Účast máte potvrzenou, děkuji. Kdyby se něco změnilo: ${link(attend, 'změnit termín')}`)
-      : `<p style="margin:0 0 6px">Přijdete? Dejte mi prosím vědět jedním kliknutím.</p>
-<p style="margin:0 0 18px"><a href="${escapeHtml(attend)}" style="display:inline-block;border:1px solid ${C.navy700};color:${C.navy700};text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:999px">Potvrdit účast nebo změnit termín</a></p>`
-    : ''
-}
-${demo ? p(`Ukázka vašeho webu: ${link(demo, demo)}`) : ''}
-${p(`Náš web: ${link(VIZEON_WEB, 'vizeon.cz')}`)}
-<p style="margin:18px 0 0">${SIGNATURE.map(escapeHtml).join('<br>')}</p>
-</div></body></html>`
+  const html = vizeonMail(
+    introHtml +
+      mailBox(
+        mailFact('Kdy', when) +
+          mailButton(meet, 'Připojit se ke schůzce') +
+          `<p style="margin:14px 0 0;font-size:14px">Stačí kliknout ve správný čas. Odkaz: ${mailLink(meet, meet)}</p>` +
+          (note ? `<p style="margin:8px 0 0;font-size:14px">${escapeHtml(note)}</p>` : ''),
+      ) +
+      (attend
+        ? input.attendanceConfirmed
+          ? mailP(`Účast máte potvrzenou, děkuji. Kdyby se něco změnilo: ${mailLink(attend, 'změnit termín')}`)
+          : `<p style="margin:0 0 10px">Přijdete? Dejte mi prosím vědět jedním kliknutím.</p>` +
+            `<p style="margin:0 0 24px">${mailOutlineButton(attend, 'Potvrdit účast nebo změnit termín')}</p>`
+        : '') +
+      (demo ? mailP(`Ukázka vašeho webu: ${mailLink(demo, demo)}`) : '') +
+      mailP(`Náš web: ${mailLink(VIZEON_WEB, 'vizeon.cz')}`) +
+      mailSignature(SIGNATURE),
+  )
 
   return { text, html }
 }
@@ -371,16 +368,10 @@ export function cancelSms(startsAt: string, now: Date): string {
 export function renderCancelEmail(intro: string): { text: string; html: string } {
   const body = intro.trim()
   const text = [body, '', `Náš web: ${VIZEON_WEB}`, '', ...SIGNATURE].join('\n')
-  const p = (s: string) => `<p style="margin:0 0 14px">${s}</p>`
   const introHtml = body
     .split(/\n{2,}/)
-    .map((block) => p(escapeHtml(block).replace(/\n/g, '<br>')))
+    .map((block) => mailP(escapeHtml(block).replace(/\n/g, '<br>')))
     .join('')
-  const html = `<!doctype html><html lang="cs"><body style="margin:0;padding:24px;background:${C.surface};font-family:${SANS};font-size:15px;line-height:1.55;color:${C.ink}">
-<div style="max-width:560px">
-${introHtml}
-${p(`Náš web: <a href="${escapeHtml(VIZEON_WEB)}" style="color:${C.navy700}">vizeon.cz</a>`)}
-<p style="margin:18px 0 0">${SIGNATURE.map(escapeHtml).join('<br>')}</p>
-</div></body></html>`
+  const html = vizeonMail(introHtml + mailP(`Náš web: ${mailLink(VIZEON_WEB, 'vizeon.cz')}`) + mailSignature(SIGNATURE))
   return { text, html }
 }

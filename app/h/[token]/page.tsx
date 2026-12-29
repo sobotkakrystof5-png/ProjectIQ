@@ -1,9 +1,10 @@
 import { notFound } from 'next/navigation'
-import { CheckCircle2 } from 'lucide-react'
 import { publicToken } from '@/lib/public-token'
 import { loadSurveyPage } from '@/lib/admin/survey-answers'
 import { isValidNps } from '@/lib/admin/survey-model'
 import { SurveyForm } from '@/components/SurveyForm'
+import { Arrow, VizeonPage, vizeonButton } from '@/components/vizeon/brand'
+import { cn } from '@/lib/utils'
 
 export const revalidate = 0
 
@@ -40,58 +41,34 @@ export default async function SurveyPage(props: PageProps) {
   const promoter = answer?.nps != null && answer.nps >= 9
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <div className="flex flex-1 items-center justify-center px-4 py-10 sm:py-12">
-        <div className="w-full max-w-lg">
-          <div className="overflow-hidden rounded-box border border-navy-100 bg-surface shadow-sm">
-            <div className="bg-navy-900 px-6 pb-6 pt-7">
-              <p className="mb-1.5 text-sm text-navy-200">Dotazník k zakázce</p>
-              <h1 className="text-2xl font-semibold text-white">{project.title}</h1>
-              {!completed && (
-                <p className="mt-1.5 text-sm leading-relaxed text-navy-100">
-                  Zabere minutu. Povinná je jen první otázka.
-                </p>
-              )}
-            </div>
+    <VizeonPage>
+      <p className="text-[16px] font-semibold">Dotazník k zakázce</p>
+      <h1 className="mt-2 font-vizeon text-[36px] font-medium leading-[1.05] tracking-[-0.01em] text-balance [overflow-wrap:anywhere] sm:text-[48px]">
+        {project.title}
+      </h1>
+      {!completed && <p className="mt-4 text-[18px] leading-[1.6]">Zabere minutu. Povinná je jen první otázka.</p>}
 
-            <div className="px-5 py-6 sm:px-6">
-              {completed ? (
-                <div className="flex flex-col items-center gap-3 py-8 text-center">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full border border-navy-100 bg-navy-50">
-                    <CheckCircle2 size={28} strokeWidth={1.5} className="text-navy-700" />
-                  </div>
-                  <p className="font-semibold text-ink">Dotazník už je odeslaný</p>
-                  <p className="max-w-sm text-sm text-quiet">Děkuji za vaše odpovědi i za spolupráci.</p>
-                  {googleReviewUrl && promoter && !answer?.google_review_clicked_at && (
-                    <a
-                      href={googleReviewUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-2 inline-flex min-h-11 items-center rounded-full bg-navy-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-navy-800"
-                    >
-                      Napsat recenzi na Googlu
-                    </a>
-                  )}
-                </div>
-              ) : (
-                <SurveyForm
-                  token={token}
-                  initialScore={initialScore}
-                  saveInitialScore={fromUrl !== null && fromUrl !== answer?.nps}
-                  googleReviewUrl={googleReviewUrl}
-                />
-              )}
-            </div>
+      <div className="mt-8 rounded-vz-lg border border-vz-line bg-surface px-5 py-7 sm:px-9 sm:py-9">
+        {completed ? (
+          <div className="flex flex-col items-start gap-3">
+            <h2 className="font-vizeon text-[28px] font-medium leading-tight">Dotazník už je odeslaný</h2>
+            <p className="text-[17px] leading-[1.6]">Děkuji za vaše odpovědi i za spolupráci.</p>
+            {googleReviewUrl && promoter && !answer?.google_review_clicked_at && (
+              <a href={googleReviewUrl} target="_blank" rel="noopener noreferrer" className={cn(vizeonButton.cta, 'mt-3')}>
+                Napsat recenzi na Googlu
+                <Arrow />
+              </a>
+            )}
           </div>
-
-          <p className="mt-6 text-center text-sm text-quiet">
-            Kryštof Sobotka · VIZEON ·{' '}
-            <a href="https://vizeon.cz" className="text-navy-700 underline-offset-2 hover:underline">
-              vizeon.cz
-            </a>
-          </p>
-        </div>
+        ) : (
+          <SurveyForm
+            token={token}
+            initialScore={initialScore}
+            saveInitialScore={fromUrl !== null && fromUrl !== answer?.nps}
+            googleReviewUrl={googleReviewUrl}
+          />
+        )}
       </div>
-    </div>
+    </VizeonPage>
   )
 }

@@ -30,6 +30,7 @@ vi.mock('@/lib/admin/invoice-issue', () => ({
   loadIssuedInvoiceForPdf: (...args: unknown[]) => loadIssuedMock(...args),
 }))
 vi.mock('@/lib/invoice-pdf/render', () => ({
+  PDF_LOOK: 'vX',
   renderInvoicePdf: (...args: unknown[]) => renderMock(...args),
 }))
 
@@ -38,7 +39,8 @@ import { GET } from '../route'
 const PDF = Buffer.from('%PDF-1.4 ukázka')
 const GENERATED = Buffer.from('%PDF-1.4 vyrobeno')
 const ETAG = '"d41d8cd98f00b204e9800998ecf8427e"'
-const ISSUED_ETAG = '"5f2b1c0d9e8a7b6c5d4e3f2a1b0c9d8e"'
+// Za otiskem obsahu je verze podoby PDF, aby nový vzhled nezůstal schovaný v cache.
+const ISSUED_ETAG = '"5f2b1c0d9e8a7b6c5d4e3f2a1b0c9d8e-vX"'
 
 const params = Promise.resolve({ id: '11111111-1111-4111-8111-111111111111' })
 const request = (headers: Record<string, string> = {}, query = '') =>
