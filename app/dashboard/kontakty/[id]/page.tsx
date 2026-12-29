@@ -29,6 +29,8 @@ import { ContactAdCard } from '@/components/admin/ads/contact-ad'
 import { loadContactAd } from '@/lib/admin/ads/contact-ad'
 import { ContactNewsletterCard } from '@/components/admin/newsletter/contact-newsletter'
 import { loadContactNewsletter } from '@/lib/admin/newsletter/sends'
+import { TransferButton } from '@/components/admin/newsletter/transfer'
+import { loadNewsletterMarks } from '@/lib/admin/newsletter/contacts'
 import { EmailConsent } from '@/components/admin/mailing/consent'
 import { loadConsentState } from '@/lib/admin/mailing/consents'
 import { formatDate } from '@/lib/utils'
@@ -114,7 +116,8 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
 
   // Souhlas s obchodními e-maily (R-220) platí pro hlavní e-mail kontaktu; bez migrace 214 `null`.
   const mainEmail = contact.email?.trim().toLowerCase() || null
-  const consent = mainEmail && contact.merged_into === null ? await loadConsentState(mainEmail) : null
+  const [consent, marks] =
+    mainEmail && contact.merged_into === null ? await Promise.all([loadConsentState(mainEmail), loadNewsletterMarks([mainEmail])]) : [null, null]
 
   const byKind = KIND_ORDER.map((kind) => ({ kind, rows: occurrences.filter((o) => o.kind === kind) })).filter(
     (group) => group.rows.length > 0,
@@ -376,7 +379,18 @@ export default async function KontaktPage(props: { params: Promise<{ id: string 
             </Section>
           )}
 
-          {newsletter && <ContactNewsletterCard data={newsletter} />}
+          {newsletter ? (
+            <ContactNewsletterCard data={newsletter} />
+          ) : (
+            mainEmail &&
+            marks && (
+              <Section title="Newsletter" hint="Kontakt zůstane tady a přibude i v Newsletteru. E-maily mu začnou chodit, až bude mít zapsaný souhlas.">
+                <div>
+                  <TransferButton from="kontakty" id={contact.id} email={mainEmail} mark={marks[mainEmail] ?? null} />
+                </div>
+              </Section>
+            )
+          )}
 
           {/* GDPR (plán Z3): sloučený kontakt patří kořeni, výmaz i export jdou přes něj. */}
           {contact.merged_into === null && <GdprCard contactId={contact.id} name={contact.display_name} />}

@@ -10,6 +10,7 @@ import {
   type EcomailEvent,
 } from './ecomail'
 import { sourceLabel, KEEP_EVENTS_AFTER_UNSUBSCRIBE_DAYS } from './model'
+import { promoteContacts } from './contacts'
 import { isNewsletterReady } from './store'
 
 /**
@@ -345,6 +346,8 @@ export async function syncNewsletter(options: SyncOptions = {}): Promise<SyncRes
   const now = options.now ?? new Date()
   const late = () => Date.now() - started > (options.budgetMs ?? 45_000)
   try {
+    // Převedený kontakt se zapsaným souhlasem (R-222), kdyby se nezařadil hned při zápisu.
+    await promoteContacts()
     await pullMembers(client, settings, new Date(started).toISOString())
     const pushed = await pushNewsletter(client)
     let sends = await pullCampaigns(client, now, late)

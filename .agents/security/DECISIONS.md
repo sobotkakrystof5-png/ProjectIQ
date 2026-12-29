@@ -1075,3 +1075,11 @@ Revize: při účinnosti zákona o digitální ekonomice (čeká se na začátku
 - **Zamítnuto:** logo jako `data:` (Gmail ho nezobrazí) a příloha `cid:` (sponka u každého e-mailu).
 - CSP beze změny; písma a obrázky značky jdou z vlastní domény.
 - **Revize:** při změně loga nebo domény.
+
+## 121 — Kontakty převedené do Newsletteru (R-222)
+
+- **Co:** `newsletter_contacts` (migrace 215) je jen vazba na kontakt, bez kopie osobních údajů. Odběratelem se převedený stane jen s platným řádkem v `mailing_consents` (#118) a bez zákazu; čekající jsou v jiné tabulce než odběratelé, takže se do Ecomailu ani do vývozu nemůžou dostat omylem. Zánik souhlasu ruší odběr trigger v databázi, ať souhlas zmizí odkudkoli.
+- **Přístup:** akce za `requireAuth`, Zod (zdroj z výčtu, UUID, nejvýš 200 najednou). Tabulku smí jen `admin_app`, `anon` a `authenticated` mají práva odebraná. Funkce triggeru má pevnou `search_path`.
+- **Osobní údaje:** řádek odejde s kontaktem kaskádou, export má sekci `newsletter_prevedeno`. Smazat údaje odběratele a úklid 3 roky po odhlášení mažou i vazbu a zapsaný souhlas, jinak by se člověk vrátil mezi odběratele.
+- **Přijaté riziko:** zapsaný souhlas z hovoru nezmiňuje měření otevření a kliknutí v Ecomailu (souhlas z webu ano). Při prvním newsletteru převedeným doplnit do patičky odkaz na zásady.
+- **Revize:** spolu s #118.

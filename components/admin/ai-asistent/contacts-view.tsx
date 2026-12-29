@@ -3,11 +3,13 @@ import { ChevronRight, Search } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { PillNav } from '@/components/ws/app/toolbar'
 import { OutreachQueue } from '@/components/admin/outreach-queue'
+import { NewsletterPicker, PickAll, PickBox } from '@/components/admin/newsletter/transfer'
 import { ArrangedMeetingButton } from '@/components/admin/arranged-meeting'
 import type { MeetingReadiness } from '@/components/admin/schedule-meeting-dialog'
 import { CONTACT_FILTERS, statusLabel, type ContactFilter, type ContactRow } from '@/lib/admin/outreach-crm-view'
 import { formatWhen } from '@/lib/admin/outreach-view'
 import type { ContactsScreen } from '@/lib/admin/outreach-crm'
+import type { NewsletterMarks } from '@/lib/admin/newsletter/contacts'
 
 /**
  * AI asistent › Kontakty (R-120): všechny firmy z Growth OS. „Na tahu" je
@@ -48,15 +50,19 @@ export function ContactsView({
   q,
   nowIso,
   meeting,
+  marks,
 }: {
   data: ContactsScreen
   filter: ContactFilter
   q: string
   nowIso: string
   meeting: MeetingReadiness
+  /** Kdo už je v Newsletteru (R-222); `null` = převod se nenabízí. */
+  marks: NewsletterMarks | null
 }) {
   const now = new Date(nowIso)
   return (
+    <NewsletterPicker from="ai-asistent" marks={marks}>
     <div className="flex flex-col gap-4">
       <form action={PATH} method="get" role="search" className="flex flex-wrap items-center gap-2">
         <input type="hidden" name="pohled" value="kontakty" />
@@ -91,6 +97,8 @@ export function ContactsView({
         }))}
       />
 
+      <PickAll rows={data.queue ?? data.rows} label="Vybrat do newsletteru všechny s e-mailem" />
+
       {data.queue ? (
         <OutreachQueue rows={data.queue} nowIso={nowIso} meeting={meeting} />
       ) : data.rows.length === 0 ? (
@@ -104,6 +112,7 @@ export function ContactsView({
         <ul className="flex flex-col divide-y divide-navy-100 overflow-hidden rounded-box border border-navy-100 bg-surface">
           {data.rows.map((row) => (
             <li key={row.id} className="flex items-stretch">
+              {marks && <PickBox id={row.id} email={row.email} name={row.company} className="ml-4 mr-1 self-center" />}
               <Link
                 href={`/dashboard/ai-asistent/kontakt/${row.id}`}
                 className="flex min-h-11 min-w-0 flex-1 items-center gap-3 px-4 py-3 transition-colors hover:bg-navy-50"
@@ -143,5 +152,6 @@ export function ContactsView({
         <p className="text-xs text-quiet">Ukazuje se 200 naposledy změněných. Zbytek najdete hledáním.</p>
       )}
     </div>
+    </NewsletterPicker>
   )
 }

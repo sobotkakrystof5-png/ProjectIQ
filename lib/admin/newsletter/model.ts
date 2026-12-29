@@ -3,6 +3,8 @@
  * slíbeného hovoru, CSV pro Ecomail a čtení záložního e-mailu z webu.
  */
 
+import { TRANSFER_SOURCES } from './transfer-model'
+
 /** Od kolika odběratelů má smysl začít rozesílat v Ecomailu (Kryštof 2026-12-24). */
 export const ECOMAIL_FROM = 50
 /** Slíbená délka hovoru v minutách. Stejné číslo je na webu (`MINUT_HOVORU`). */
@@ -22,7 +24,8 @@ export const SOURCES: Record<string, string> = {
   skore: 'Skóre webu, políčko',
   'skore-weby': 'Tvorba webů, měření webu',
 }
-export const sourceLabel = (key: string): string => SOURCES[key] ?? key
+/** Místo na webu, nebo odkud jsme kontakt převedli (R-222). */
+export const sourceLabel = (key: string): string => SOURCES[key] ?? (TRANSFER_SOURCES as Record<string, string>)[key] ?? key
 
 // ─── Pohledy a hovor ─────────────────────────────────────────────────────────
 

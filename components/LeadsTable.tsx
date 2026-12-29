@@ -15,6 +15,7 @@ import { LeadEmailDialog, type LeadEmailReadiness } from '@/components/LeadEmail
 import { MeetingButton } from '@/components/admin/meetings/meeting-button'
 import { ColdHistoryLink } from '@/components/admin/cold/history-link'
 import { EmailConsent } from '@/components/admin/mailing/consent'
+import { PickBox, TransferButton } from '@/components/admin/newsletter/transfer'
 import { WarmLink } from '@/components/admin/warm/warm-link'
 import { MeetingPanelButton } from '@/components/admin/meetings/meeting-panel'
 import { undoMoveCalendarEvent } from '@/app/calendar-actions'
@@ -339,6 +340,7 @@ function CompanyCell({
   return (
     <td className="px-3 py-2.5">
       <div className="flex items-center gap-2">
+        <PickBox id={lead.id} email={lead.email ?? null} name={lead.company_name} className="mr-2" />
         {onToggleExpand ? (
           <button
             onClick={onToggleExpand}
@@ -728,6 +730,8 @@ function LeadDetailRow({
             />
             {/* Souhlas s obchodními e-maily (R-220): bez něj člověku žádná vlna nepřijde. */}
             {lead.email && <EmailConsent key={lead.email} email={lead.email} name={lead.company_name} />}
+            {/* Převod do Newsletteru (R-222): řádek v Hovorech i kontakt zůstávají. */}
+            <TransferButton from="hovory" id={lead.id} email={lead.email ?? null} />
             {/* Schůzka s Google Meet jedním formulářem pro celý admin (R-177); domluvená má společný detail (SC03). */}
             {meetingAt && lead.calendar_event_id ? (
               <MeetingPanelButton

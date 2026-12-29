@@ -9,6 +9,8 @@ import { ArrangedMeetingButton } from '@/components/admin/arranged-meeting'
 import { MeetingPanelButton } from '@/components/admin/meetings/meeting-panel'
 import type { MeetingReadiness } from '@/components/admin/schedule-meeting-dialog'
 import { CallCard } from '@/components/admin/ai-asistent/call-card'
+import { TransferButton } from '@/components/admin/newsletter/transfer'
+import type { NewsletterMarks } from '@/lib/admin/newsletter/contacts'
 import { OpenContactButton } from '@/components/admin/ai-asistent/open-contact-button'
 import { DemoResendButton } from '@/components/admin/ai-asistent/demo-resend'
 import { DemoRebuildButton } from '@/components/admin/ai-asistent/demo-rebuild'
@@ -78,8 +80,11 @@ export function ContactDetailView({
   data,
   nowIso,
   meeting,
+  marks,
 }: {
   data: ContactScreen
+  /** Je firma v Newsletteru? (R-222) `null` = převod se nenabízí. */
+  marks: NewsletterMarks | null
   nowIso: string
   meeting: MeetingReadiness
 }) {
@@ -205,6 +210,11 @@ export function ContactDetailView({
               </Link>
             ) : (
               (lead.phone || lead.email) && <OpenContactButton outreachId={lead.id} />
+            )}
+            {marks && lead.email && (
+              <div className="mt-3">
+                <TransferButton from="ai-asistent" id={lead.id} email={lead.email} mark={marks[lead.email.trim().toLowerCase()] ?? null} />
+              </div>
             )}
           </Card>
 

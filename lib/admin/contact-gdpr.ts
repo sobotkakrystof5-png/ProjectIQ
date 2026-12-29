@@ -312,7 +312,7 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
     'cold_calling_firmy', 'cold_calling_hovory', 'ukazka_poslana_znovu', 'reklamy',
     'smlouvy', 'povinnosti_ze_smluv', 'weby_ve_sprave', 'denik_spravy', 'zpravy_o_webu',
     'tym_hovory', 'tym_zapisy_prace', 'tym_ukoly', 'tym_schuzky', 'newsletter', 'emaily_z_vln', 'newsletter_aktivita',
-    'warm_calls', 'souhlasy_s_emaily',
+    'warm_calls', 'souhlasy_s_emaily', 'newsletter_prevedeno',
   ] as const
   const results = await batchTolerant([
     q`SELECT to_jsonb(l) AS row FROM client_leads l
@@ -456,6 +456,8 @@ export async function exportContactData(contactId: string): Promise<ContactExpor
        ORDER BY c.called_at`,
     // Souhlas s obchodními e-maily (R-220, migrace 214), i odvolaný.
     q`SELECT to_jsonb(c) - 'id' AS row FROM mailing_consents c WHERE c.email = ANY(${emails}::text[]) ORDER BY c.given_at`,
+    // Převod do Newsletteru (R-222, migrace 215). Výmaz: řádek odejde s kontaktem kaskádou.
+    q`SELECT to_jsonb(n) - 'contact_id' AS row FROM newsletter_contacts n WHERE n.contact_id = ANY(${ids}::uuid[])`,
   ])
 
   const sections: Record<string, AdminRow[]> = { vsechny_adresy: (addressRows ?? []).map((r) => r.row as AdminRow) }

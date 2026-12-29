@@ -16,6 +16,14 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-29 — review: převod kontaktů do Newsletteru (R-222)
+Spouštěč: nové akce a migrace nad osobními údaji, před commitem
+Rozsah: `migrations/215_newsletter_kontakty.sql`, `lib/admin/newsletter/contacts.ts`, `app/{newsletter-actions,mailing-consent-actions}.ts`, `components/admin/newsletter/`
+Výsledek: bez nálezu po dvou opravách při psaní
+Nálezy: (1) výmaz odběratele na žádost by nechal vazbu i souhlas a člověk by se sám vrátil, (2) po úklidu odhlášených (3 roky) by je dřívější souhlas znovu zařadil
+Opraveno: `eraseSubscriber` a `purgeTransferred` mažou vazbu i souhlas, hlídá test `newsletter-prevod`
+Zůstává: za přihlášením a na produkci neověřeno
+
 ## 2026-12-28 — review: vzhled VIZEON na nabídce, veřejných stránkách, v e-mailech a PDF (R-221)
 Spouštěč: změna veřejných stránek, HTML e-mailů a PDF, před commitem
 Rozsah: `lib/vizeon/email.ts`, `lib/email.ts`, `components/{offers,vizeon,mailing,meeting}/`, `lib/invoice-pdf/`, `next.config.mjs`

@@ -17,6 +17,7 @@ import { purgeContractDrafts } from '@/lib/admin/contracts/gdpr'
 import { purgeOldSiteChecks } from '@/lib/admin/sites/monitor'
 import { purgeLandingInquiries } from '@/lib/admin/inquiry-retention'
 import { purgeMailingRetention } from '@/lib/admin/mailing/store'
+import { purgeTransferred } from '@/lib/admin/newsletter/contacts'
 import { purgeNewsletterRetention } from '@/lib/admin/newsletter/store'
 import { purgeDepartedTeamMembers } from '@/lib/admin/team/retention'
 import { purgeCostDocuments } from '@/lib/admin/cost-docs/documents'
@@ -94,7 +95,7 @@ export async function GET(req: NextRequest) {
     })
     // Odhlášení z newsletteru 3 roky po odhlášení i s dokladem souhlasu (R-215); otevření a kliknutí
     // po 2 letech, u odhlášených po 30 dnech (R-217, migrace 209).
-    const newsletter = await purgeNewsletterRetention().catch((err: unknown) => {
+    const newsletter = await purgeTransferred().then(purgeNewsletterRetention).catch((err: unknown) => {
       console.error('[cron] úklid newsletteru selhal:', err instanceof Error ? err.name : 'unknown')
       return null
     })

@@ -16,6 +16,7 @@ import type { VizeonMail } from '@/lib/admin/vizeon-mail'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('next/server', () => ({ after: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ requireAuth: vi.fn(async () => ({})) }))
 
 /** E-mailové vlny (R-216, migrace 208) a souhlasy (R-220, migrace 214) proti skutečnému Postgresu. */

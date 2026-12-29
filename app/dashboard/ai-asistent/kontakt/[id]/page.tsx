@@ -7,6 +7,7 @@ import { ContactDetailView } from '@/components/admin/ai-asistent/contact-detail
 import { AutoRefresh } from '@/components/admin/ai-asistent/auto-refresh'
 import { loadContact } from '@/lib/admin/outreach-crm'
 import { googleStatus } from '@/lib/admin/google/oauth'
+import { loadNewsletterMarks } from '@/lib/admin/newsletter/contacts'
 import { vizeonMailConfigured } from '@/lib/admin/vizeon-mail'
 
 // Detail klienta z Growth OS (R-120): ukázka, všechny hovory s přepisem,
@@ -20,6 +21,8 @@ export default async function OutreachContactPage(props: { params: Promise<{ id:
   if (!data) notFound()
 
   const { lead } = data
+  // Je firma v Newsletteru? (R-222)
+  const marks = await loadNewsletterMarks([lead.email])
   const subtitle = [lead.contactName, lead.industry, lead.city].filter(Boolean).join(' · ')
 
   return (
@@ -36,6 +39,7 @@ export default async function OutreachContactPage(props: { params: Promise<{ id:
       <ContactDetailView
         data={data}
         nowIso={new Date().toISOString()}
+        marks={marks}
         meeting={{ google: google?.configured === true && google.connected, mail: vizeonMailConfigured() }}
       />
     </PageShell>

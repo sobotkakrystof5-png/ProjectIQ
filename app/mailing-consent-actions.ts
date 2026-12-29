@@ -1,11 +1,14 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 import { z } from 'zod'
 import { requireAuth } from '@/lib/auth'
 import { CONSENT_SOURCE_KEYS } from '@/lib/admin/mailing/consent-model'
 import { loadConsentState, recordConsent, revokeConsent, undoConsent, undoRevoke, type ConsentState } from '@/lib/admin/mailing/consents'
 import type { BlockReason } from '@/lib/admin/mailing/model'
+import { promoteContacts } from '@/lib/admin/newsletter/contacts'
+import { pushSoon } from '@/lib/admin/newsletter/sync'
 import { parsePragueDatetimeLocalToISO } from '@/lib/prague-time'
 
 // Souhlas s obchodními e-maily (R-220): stav adresy, zápis a odvolání z Kontaktů, Hovorů a E-mailů.
@@ -41,6 +44,16 @@ function failed(err: unknown, what: string): { ok: false; error: string } {
 function refresh(): void {
   revalidatePath('/dashboard/mailing', 'layout')
   revalidatePath('/dashboard/kontakty', 'layout')
+  revalidatePath('/dashboard/newsletter', 'layout')
+}
+
+/**
+ * Kontakt převedený do Newsletteru začne se zápisem souhlasu odebírat (R-222), odvoláním odběr
+ * zruší trigger v databázi. Chyba tady souhlas neshodí, doženou to další zápis nebo synchronizace.
+ */
+async function syncNewsletterWithConsents(): Promise<void> {
+  await promoteContacts().catch((err) => failed(err, 'zařazení do newsletteru'))
+  after(pushSoon)
 }
 
 export async function consentStateAction(email: string): Promise<ConsentState | null> {
@@ -70,6 +83,7 @@ export async function recordConsentAction(raw: ConsentFormInput): Promise<Result
     if (basis === 'client' && !state.client) return { ok: false, error: 'U téhle adresy není žádná zakázka s cenou. Zapište souhlas.' }
     const id = await recordConsent({ email, basis, source: source as (typeof CONSENT_SOURCE_KEYS)[number], givenAt, question: basis === 'client' ? null : question, answer })
     if (!id) return { ok: false, error: 'Tahle adresa už souhlas má.' }
+    await syncNewsletterWithConsents()
     refresh()
     return { ok: true, id }
   } catch (err) {
@@ -82,6 +96,7 @@ async function change(id: string, run: (id: string) => Promise<boolean>, what: s
   if (!z.uuid().safeParse(id).success) return { ok: false, error: GONE }
   try {
     const done = await run(id)
+    await syncNewsletterWithConsents()
     refresh()
     return done ? { ok: true } : { ok: false, error: GONE }
   } catch (err) {

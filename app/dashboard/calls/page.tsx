@@ -8,6 +8,8 @@ import { OutreachQueue } from '@/components/admin/outreach-queue'
 import ProjectCalculator from '@/components/ProjectCalculator'
 import { SmartCalendar } from '@/components/SmartCalendar'
 import { LEAD_SORT, loadCallsScreen } from '@/lib/admin/leads'
+import { NewsletterPicker, PickAll } from '@/components/admin/newsletter/transfer'
+import { loadNewsletterMarks } from '@/lib/admin/newsletter/contacts'
 import { loadAgentLeads } from '@/lib/admin/agent-leads'
 import { countOutreachQueue, loadOutreachQueue } from '@/lib/admin/outreach'
 import { googleStatus } from '@/lib/admin/google/oauth'
@@ -61,6 +63,9 @@ export default async function CallsPage(props: {
     calendarView ? null : googleStatus(),
   ])
   const links = tableLinks(PATH, searchParams)
+  // Převod do Newsletteru (R-222): kdo z vypsaných už v něm je.
+  const listed = assistantView ? (outreach?.rows ?? []) : calendarView ? [] : screen.rows
+  const marks = listed.length > 0 ? await loadNewsletterMarks(listed.map((r) => r.email ?? null)) : null
 
   // Funkce se do klientské komponenty poslat nedá, proto se odkazy na řazení
   // spočítají tady: kliknutí na seřazený sloupec otočí směr, jinak se použije
@@ -127,6 +132,8 @@ export default async function CallsPage(props: {
           <SmartCalendar initial={calendar} initialRange={calendarRange} today={today} defaultView="week" />
         ) : assistantView ? (
           outreach?.available ? (
+            <NewsletterPicker key="asistent" from="ai-asistent" marks={marks}>
+            <PickAll rows={outreach.rows} label="Vybrat do newsletteru všechny s e-mailem" />
             <OutreachQueue
               rows={outreach.rows}
               nowIso={now.toISOString()}
@@ -135,6 +142,7 @@ export default async function CallsPage(props: {
                 mail: vizeonMailConfigured(),
               }}
             />
+            </NewsletterPicker>
           ) : (
             <p className="text-sm text-quiet">Hovory od asistenta se ukážou, až databáze dostane migraci 114.</p>
           )
@@ -142,6 +150,8 @@ export default async function CallsPage(props: {
           <>
             {agentLeads && <AgentLeadsStrip rows={agentLeads.rows} total={agentLeads.total} />}
 
+            <NewsletterPicker key={waiting ? 'cekani' : 'hovory'} from="hovory" marks={marks}>
+            <PickAll rows={screen.rows.map((r) => ({ id: r.id, email: r.email ?? null }))} label="Vybrat do newsletteru všechny s e-mailem" />
             <LeadsTable
               // Po změně řazení nebo stránky se vykreslí nové řádky, ne ty
               // zapamatované z předchozí stránky.
@@ -157,6 +167,7 @@ export default async function CallsPage(props: {
                 mail: vizeonMailConfigured(),
               }}
             />
+            </NewsletterPicker>
 
             <Pagination params={params} total={screen.total} links={links} />
           </>
