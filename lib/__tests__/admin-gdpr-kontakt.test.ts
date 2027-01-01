@@ -290,10 +290,16 @@ describe('Výmaz kontaktu na žádost (Z3)', () => {
     await db.query(`WITH w AS (INSERT INTO mailing_waves (name, subject, body) VALUES ('V', 's', 'b') RETURNING id)
       INSERT INTO mailing_messages (wave_id, email, segment) SELECT w.id, e, 'ukazka' FROM w, unnest(ARRAY[$1, 'cizi@jinde.cz']) e`, [email])
     await db.query(`INSERT INTO mailing_optouts (email, reason) VALUES ($1, 'unsubscribed')`, [email])
+    // Doklady o souhlasu (R-220) jdou do exportu a s výmazem zmizí, cizí zůstane.
+    await db.exec(fs.readFileSync(path.join(ROOT, 'migrations', '214_souhlasy_s_emaily.sql'), 'utf8'))
+    await db.query(`INSERT INTO mailing_consents (email, basis, source, given_at, question, answer)
+      SELECT e, 'consent', 'call', now(), 'Můžu psát?', 'Ano' FROM unnest(ARRAY[$1, 'cizi@jinde.cz']) e`, [email])
+    expect((await exportContactData(A))?.sections.souhlasy_s_emaily).toEqual([expect.objectContaining({ email, answer: 'Ano' })])
     expect((await exportContactData(A))?.sections.emaily_z_vln).toHaveLength(1)
     expect(await eraseContact(A, { deleteGoogle: async () => {} })).toMatchObject({ ok: true, counts: { cold_leads: 2 } })
     expect((await db.query(`SELECT email FROM mailing_messages`)).rows).toEqual([{ email: 'cizi@jinde.cz' }])
     expect((await db.query(`SELECT email FROM mailing_optouts`)).rows).toHaveLength(1)
+    expect((await db.query(`SELECT email FROM mailing_consents`)).rows).toEqual([{ email: 'cizi@jinde.cz' }])
   })
 
   it('neexistující kontakt a chyba Googlu výmaz neshodí', async () => {

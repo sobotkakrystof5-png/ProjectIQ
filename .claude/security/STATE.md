@@ -46,7 +46,7 @@ Realistický útočník: automatické skenery a boti na formuláře; u SaaS zvě
 | Referrer-Policy | ✅ strict-origin-when-cross-origin | |
 | Permissions-Policy | ✅ vše zakázané (kamera, mikrofon, poloha, platby, USB, Bluetooth, serial, HID, idle-detection, screen-wake-lock, local-fonts, browsing-topics…); výjimka `microphone=(self)` jen na `/p/*`, `/klient/*`, `/dashboard/*` (diktování asistentovi) a `/tym/*` (diktování zprávy klientovi) | #018, #032, #107; `publickey-credentials-get` schválně **není** zakázané — zavřelo by WebAuthn pro budoucí 2FA adminu (audit 2026-11-14) |
 | Cross-Origin-Opener-Policy | ✅ same-origin | OAuth (Google, pokud se zavede) jen přesměrováním, popup by se rozbil |
-| Cross-Origin-Resource-Policy | ✅ same-origin | `cross-origin` pro `/embed/*`, `/api/public/v1/*` a obrázek novinky `/z/novinky/[id]/obrazek` (DECISIONS #013) |
+| Cross-Origin-Resource-Policy | ✅ same-origin | `cross-origin` pro `/embed/*`, `/api/public/v1/*` a obrázek novinky `/z/novinky/[id]/obrazek` (DECISIONS #013) a logo v e-mailech `/vizeon/logo-email.png` (#120) |
 | X-XSS-Protection | ✅ 0 | |
 | X-DNS-Prefetch-Control | ✅ off | |
 | X-Powered-By | ✅ odstraněno (`poweredByHeader: false`) | |

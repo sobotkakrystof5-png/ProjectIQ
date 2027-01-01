@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { deleteWaveAction, previewWaveAction, saveWaveAction, scheduleWaveAction, testWaveAction, unscheduleWaveAction, type WavePreview } from '@/app/mailing-actions'
 import { Card, CardHead } from '@/components/admin/card'
@@ -9,6 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
 import { SEGMENTS, SEGMENT_KEYS } from '@/lib/admin/mailing/model'
+import type { SegmentCount } from '@/lib/admin/mailing/store'
 
 const FAILED = { ok: false as const, error: 'Něco se nepovedlo. Zkuste to prosím znovu.' }
 const LABEL = 'text-sm font-medium text-ink'
@@ -16,7 +18,7 @@ const LABEL = 'text-sm font-medium text-ink'
 export type WaveDraft = { name: string; subject: string; body: string; segments: string[]; parentId: string | null; dailyLimit: number }
 
 /** Rozepsaná vlna (R-216): text, komu, náhled na skutečném člověku a odeslání. */
-export function WaveForm({ id, draft, parentName, counts }: { id: string | null; draft: WaveDraft; parentName: string | null; counts: Record<string, number> }) {
+export function WaveForm({ id, draft, parentName, counts }: { id: string | null; draft: WaveDraft; parentName: string | null; counts: Record<string, SegmentCount> }) {
   const router = useRouter()
   const [form, setForm] = useState(draft)
   const [at, setAt] = useState('')
@@ -135,13 +137,19 @@ export function WaveForm({ id, draft, parentName, counts }: { id: string | null;
                       onCheckedChange={(on) => set('segments', on === true ? [...form.segments, key] : form.segments.filter((s) => s !== key))}
                     />
                     <span className="flex-1">{SEGMENTS[key]}</span>
-                    <span className="font-num text-quiet">{counts[key] ?? 0}</span>
+                    <span className="text-right text-quiet">
+                      <span className="font-num text-ink">{counts[key]?.ok ?? 0}</span>
+                      {(counts[key]?.missing ?? 0) > 0 && <span className="block text-xs">bez souhlasu {counts[key].missing}</span>}
+                    </span>
                   </label>
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-3 text-sm text-quiet">Kdo je ve více skupinách, dostane jeden e-mail. Kdo se odhlásil nebo odmítl v hovoru, nedostane nic.</p>
+          <p className="mt-3 text-sm text-quiet">Číslo je počet lidí, kterým e-mail přijde. Bez zapsaného souhlasu, po odhlášení nebo odmítnutí nepřijde nic.</p>
+          <Link href="/dashboard/mailing?pohled=lide&stav=bez-souhlasu" className="inline-flex min-h-11 items-center text-sm font-semibold text-navy-700 underline-offset-4 hover:underline">
+            Komu chybí souhlas
+          </Link>
         </Card>
 
         <Card className="flex flex-col gap-4">

@@ -36,7 +36,7 @@ import { resetLedgerCurrencyForTests } from '@/lib/admin/ledger'
 import { loadBusinessPaymentsPanel, remainingToPay } from '@/lib/admin/project-payments'
 import { addBusinessIncome, deleteBusinessIncome } from '@/app/dashboard/finance/business-income-actions'
 import { getBusinessIncome } from '@/lib/admin/finance-queries'
-import { setProjectStatus, undoProjectStatus, updateProject } from '@/app/actions'
+import { deleteProject, setProjectStatus, undoProjectStatus, updateProject } from '@/app/actions'
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
 
@@ -120,6 +120,31 @@ describe('výpočet doplatku', () => {
     expect(remainingToPay({ price: 20000, depositAmount: 5000, depositPaid: true, extraDeposits: 3000 })).toBe(12000)
     expect(remainingToPay({ price: 20000, depositAmount: 5000, depositPaid: false, extraDeposits: 3000 })).toBe(17000)
     expect(remainingToPay({ price: 1000, depositAmount: null, depositPaid: false, extraDeposits: 1500 })).toBe(0)
+  })
+})
+
+describe('smazání zakázky', () => {
+  const zbyva = async (id: string) => (await rows(`SELECT 1 FROM projects WHERE id = $1`, [id])).length
+
+  it('zakázka bez peněz a faktur jde smazat', async () => {
+    const id = await zakazka()
+    await deleteProject(id)
+    expect(await zbyva(id)).toBe(0)
+  })
+
+  it('zakázka s fakturou zůstane i s vazbou faktury', async () => {
+    const id = await zakazka()
+    await rows(`INSERT INTO invoices (invoice_number, project_id, amount) VALUES ('2026005', $1, 10500)`, [id])
+    expect((await deleteProject(id)).error).toContain('nejde smazat')
+    expect(await zbyva(id)).toBe(1)
+    expect(await rows(`SELECT 1 FROM invoices WHERE project_id = $1`, [id])).toHaveLength(1)
+  })
+
+  it('zakázka se zapsanou zálohou zůstane', async () => {
+    const id = await zakazka()
+    await zaloha(id, 5000)
+    expect((await deleteProject(id)).error).toContain('nejde smazat')
+    expect(await zbyva(id)).toBe(1)
   })
 })
 

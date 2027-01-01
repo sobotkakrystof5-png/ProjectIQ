@@ -20,6 +20,7 @@ Jedna Next.js 16 App Router aplikace (React 19, Turbopack, TypeScript strict, Po
 | Workspace | `docs/workspace/PLAN.md` (zdroj rozsahu, ne kopie v `new - area of zakaziq/`); reference B1–B2 + dotčená oblast |
 | Admin (jen s výslovným zadáním) | `docs/admin/AGENTS-ADMIN.md`, reference A |
 | DB, auth, billing, intake, e-maily | reference B3–B7, `docs/workspace/SETUP.md`; veřejné API i `docs/workspace/API.md` |
+| Nabídka, e-mail nebo PDF pro klienta VIZEONu | `docs/vizeon/KONTEXT.md` (kdo je VIZEON, ceny, sliby, tón) a `docs/vizeon/DESIGN.md` |
 | UI, navigace, texty | reference B8–B11; landing i `docs/landing/PROJECT-BRIEF.md` |
 | Testy / bezpečnost / deploy | reference B12–B13; `.claude/security/STATE.md`, před bezpečnostní změnou `DECISIONS.md`, před CSP `CSP-LOG.md` |
 | Codex, worktree, setup a akce | `docs/CODEX.md`; Node.js 24+, `bash scripts/codex-setup.sh` |
@@ -36,7 +37,7 @@ Jedna Next.js 16 App Router aplikace (React 19, Turbopack, TypeScript strict, Po
 - Mutace ověřují `assertWritable`; příjem poptávek pokračuje i bez předplatného a selhání notifikace/e-mailu nesmí zrušit uložení. Účty ani data se kvůli neplacení nemažou.
 - Server components výchozí, mutace Server Actions + Zod včetně délek, výsledek `Result` bez throw do UI; žádné `any` ani tiché catch. Kolize atomicky v DB (`EXCLUDE`/UNIQUE), `23P01`/`23505` převeď na českou hlášku. Čas `lib/ws/time.ts`, Europe/Prague; peníze v haléřích či `numeric(12,2)`, měny nesčítej.
 - Nové závislosti zdůvodni rozhodnutím v paměti; hlavní verze Next/React je samostatný krok s ověřením celého repa (R-053). Novou env zapiš do `.env.example` i referenční tabulky a připomeň Vercel. Novou pevnou cestu `/w` přidej do rezervovaných slugů; zkušební poptávky ve výpisech vynechávej (`NOT r.is_test`).
-- Mimo admin pouze **Dílky**: tokeny v `[data-app="ws"]`, překryvy do `WsRoot`, toast přes `components/ui/toast.tsx`; žádné barvy natvrdo, shadcn šedé, gradienty navíc, emoji ani `tailwindcss-animate`. Jedna hlavní akce, detail v pravém panelu, max. 2 kliky z Dnes, ⌘K, Zpět místo potvrzování, užitečný prázdný stav, plochy ≥44 px; začátek do 3 minut, nehotové akce skryté.
+- Mimo admin pouze **Dílky** (výjimka: co klient dostane od VIZEONu, tedy nabídka, `/h`, `/schuzka`, `/zprava`, odhlášení, e-maily a PDF, má vzhled VIZEON podle `docs/vizeon/DESIGN.md`, R-221): tokeny v `[data-app="ws"]`, překryvy do `WsRoot`, toast přes `components/ui/toast.tsx`; žádné barvy natvrdo, shadcn šedé, gradienty navíc, emoji ani `tailwindcss-animate`. Jedna hlavní akce, detail v pravém panelu, max. 2 kliky z Dnes, ⌘K, Zpět místo potvrzování, užitečný prázdný stav, plochy ≥44 px; začátek do 3 minut, nehotové akce skryté.
 - UI texty obyčejně česky, oslovení vy, bez technického žargonu; marketing/e-maily přes `humanize-text-cs`. Nevymýšlej data, čísla, reference ani citace; chybějící údaj `[DOPLNIT]`. Klientská data nemaž mimo výslovnou GDPR žádost.
 
 ## B13. Bezpečnost

@@ -159,6 +159,11 @@ const nextConfig = {
         headers: [{ key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' }],
       },
       {
+        // Logo VIZEON v e-mailech klientům — webmail ho načítá z cizí domény (R-221).
+        source: '/vizeon/logo-email.png',
+        headers: [{ key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' }],
+      },
+      {
         // Náhled PDF faktury v <object> na /dashboard/faktury/[id] — stejný origin.
         source: '/api/invoices/:id/pdf',
         headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }],

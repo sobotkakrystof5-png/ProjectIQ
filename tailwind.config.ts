@@ -15,6 +15,8 @@ const config: Config = {
         // Dílky platí pro celé repo (R-081); Inter se od AD04 nenačítá.
         sans: ['var(--font-instrument-sans)', 'system-ui', 'sans-serif'],
         ...dilkyExtend.fontFamily,
+        // Nadpisy VIZEONu (jen v [data-brand="vizeon"], od 20 px).
+        vizeon: ['var(--font-vizeon-serif)', 'Georgia', 'serif'],
       },
       colors: {
         border: 'hsl(var(--border))',
@@ -51,12 +53,24 @@ const config: Config = {
           foreground: 'hsl(var(--popover-foreground))',
         },
         ...dilkyExtend.colors,
+        // Značka VIZEON (docs/vizeon/DESIGN.md): proměnné žijí jen v [data-brand="vizeon"] (app/vizeon.css).
+        vz: {
+          orange: 'rgb(var(--vz-orange) / <alpha-value>)',
+          cta: 'rgb(var(--vz-cta) / <alpha-value>)',
+          'on-cta': 'rgb(var(--vz-on-cta) / <alpha-value>)',
+          line: 'rgb(var(--vz-line) / <alpha-value>)',
+          field: 'rgb(var(--vz-field) / <alpha-value>)',
+          tint: 'rgb(var(--vz-tint) / <alpha-value>)',
+        },
       },
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
         ...dilkyExtend.borderRadius,
+        // Zaoblení ploch značky VIZEON (docs/vizeon/DESIGN.md).
+        vz: '12px',
+        'vz-lg': '16px',
       },
       transitionTimingFunction: dilkyExtend.transitionTimingFunction,
       keyframes: dilkyExtend.keyframes,

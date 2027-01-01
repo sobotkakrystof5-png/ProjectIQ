@@ -1,14 +1,17 @@
 import { DataTable, type AdminColumn } from '@/components/admin/data-table'
 import { BlockButton } from '@/components/admin/mailing/actions'
+import { RecordConsentButton } from '@/components/admin/mailing/consent'
 import { TableSearch } from '@/components/admin/table-search'
 import { Badge } from '@/components/ui/badge'
 import { PillNav, Toolbar } from '@/components/ws/app/toolbar'
 import { tableHref, tableLinks, type SearchParamsLike, type TableParams } from '@/lib/admin-table'
+import { consentLabel } from '@/lib/admin/mailing/consent-model'
 import { BLOCK_LABEL, SEGMENT_KEYS, segmentLabel, type Segment } from '@/lib/admin/mailing/model'
-import type { PeopleView, Person } from '@/lib/admin/mailing/store'
+import { PEOPLE_VIEWS, type PeopleView, type Person } from '@/lib/admin/mailing/store'
 import { formatPragueShortDateTime } from '@/lib/prague-time'
 
 const PATH = '/dashboard/mailing'
+const VIEW_LABEL: Record<PeopleView, string> = { posilat: 'Jde jim psát', 'bez-souhlasu': 'Chybí souhlas', neposilat: 'Neposílat' }
 
 type Props = {
   data: { rows: Person[]; matched: number; counts: Record<PeopleView, number> }
@@ -34,8 +37,8 @@ export function PeopleTable({ data, view, segment, params, searchParams }: Props
           <PillNav
             label="Smí dostat e-mail"
             variant="segmented"
-            items={(['posilat', 'neposilat'] as const).map((key) => ({
-              key, label: key === 'posilat' ? 'Jde jim psát' : 'Neposílat', active: view === key, count: data.counts[key],
+            items={PEOPLE_VIEWS.map((key) => ({
+              key, label: VIEW_LABEL[key], active: view === key, count: data.counts[key],
               href: tableHref(PATH, searchParams, { stav: key === 'posilat' ? null : key, page: null }),
             }))}
           />
@@ -63,11 +66,20 @@ const PEOPLE_COLUMNS: AdminColumn<Person>[] = [
     ),
   },
   { key: 'odkud', header: 'Odkud', cell: (p) => <span className="text-sm">{p.segments.map(segmentLabel).join(', ')}</span> },
+  { key: 'souhlas', header: 'Souhlas', cell: (p) => (p.consent ? <span className="text-sm">{consentLabel(p.consent)}</span> : <span className="text-sm text-quiet">chybí</span>) },
   { key: 'poslano', header: 'Posláno', sortable: true, align: 'right', cell: (p) => <span className="font-num">{p.sent}</span> },
   { key: 'reakce', header: 'Reakce', cell: (p) => (p.replied > 0 ? 'odpověděl' : p.clicked > 0 ? 'klikl' : <span className="text-quiet">žádná</span>) },
   { key: 'naposledy', header: 'Naposledy', sortable: true, cell: (p) => <span className="font-num whitespace-nowrap">{p.lastSentAt ? formatPragueShortDateTime(p.lastSentAt) : '–'}</span> },
   {
     key: 'akce', header: 'Akce', align: 'right',
-    cell: (p) => (p.blocked && p.blocked !== 'manual' ? <Badge variant="neutral">{BLOCK_LABEL[p.blocked]}</Badge> : <BlockButton email={p.email} blocked={p.blocked === 'manual'} />),
+    cell: (p) =>
+      p.blocked && p.blocked !== 'manual' ? (
+        <Badge variant="neutral">{BLOCK_LABEL[p.blocked]}</Badge>
+      ) : (
+        <span className="flex flex-wrap justify-end gap-x-2 xl:flex-nowrap">
+          {!p.consent && !p.blocked && <RecordConsentButton email={p.email} name={p.company} />}
+          <BlockButton email={p.email} blocked={p.blocked === 'manual'} />
+        </span>
+      ),
   },
 ]

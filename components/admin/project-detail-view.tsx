@@ -434,7 +434,7 @@ async function OverviewTab({ project, contactId }: { project: Project; contactId
       </Card>
 
       <Card>
-        <CardHead title="Nebezpečná zóna" hint="Smazání zakázky je nevratné." />
+        <CardHead title="Nebezpečná zóna" hint="Smazání je nevratné. Zakázku s fakturou nebo platbou smazat nejde, tu uzavřete." />
         <DeleteButton projectId={project.id} />
       </Card>
     </>

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { VizeonPage } from '@/components/vizeon/brand'
 import { UnsubscribeMailing } from '@/components/mailing/unsubscribe'
 import { findMessage } from '@/lib/admin/mailing/store'
 import { publicToken } from '@/lib/public-token'
@@ -15,14 +16,11 @@ export default async function UnsubscribePage(props: { params: Promise<{ token: 
   const message = token ? await findMessage(token) : null
   if (!token || !message) notFound()
   return (
-    <main className="min-h-screen bg-ground px-4 py-10 sm:py-16">
-      <div className="mx-auto flex max-w-lg flex-col gap-6">
-        <p className="text-lg font-semibold tracking-[0.06em] text-ink">VIZEON</p>
-        <section className="flex flex-col gap-4 rounded-box border border-navy-100 bg-surface p-5 sm:p-6">
-          <h1 className="text-2xl font-semibold text-ink">Odhlášení z e-mailů</h1>
-          <UnsubscribeMailing token={token} email={message.email} done={message.unsubscribed} />
-        </section>
+    <VizeonPage>
+      <h1 className="font-vizeon text-[40px] font-medium leading-[1.05] tracking-[-0.01em] sm:text-[52px]">Odhlášení z e-mailů</h1>
+      <div className="mt-6 flex flex-col gap-6">
+        <UnsubscribeMailing token={token} email={message.email} done={message.unsubscribed} />
       </div>
-    </main>
+    </VizeonPage>
   )
 }

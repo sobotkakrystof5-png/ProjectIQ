@@ -85,6 +85,7 @@ export type ContactRow = {
   id: string
   externalId: string
   company: string
+  email: string | null
   contactName: string | null
   industry: string | null
   city: string | null
@@ -104,7 +105,6 @@ export type ContactRow = {
 
 export type ContactDetail = ContactRow & {
   phone: string | null
-  email: string | null
   /** Kontakt v Kontaktech (R-141): telefon a e-mail výš jsou pak z něj. */
   contactId: string | null
   website: string | null

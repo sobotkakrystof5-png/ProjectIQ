@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { createHash } from 'crypto'
 import { invoiceState, type InvoiceState } from '@/lib/invoice-status'
 import { getPragueTodayISO } from '@/lib/prague-time'
-import { spaydPaymentString, variableSymbol, type PdfDocument, type PdfInvoice } from '@/lib/invoice-pdf/render'
+import { PDF_LOOK, spaydPaymentString, variableSymbol, type PdfDocument, type PdfInvoice } from '@/lib/invoice-pdf/render'
 import { INVOICE_KINDS, KIND_TITLES } from '@/lib/admin/invoice-kinds'
 import { portalDb, pq, type PortalRow } from './db'
 import { pgDate } from '@/lib/pg-date'
@@ -258,7 +258,7 @@ export async function loadClientInvoiceDoc(clientId: string, invoiceId: string):
     const invoice = pdfInvoiceFromRow(row)
     if (!invoice) return null
     const etag = createHash('sha256').update(JSON.stringify(invoice)).digest('hex').slice(0, 32)
-    return { kind: 'issued', number, etag: `i-${etag}`, invoice }
+    return { kind: 'issued', number, etag: `i-${etag}-${PDF_LOOK}`, invoice }
   }
   if (row.has_pdf !== true || typeof row.pdf_md5 !== 'string') return null
   return { kind: 'archived', number, etag: `a-${row.pdf_md5}` }

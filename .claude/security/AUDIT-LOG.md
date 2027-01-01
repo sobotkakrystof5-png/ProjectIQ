@@ -16,6 +16,32 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2026-12-29 — review: převod kontaktů do Newsletteru (R-222)
+Spouštěč: nové akce a migrace nad osobními údaji, před commitem
+Rozsah: `migrations/215_newsletter_kontakty.sql`, `lib/admin/newsletter/contacts.ts`, `app/{newsletter-actions,mailing-consent-actions}.ts`, `components/admin/newsletter/`
+Výsledek: bez nálezu po dvou opravách při psaní
+Nálezy: (1) výmaz odběratele na žádost by nechal vazbu i souhlas a člověk by se sám vrátil, (2) po úklidu odhlášených (3 roky) by je dřívější souhlas znovu zařadil
+Opraveno: `eraseSubscriber` a `purgeTransferred` mažou vazbu i souhlas, hlídá test `newsletter-prevod`
+Zůstává: za přihlášením a na produkci neověřeno
+
+## 2026-12-28 — review: vzhled VIZEON na nabídce, veřejných stránkách, v e-mailech a PDF (R-221)
+Spouštěč: změna veřejných stránek, HTML e-mailů a PDF, před commitem
+Rozsah: `lib/vizeon/email.ts`, `lib/email.ts`, `components/{offers,vizeon,mailing,meeting}/`, `lib/invoice-pdf/`, `next.config.mjs`
+Výsledek: bez nálezu
+Nálezy: žádné. Cizí text v e-mailech jde přes `escapeHtml`/`linkifyHtml`, tlačítko místo adresy dostane jen přesná adresa nabídky, zprávy nebo `navrhy.vizeon.cz` přes https (test `vizeon-email`, podvržené domény odmítnuté). Žádné `dangerouslySetInnerHTML`, žádná nová env ani závislost, CSP beze změny, CORP výjimka pro jeden soubor (#120)
+Opraveno: test `email-xss` hlídá, že jediný obrázek v e-mailu je logo z naší adresy
+Zůstává: na produkci neověřeno; po nasazení `web-security-audit`
+
+## 2026-12-28 — review: Warm Calls (R-219)
+Spouštěč: nová sekce adminu před commitem (`web-security-review` podle pravidel projektu)
+Rozsah: `migrations/213_warm_calls.sql`, `app/warm-calls-actions.ts`, `lib/admin/warm/`, `components/admin/warm/`, úpravy schůzek, cold callingu a exportu kontaktu
+Výsledek: bez nálezu po jedné opravě
+Nálezy: migrace neodebírala práva rolím `anon` a `authenticated` (výchozí práva Supabase)
+Opraveno: `REVOKE` v migraci 213 a kontrola v testu `warm-calls`; interpolace SQL přečtené a zapsané v `sql-guard` REVIEWED; každá akce bez přihlášení odmítne (test)
+Zůstává: za přihlášením neověřeno
+
+Po nasazení (2026-12-28, `cb3346d5`, `dpl_9BjB…`): migrace 213 na produkci, práva ověřená čtením (`anon`, `authenticated`, `ws_app`, `portal_app`, `team_app` nic). `security-check.sh` proti www.zakaziq.cz: 31 prošlo, 0 chyb, varování security.txt a DMARC `p=none` (známé otevřené položky).
+
 ## 2026-12-24 — audit: po nasazení e-mailových vln (R-216)
 Spouštěč: po deployi (`web-security-audit`), `a334531a`, `dpl_5c8u…`
 Rozsah: celý web skriptem, nově `/m/<token>/…`.
@@ -1856,3 +1882,8 @@ Opraveno: nic k opravě. Přijaté riziko (telemarketing § 96 ZEK, úplný vým
 - Ověřeno: nové funkce bez práv pro PUBLIC, anon a authenticated; `team_app` dál bez přístupu k tabulkám (`client_availability` 42501); klient vidí jen začátky a konce časů svých zakázek (cizí zakázka P0002); id člověka pro Google jen z rezervace v databázi; admin konzultaci týmu nezmění (42501 z hlídače 202); odkaz na Meet jen `https://meet.google.com/…`; zvonek týmu jen s pevnou cestou `/tym/kalendar`. Test `tym-volno` (8), celá sada 3729 prošlo, `tsc`, `npm run build:check`.
 - Nález: žádný. Rozhodnutí v DECISIONS #112.
 - Nasazení 2026-12-24 (souhlas Kryštofa): migrace 206 na testovacím Neonu a na produkci (běhoun s připojením vlastníka, v `schema_migrations`); na produkci ověřeno čtením, že nové funkce nemají anon ani authenticated a `portal_app` a `team_app` mají jen svoje. Zbývá ostrý průchod se skutečným Googlem člověka.
+
+## 2026-12-28 — web-security-review: souhlas s obchodními e-maily (R-220)
+- Rozsah: migrace 214 `mailing_consents`, `lib/admin/mailing/{consents,people,store,send}.ts`, `app/mailing-consent-actions.ts`, `components/admin/mailing/consent.tsx`, výmaz a export kontaktu.
+- Ověřeno: všechny akce začínají `requireAuth()`, vstup přes Zod s délkami, SQL jen parametry (`sql-guard`), text souhlasu se vykresluje jako text, do logu jde jen kód chyby. Veřejný vstup žádný nepřibyl. `anon` a `authenticated` mají práva na tabulku odebraná. Bez tabulky se neposílá nic.
+- Nález: žádný. Rozhodnutí v DECISIONS #118. Migrace 214 nikde neaplikovaná.

@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight, ExternalLink, Phone } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { SECTION_LABEL } from '@/components/admin/card'
 import { ContactActions } from '@/components/admin/contact-actions'
+import { PickBox, TransferButton } from '@/components/admin/newsletter/transfer'
 import { OutreachLeadActions } from '@/components/admin/outreach-lead-actions'
 import type { MeetingReadiness } from '@/components/admin/schedule-meeting-dialog'
 import { formatWhen, queueReason, type OutreachQueueRow } from '@/lib/admin/outreach-view'
@@ -84,6 +85,7 @@ function OutreachItem({
   return (
     <li className="overflow-hidden rounded-box border border-navy-100 bg-surface">
       <div className="flex items-stretch">
+        <PickBox id={row.id} email={row.email} name={row.company} className="ml-4 self-center" />
         <button
           type="button"
           onClick={onToggle}
@@ -171,6 +173,10 @@ function OutreachItem({
             meeting={meeting}
             className="flex flex-wrap items-center gap-2 border-t border-navy-100 pt-3"
           />
+          {/* Převod do Newsletteru (R-222): firma zůstane tady a přibude v Kontaktech. */}
+          <div className="empty:hidden">
+            <TransferButton from="ai-asistent" id={row.id} email={row.email} />
+          </div>
           <Link
             href={`/dashboard/ai-asistent/kontakt/${row.id}`}
             className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-medium text-navy-700 underline-offset-4 hover:underline"

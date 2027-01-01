@@ -15,6 +15,7 @@ import { parseContactFilter } from '@/lib/admin/outreach-crm-view'
 import { loadAnalysisInput, loadReportDay, loadReportDays } from '@/lib/admin/outreach-reports'
 import { analyze, buildImprovementPrompt } from '@/lib/admin/outreach-analysis'
 import { googleStatus } from '@/lib/admin/google/oauth'
+import { loadNewsletterMarks } from '@/lib/admin/newsletter/contacts'
 import { vizeonMailConfigured } from '@/lib/admin/vizeon-mail'
 import { getPragueTodayISO } from '@/lib/prague-time'
 
@@ -71,6 +72,8 @@ export default async function AiAssistantPage(props: { searchParams: Promise<Sea
     view === 'reporty' && reportDate ? loadReportDay(reportDate).catch(() => null) : null,
     view === 'analyza' ? loadAnalysisInput(period) : null,
   ])
+  // Kdo z vypsaných už je v Newsletteru (R-222).
+  const newsletterMarks = contacts?.available ? await loadNewsletterMarks([...contacts.rows, ...(contacts.queue ?? [])].map((r) => r.email)) : null
   const leadHrefs = day
     ? new Map(
         [...(await leadIdsByExternal(day.calls.map((c) => c.leadId)))].map(([ext, id]) => [
@@ -120,6 +123,7 @@ export default async function AiAssistantPage(props: { searchParams: Promise<Sea
             filter={filter}
             q={q}
             nowIso={now.toISOString()}
+            marks={newsletterMarks}
             meeting={{
               google: google?.configured === true && google.connected,
               mail: vizeonMailConfigured(),

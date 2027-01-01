@@ -761,7 +761,7 @@ export async function undoStep(token: UndoToken): Promise<UndoOutcome> {
         return { ok: true }
       case 'project': {
         // Zakázka, ke které mezitím přibyly peníze nebo faktura, se nemaže —
-        // smazala by se i jejich vazba. Tu ať smaže člověk vědomě.
+        // smazala by se i jejich vazba (stejně jako `deleteProject`).
         const rows = await adminDb`
           DELETE FROM projects p
           WHERE p.id = ${token.id}
@@ -770,7 +770,7 @@ export async function undoStep(token: UndoToken): Promise<UndoOutcome> {
           RETURNING p.id
         `
         if (rows.length === 0) {
-          return { ok: false, error: 'Zakázka už má platby nebo fakturu. Smažte ji ručně, pokud opravdu chcete.' }
+          return { ok: false, error: 'Zakázka už má platby nebo fakturu, proto ji nejde smazat. Uzavřete ji.' }
         }
         revalidatePath('/dashboard/zakazky')
         revalidatePath('/dashboard')

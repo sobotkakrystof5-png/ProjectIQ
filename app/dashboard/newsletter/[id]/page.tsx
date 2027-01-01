@@ -7,6 +7,7 @@ import { Card, CardHead } from '@/components/admin/card'
 import { BackLink, czDay } from '@/components/admin/newsletter/bits'
 import { EVENT_LABEL, plainLink } from '@/lib/admin/newsletter/analytics'
 import { sourceLabel, VIA_LABEL } from '@/lib/admin/newsletter/model'
+import { RECORDED_CONSENT } from '@/lib/admin/newsletter/transfer-model'
 import { loadSubscriber, type SubscriberDetail } from '@/lib/admin/newsletter/sends'
 import { isNewsletterReady } from '@/lib/admin/newsletter/store'
 import { formatPragueShortDateTime } from '@/lib/prague-time'
@@ -51,9 +52,19 @@ export default async function SubscriberPage(props: { params: Promise<{ id: stri
           <CardHead title="Souhlas a údaje" />
           <dl className="flex flex-col gap-3 text-sm">
             <Row label="Web">{s.website ?? 'neuvedl'}</Row>
-            <Row label="Kde se přihlásil">{sourceLabel(s.source)}</Row>
-            <Row label="Přihlásil se">{formatPragueShortDateTime(s.requestedAt)}, potvrdil {formatPragueShortDateTime(s.confirmedAt)}</Row>
-            <Row label={`Znění souhlasu (${s.consentVersion})`}>{s.consentText}</Row>
+            {s.consentVersion === RECORDED_CONSENT ? (
+              <>
+                <Row label="Odkud">{sourceLabel(s.source)}</Row>
+                <Row label="Souhlas ze dne">{czDay(s.confirmedAt)}</Row>
+                <Row label="Zapsaný souhlas"><span className="whitespace-pre-line">{s.consentText}</span></Row>
+              </>
+            ) : (
+              <>
+                <Row label="Kde se přihlásil">{sourceLabel(s.source)}</Row>
+                <Row label="Přihlásil se">{formatPragueShortDateTime(s.requestedAt)}, potvrdil {formatPragueShortDateTime(s.confirmedAt)}</Row>
+                <Row label={`Znění souhlasu (${s.consentVersion})`}>{s.consentText}</Row>
+              </>
+            )}
             {s.earlierConsents > 0 && <Row label="Dřívější souhlasy">{s.earlierConsents}</Row>}
             <Row label="Ecomail">{ecomail(s)}</Row>
             {s.contactId && (

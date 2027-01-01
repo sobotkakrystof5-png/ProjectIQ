@@ -1,0 +1,86 @@
+/* Značka VIZEON (docs/vizeon/DESIGN.md, R-221). Platí jen uvnitř [data-brand="vizeon"]:
+   nabídka, dotazník, schůzka, zpráva o webu a odhlášení z e-mailů. Aplikace ZakazIQ
+   (Workspace, klientský prostor, admin) zůstává na Dílkách.
+
+   Tokeny Dílků se tu přepisují na barvy VIZEONu, takže sdílená komponenta (zpráva
+   o webu je i v /klient) vypadá na každé straně správně bez vlastní kopie. */
+
+[data-brand="vizeon"] {
+  --vz-orange: 244 135 90;      /* #F4875A  pixel, pruhy, zvýraznění; nikdy barva textu */
+  --vz-cta: 246 153 115;        /* #F69973  plocha hlavního tlačítka */
+  --vz-on-cta: 74 36 20;        /* #4A2414  text na hlavním tlačítku (6,3 : 1) */
+  --vz-line: 226 224 216;       /* #E2E0D8  linky a rámečky */
+  --vz-field: 118 118 113;      /* okraj polí a voleb (aspoň 3 : 1) */
+  --vz-tint: 254 243 237;       /* nádech oranžové u vybrané volby */
+
+  --ground: 247 246 242;        /* #F7F6F2 */
+  --surface: 255 255 255;
+  --ink: 27 28 26;              /* #1B1C1A */
+  --quiet: 80 79 73;            /* drobné popisky; odstavce jsou vždy ink */
+  --navy-950: var(--ink);
+  --navy-900: var(--ink);
+  --navy-800: var(--ink);
+  --navy-700: var(--ink);
+  --navy-600: var(--ink);
+  --navy-500: var(--ink);
+  --navy-400: 118 118 113;
+  --navy-300: 118 118 113;
+  --navy-200: 118 118 113;
+  --navy-100: var(--vz-line);
+  --navy-50: var(--vz-tint);
+
+  --font-instrument-sans: var(--font-vizeon-sans);
+  --font-instrument-serif: var(--font-vizeon-serif);
+  --font-jetbrains-mono: var(--font-vizeon-sans);
+
+  color-scheme: light;
+  font-family: var(--font-vizeon-sans), ui-sans-serif, system-ui, sans-serif;
+  background: rgb(var(--ground));
+  color: rgb(var(--ink));
+}
+
+/* Barva i při přetažení stránky za okraj; v náhledu uvnitř adminu ne. */
+body:has([data-brand-page]) { background: #f7f6f2; }
+
+/* Zvýraznění fixem jako „10+ klientů“ na vizeon.cz. */
+[data-brand="vizeon"] .vz-marker {
+  background: linear-gradient(transparent 55%, rgb(var(--vz-orange)) 55%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-inline: 0.2em;
+  margin-inline: -0.2em;
+}
+
+/* Účtenka: motiv z vizeon.cz („Co je v ceně a co ne“). Spodní okraj natržený. */
+[data-brand="vizeon"] .vz-receipt {
+  --zub: 9px;
+  padding-bottom: calc(28px + var(--zub));
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--zub)) 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--zub)) 100%;
+}
+@media (min-width: 1024px) {
+  [data-brand="vizeon"] .vz-tilt { rotate: -1.2deg; }
+}
+
+/* Razítko po výběru varianty: jediný pohyb na stránce. */
+[data-brand="vizeon"] .vz-stamp { rotate: -8deg; animation: vz-stamp 220ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes vz-stamp {
+  from { opacity: 0; scale: 1.25; }
+  to { opacity: 1; scale: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-brand="vizeon"] *, [data-brand="vizeon"] *::before, [data-brand="vizeon"] *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Tisk nabídky: všechny varianty pod sebou, bez ovládání. */
+@media print {
+  [data-brand="vizeon"] { background: #fff; }
+  [data-brand="vizeon"] [data-print="hide"] { display: none !important; }
+  [data-brand="vizeon"] [data-print="show"] { display: block !important; }
+  [data-brand="vizeon"] li, [data-brand="vizeon"] .vz-receipt { break-inside: avoid; }
+  [data-brand="vizeon"] h2, [data-brand="vizeon"] h3 { break-after: avoid; }
+}

@@ -177,6 +177,39 @@ export async function documentStyles(extraCss: string): Promise<string> {
   return tokens + (await fontCss()) + extraCss
 }
 
+/**
+ * Vzhled VIZEON pro dokumenty, které Kryštof posílá svým klientům: faktura,
+ * smlouva, předávací dokument a dohody (R-221, docs/vizeon/DESIGN.md). Faktury
+ * Workspace zůstávají na Dílkách. Písma a logo jsou vložené jako `data:`.
+ * Znaky, které subset písma VIZEONu nemá, doplní InvoiceSans.
+ */
+const VIZEON_TOKENS =
+  'body[data-app="ws"]{--ink:27 28 26;--quiet:80 79 73;--surface:255 255 255;--navy-950:27 28 26;--navy-900:27 28 26;--navy-800:27 28 26;' +
+  '--navy-700:27 28 26;--navy-600:27 28 26;--navy-500:150 148 140;--navy-300:244 135 90;--navy-100:226 224 216;--navy-50:247 246 242;' +
+  '--vz-orange:244 135 90;font-family:VizeonSans,InvoiceSans,sans-serif}' +
+  '.num,.numbers{font-family:VizeonSans,InvoiceSans,sans-serif}' +
+  'h1{font-family:VizeonSerif,Georgia,serif;font-weight:500;letter-spacing:-.01em}'
+
+export async function vizeonStyles(extraCss: string): Promise<string> {
+  const face = async (family: string, file: string, weight: string) =>
+    '@font-face{font-family:' + family + ';font-weight:' + weight + ';src:url(data:font/woff2;base64,' +
+    (await readFile(path.join(process.cwd(), ASSETS, 'vizeon', file))).toString('base64') + ") format('woff2')}"
+  const [serif, sans, base] = await Promise.all([
+    face('VizeonSerif', 'Newsreader.woff2', '400 600'),
+    face('VizeonSans', 'HankenGrotesk.woff2', '400 700'),
+    documentStyles(''),
+  ])
+  return base + serif + sans + extraCss + VIZEON_TOKENS
+}
+
+/** Schválené logo jako `data:` adresa. Nápis se nesází písmem. */
+export async function vizeonLogo(): Promise<string> {
+  return 'data:image/svg+xml;base64,' + (await readFile(path.join(process.cwd(), ASSETS, 'vizeon', 'vizeon-logo-male.svg'))).toString('base64')
+}
+
+/** Doklad pod značkou VIZEON. Rozhoduje značka ve snímku dodavatele, Workspace ji nemá. */
+export const isVizeonBrand = (name: string | null | undefined): boolean => name?.trim().toUpperCase() === 'VIZEON'
+
 // Escapování do HTML žije v `lib/security/html.ts`; odtud se jen předává dál,
 // protože ho importují šablony dalších dokladů.
 export { escapeHtml }
@@ -246,6 +279,19 @@ export const FOOTER_MARK =
   "%3Cg fill='%2323478b'%3E%3Crect width='4' height='4' rx='1'/%3E%3Crect x='5' width='4' height='4' rx='1'/%3E" +
   "%3Crect y='5' width='4' height='4' rx='1'/%3E%3Crect x='5' y='5' width='4' height='4' rx='1'/%3E%3C/g%3E%3C/svg%3E"
 
+/**
+ * Verze podoby PDF. Vstupuje do ETagu faktur: po změně vzhledu ji zvyš, jinak
+ * prohlížeč ukáže starou podobu z cache (obsah faktury se nezměnil).
+ */
+export const PDF_LOOK = 'v2'
+
+/** Čtvereček z loga VIZEON do patičky stránky. */
+export const VIZEON_FOOTER_MARK =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Crect width='6' height='6' fill='%23F4875A'/%3E%3C/svg%3E"
+
+export const VIZEON_PAGE_BOX =
+  'font-family:VizeonSans,InvoiceSans,sans-serif;font-size:8.5px;color:rgb(80 79 73);vertical-align:top;padding-top:6mm'
+
 export const PAGE_BOX = 'font-family:InvoiceSans,sans-serif;font-size:8.5px;color:rgb(74 88 120);vertical-align:top;padding-top:6mm'
 
 // `body[data-app="ws"]`, ne jen `body`: tokeny Workspace nastavují font-family
@@ -257,11 +303,13 @@ export const PAGE_BOX = 'font-family:InvoiceSans,sans-serif;font-size:8.5px;colo
  * Okraj stránky s patičkou. Číslo faktury jde do řetězce v CSS, proto z něj
  * zůstanou jen znaky, které CSS řetězec nemůžou rozbít (čísluje systém, ale jistota).
  */
-function pageCss(invoiceNumber: string): string {
+function pageCss(invoiceNumber: string, vizeon: boolean): string {
+  const mark = vizeon ? VIZEON_FOOTER_MARK : FOOTER_MARK
+  const box = vizeon ? VIZEON_PAGE_BOX : PAGE_BOX
   const safe = invoiceNumber.replace(/[^0-9A-Za-z/-]/g, '').slice(0, 30)
   return '@page{size:A4;margin:15mm 16mm 18mm;' +
-    '@bottom-left{content:url("' + FOOTER_MARK + '") "  ' + ZAKAZIQ_FOOTER + '";' + PAGE_BOX + '}' +
-    '@bottom-right{content:"Faktura ' + safe + ' · strana " counter(page) " z " counter(pages);' + PAGE_BOX + '}}'
+    '@bottom-left{content:url("' + mark + '") "  ' + ZAKAZIQ_FOOTER + '";' + box + '}' +
+    '@bottom-right{content:"Faktura ' + safe + ' · strana " counter(page) " z " counter(pages);' + box + '}}'
 }
 
 const CSS =
@@ -327,6 +375,20 @@ const CSS =
   '.note{margin-top:20px}' +
   '.contact{margin-top:16px;font-size:10.5px;color:rgb(var(--quiet))}'
 
+/** Faktura VIZEON: místo rámečků redakční linky, částka jako na účtence z vizeon.cz. */
+const VIZEON_CSS =
+  '.head{align-items:flex-end;position:relative;padding-bottom:20px;border-bottom:1px solid rgb(var(--navy-100))}' +
+  '.head::after{content:"";position:absolute;left:0;bottom:-4px;width:7px;height:7px;background:rgb(var(--vz-orange))}' +
+  '.mark img{max-width:none;max-height:none;height:42px;margin-left:-2px}' +
+  '.doc-kind{font-family:VizeonSerif,Georgia,serif;font-size:30px;font-weight:500;letter-spacing:-.01em;line-height:1.05}' +
+  '.pill{border-radius:4px}.pill-paid{background:rgb(var(--vz-orange));color:rgb(var(--ink))}' +
+  '.void{border-radius:8px}' +
+  '.parties{gap:32px;margin-top:22px}.party{padding:0;border:0;border-radius:0}' +
+  '.facts{margin-top:22px;border-width:1px 0;border-radius:0}.facts div{padding:11px 14px}.facts div:first-child{padding-left:0}' +
+  'th{border-bottom-color:rgb(var(--ink))}' +
+  '.grand{margin-top:0;padding:14px 0 0;border-top:1px dashed rgb(var(--navy-500));border-radius:0;background:none;color:rgb(var(--ink))}' +
+  '.grand span{font-weight:600}.grand .num{font-family:VizeonSerif,Georgia,serif;font-size:30px;font-weight:500;letter-spacing:-.01em;line-height:1}' +
+  '.pay,.plan{border-radius:10px}.bar,.dot{border-radius:0}.plan .row{border-bottom-color:rgb(var(--navy-100))}'
 
 const moneyFormatters = new Map<string, Intl.NumberFormat>()
 
@@ -470,6 +532,8 @@ export async function invoiceHtml(invoice: PdfInvoice, brand: PdfBrand): Promise
 
   // ─── Hlavička: značka dodavatele vlevo, druh a číslo dokladu vpravo ───
   const wordmark = tradeName || brand.name || issuer.name
+  const vizeon = isVizeonBrand(tradeName)
+  if (vizeon && !logo) logo = await vizeonLogo()
   const markSub = filled(issuer.web)
   const head =
     '<header class="head"><div>' +
@@ -625,7 +689,7 @@ export async function invoiceHtml(invoice: PdfInvoice, brand: PdfBrand): Promise
   return '<!doctype html><html lang="cs"><head><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src ' + text("'none'") + '; img-src data:; font-src data:; style-src ' + text("'unsafe-inline'") + '">' +
     '<title>' + text(KIND_TITLES[kind] + ' ' + invoice.number) + '</title>' +
-    '<style>' + (await documentStyles(pageCss(invoice.number) + CSS)) + '</style></head><body data-app="ws">' +
+    '<style>' + (vizeon ? await vizeonStyles(pageCss(invoice.number, true) + CSS + VIZEON_CSS) : await documentStyles(pageCss(invoice.number, false) + CSS)) + '</style></head><body data-app="ws">' +
     head + voidBanner +
     '<div class="parties">' + supplier + customer + '</div>' +
     facts + items + plan + summary +

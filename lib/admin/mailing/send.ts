@@ -3,6 +3,7 @@ import { adminDb } from '@/lib/admin/db'
 import { sendVizeonMail, vizeonMailConfigured, type VizeonMail, type SendResult } from '@/lib/admin/vizeon-mail'
 import { createNotification } from '@/lib/notifications'
 import { appBaseUrl } from '@/lib/utils'
+import type { ConsentBasis } from './consent-model'
 import { inSendWindow, renderMail, shouldPause, type RenderedMail } from './model'
 import { PEOPLE_CTE } from './people'
 import { AUDIENCE_SQL, audienceParams, isMailingReady, pauseWave } from './store'
@@ -22,7 +23,7 @@ type Deps = { now?: Date; send?: (mail: VizeonMail) => Promise<SendResult>; noti
 /** Zvláštní adresa pro rozesílku (např. subdoména), až bude ověřená v Resendu. */
 const mailingFrom = (): string | undefined => process.env.VIZEON_MAILING_FROM || undefined
 
-export function composeFor(wave: { subject: string; body: string }, to: { company: string | null; demoUrl: string | null; segment: string; token: string }): RenderedMail & { headers: Record<string, string> } {
+export function composeFor(wave: { subject: string; body: string }, to: { company: string | null; demoUrl: string | null; consent: { basis: ConsentBasis; givenAt: string }; token: string }): RenderedMail & { headers: Record<string, string> } {
   const base = `${appBaseUrl()}/m/${to.token}`
   return {
     ...renderMail(wave, to, { track: (i) => `${base}/${i}`, unsubscribe: `${base}/odhlasit` }),
@@ -66,10 +67,13 @@ async function claim() {
   return m
 }
 
-/** Mezi spuštěním vlny a odesláním se člověk mohl odhlásit nebo odmítnout v hovoru. */
-async function isBlocked(email: string): Promise<boolean> {
-  const [rows] = await adminDb.batch([{ text: `WITH ${PEOPLE_CTE} SELECT 1 AS x FROM blocked WHERE email = $1`, params: [email] }])
-  return rows.length > 0
+/** Mezi spuštěním vlny a odesláním se člověk mohl odhlásit, odmítnout v hovoru nebo souhlas odvolat (R-220). */
+async function permissionFor(email: string): Promise<{ id: string; basis: ConsentBasis; givenAt: string } | null> {
+  const [[r]] = await adminDb.batch([{
+    text: `WITH ${PEOPLE_CTE} SELECT id::text AS id, basis, given_at FROM permitted WHERE email = $1 AND NOT EXISTS (SELECT 1 FROM blocked WHERE email = $1)`,
+    params: [email],
+  }])
+  return r ? { id: String(r.id), basis: r.basis as ConsentBasis, givenAt: new Date(r.given_at as string | Date).toISOString() } : null
 }
 
 const transient = (error: string): boolean => /^Resend (429|5\d\d)|^Resend: /.test(error)
@@ -91,18 +95,19 @@ export async function processMailing(deps: Deps = {}): Promise<{ sent: number; f
     for (let i = 0; i < PER_RUN; i++) {
       const m = await claim()
       if (!m) break
-      if (await isBlocked(String(m.email))) {
+      const consent = await permissionFor(String(m.email))
+      if (!consent) {
         await adminDb`UPDATE mailing_messages SET status = 'skipped' WHERE id = ${m.id}::uuid`
         out.skipped += 1
         continue
       }
       const mail = composeFor(
         { subject: String(m.subject), body: String(m.body) },
-        { company: m.company as string | null, demoUrl: m.demo_url as string | null, segment: String(m.segment), token: String(m.token) },
+        { company: m.company as string | null, demoUrl: m.demo_url as string | null, consent, token: String(m.token) },
       )
       const res = await (deps.send ?? sendVizeonMail)({ to: String(m.email), ...mail, from: mailingFrom(), idempotencyKey: `mailing-${m.id}` })
       if (res.ok) {
-        await adminDb`UPDATE mailing_messages SET status = 'sent', sent_at = now(), provider_id = ${res.id}, error = NULL WHERE id = ${m.id}::uuid`
+        await adminDb`UPDATE mailing_messages SET status = 'sent', sent_at = now(), provider_id = ${res.id}, consent_id = ${consent.id}::uuid, error = NULL WHERE id = ${m.id}::uuid`
         out.sent += 1
         continue
       }

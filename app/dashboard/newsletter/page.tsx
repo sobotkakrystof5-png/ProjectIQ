@@ -10,6 +10,8 @@ import { czDay, PersonLink, Stat } from '@/components/admin/newsletter/bits'
 import { AddFromMail, ExportButton } from '@/components/admin/newsletter/header-actions'
 import { SubscriberActions } from '@/components/admin/newsletter/subscriber-actions'
 import { NewsletterTabs } from '@/components/admin/newsletter/tabs'
+import { WaitingTable } from '@/components/admin/newsletter/waiting-table'
+import { loadWaiting } from '@/lib/admin/newsletter/contacts'
 import { parseTableParams, tableHref, tableLinks } from '@/lib/admin-table'
 import { ECOMAIL_FROM, NEWSLETTER_VIEWS, VIA_LABEL, VIEW_LABEL, parseView, sourceLabel, type NewsletterView } from '@/lib/admin/newsletter/model'
 import { isNewsletterReady, loadNewsletter, NEWSLETTER_SORT, type NewsletterScreen, type Subscriber } from '@/lib/admin/newsletter/store'
@@ -49,14 +51,27 @@ export default async function NewsletterPage(props: { searchParams: Promise<Reco
   const view = parseView(one('pohled'))
   const query = one('q') ?? ''
   const params = parseTableParams(searchParams, { allowed: NEWSLETTER_SORT, defaultSort: 'potvrzeno', pageSize: 50, tiebreak: 'x.id' })
-  const [screen, ecomail] = await Promise.all([loadNewsletter(view, params, query), loadSettings()])
+  const [screen, ecomail, waiting] = await Promise.all([loadNewsletter(view, params, query), loadSettings(), loadWaiting()])
   const links = tableLinks(PATH, searchParams)
+  // Převedené kontakty bez souhlasu (R-222) nejsou odběratelé, mají vlastní pohled.
+  const showWaiting = waiting !== null && one('pohled') === 'souhlas'
+  const views = [
+    ...NEWSLETTER_VIEWS.map((key) => ({ key: key as string, label: VIEW_LABEL[key], count: screen.counts[key], active: !showWaiting && view === key })),
+    ...(waiting ? [{ key: 'souhlas', label: 'Čekají na souhlas', count: waiting.length, active: showWaiting }] : []),
+  ]
+  const pills = (
+    <PillNav
+      label="Pohled"
+      variant="segmented"
+      items={views.map((v) => ({ ...v, href: tableHref(PATH, searchParams, { pohled: v.key === 'odebiraji' ? null : v.key, page: null }) }))}
+    />
+  )
 
   return (
     <PageShell>
       <PageHeader
         title="Newsletter"
-        subtitle="Lidé, kteří se přihlásili na vizeon.cz a potvrdili to odkazem v e-mailu."
+        subtitle="Lidé, kteří se přihlásili na vizeon.cz, a kontakty, které jste sem převedli."
         subtitleFont="sans"
         action={
           <>
@@ -77,6 +92,14 @@ export default async function NewsletterPage(props: { searchParams: Promise<Reco
 
       <Numbers screen={screen} />
 
+      {showWaiting ? (
+        <>
+          <p className="text-sm text-quiet">
+            Tyhle kontakty jste převedli, ale newsletter jim zatím nechodí. Zapište, kdy a jak souhlasili, a začnou odebírat samy.
+          </p>
+          <WaitingTable rows={waiting} toolbar={<Toolbar>{pills}</Toolbar>} />
+        </>
+      ) : (
       <DataTable
         rows={screen.rows}
         columns={columns(ecomail !== null)}
@@ -86,21 +109,12 @@ export default async function NewsletterPage(props: { searchParams: Promise<Reco
         empty={query ? { title: 'Nic jsme nenašli', description: 'Zkuste jiný e-mail nebo adresu webu.' } : EMPTY[view]}
         toolbar={
           <Toolbar>
-            <PillNav
-              label="Pohled"
-              variant="segmented"
-              items={NEWSLETTER_VIEWS.map((key) => ({
-                key,
-                label: VIEW_LABEL[key],
-                href: tableHref(PATH, searchParams, { pohled: key === 'odebiraji' ? null : key, page: null }),
-                active: view === key,
-                count: screen.counts[key],
-              }))}
-            />
+            {pills}
             <TableSearch action={PATH} searchParams={searchParams} placeholder="E-mail nebo web" label="Hledat odběratele" />
           </Toolbar>
         }
       />
+      )}
     </PageShell>
   )
 }

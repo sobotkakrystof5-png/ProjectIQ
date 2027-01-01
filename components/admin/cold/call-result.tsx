@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
 import { SECTION_LABEL } from '@/components/admin/card'
 import { FIELD_CLASS } from '@/components/admin/cold/lead-fields'
+import { WarmListPicker } from '@/components/admin/warm/list-picker'
 import { MeetingDialog } from '@/components/admin/meetings/meeting-form'
 import { recordColdCallAction, undoColdCallAction } from '@/app/cold-calling-actions'
 import {
@@ -47,6 +48,7 @@ export function ColdWhenPicker({
   minDate,
   onPick,
   onCancel,
+  children,
 }: {
   title: string
   hint?: string
@@ -56,6 +58,8 @@ export function ColdWhenPicker({
   minDate?: string
   onPick: (at: Date | null) => void
   onCancel: () => void
+  /** Další volba nad termínem (seznam ve Warm Calls). */
+  children?: React.ReactNode
 }) {
   const [day, setDay] = useState('')
   const [time, setTime] = useState('09:00')
@@ -75,6 +79,7 @@ export function ColdWhenPicker({
         <p className="text-sm font-semibold text-ink">{title}</p>
         {hint && <p className="mt-0.5 text-sm text-quiet">{hint}</p>}
       </div>
+      {children}
       <div className="flex flex-wrap gap-2">
         {callbackPresets(new Date()).map((p, i) => (
           // Focus na první volbu: Escape a klávesnice hned pracují ve výběru.
@@ -139,6 +144,7 @@ export function ColdCallResult({
   const router = useRouter()
   const [note, setNote] = useState('')
   const [picking, setPicking] = useState<'warm' | 'callback' | null>(null)
+  const [warmList, setWarmList] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [meeting, setMeeting] = useState(false)
 
@@ -161,6 +167,7 @@ export function ColdCallResult({
       outcome,
       note: noteOrNull(),
       warmAt: outcome === 'warm' && at ? at.toISOString() : null,
+      warmListId: outcome === 'warm' ? warmList : null,
       callbackAt: outcome === 'callback' && at ? at.toISOString() : null,
       callerId: savedCallerId(),
       // Délka hovoru se v panelu neměří (hovor bývá z mobilu).
@@ -175,8 +182,8 @@ export function ColdCallResult({
     const detail =
       outcome === 'warm'
         ? when
-          ? `Je v Hovorech a v kalendáři: zavolat ${when}.`
-          : 'Je v Hovorech a v Kontaktech, termín doplníte v Hovorech.'
+          ? `Je ve Warm Calls, v Hovorech a v kalendáři: zavolat ${when}.`
+          : 'Je ve Warm Calls a v Hovorech, zatím bez termínu.'
         : outcome === 'callback'
           ? when
             ? `Další hovor ${when}.`
@@ -228,14 +235,16 @@ export function ColdCallResult({
         {picking === 'warm' ? (
           <ColdWhenPicker
             title="Warm call: kdy zavolat?"
-            hint="Firma půjde do Hovorů s tímhle termínem a objeví se v kalendáři."
+            hint="Firma půjde do Warm Calls i do Hovorů a s termínem se objeví v kalendáři."
             busy={busy}
-            submitLabel="Do Hovorů"
+            submitLabel="Uložit termín"
             noneLabel="Bez termínu"
             minDate={nowIso.slice(0, 10)}
             onPick={(at) => void record('warm', at)}
             onCancel={() => setPicking(null)}
-          />
+          >
+            <WarmListPicker value={warmList} onChange={setWarmList} disabled={busy} />
+          </ColdWhenPicker>
         ) : picking === 'callback' ? (
           <ColdWhenPicker
             title="Zavolat jindy: kdy?"

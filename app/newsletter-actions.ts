@@ -6,7 +6,9 @@ import { z } from 'zod'
 import { requireAuth } from '@/lib/auth'
 import { newsletterSubscriberSchema } from '@/types/newsletter-subscriber'
 import { parseFallbackMail, subscribersCsv } from '@/lib/admin/newsletter/model'
-import { deleteSubscriber, exportSubscribers, saveSubscriber, setCallDone, setUnsubscribed } from '@/lib/admin/newsletter/store'
+import { eraseSubscriber, setWaiting, transferContacts, undoTransfer } from '@/lib/admin/newsletter/contacts'
+import { TRANSFER_LIMIT, TRANSFER_SOURCE_KEYS, type TransferResult, type TransferSource } from '@/lib/admin/newsletter/transfer-model'
+import { exportSubscribers, saveSubscriber, setCallDone, setUnsubscribed } from '@/lib/admin/newsletter/store'
 import { connectEcomail, disconnectEcomail, pushSoon, syncNewsletter } from '@/lib/admin/newsletter/sync'
 
 // Newsletter z vizeon.cz (R-215): odhlášení, hovor, výmaz, vývoz pro Ecomail
@@ -47,7 +49,7 @@ export async function callDoneAction(id: string, on: boolean): Promise<Result> {
 }
 
 export async function deleteSubscriberAction(id: string): Promise<Result> {
-  return change({ id, on: true }, deleteSubscriber, 'výmaz odběratele')
+  return change({ id, on: true }, eraseSubscriber, 'výmaz odběratele')
 }
 
 export async function exportSubscribersAction(): Promise<Result<{ csv: string; count: number }>> {
@@ -75,6 +77,60 @@ export async function addFromMailAction(text: unknown): Promise<Result<{ email: 
     return { ok: true, email: parsed.data.email }
   } catch (err) {
     return failed(err, 'zápis z e-mailu')
+  }
+}
+
+// ─── Převod kontaktů (R-222) ─────────────────────────────────────────────────
+
+const source = z.enum(TRANSFER_SOURCE_KEYS as [TransferSource, ...TransferSource[]])
+const uuids = z.array(z.uuid()).min(1).max(TRANSFER_LIMIT)
+
+function refreshTransfer(): void {
+  revalidatePath(PATH, 'layout')
+  revalidatePath('/dashboard/kontakty', 'layout')
+  revalidatePath('/dashboard/calls')
+  revalidatePath('/dashboard/ai-asistent', 'layout')
+  after(pushSoon)
+}
+
+/** Přidá kontakty do Newsletteru. `ids` jsou kontakty, řádky Hovorů, nebo firmy od AI asistenta podle `from`. */
+export async function transferToNewsletterAction(from: TransferSource, ids: string[]): Promise<Result<{ result: TransferResult }>> {
+  await requireAuth()
+  const parsed = z.object({ from: source, ids: uuids }).safeParse({ from, ids })
+  if (!parsed.success) return { ok: false, error: `Vyberte prosím 1 až ${TRANSFER_LIMIT} kontaktů.` }
+  try {
+    const result = await transferContacts(parsed.data.from, parsed.data.ids)
+    refreshTransfer()
+    return { ok: true, result }
+  } catch (err) {
+    return failed(err, 'převod kontaktů')
+  }
+}
+
+export async function undoTransferAction(contactIds: string[]): Promise<Result> {
+  await requireAuth()
+  const parsed = uuids.safeParse(contactIds)
+  if (!parsed.success) return { ok: false, error: GONE }
+  try {
+    const done = await undoTransfer(parsed.data)
+    refreshTransfer()
+    return done ? { ok: true } : { ok: false, error: 'Vrátit už to nejde. Odeberte je prosím v Newsletteru.' }
+  } catch (err) {
+    return failed(err, 'vrácení převodu')
+  }
+}
+
+/** Čekajícího na souhlas z Newsletteru odebere (`on` = false), nebo vrátí zpátky. V Kontaktech zůstává. */
+export async function waitingContactAction(contactId: string, from: TransferSource, on: boolean): Promise<Result> {
+  await requireAuth()
+  const parsed = z.object({ id: z.uuid(), from: source, on: z.boolean() }).safeParse({ id: contactId, from, on })
+  if (!parsed.success) return { ok: false, error: GONE }
+  try {
+    const done = await setWaiting(parsed.data.id, parsed.data.from, parsed.data.on)
+    refreshTransfer()
+    return done ? { ok: true } : { ok: false, error: GONE }
+  } catch (err) {
+    return failed(err, 'odebrání čekajícího')
   }
 }
 

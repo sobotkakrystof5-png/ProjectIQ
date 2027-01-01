@@ -40,7 +40,12 @@ const WEEKDAYS = ['', 'Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
 const weekLabel = (iso: string) => `${Number(iso.slice(8, 10))}. ${Number(iso.slice(5, 7))}.`
 
 const hovoru = (n: number) => plural(n, ['hovor', 'hovory', 'hovorů'])
-const firem = (n: number) => plural(n, ['firma', 'firmy', 'firem'])
+
+/** Cold calling počítá firmy, Warm Calls lidi (R-219). */
+const WORDS = {
+  cold: { count: (n: number) => plural(n, ['firma', 'firmy', 'firem']), of: 'firem', column: 'Firmy' },
+  warm: { count: (n: number) => plural(n, ['člověk', 'lidé', 'lidí']), of: 'lidí', column: 'Lidé' },
+} as const
 
 /** „12 %" a pod tím „3 z 25", u malého základu „· málo dat". */
 function RatioCell({ r }: { r: Ratio }) {
@@ -59,12 +64,12 @@ function RatioCell({ r }: { r: Ratio }) {
 
 const ratioHint = (r: Ratio, what: string) => (r.of ? `${ratioCount(r)} ${what}${ratioIsThin(r) ? ' · málo dat' : ''}` : 'zatím nic')
 
-function segmentColumns(first: string): AdminColumn<ColdSegment>[] {
+function segmentColumns(first: string, firms: string): AdminColumn<ColdSegment>[] {
   const num = (v: number) => <span className="font-num">{v}</span>
   return [
     { key: 'name', header: first, mobile: 'title', cell: (s) => <span className="font-semibold text-ink">{s.label}</span> },
     { key: 'mark', header: 'Výsledek', mobile: 'badge', cell: (s) => <Badge variant={MARK_BADGE[s.mark]}>{SEGMENT_MARK_LABELS[s.mark]}</Badge> },
-    { key: 'firms', header: 'Firmy', align: 'right', cell: (s) => num(s.totals.firms) },
+    { key: 'firms', header: firms, align: 'right', cell: (s) => num(s.totals.firms) },
     { key: 'calls', header: 'Vytočeno', align: 'right', cell: (s) => num(s.totals.calls) },
     { key: 'reach', header: 'Dovoláno', align: 'right', cell: (s) => <RatioCell r={s.totals.reachRate} /> },
     { key: 'meetings', header: 'Schůzky', align: 'right', cell: (s) => num(s.totals.meetings) },
@@ -97,8 +102,9 @@ function heatRows(h: ColdHeatmap): { rows: HeatmapRow[]; any: boolean } {
   return { rows, any }
 }
 
-export function ColdOverview({ metrics, truncated }: { metrics: ColdMetrics; truncated: boolean }) {
+export function ColdOverview({ metrics, truncated, kind = 'cold' }: { metrics: ColdMetrics; truncated: boolean; kind?: 'cold' | 'warm' }) {
   const t = metrics.totals
+  const words = WORDS[kind]
   if (t.calls === 0 && t.meetings === 0 && t.held + t.noShow + t.cancelled === 0) {
     return (
       <EmptyState
@@ -121,7 +127,7 @@ export function ColdOverview({ metrics, truncated }: { metrics: ColdMetrics; tru
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Stat label="Hovory" value={t.reachedCalls} hint={`zvedli · vytočeno ${t.calls} · ${firem(t.firms)}`} />
+        <Stat label="Hovory" value={t.reachedCalls} hint={`zvedli · vytočeno ${t.calls} · ${words.count(t.firms)}`} />
         <Stat label="Dovoláno" value={ratioPct(t.reachRate)} hint={ratioHint(t.reachRate, 'hovorů')} />
         <Stat
           label="Domluvené schůzky"
@@ -131,7 +137,7 @@ export function ColdOverview({ metrics, truncated }: { metrics: ColdMetrics; tru
         <Stat
           label="Schůzka z dovolaných"
           value={ratioPct(t.bookRate)}
-          hint={t.bookRate.of ? `${ratioHint(t.bookRate, 'firem')} · z obvolaných ${ratioPct(t.bookRateDialed)}` : 'zatím nic'}
+          hint={t.bookRate.of ? `${ratioHint(t.bookRate, words.of)} · z obvolaných ${ratioPct(t.bookRateDialed)}` : 'zatím nic'}
         />
         <Stat
           label="Proběhlé schůzky"
@@ -143,7 +149,7 @@ export function ColdOverview({ metrics, truncated }: { metrics: ColdMetrics; tru
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>
-          <CardHead title="Cesta ke klientovi" hint="Kolik firem došlo jak daleko. Procento je z předchozího kroku." />
+          <CardHead title="Cesta ke klientovi" hint={`Kolik ${words.of} došlo jak daleko. Procento je z předchozího kroku.`} />
           <ol className="flex flex-col gap-3">
             {metrics.funnel.map((s) => (
               <li key={s.key} className="grid grid-cols-[minmax(0,8.5rem)_1fr_auto] items-center gap-3 sm:grid-cols-[11rem_1fr_6.5rem]">
@@ -174,23 +180,25 @@ export function ColdOverview({ metrics, truncated }: { metrics: ColdMetrics; tru
         </Card>
       </div>
 
-      <section className="flex flex-col gap-3" aria-labelledby="cold-obory">
-        <div>
-          <h2 id="cold-obory" className="text-lg font-semibold text-ink">
-            Obory
-          </h2>
-          <p className="text-sm text-quiet">
-            Funguje: aspoň {COLD_THRESHOLDS.segmentCalls} hovorů a schůzka z dovolaných aspoň {COLD_THRESHOLDS.worksRatio.toLocaleString('cs-CZ')}× průměr
-            ({ratioPct(t.bookRate)}). Nefunguje: nanejvýš {COLD_THRESHOLDS.failsRatio.toLocaleString('cs-CZ')}× průměr.
-          </p>
-        </div>
-        <DataTable
-          rows={metrics.industries}
-          columns={segmentColumns('Obor')}
-          rowKey={(s) => s.key || 'bez'}
-          empty={{ title: 'Žádný obor', description: 'Firmy zatím nemají obor.' }}
-        />
-      </section>
+      {kind === 'cold' && (
+        <section className="flex flex-col gap-3" aria-labelledby="cold-obory">
+          <div>
+            <h2 id="cold-obory" className="text-lg font-semibold text-ink">
+              Obory
+            </h2>
+            <p className="text-sm text-quiet">
+              Funguje: aspoň {COLD_THRESHOLDS.segmentCalls} hovorů a schůzka z dovolaných aspoň {COLD_THRESHOLDS.worksRatio.toLocaleString('cs-CZ')}× průměr
+              ({ratioPct(t.bookRate)}). Nefunguje: nanejvýš {COLD_THRESHOLDS.failsRatio.toLocaleString('cs-CZ')}× průměr.
+            </p>
+          </div>
+          <DataTable
+            rows={metrics.industries}
+            columns={segmentColumns('Obor', words.column)}
+            rowKey={(s) => s.key || 'bez'}
+            empty={{ title: 'Žádný obor', description: 'Firmy zatím nemají obor.' }}
+          />
+        </section>
+      )}
 
       <Card>
         <CardHead
@@ -221,7 +229,7 @@ export function ColdOverview({ metrics, truncated }: { metrics: ColdMetrics; tru
           </h2>
           <DataTable
             rows={metrics.lists}
-            columns={segmentColumns('Seznam')}
+            columns={segmentColumns('Seznam', words.column)}
             rowKey={(s) => s.key || 'bez'}
             empty={{ title: 'Žádný seznam', description: 'Seznamy přibudou importem.' }}
           />
@@ -235,7 +243,7 @@ export function ColdOverview({ metrics, truncated }: { metrics: ColdMetrics; tru
           </h2>
           <DataTable
             rows={metrics.callers}
-            columns={segmentColumns('Volající')}
+            columns={segmentColumns('Volající', words.column)}
             rowKey={(s) => s.key || 'bez'}
             empty={{ title: 'Nikdo nevolal', description: 'Volající přibude s prvním hovorem.' }}
           />

@@ -5,6 +5,8 @@ import { DataTable, type AdminColumn } from '@/components/admin/data-table'
 import { TableSearch } from '@/components/admin/table-search'
 import { Badge } from '@/components/ui/badge'
 import { SendEmailButton } from '@/components/admin/send-email-button'
+import { NewsletterPicker, PickAll, PickBox } from '@/components/admin/newsletter/transfer'
+import { loadNewsletterMarks } from '@/lib/admin/newsletter/contacts'
 import { loadMailReadiness } from '@/lib/admin/mail-readiness'
 import { CONTACT_SORT, loadContactsScreen, type ContactRow, type ContactView } from '@/lib/admin/contacts'
 import { parseTableParams, tableHref, tableLinks } from '@/lib/admin-table'
@@ -134,6 +136,8 @@ export default async function KontaktyPage(props: {
     loadMailReadiness(),
   ])
   const links = tableLinks(PATH, searchParams)
+  // Převod do Newsletteru (R-222). Sloučený kontakt se nepřevádí, patří tomu, do kterého je sloučený.
+  const marks = view === 'sloucene' ? null : await loadNewsletterMarks(rows.map((c) => c.email))
 
   return (
     <PageShell width="table">
@@ -143,8 +147,17 @@ export default async function KontaktyPage(props: {
         subtitleFont="sans"
       />
 
+      <NewsletterPicker from="kontakty" marks={marks}>
       <DataTable
         rows={rows}
+        selection={
+          marks
+            ? {
+                header: <PickAll rows={rows.map((c) => ({ id: c.id, email: c.email }))} />,
+                cell: (c) => <PickBox id={c.id} email={c.email} name={c.display_name} />,
+              }
+            : undefined
+        }
         columns={columnsFor(readiness)}
         rowKey={(c) => c.id}
         href={(c) => `${PATH}/${c.id}`}
@@ -175,6 +188,7 @@ export default async function KontaktyPage(props: {
         }
         empty={EMPTY[view]}
       />
+      </NewsletterPicker>
     </PageShell>
   )
 }

@@ -9,9 +9,9 @@
 export type NavIcon =
   | 'today' | 'projects' | 'done' | 'requests' | 'inbox'
   | 'calendar' | 'calls' | 'contacts' | 'invoices' | 'costs' | 'finance' | 'clients' | 'news'
-  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings' | 'coldCalling' | 'diary' | 'contracts' | 'ads' | 'sites' | 'team' | 'newsletter' | 'mailing'
+  | 'personal' | 'startup' | 'bell' | 'profile' | 'assistant' | 'services' | 'messages' | 'voice' | 'offers' | 'process' | 'meetings' | 'coldCalling' | 'diary' | 'contracts' | 'ads' | 'sites' | 'team' | 'newsletter' | 'mailing' | 'warmCalls'
 
-export type CountKey = 'requests' | 'leads' | 'notifications' | 'drafts' | 'messages' | 'coldCallbacks' | 'adsAlerts'
+export type CountKey = 'requests' | 'leads' | 'notifications' | 'drafts' | 'messages' | 'coldCallbacks' | 'warmDue' | 'adsAlerts'
 
 export interface NavItem {
   href: string
@@ -78,6 +78,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/dashboard/mailing', label: 'E-maily', icon: 'mailing' },
       // Obvolávání firem ze seznamu s měřením (R-179); do Hovorů jen warm a schůzka.
       { href: '/dashboard/cold-calling', label: 'Cold calling', icon: 'coldCalling', count: 'coldCallbacks' },
+      // Ohřátí lidé z cold callingu a Hovorů ve vlastních seznamech, s měřením (R-219).
+      { href: '/dashboard/warm-calls', label: 'Warm Calls', icon: 'warmCalls', count: 'warmDue' },
       // Hovory z Growth OS: kontakty od robota, denní reporty a analýza (R-118).
       { href: '/dashboard/ai-asistent', label: 'AI asistent', icon: 'assistant' },
     ],
@@ -152,4 +154,4 @@ export function activeHref(pathname: string): string | null {
 export const formatBadge = (n: number): string => (n > 99 ? '99+' : String(n))
 
 export type AdminCounts = Record<CountKey, number>
-export const EMPTY_COUNTS: AdminCounts = { requests: 0, leads: 0, notifications: 0, drafts: 0, messages: 0, coldCallbacks: 0, adsAlerts: 0 }
+export const EMPTY_COUNTS: AdminCounts = { requests: 0, leads: 0, notifications: 0, drafts: 0, messages: 0, coldCallbacks: 0, warmDue: 0, adsAlerts: 0 }

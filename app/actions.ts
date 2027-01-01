@@ -472,9 +472,27 @@ export async function updateProject(
   revalidatePath('/dashboard/finance')
 }
 
-export async function deleteProject(id: string) {
+/**
+ * Smaže zakázku, která nemá fakturu ani zapsané peníze. S nimi nejde: vazby
+ * mají `ON DELETE SET NULL`, takže by faktury a příjmy zůstaly bez zakázky
+ * a ta by zmizela z Dokončených i z výkonnosti. Podmínka je přímo v příkazu,
+ * ať mezi kontrolou a smazáním nestihne přibýt faktura.
+ */
+export async function deleteProject(id: string): Promise<{ error: string }> {
   await requireAuth()
-  await sql`DELETE FROM projects WHERE id = ${id}`
+  const deleted = await sql`
+    DELETE FROM projects p
+    WHERE p.id = ${id}
+      AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.project_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM finance_transactions t WHERE t.source_project_id = p.id)
+    RETURNING p.id
+  `
+  if (deleted.length === 0) {
+    const left = await sql`SELECT 1 FROM projects WHERE id = ${id}`
+    if (left.length > 0) {
+      return { error: 'Zakázka má fakturu nebo zapsanou platbu, proto ji nejde smazat. Uzavřete ji, zůstane v Dokončených.' }
+    }
+  }
   revalidatePath(PROJECTS_PATH)
   redirect(PROJECTS_PATH)
 }

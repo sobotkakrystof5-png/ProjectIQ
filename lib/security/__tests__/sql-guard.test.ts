@@ -134,6 +134,11 @@ const REVIEWED: Record<string, string[]> = {
   'lib/admin/ads/manage.ts': ['table'],
   'lib/admin/cold/firms.ts': ['where', 'params.orderBy', 'callsJson(DETAIL_CALLS)'],
   'lib/admin/cold/queue.ts': ['callsJson(CALLS_IN_QUEUE)', 'Number(limit)'],
+  // Warm Calls (R-219): konstantní podmínky a sloupce s `$n` (seznam, hledání přes `likeContains` a čas jdou
+  // v `params`), `params.orderBy` z `parseTableParams` (jen WARM_SORT), čísla z konstant v souboru.
+  'lib/admin/warm/people.ts': ['callsJson(CALLS_IN_QUEUE)', 'Number(WARM_QUEUE_BATCH)', 'where', 'params.orderBy', 'base', 'callsJson(DETAIL_CALLS)'],
+  // `gone` je konstantní poddotaz s `$1` (hovor už je smazaný).
+  'lib/admin/warm/calls.ts': ['gone'],
   'lib/admin/cold/later.ts': ['callsJson(LATER_CALLS)'],
   // Schůzky s hosty (R-177, SC01): `conflict`, cílová podmínka a `recipient` jsou konstanty
   // vybrané podle `guestsAvailable()` (je migrace 162) a toho, jestli řádek má hosta; id jde v `params`.

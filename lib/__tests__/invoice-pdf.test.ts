@@ -115,9 +115,18 @@ describe('obsah dokladu', () => {
 
   it('značka dodavatele je v hlavičce, právní jméno zůstává u dodavatele', async () => {
     const html = await invoiceHtml(invoice, { name: 'Kryštof Sobotka', logo: null })
-    expect(html).toContain('<div class="mark">VIZEON</div>')
+    // VIZEON má logo a vlastní vzhled (R-221), značka se nesází písmem.
+    expect(html).toMatch(/<img[^>]*alt="VIZEON"/)
+    expect(html).toContain('VizeonSerif')
     expect(html).toContain('<strong>Kryštof Sobotka</strong><p class="trade">VIZEON</p>')
     expect(html).toContain('krystof@example.cz · vizeon.cz')
+  })
+
+  it('faktura jiné firmy (Workspace) vzhled VIZEON nedostane', async () => {
+    const html = await invoiceHtml({ ...invoice, issuer: { ...invoice.issuer, tradeName: 'Salon Tereza' } }, { name: 'Tereza Nová', logo: null })
+    expect(html).toContain('<div class="mark">Salon Tereza</div>')
+    expect(html).not.toContain('alt="VIZEON"')
+    expect(html).not.toContain('VizeonSerif')
   })
 
   it('starší snímek dodavatele bez nových údajů nevytiskne „undefined"', async () => {

@@ -13,17 +13,7 @@
 
 import { SIGNATURE } from '@/lib/admin/meeting-email'
 import { escapeHtml } from '@/lib/security/html'
-
-// E-mailové klienty CSS proměnné neumí — hodnoty tokenů Dílků zapsané napřímo
-// (výjimka z „barvy natvrdo" jen pro e-maily, stejně jako `survey-email.ts`).
-const C = {
-  ink: '#0c1a36',
-  quiet: '#4a5878',
-  line: '#dce7f7',
-  navy700: '#23478b',
-  surface: '#ffffff',
-} as const
-const SANS = "'Instrument Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+import { mailButton, mailP, mailSignature, vizeonMail } from '@/lib/vizeon/email'
 
 export type PortalInviteEmailInput =
   | {
@@ -105,16 +95,12 @@ export function renderPortalInviteEmail(input: PortalInviteEmailInput): { subjec
     ...SIGNATURE,
   ].join('\n')
 
-  const p = (s: string, quiet = false) =>
-    `<p style="margin:0 0 14px${quiet ? `;color:${C.quiet}` : ''}">${s}</p>`
-
-  const html = `<!doctype html><html lang="cs"><body style="margin:0;padding:24px;background:${C.surface};font-family:${SANS};font-size:15px;line-height:1.55;color:${C.ink}">
-<div style="max-width:560px">
-${intro.map((line) => p(escapeHtml(line))).join('')}
-<p style="margin:22px 0"><a href="${escapeHtml(input.url)}" style="display:inline-block;padding:13px 24px;border-radius:999px;background:${C.navy700};color:#ffffff;font-weight:bold;text-decoration:none;font-family:${SANS}">${escapeHtml(button)}</a></p>
-${outro.map((line) => p(escapeHtml(line), true)).join('')}
-<p style="margin:18px 0 0;padding-top:14px;border-top:1px solid ${C.line}">${SIGNATURE.map(escapeHtml).join('<br>')}</p>
-</div></body></html>`
+  const html = vizeonMail(
+    intro.map((line) => mailP(escapeHtml(line))).join('') +
+      `<div style="margin:24px 0">${mailButton(input.url, button)}</div>` +
+      outro.map((line) => mailP(escapeHtml(line))).join('') +
+      mailSignature(SIGNATURE),
+  )
 
   return { subject, text, html }
 }

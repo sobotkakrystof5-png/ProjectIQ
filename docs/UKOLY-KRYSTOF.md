@@ -1,6 +1,6 @@
 # Co musí udělat Kryštof
 
-> Stav k 2026-12-23. Tady jsou jen věci, které agent udělat nemůže: přihlášení do cizích služeb, klíče, rozhodnutí,
+> Stav k 2026-12-24. Tady jsou jen věci, které agent udělat nemůže: přihlášení do cizích služeb, klíče, rozhodnutí,
 > zkoušky naostro a zápisy do produkce, které agentovi nepustí oprávnění. Podrobnosti ke každé položce jsou
 > v `memory/memory.md` → Otevřené problémy. Co odškrtneš, napiš agentovi, ten to zapíše do paměti.
 
@@ -83,6 +83,8 @@ Pořadí: **1** odemyká práci agenta, **2** blokuje prodej Workspace, **3–5*
   (omezený jen na PageSpeed), zkouška 200, Klíčenka `zakaziq-pagespeed-api-key`.
 - [ ] Smazat nepoužívané `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `VIZEON_GMAIL_USER`, `VIZEON_GMAIL_APP_PASSWORD`
   a zbylé `CLERK_*`.
+- [ ] **Doklady z e-mailu (R-202):** `COSTS_API_KEY` do Vercel Production a v n8n uzel podle `docs/admin/AGENTS-ADMIN.md` →
+  Doklady k nákladům (Gmail štítek „Náklady" → HTTP Request).
 - [ ] Po každé změně proměnných nové nasazení (Redeploy).
 
 ### Growth OS (repo autopilota)
@@ -180,8 +182,8 @@ Agent produkční databázi jen čte a zápisy mu oprávnění nepouští. Přip
 v Klíčence (`zakaziq-db-owner-url`), použití:
 `DATABASE_URL_OWNER="$(security find-generic-password -a zakaziq -s zakaziq-db-owner-url -w)" node scripts/apply-migration.js …`.
 
-- [ ] `node scripts/admin-contacts-backfill.mjs` nejdřív bez `--ano`, pak s ním. Připojí staré zakázky a Hovory
-  bez kontaktu (R-199).
+- [x] ~~`node scripts/admin-contacts-backfill.mjs`~~ (agent 2026-12-24): 95 starých záznamů má kontakt. Zbylo 66 řádků
+  v Hovorech a 3 zakázky bez e-mailu a telefonu; u těch zakázek vyber klienta ručně v Editaci.
 - [ ] `node scripts/admin-stav-produkce.mjs`: zbytek kontrol po starých migracích (`lead_pending`, duplicitní
   příjmy u 109).
 - [ ] Doplnit evidenci starších migrací 001–119 v `public.schema_migrations`, až bude jasné, co na produkci je.
@@ -240,7 +242,8 @@ Pořadí podle důležitosti:
 - [ ] Až bude nový web ve Vercelu: `ZAKAZIQ_NEWSLETTER_SECRET` se stejnou hodnotou (Klíčenka `zakaziq-vizeon-newsletter-secret`).
 - [ ] Zkušební přihlášení vlastním e-mailem na webu, domluvit si hovor a údaje zase smazat.
 - [ ] **Ecomail (R-217):**
-  - založit účet na ecomail.cz (do 200 kontaktů zdarma) a ověřit v něm doménu vizeon.cz,
+  - založit účet na ecomail.cz (zdarma do 200 kontaktů a 200 e-mailů měsíčně, API i v tarifu zdarma) a ověřit doménu vizeon.cz:
+    e-mail vpravo nahoře › Domény › Nová odesílací doména › 2. řádu; u WEDOS jen TXT `ecomail._domainkey` (`_dmarc` už existuje, SPF se nemění),
   - uzavřít smlouvu o zpracování osobních údajů,
   - klíč (Správa účtu › Pro vývojáře) vložit do Vercel Production jako `ECOMAIL_API_KEY` a nasadit znovu,
   - v adminu Marketing › Newsletter › Ecomail › Připojit.

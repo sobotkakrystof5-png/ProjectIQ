@@ -1,4 +1,5 @@
 import { escapeHtml, safeHttpUrl } from '@/lib/security/html'
+import { consentReason, type ConsentBasis } from './consent-model'
 
 /** E-mailové vlny (R-216): čisté funkce bez databáze. Text, odkazy, okno odesílání, podíly a rekordy. */
 
@@ -9,6 +10,8 @@ export const SEGMENTS = {
   hovory_waiting: 'Hovory: čeká',
   hovory_new: 'Hovory: nové',
   hovory_cold: 'Hovory: studené',
+  souhlas: 'Všichni, kdo souhlasili',
+  klienti: 'Klienti',
 } as const
 export type Segment = keyof typeof SEGMENTS
 export const SEGMENT_KEYS = Object.keys(SEGMENTS) as Segment[]
@@ -75,17 +78,11 @@ export function linkTarget(body: string, to: Recipient, index: number): string |
   return links[index]?.url ?? null
 }
 
-/** Proč člověku píšeme, podle toho, odkud ho máme. Nic, co není pravda (R-216). */
-function reasonFor(segment: string): string {
-  if (segment === 'ukazka') return 'Píšu vám, protože jste po telefonu měli zájem o ukázku webu.'
-  return 'Píšu vám, protože jsme spolu byli v kontaktu kvůli webu.'
-}
-
 export type RenderedMail = { subject: string; text: string; html: string }
 
 export function renderMail(
   wave: { subject: string; body: string },
-  to: Recipient & { segment: string },
+  to: Recipient & { consent: { basis: ConsentBasis; givenAt: string } },
   links: { track: (index: number) => string; unsubscribe: string },
 ): RenderedMail {
   const body = fillVariables(wave.body, to).replace(/\r\n/g, '\n').trim()
@@ -94,7 +91,7 @@ export function renderMail(
   const inline = parts
     .map((p) =>
       'url' in p
-        ? `<a href="${escapeHtml(links.track(index++))}" style="color:#1b3868;">${escapeHtml(p.label)}</a>`
+        ? `<a href="${escapeHtml(links.track(index++))}" style="color:#1B1C1A;">${escapeHtml(p.label)}</a>`
         : escapeHtml(p.text),
     )
     .join('')
@@ -103,15 +100,15 @@ export function renderMail(
     .map((b) => `<p style="margin:0 0 16px;">${b.replace(/\n/g, '<br>')}</p>`)
     .join('')
   const plain = parts.map((p) => ('url' in p ? (p.label === p.url || p.url.startsWith(p.label) ? p.url : `${p.label}: ${p.url}`) : p.text)).join('')
-  const reason = reasonFor(to.segment)
+  const reason = consentReason(to.consent)
   const sender = 'Obchodní sdělení. Kryštof Sobotka, VIZEON, IČO 29977231, vizeon.cz.'
   return {
     subject: fillVariables(wave.subject, to).replace(/[\r\n]+/g, ' ').trim(),
     text: `${plain}\n\n--\n${reason} ${sender}\nOdhlásit se: ${links.unsubscribe}`,
     html: `<!DOCTYPE html><html lang="cs"><head><meta charset="UTF-8"></head>
 <body style="margin:0;padding:24px 16px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-<div style="max-width:560px;color:#1f2937;font-size:15px;line-height:1.6;">${paragraphs}
-<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;">${escapeHtml(reason)} ${escapeHtml(sender)}<br><a href="${escapeHtml(links.unsubscribe)}" style="color:#6b7280;">Odhlásit se z dalších e-mailů</a></p>
+<div style="max-width:560px;color:#1B1C1A;font-size:15px;line-height:1.6;">${paragraphs}
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #E2E0D8;color:#504F49;font-size:12px;">${escapeHtml(reason)} ${escapeHtml(sender)}<br><a href="${escapeHtml(links.unsubscribe)}" style="color:#504F49;">Odhlásit se z dalších e-mailů</a></p>
 </div></body></html>`,
   }
 }

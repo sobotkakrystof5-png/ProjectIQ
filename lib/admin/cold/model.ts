@@ -94,7 +94,7 @@ export const COLD_BUTTON_LABELS: Record<ColdButtonOutcome, string> = {
 export const COLD_OUTCOME_HINTS: Partial<Record<ColdButtonOutcome, string>> = {
   no_answer: 'Znovu za 2 pracovní dny',
   callback: 'Vyberete kdy',
-  warm: 'Do Hovorů s termínem',
+  warm: 'Do Warm Calls i Hovorů',
   meeting: 'Meet a pozvánka',
   no_point: 'Web je bez chyb',
   meeting_existing: 'Bez termínu v kalendáři',

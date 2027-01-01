@@ -2,6 +2,7 @@ import { batchTolerant, q } from '@/lib/admin/db'
 import type { AdminCounts } from '@/lib/admin-nav'
 import { unreadClientMessagesSql } from '@/lib/admin/chat'
 import { coldCallbacksCountQuery } from '@/lib/admin/cold/queue'
+import { warmDueCountQuery } from '@/lib/admin/warm/people'
 import { adsAlertsCountQuery } from '@/lib/admin/ads/alerts-count'
 
 /**
@@ -13,7 +14,7 @@ import { adsAlertsCountQuery } from '@/lib/admin/ads/alerts-count'
  * jedna chybějící tabulka shodila v transakci i počty, které existují.
  */
 export async function loadAdminCounts(): Promise<AdminCounts> {
-  const [base, requests, drafts, messages, coldCallbacks, adsAlerts] = await batchTolerant([
+  const [base, requests, drafts, messages, coldCallbacks, adsAlerts, warmDue] = await batchTolerant([
     q`
       SELECT
         (SELECT count(*)::int FROM projects WHERE lead_pending) AS leads,
@@ -27,6 +28,8 @@ export async function loadAdminCounts(): Promise<AdminCounts> {
     coldCallbacksCountQuery(),
     // Reklamy (R-206, migrace 188): otevřená upozornění aktivních účtů.
     adsAlertsCountQuery(),
+    // Warm Calls (R-219, migrace 213): komu dnes zavolat, i zmeškané.
+    warmDueCountQuery(),
   ])
   const row = (base[0] ?? {}) as { leads?: number; notifications?: number }
   const count = (rows: Record<string, unknown>[]): number =>
@@ -39,5 +42,6 @@ export async function loadAdminCounts(): Promise<AdminCounts> {
     messages: count(messages),
     coldCallbacks: count(coldCallbacks),
     adsAlerts: count(adsAlerts),
+    warmDue: count(warmDue),
   }
 }

@@ -16,6 +16,8 @@ type Result<T = unknown> = ({ ok: true } & T) | { ok: false; error: string }
 
 const PATH = '/dashboard/mailing'
 const GONE = 'Tahle vlna se mezitím změnila. Obnovte prosím stránku.'
+/** Náhled a zkušební e-mail, když vlna zatím nemá komu jít. */
+const consentToday = () => ({ basis: 'consent' as const, givenAt: new Date().toISOString() })
 /** Odklad u „Odeslat teď": spouštěč běží každou minutu, takže zbývá čas na Zpět. */
 const NOW_DELAY_MS = 90_000
 
@@ -65,7 +67,7 @@ export async function previewWaveAction(raw: unknown): Promise<Result<{ preview:
   if (!input.ok) return input
   try {
     const { count, sample } = await audience(input.wave)
-    const mail = composeFor(input.wave, { company: sample?.company ?? null, demoUrl: sample?.demoUrl ?? null, segment: sample?.segment ?? 'hovory', token: 'nahled' })
+    const mail = composeFor(input.wave, { company: sample?.company ?? null, demoUrl: sample?.demoUrl ?? null, consent: sample?.consent ?? consentToday(), token: 'nahled' })
     return { ok: true, preview: { count, to: sample?.email ?? null, subject: mail.subject, text: mail.text } }
   } catch (err) {
     return failed(err, 'náhled')
@@ -81,7 +83,7 @@ export async function testWaveAction(raw: unknown): Promise<Result<{ to: string 
   if (!to) return { ok: false, error: 'Chybí adresa admina.' }
   try {
     const { sample } = await audience(input.wave)
-    const { subject, text, html } = composeFor(input.wave, { company: sample?.company ?? 'Vaše firma', demoUrl: sample?.demoUrl ?? 'https://navrhy.vizeon.cz', segment: sample?.segment ?? 'hovory', token: 'zkouska' })
+    const { subject, text, html } = composeFor(input.wave, { company: sample?.company ?? 'Vaše firma', demoUrl: sample?.demoUrl ?? 'https://navrhy.vizeon.cz', consent: sample?.consent ?? consentToday(), token: 'zkouska' })
     const res = await sendVizeonMail({ to, subject: `[Zkouška] ${subject}`, text, html, from: process.env.VIZEON_MAILING_FROM || undefined })
     return res.ok ? { ok: true, to } : { ok: false, error: 'E-mail se nepodařilo odeslat. Zkuste to za chvíli.' }
   } catch (err) {
@@ -100,7 +102,7 @@ export async function scheduleWaveAction(id: string, at: string | null): Promise
     const wave = await getWave(id)
     if (!wave || wave.status !== 'draft') return { ok: false, error: GONE }
     // U navazující vlny se příjemci teprve ukážou, až lidé zareagují na předchozí.
-    if (!wave.parentId && (await audience(wave)).count === 0) return { ok: false, error: 'Tenhle e-mail by nedostal nikdo. Zkontrolujte, komu má jít.' }
+    if (!wave.parentId && (await audience(wave)).count === 0) return { ok: false, error: 'Tenhle e-mail by nedostal nikdo. Zkontrolujte, komu má jít a kdo z nich má zapsaný souhlas.' }
     if (!(await scheduleWave(id, sendAt))) return { ok: false, error: GONE }
     revalidatePath(PATH, 'layout')
     return { ok: true, sendAt }

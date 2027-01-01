@@ -82,6 +82,7 @@ function toContactRow(r: Json): ContactRow {
     id: String(r.id),
     externalId: String(r.external_id ?? ''),
     company: String(r.company_name ?? ''),
+    email: str(r.email),
     contactName: str(r.contact_name),
     industry: str(r.industry),
     city: str(r.city),
@@ -105,7 +106,6 @@ function toContactDetail(r: Json): ContactDetail {
   return {
     ...toContactRow(r),
     phone: str(r.phone),
-    email: str(r.email),
     contactId: str(r.contact_id),
     website: str(r.website),
     segment: str(r.segment),

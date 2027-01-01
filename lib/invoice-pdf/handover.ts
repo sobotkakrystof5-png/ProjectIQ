@@ -1,5 +1,5 @@
 import 'server-only'
-import { documentStyles, escapeHtml, renderPdf, type PdfBrand } from './render'
+import { escapeHtml, renderPdf, vizeonLogo, vizeonStyles, type PdfBrand } from './render'
 
 /**
  * PDF předávacího dokumentu „co bylo dodané" (AD16).
@@ -28,11 +28,12 @@ export type HandoverPdf = {
 const CSS =
   '@page{size:A4;margin:18mm}*{box-sizing:border-box}' +
   'body[data-app="ws"]{font-family:InvoiceSans,sans-serif;font-size:13px;color:rgb(var(--ink));background:rgb(var(--surface))}' +
-  'h1{font-size:28px;letter-spacing:-.03em;margin:0}' +
-  'h2{font-size:14px;margin:22px 0 8px;text-transform:uppercase;letter-spacing:.08em;color:rgb(var(--quiet))}' +
+  'h1{font-size:36px;line-height:1.05;margin:0}' +
+  'h2{font-family:VizeonSerif,Georgia,serif;font-size:21px;font-weight:500;margin:26px 0 8px}' +
   'p{margin:5px 0;white-space:pre-line;overflow-wrap:anywhere}' +
-  '.brand{display:flex;align-items:center;gap:16px;border-bottom:2px solid rgb(var(--navy-100));padding-bottom:16px}' +
-  '.tiles{display:grid;grid-template-columns:12px 12px;gap:4px}.tiles i{height:12px;border-radius:3px;background:rgb(var(--navy-700))}' +
+  '.brand{position:relative;border-bottom:1px solid rgb(var(--navy-100));padding-bottom:20px}' +
+  '.brand::after{content:"";position:absolute;left:0;bottom:-4px;width:7px;height:7px;background:rgb(var(--vz-orange))}' +
+  '.brand img{display:block;height:38px;margin:0 0 26px -2px}' +
   'small{display:block;margin-bottom:4px;color:rgb(var(--quiet))}' +
   '.numbers{font-family:InvoiceMono,monospace}' +
   '.meta{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin:20px 0}' +
@@ -40,7 +41,8 @@ const CSS =
   'li{padding:8px 0;border-bottom:1px solid rgb(var(--navy-100));break-inside:avoid}' +
   'li span{display:block;color:rgb(var(--quiet));font-size:12px;margin-top:2px}' +
   '.care{display:grid;grid-template-columns:1fr 1fr;gap:24px;break-inside:avoid}' +
-  '.care section{border:1px solid rgb(var(--navy-100));border-radius:16px;padding:14px}' +
+  '.care section{border:1px solid rgb(var(--navy-100));border-radius:10px;padding:14px}' +
+  '.care li:last-child{border-bottom:0;padding-bottom:0}' +
   '.care h3{margin:0 0 8px;font-size:13px}' +
   '.foot{margin-top:20px;font-size:12px;color:rgb(var(--quiet))}'
 
@@ -85,12 +87,11 @@ export async function handoverHtml(doc: HandoverPdf, brand: PdfBrand): Promise<s
     escapeHtml("'unsafe-inline'") +
     '">' +
     '<style>' +
-    (await documentStyles(CSS)) +
+    (await vizeonStyles(CSS)) +
     '</style></head><body data-app="ws">' +
-    '<div class="brand"><div class="tiles"><i></i><i></i><i></i><i></i></div>' +
-    '<div><small>' +
-    escapeHtml(brand.name) +
-    '</small><h1>Co bylo dodané</h1></div></div>' +
+    '<div class="brand"><img alt="' + escapeHtml(brand.name) + '" src="' +
+    (await vizeonLogo()) +
+    '"><h1>Co bylo dodané</h1></div>' +
     '<div class="meta"><section><small>Zakázka</small><strong>' +
     escapeHtml(doc.projectTitle) +
     '</strong><p>' +
@@ -106,7 +107,7 @@ export async function handoverHtml(doc: HandoverPdf, brand: PdfBrand): Promise<s
     (doc.access.length
       ? '<h2>Kde máte přístupy</h2>' +
         list(doc.access.map((a) => ({ label: a.label, note: a.where }))) +
-        '<p class="foot">Přihlašovací údaje v tomhle dokumentu nejsou — posílám je zvlášť.</p>'
+        '<p class="foot">Přihlašovací údaje v tomhle dokumentu nejsou. Posílám je zvlášť.</p>'
       : '') +
     (hasCare
       ? '<h2>Údržba</h2><div class="care">' +

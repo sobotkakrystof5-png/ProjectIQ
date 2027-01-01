@@ -2,9 +2,11 @@ import fs from 'fs'
 import path from 'path'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { recordConsentAction } from '@/app/mailing-consent-actions'
 import { setAdminDbForTests } from '@/lib/admin/db'
 import { parseTableParams } from '@/lib/admin-table'
 import { EMPTY_STATS, fillVariables, inSendWindow, linkTarget, renderMail, shouldPause, splitLinks, unknownVariables, waveRecords } from '@/lib/admin/mailing/model'
+import { loadConsentState, recordConsent, revokeConsent, undoConsent, undoRevoke } from '@/lib/admin/mailing/consents'
 import { processMailing } from '@/lib/admin/mailing/send'
 import {
   PEOPLE_SORT, audience, findMessage, getWave, isMailingReady, loadOverview, loadPeople, purgeMailingRetention, recordClick, resetMailingReadyForTests,
@@ -13,7 +15,11 @@ import {
 import type { VizeonMail } from '@/lib/admin/vizeon-mail'
 import { pgliteAdminDriver } from './helpers/admin-pglite'
 
-/** E-mailové vlny (R-216, migrace 208) proti skutečnému Postgresu. */
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('next/server', () => ({ after: vi.fn() }))
+vi.mock('@/lib/auth', () => ({ requireAuth: vi.fn(async () => ({})) }))
+
+/** E-mailové vlny (R-216, migrace 208) a souhlasy (R-220, migrace 214) proti skutečnému Postgresu. */
 
 const migration = (name: string) => fs.readFileSync(path.resolve(__dirname, '../../migrations', name), 'utf8')
 const SCHEMA = `
@@ -23,7 +29,8 @@ CREATE TABLE client_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email 
 CREATE TABLE cold_leads (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text, status text NOT NULL DEFAULT 'new');
 CREATE TABLE email_deliveries (provider_id text PRIMARY KEY, status text NOT NULL, bounce_type text);
 CREATE TABLE meeting_guests (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), event_id uuid NOT NULL DEFAULT gen_random_uuid(), email text, removed_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
-CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), client_email text, price numeric, lead_pending boolean, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text, company text, merged_into uuid);
+CREATE TABLE projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), client_email text, contact_id uuid, price numeric, lead_pending boolean, created_at timestamptz NOT NULL DEFAULT now());
 `
 let db: PGlite
 const WEEKDAY = new Date('2026-12-28T10:00:00Z') // pondělí 11:00 v Praze
@@ -31,10 +38,15 @@ const run = async (sql: string, params: unknown[] = []) => (await db.query<Recor
 const wave = (over: Partial<WaveInput> = {}): WaveInput => ({
   name: 'První', subject: 'Web pro {firma}', body: 'Dobrý den,\n\nukázka: {ukazka}', segments: ['ukazka'], parentId: null, dailyLimit: 40, ...over,
 })
-const robot = (email: string, over: { status?: string; demo?: string | null; dnc?: boolean } = {}) =>
+/** Zapsaný souhlas (R-220). Bez něj vlna nikomu nic nepošle, proto ho `robot` a `call` zapisují rovnou. */
+const agree = (email: string, over: Partial<Parameters<typeof recordConsent>[0]> = {}) =>
+  recordConsent({ email: email.toLowerCase(), basis: 'consent', source: 'call', givenAt: '2026-12-12T09:00:00Z', question: 'Můžu psát?', answer: 'Jo, klidně.', ...over })
+const robotOnly = (email: string, over: { status?: string; demo?: string | null; dnc?: boolean } = {}) =>
   run(`INSERT INTO outreach_leads (email, company_name, demo_url, status, do_not_call) VALUES ($1, 'Firma ' || $1, $2, $3, $4)`,
     [email, over.demo === undefined ? 'https://navrhy.vizeon.cz/x' : over.demo, over.status ?? 'email_sent', over.dnc ?? false])
-const call = (email: string, status = 'hot') => run(`INSERT INTO client_leads (email, company_name, lead_status) VALUES ($1, 'Hovor s.r.o.', $2)`, [email, status])
+const robot = async (...args: Parameters<typeof robotOnly>) => { await robotOnly(...args); await agree(args[0]) }
+const callOnly = (email: string, status = 'hot') => run(`INSERT INTO client_leads (email, company_name, lead_status) VALUES ($1, 'Hovor s.r.o.', $2)`, [email, status])
+const call = async (...args: Parameters<typeof callOnly>) => { await callOnly(...args); await agree(args[0]) }
 
 const mails: VizeonMail[] = []
 const notify = vi.fn(async () => {})
@@ -58,6 +70,12 @@ beforeAll(async () => {
   expect(await tick()).toBeNull()
   await db.exec(migration('208_mailing.sql'))
   await db.exec(migration('208_mailing.sql'))
+  // Bez tabulky souhlasů se neposílá nic, ani vlna naplánovaná dřív.
+  expect(await isMailingReady()).toBe(false)
+  expect(await tick()).toBeNull()
+  expect(await loadConsentState('a@x.cz')).toBeNull()
+  await db.exec(migration('214_souhlasy_s_emaily.sql'))
+  await db.exec(migration('214_souhlasy_s_emaily.sql'))
 })
 afterAll(async () => {
   setAdminDbForTests(null)
@@ -66,10 +84,11 @@ afterAll(async () => {
 beforeEach(async () => {
   mails.length = 0
   notify.mockClear()
-  await db.exec(`DELETE FROM mailing_messages; UPDATE mailing_waves SET parent_id = NULL; DELETE FROM mailing_waves; DELETE FROM mailing_optouts; DELETE FROM outreach_leads; DELETE FROM client_leads;
+  await db.exec(`DELETE FROM mailing_messages; DELETE FROM mailing_consents; DELETE FROM contacts; UPDATE mailing_waves SET parent_id = NULL; DELETE FROM mailing_waves; DELETE FROM mailing_optouts; DELETE FROM outreach_leads; DELETE FROM client_leads;
     DELETE FROM cold_leads; DELETE FROM email_deliveries; DELETE FROM meeting_guests; DELETE FROM projects; DELETE FROM newsletter_subscribers`)
 })
 
+const CONSENT = { basis: 'consent' as const, givenAt: '2026-12-12T09:00:00Z' }
 describe('text', () => {
   it('odkazy: popisek, holá adresa bez tečky na konci, nic jiného než http(s)', () => {
     expect(splitLinks('A [web](https://vizeon.cz/a) a https://x.cz/b. [zle](javascript:alert(1))').filter((p) => 'url' in p)).toEqual([
@@ -79,16 +98,17 @@ describe('text', () => {
   it('n-tý odkaz v e-mailu vede tam, kam ho čte přesměrování', () => {
     const body = '{ukazka} a [termín](https://vizeon.cz/t)'
     const to = { company: 'A', demoUrl: 'https://navrhy.vizeon.cz/a' }
-    const mail = renderMail({ subject: 's', body }, { ...to, segment: 'ukazka' }, { track: (i) => `https://z/m/${i}`, unsubscribe: 'https://z/odhlasit' })
+    const mail = renderMail({ subject: 's', body }, { ...to, consent: CONSENT }, { track: (i) => `https://z/m/${i}`, unsubscribe: 'https://z/odhlasit' })
     expect(mail.html).toContain('href="https://z/m/1"')
     expect(linkTarget(body, to, 0)).toBe('https://navrhy.vizeon.cz/a')
     expect(linkTarget(body, to, 1)).toBe('https://vizeon.cz/t')
     expect(linkTarget(body, to, 2)).toBeNull()
   })
   it('název firmy se do HTML escapuje a nevyloží jako vzor náhrady', () => {
-    const mail = renderMail({ subject: '{firma}', body: '{firma}' }, { company: '<b>$& s.r.o.', demoUrl: null, segment: 'hovory_hot' }, { track: String, unsubscribe: 'https://z/o' })
+    const mail = renderMail({ subject: '{firma}', body: '{firma}' }, { company: '<b>$& s.r.o.', demoUrl: null, consent: CONSENT }, { track: String, unsubscribe: 'https://z/o' })
     expect(mail.html).toContain('&lt;b&gt;$&amp; s.r.o.')
     expect(mail.text).toContain('Odhlásit se: https://z/o')
+    expect(mail.text).toContain('Píšu vám, protože jste s tím 12. 12. 2026 souhlasili. Obchodní sdělení.')
     expect(fillVariables('x{firma}', { company: null, demoUrl: null })).toBe('x')
     expect(unknownVariables('{firma} {jmeno}')).toEqual(['{jmeno}'])
   })
@@ -112,7 +132,7 @@ describe('komu', () => {
     await run(`INSERT INTO cold_leads (email, status) VALUES ('B@x.cz', 'not_interested')`)
     await robot('c@x.cz', { status: 'declined', demo: null })
     await setManualBlock('d@x.cz', true)
-    expect(await segmentCounts()).toEqual({ ukazka: 1, hovory_hot: 1 })
+    expect(await segmentCounts()).toEqual({ ukazka: { ok: 1, missing: 0 }, hovory_hot: { ok: 1, missing: 0 }, souhlas: { ok: 1, missing: 0 } })
     expect((await audience(wave({ segments: ['ukazka', 'hovory_hot'], subject: 's', body: 'b' }))).count).toBe(1)
     const params = parseTableParams({}, { allowed: PEOPLE_SORT, defaultSort: 'email', pageSize: 50, tiebreak: 'x.email' })
     const off = await loadPeople('neposilat', null, '', params)
@@ -160,6 +180,17 @@ describe('odesílání', () => {
     await setManualBlock('a@x.cz', true)
     expect(await tick()).toMatchObject({ sent: 0, skipped: 1 })
   })
+  it('kdo souhlas odvolá mezi spuštěním a odesláním, nedostane nic', async () => {
+    await robot('a@x.cz'); await robot('b@x.cz')
+    await launch()
+    await tick({ now: new Date('2026-12-28T22:00:00Z') })
+    await revokeConsent((await loadConsentState('a@x.cz'))!.consent!.id)
+    expect(await tick()).toEqual({ sent: 1, failed: 0, skipped: 1 })
+    expect(mails.map((m) => m.to)).toEqual(['b@x.cz'])
+    // U odeslané zprávy je vidět, podle kterého souhlasu odešla.
+    const [sent] = await run(`SELECT c.email FROM mailing_messages m JOIN mailing_consents c ON c.id = m.consent_id`)
+    expect(sent.email).toBe('b@x.cz')
+  })
   it('dočasná chyba se zkusí znovu nejvýš třikrát, trvalá hned skončí', async () => {
     await robot('a@x.cz')
     await launch()
@@ -186,7 +217,79 @@ describe('odesílání', () => {
     await tick()
     expect((await getWave(id))?.status).toBe('paused')
     expect(mails).toHaveLength(3)
-    expect((await segmentCounts()).ukazka).toBe(3)
+    expect((await segmentCounts()).ukazka.ok).toBe(3)
+  })
+})
+
+describe('souhlas (R-220)', () => {
+  const params = parseTableParams({}, { allowed: PEOPLE_SORT, defaultSort: 'email', pageSize: 50, tiebreak: 'x.email' })
+  it('bez zapsaného souhlasu nedostane nic nikdo, ani kdo chtěl ukázku', async () => {
+    await robotOnly('ukazka@x.cz'); await callOnly('hovor@x.cz'); await robot('ano@x.cz')
+    expect((await audience(wave({ segments: ['ukazka', 'hovory_hot'], subject: 's', body: 'b' }))).count).toBe(1)
+    expect((await segmentCounts()).ukazka).toEqual({ ok: 1, missing: 1 })
+    const missing = await loadPeople('bez-souhlasu', null, '', params)
+    expect(missing.rows.map((r) => r.email).sort()).toEqual(['hovor@x.cz', 'ukazka@x.cz'])
+    expect(missing.counts).toEqual({ posilat: 1, 'bez-souhlasu': 2, neposilat: 0 })
+    await launch(wave({ segments: ['ukazka', 'hovory_hot'] }))
+    await tick(); await tick()
+    expect(mails.map((m) => m.to)).toEqual(['ano@x.cz'])
+  })
+  it('kdo souhlas odvolal, vypadne i z navazující vlny', async () => {
+    await robot('a@x.cz'); await robot('b@x.cz')
+    const first = await launch()
+    await tick(); await tick()
+    await revokeConsent((await loadConsentState('a@x.cz'))!.consent!.id)
+    expect((await audience(wave({ segments: [], parentId: first }))).count).toBe(1)
+  })
+  it('souhlas z karty kontaktu má vlastní skupinu, i když člověk v Hovorech není', async () => {
+    await run(`INSERT INTO contacts (email, company) VALUES ('Jen@kontakt.cz', 'Salon Jen')`)
+    await agree('jen@kontakt.cz')
+    const { count, sample } = await audience(wave({ segments: ['souhlas'], body: 'b' }))
+    expect(count).toBe(1)
+    expect(sample).toMatchObject({ email: 'jen@kontakt.cz', company: 'Salon Jen', consent: { basis: 'consent' } })
+  })
+  it('zápis, dvojí zápis, odvolání a Zpět', async () => {
+    const id = (await agree('a@x.cz'))!
+    expect(await agree('a@x.cz')).toBeNull()
+    expect(await revokeConsent(id)).toBe(true)
+    expect(await revokeConsent(id)).toBe(false)
+    expect((await loadConsentState('a@x.cz'))?.consent).toBeNull()
+    expect(await undoRevoke(id)).toBe(true)
+    expect((await loadConsentState('a@x.cz'))?.consent).toMatchObject({ id, answer: 'Jo, klidně.' })
+    await revokeConsent(id)
+    const next = (await agree('a@x.cz'))!
+    expect(await undoRevoke(id)).toBe(false)
+    expect(await undoConsent(next)).toBe(true)
+    // Starší zápis už smazat nejde, jen odvolat.
+    await run(`UPDATE mailing_consents SET revoked_at = NULL, created_at = now() - interval '1 hour' WHERE id = $1`, [id])
+    expect(await undoConsent(id)).toBe(false)
+  })
+  it('klient = potvrzená zakázka s cenou, i přes kontakt; poptávka ne', async () => {
+    await run(`INSERT INTO projects (client_email, price, lead_pending) VALUES ('poptavka@x.cz', 9000, true), ('Klient@x.cz', 25000, false), ('zdarma@x.cz', 0, false)`)
+    const [k] = await run(`INSERT INTO contacts (email) VALUES ('pres@kontakt.cz') RETURNING id`)
+    await run(`INSERT INTO projects (contact_id, price) VALUES ($1, 100)`, [k.id])
+    const is = async (email: string) => (await loadConsentState(email))?.client
+    expect([await is('poptavka@x.cz'), await is('klient@x.cz'), await is('zdarma@x.cz'), await is('pres@kontakt.cz')]).toEqual([false, true, false, true])
+    await agree('klient@x.cz', { basis: 'client', question: null, answer: 'Políčko ve smlouvě' })
+    expect(await segmentCounts()).toEqual({ klienti: { ok: 1, missing: 0 } })
+    await launch(wave({ segments: ['klienti'], subject: 's', body: 'b' })); await tick()
+    expect(mails[0].text).toContain('protože jste můj klient')
+  })
+  it('souhlas bez otázky databáze nepřijme', async () => {
+    await expect(agree('a@x.cz', { question: null })).rejects.toThrow()
+  })
+  it('akce: odhlášeného, budoucí čas, cizí výjimku a prázdnou odpověď odmítne', async () => {
+    const base = { email: ' A@X.cz ', basis: 'consent' as const, source: 'call', at: '2026-12-12T10:00', question: 'Můžu psát?', answer: 'Ano' }
+    expect(await recordConsentAction({ ...base, answer: '  ' })).toMatchObject({ ok: false })
+    expect(await recordConsentAction({ ...base, question: '' })).toMatchObject({ ok: false })
+    expect(await recordConsentAction({ ...base, at: '2099-01-01T10:00' })).toMatchObject({ ok: false, error: expect.stringContaining('budoucnu') })
+    expect(await recordConsentAction({ ...base, basis: 'client' })).toMatchObject({ ok: false, error: expect.stringContaining('zakázka') })
+    await run(`INSERT INTO mailing_optouts (email, reason) VALUES ('a@x.cz', 'unsubscribed')`)
+    expect(await recordConsentAction(base)).toMatchObject({ ok: false, error: expect.stringContaining('odhlásil') })
+    await run('DELETE FROM mailing_optouts')
+    expect(await recordConsentAction(base)).toMatchObject({ ok: true })
+    expect((await loadConsentState('a@x.cz'))?.consent?.givenAt).toBe('2026-12-12T09:00:00.000Z')
+    expect(await recordConsentAction(base)).toMatchObject({ ok: false, error: expect.stringContaining('už souhlas má') })
   })
 })
 
@@ -233,7 +336,16 @@ describe('reakce a navazující vlna', () => {
     expect((await run('SELECT ecomail_state, unsubscribed_via FROM newsletter_subscribers'))[0]).toEqual({ ecomail_state: 'pending', unsubscribed_via: 'ecomail' })
     expect((await getWave(id))?.stats.unsubscribed).toBe(1)
     expect(await setManualBlock('a@x.cz', false)).toBe(false)
+    expect((await loadConsentState('a@x.cz'))?.blocked).toBe('unsubscribed')
     expect(await segmentCounts()).toEqual({})
+  })
+  it('doklad o souhlasu zmizí 3 roky po odvolání nebo odhlášení, platný zůstane', async () => {
+    for (const n of ['plati', 'odvolany', 'odhlaseny', 'nedavno']) await agree(`${n}@x.cz`)
+    await run(`UPDATE mailing_consents SET revoked_at = now() - interval '4 years' WHERE email = 'odvolany@x.cz'`)
+    await run(`UPDATE mailing_consents SET revoked_at = now() - interval '1 year' WHERE email = 'nedavno@x.cz'`)
+    await run(`INSERT INTO mailing_optouts (email, reason, created_at) VALUES ('odhlaseny@x.cz', 'unsubscribed', now() - interval '4 years')`)
+    await purgeMailingRetention()
+    expect((await run('SELECT email FROM mailing_consents ORDER BY email')).map((r) => r.email)).toEqual(['nedavno@x.cz', 'plati@x.cz'])
   })
   it('úklid smaže zprávy po 3 letech, zákaz zůstane', async () => {
     await robot('a@x.cz'); await launch(); await tick()

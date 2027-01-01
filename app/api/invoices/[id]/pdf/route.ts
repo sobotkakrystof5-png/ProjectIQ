@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
 import { adminDb } from '@/lib/admin/db'
 import { isIssuingReady, loadIssuedInvoiceForPdf } from '@/lib/admin/invoice-issue'
-import { renderInvoicePdf } from '@/lib/invoice-pdf/render'
+import { PDF_LOOK, renderInvoicePdf } from '@/lib/invoice-pdf/render'
 
 /**
  * Servírování PDF faktury.
@@ -90,7 +90,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   const filename = meta.pdf_filename || `faktura-${meta.invoice_number}.pdf`
   // `?stazeni=1` = tlačítko Stáhnout PDF: soubor se uloží, místo aby se otevřel.
   const disposition = new URL(req.url).searchParams.get('stazeni') === '1' ? 'attachment' : 'inline'
-  const etag = `"${stored ? meta.etag : meta.issued_etag}"`
+  const etag = `"${stored ? meta.etag : `${meta.issued_etag}-${PDF_LOOK}`}"`
   const headers = {
     'Content-Type': 'application/pdf',
     // filename* kvůli diakritice v názvu souboru

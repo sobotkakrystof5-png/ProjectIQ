@@ -93,7 +93,8 @@ describe('kola do databáze — admin po AD06', () => {
     // databáze bez schématu portal neshodila ostatní počty (batchTolerant).
     // Pátý je Zavolat znovu z cold callingu (R-179, migrace 165), ze stejného důvodu.
     // Šestý jsou otevřená upozornění Reklam (R-206, migrace 188), ze stejného důvodu.
-    expect(probe.queries()).toHaveLength(6)
+    // Sedmý jsou Warm Calls na dnešek (R-219, migrace 213), ze stejného důvodu.
+    expect(probe.queries()).toHaveLength(7)
   })
 
   it('kostra + Dnes dohromady: dvě kola ve dvou vlnách', async () => {

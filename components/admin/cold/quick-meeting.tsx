@@ -22,9 +22,15 @@ import { COLD_SELECT_CLASS } from '@/components/admin/cold/filters'
 
 const QUICK_DURATIONS = [15, 30, 45, 60, 90] as const
 
+const TEXTS = {
+  cold: { where: 'Firma půjde do Kontaktů i do Hovorů.', email: 'Uloží se k firmě, do Kontaktů i do Hovorů.' },
+  warm: { where: 'Schůzka se ukáže v kalendáři i v Hovorech.', email: 'Uloží se do Hovorů i do Kontaktů.' },
+} as const
+
 export type QuickMeetingLead = { id: string; company: string; contactName: string | null; email: string | null; phone: string }
 
 export function QuickMeeting({
+  kind = 'cold',
   lead,
   callerId,
   note,
@@ -35,6 +41,8 @@ export function QuickMeeting({
   onMore,
   onCancel,
 }: {
+  /** Odkud se volá: cold calling, nebo Warm Calls (R-219). */
+  kind?: 'cold' | 'warm'
   lead: QuickMeetingLead
   callerId: string | null
   note: string
@@ -107,7 +115,7 @@ export function QuickMeeting({
     start(async () => {
       try {
         const result = await domluvitSchuzku({
-          context: { kind: 'cold', leadId: lead.id, callerId, callNote: note.trim() || null, durationS: durationS() },
+          context: { kind, leadId: lead.id, callerId, callNote: note.trim() || null, durationS: durationS() },
           title: `Schůzka: ${lead.company}`.slice(0, 120),
           date,
           time,
@@ -154,7 +162,7 @@ export function QuickMeeting({
           <Video size={16} strokeWidth={1.5} aria-hidden />
           Schůzka přes Google Meet
         </p>
-        <p className="mt-0.5 text-sm text-quiet">Odkaz na Meet, pozvánka e-mailem a připomínky. Firma půjde do Kontaktů i do Hovorů.</p>
+        <p className="mt-0.5 text-sm text-quiet">Odkaz na Meet, pozvánka e-mailem a připomínky. {TEXTS[kind].where}</p>
       </div>
 
       {blocked && (
@@ -197,7 +205,7 @@ export function QuickMeeting({
           className={FIELD_CLASS}
         />
         <span className="text-xs font-normal text-quiet">
-          {typed === '' ? 'Bez e-mailu vznikne schůzka bez pozvánky.' : 'Uloží se k firmě, do Kontaktů i do Hovorů.'}
+          {typed === '' ? 'Bez e-mailu vznikne schůzka bez pozvánky.' : TEXTS[kind].email}
         </span>
       </label>
 

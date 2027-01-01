@@ -28,6 +28,13 @@ import {
   noteColdMeetingMoved,
   noteColdMeetingRestored,
 } from '@/lib/admin/cold/handoff'
+import {
+  forgetWarmMeeting,
+  noteWarmMeeting,
+  noteWarmMeetingCancelled,
+  noteWarmMeetingMoved,
+  noteWarmMeetingRestored,
+} from '@/lib/admin/warm/calls'
 
 /**
  * Služba schůzek s Google Meet (R-177, D-S3). Jediné místo, kde schůzka
@@ -59,6 +66,8 @@ export const MEETING_SOURCES = [
   'web',
   // Cold calling (R-179, migrace 165, CC03): schůzka z volacího režimu.
   'cold',
+  // Warm Calls (R-219, migrace 213).
+  'warm',
 ] as const
 export type MeetingSource = (typeof MEETING_SOURCES)[number]
 
@@ -380,6 +389,8 @@ export async function createMeeting(input: CreateMeetingInput, deps: MeetingDeps
   // Kontakt z cold callingu: firma dostane první schůzku (plán CC, oddíl 4).
   // Schůzku z volacího režimu zapíše vstup `cold` spolu s hovorem.
   if (input.source !== 'cold') await noteColdMeeting(leadId, eventId, startsAt)
+  // Totéž pro Warm Calls (R-219); hovor se schůzkou zapíše vstup `warm`.
+  if (input.source !== 'warm') await noteWarmMeeting(leadId, eventId, startsAt)
 
   // 3) a 4)
   const invitesQueued = await queueInvites(guests)
@@ -502,6 +513,7 @@ export async function convertToMeeting(
     return { ok: false, error: 'Tahle událost už schůzka je.' }
   }
   await noteColdMeeting(null, eventId, startsAt)
+  await noteWarmMeeting(null, eventId, startsAt)
   const invitesQueued = await queueInvites(guests)
   await planReminders(eventId)
   return { ok: true, eventId, meetUrl: meet.meetUrl, guestIds: guests.map((g) => g.id), invitesQueued }
@@ -589,6 +601,7 @@ export async function undoMeeting(
   for (const g of guestRows) await cancelDeferred('meeting_invite', String(g.id))
   // Cold calling: hovor Schůzka se vrátí celý, schůzka přičtená z Hovorů se odepíše.
   await forgetColdMeeting(eventId)
+  await forgetWarmMeeting(eventId)
   if (googleEventId) {
     await deleteMeet(googleEventId).catch((e) => console.error('[schůzka] Smazání v Googlu selhalo:', (e as Error).message))
   }
@@ -617,6 +630,7 @@ export async function syncMeetingAfterEdit(
 
   let warning: string | null = null
   if (change.timeChanged) await noteColdMeetingMoved(eventId)
+  if (change.timeChanged) await noteWarmMeetingMoved(eventId)
   if (change.timeChanged && event.google_event_id) {
     try {
       await moveMeet(event.google_event_id, {
@@ -928,6 +942,7 @@ export async function cancelMeeting(eventId: string, options: { notify?: boolean
   const id = String(r.id)
   // Cold calling: schůzka firmy je Zrušena, čísla domluvených zůstanou.
   await noteColdMeetingCancelled(id)
+  await noteWarmMeetingCancelled(id)
 
   if (meeting?.google_event_id) {
     await deferAfterUndo({
@@ -1104,6 +1119,7 @@ export async function restoreMeeting(snapshot: CancelledMeeting): Promise<void> 
   }
   if (m) await planReminders(snapshot.id)
   await noteColdMeetingRestored(snapshot.id)
+  await noteWarmMeetingRestored(snapshot.id)
 }
 
 // ─── Hosté ───────────────────────────────────────────────────────────────────

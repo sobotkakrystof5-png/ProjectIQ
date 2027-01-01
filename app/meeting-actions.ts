@@ -285,6 +285,13 @@ const contextSchema = z.discriminatedUnion('kind', [
     callNote: z.string().trim().max(2000, 'Poznámka k hovoru je moc dlouhá.').nullable(),
     durationS: z.number().int().min(0).max(86_400).nullable(),
   }),
+  z.object({
+    kind: z.literal('warm'),
+    leadId: uuid,
+    callerId: uuid.nullable(),
+    callNote: z.string().trim().max(2000, 'Poznámka k hovoru je moc dlouhá.').nullable(),
+    durationS: z.number().int().min(0).max(86_400).nullable(),
+  }),
 ])
 
 const meetingFormSchema = z.object({
@@ -357,6 +364,7 @@ export async function domluvitSchuzku(raw: unknown): Promise<MeetingFormActionRe
   revalidatePath('/dashboard/kontakty')
   revalidatePath(LEADS_INBOX_PATH)
   if (v.context.kind === 'cold') revalidatePath('/dashboard/cold-calling')
+  if (v.context.kind === 'warm') revalidatePath('/dashboard/warm-calls')
   return result
 }
 

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // z něj nevznikne značka ani atribut a že odkaz dostane jen http(s) adresa.
 
 import { sendBrandedEmail, sendPlainEmail } from '@/lib/email'
+import { VZ_LOGO_URL, mailLinkStyle } from '@/lib/vizeon/email'
 
 describe('lib/email — HTML z cizího textu', () => {
   const fetchMock = vi.fn()
@@ -23,7 +24,10 @@ describe('lib/email — HTML z cizího textu', () => {
   it('značky v textu se escapují a nevzniká žádná nová', async () => {
     await sendPlainEmail({ to: 'a@example.cz', subject: 'x', text: 'Ahoj <img src=x onerror=alert(1)> <script>alert(1)</script>' })
     const html = sentHtml()
-    expect(html).not.toContain('<img')
+    // Jediný obrázek je logo VIZEON z naší adresy (R-221).
+    const images = html.match(/<img[^>]*>/g) ?? []
+    expect(images).toHaveLength(1)
+    expect(images[0]).toContain(`src="${VZ_LOGO_URL}"`)
     expect(html).not.toContain('<script')
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;')
   })
@@ -33,14 +37,14 @@ describe('lib/email — HTML z cizího textu', () => {
     const html = sentHtml()
     expect(html).not.toMatch(/<a [^>]*onmouseover/i)
     // Odkaz končí před uvozovkou, zbytek je prostý text s escapovanou uvozovkou.
-    expect(html).toContain('<a href="https://a.cz/" style="color:#1b3868;">https://a.cz/</a>&quot;onmouseover=&quot;alert(1)')
+    expect(html).toContain(`<a href="https://a.cz/" style="${mailLinkStyle}">https://a.cz/</a>&quot;onmouseover=&quot;alert(1)`)
   })
 
   it('odkaz vznikne jen z http(s) adresy', async () => {
     await sendPlainEmail({ to: 'a@example.cz', subject: 'x', text: 'javascript:alert(1) a https://vizeon.cz/ukazka.' })
     const html = sentHtml()
     expect(html).not.toMatch(/href="javascript/i)
-    expect(html).toContain('<a href="https://vizeon.cz/ukazka" style="color:#1b3868;">https://vizeon.cz/ukazka</a>.')
+    expect(html).toContain(`<a href="https://vizeon.cz/ukazka" style="${mailLinkStyle}">https://vizeon.cz/ukazka</a>.`)
   })
 
   it('tlačítko s cizím schématem se z e-mailu vynechá, https zůstane escapované', async () => {

@@ -2,15 +2,17 @@ import 'server-only'
 import { adminDb, type AdminRow } from '@/lib/admin/db'
 import type { TableParams } from '@/lib/admin-table'
 import { likeContains } from '@/lib/security/sql'
+import { KEEP_CONSENT_YEARS, type ConsentBasis, type ConsentSource } from './consent-model'
 import { EMPTY_STATS, needsCompany, needsDemo, type BlockReason, type Recipient, type WaveStats, type WaveStatus } from './model'
 import { PEOPLE_CTE } from './people'
 
-/** E-mailové vlny (R-216, migrace 208): výpisy, čísla a změny. Odesílání je v `send.ts`. */
+/** E-mailové vlny (R-216, migrace 208, souhlasy 214): výpisy, čísla a změny. Odesílání je v `send.ts`. */
 
 let ready = false
+/** Bez tabulky souhlasů (R-220) se nic neukáže ani neodešle. */
 export async function isMailingReady(): Promise<boolean> {
   if (ready) return true
-  const rows = await adminDb`SELECT to_regclass('public.mailing_messages') IS NOT NULL AS ok`
+  const rows = await adminDb`SELECT to_regclass('public.mailing_messages') IS NOT NULL AND to_regclass('public.mailing_consents') IS NOT NULL AS ok`
   ready = (rows[0] as { ok: boolean } | undefined)?.ok === true
   return ready
 }
@@ -143,7 +145,7 @@ export const PEOPLE_SORT = {
   poslano: { sql: 'x.sent', dir: 'desc' as const },
   naposledy: { sql: 'x.last_sent', dir: 'desc' as const },
 }
-export const PEOPLE_VIEWS = ['posilat', 'neposilat'] as const
+export const PEOPLE_VIEWS = ['posilat', 'bez-souhlasu', 'neposilat'] as const
 export type PeopleView = (typeof PEOPLE_VIEWS)[number]
 
 export type Person = {
@@ -151,6 +153,7 @@ export type Person = {
   company: string | null
   segments: string[]
   blocked: BlockReason | null
+  consent: { basis: ConsentBasis; source: ConsentSource; givenAt: string } | null
   sent: number
   clicked: number
   replied: number
@@ -159,21 +162,22 @@ export type Person = {
 
 const PEOPLE_SQL = `WITH ${PEOPLE_CTE},
   x AS (
-    SELECT p.*, b.reason, coalesce(h.sent, 0) AS sent, coalesce(h.clicked, 0) AS clicked, coalesce(h.replied, 0) AS replied, h.last_sent
-      FROM people p LEFT JOIN blocked b ON b.email = p.email
+    SELECT p.*, b.reason, c.basis, c.source, c.given_at,
+           CASE WHEN b.reason IS NOT NULL THEN 'neposilat' WHEN c.id IS NULL THEN 'bez-souhlasu' ELSE 'posilat' END AS view, coalesce(h.sent, 0) AS sent, coalesce(h.clicked, 0) AS clicked, coalesce(h.replied, 0) AS replied, h.last_sent
+      FROM people p LEFT JOIN blocked b ON b.email = p.email LEFT JOIN permitted c ON c.email = p.email
       LEFT JOIN (SELECT email, count(sent_at)::int AS sent, count(clicked_at)::int AS clicked, count(replied_at)::int AS replied, max(sent_at) AS last_sent
                    FROM mailing_messages GROUP BY email) h ON h.email = p.email
   )`
 
 export async function loadPeople(view: PeopleView, segment: string | null, query: string, params: TableParams) {
-  const args: unknown[] = [view === 'posilat', segment]
+  const args: unknown[] = [view, segment]
   const search = query.trim()
   if (search) args.push(likeContains(search))
-  const where = `(x.reason IS NULL) = $1::boolean AND ($2::text IS NULL OR $2::text = ANY(x.segments))${search ? ' AND (x.email ILIKE $3 OR x.company ILIKE $3)' : ''}`
+  const where = `x.view = $1::text AND ($2::text IS NULL OR $2::text = ANY(x.segments))${search ? ' AND (x.email ILIKE $3 OR x.company ILIKE $3)' : ''}`
   const [rows, matched, counts] = await adminDb.batch([
     { text: `${PEOPLE_SQL} SELECT * FROM x WHERE ${where} ${params.orderBy} LIMIT $${args.length + 1} OFFSET $${args.length + 2}`, params: [...args, params.limit, params.offset] },
     { text: `${PEOPLE_SQL} SELECT count(*)::int AS n FROM x WHERE ${where}`, params: args },
-    { text: `${PEOPLE_SQL} SELECT count(*) FILTER (WHERE reason IS NULL)::int AS posilat, count(reason)::int AS neposilat FROM x`, params: [] },
+    { text: `${PEOPLE_SQL} SELECT view, count(*)::int AS n FROM x GROUP BY view`, params: [] },
   ])
   return {
     rows: rows.map((r): Person => ({
@@ -181,31 +185,34 @@ export async function loadPeople(view: PeopleView, segment: string | null, query
       company: (r.company as string | null) ?? null,
       segments: r.segments as string[],
       blocked: (r.reason as BlockReason | null) ?? null,
+      consent: r.given_at ? { basis: r.basis as ConsentBasis, source: r.source as ConsentSource, givenAt: iso(r.given_at)! } : null,
       sent: Number(r.sent),
       clicked: Number(r.clicked),
       replied: Number(r.replied),
       lastSentAt: iso(r.last_sent),
     })),
     matched: Number(matched[0]?.n ?? 0),
-    counts: { posilat: Number(counts[0]?.posilat ?? 0), neposilat: Number(counts[0]?.neposilat ?? 0) } as Record<PeopleView, number>,
+    counts: Object.fromEntries(PEOPLE_VIEWS.map((v) => [v, Number(counts.find((r) => r.view === v)?.n ?? 0)])) as Record<PeopleView, number>,
   }
 }
 
-/** Kolik lidí je v segmentu a smí dostat e-mail. Jeden člověk může být ve více segmentech. */
-export async function segmentCounts(): Promise<Record<string, number>> {
+export type SegmentCount = { ok: number; missing: number }
+
+/** Kolik lidí v segmentu smí dostat e-mail a kolika chybí jen souhlas. Jeden člověk může být ve více segmentech. */
+export async function segmentCounts(): Promise<Record<string, SegmentCount>> {
   const rows = await run(`WITH ${PEOPLE_CTE}
-    SELECT s AS segment, count(*)::int AS n FROM people p CROSS JOIN unnest(p.segments) s
+    SELECT s AS segment, count(c.id)::int AS ok, count(*) FILTER (WHERE c.id IS NULL)::int AS missing FROM people p CROSS JOIN unnest(p.segments) s LEFT JOIN permitted c ON c.email = p.email
      WHERE NOT EXISTS (SELECT 1 FROM blocked b WHERE b.email = p.email) GROUP BY s`)
-  return Object.fromEntries(rows.map((r) => [String(r.segment), Number(r.n)]))
+  return Object.fromEntries(rows.map((r) => [String(r.segment), { ok: Number(r.ok), missing: Number(r.missing) }]))
 }
 
 /**
- * Příjemci vlny. Parametry: $1 segmenty, $2 předchozí vlna nebo NULL, $3 text chce
+ * Příjemci vlny, vždy jen s platným souhlasem (R-220). Parametry: $1 segmenty, $2 předchozí vlna nebo NULL, $3 text chce
  * firmu, $4 text chce ukázku. U navazující vlny rozhodují lidé z předchozí
  * (segmenty se neptají), kteří neklikli, neodpověděli a nemají od té doby schůzku.
  */
 export const AUDIENCE_SQL = `
-  SELECT p.email, p.company, p.demo_url, p.main_segment FROM people p
+  SELECT p.email, p.company, p.demo_url, p.main_segment, c.basis, c.given_at FROM people p JOIN permitted c ON c.email = p.email
    WHERE NOT EXISTS (SELECT 1 FROM blocked b WHERE b.email = p.email)
      AND (NOT $3::boolean OR p.company IS NOT NULL) AND (NOT $4::boolean OR p.demo_url IS NOT NULL)
      AND CASE WHEN $2::uuid IS NULL THEN p.segments && $1::text[]
@@ -218,12 +225,12 @@ export const AUDIENCE_SQL = `
 export const audienceParams = (w: { segments: string[]; parentId: string | null; subject: string; body: string }): unknown[] =>
   [w.segments, w.parentId, needsCompany(w), needsDemo(w)]
 
-export async function audience(w: { segments: string[]; parentId: string | null; subject: string; body: string }): Promise<{ count: number; sample: (Recipient & { email: string; segment: string }) | null }> {
+export async function audience(w: { segments: string[]; parentId: string | null; subject: string; body: string }): Promise<{ count: number; sample: (Recipient & { email: string; consent: { basis: ConsentBasis; givenAt: string } }) | null }> {
   const rows = await run(`WITH ${PEOPLE_CTE}, a AS (${AUDIENCE_SQL}) SELECT a.*, count(*) OVER ()::int AS n FROM a ORDER BY a.email LIMIT 1`, audienceParams(w))
   const r = rows[0]
   return {
     count: Number(r?.n ?? 0),
-    sample: r ? { email: String(r.email), company: (r.company as string | null) ?? null, demoUrl: (r.demo_url as string | null) ?? null, segment: String(r.main_segment) } : null,
+    sample: r ? { email: String(r.email), company: (r.company as string | null) ?? null, demoUrl: (r.demo_url as string | null) ?? null, consent: { basis: r.basis as ConsentBasis, givenAt: iso(r.given_at)! } } : null,
   }
 }
 
@@ -344,8 +351,12 @@ export async function unsubscribeByToken(token: string): Promise<boolean> {
   return rows.length > 0
 }
 
-/** Denní úklid: jednotlivé zprávy starší 3 let. Zákazy posílání zůstávají. */
+/** Denní úklid: zprávy starší 3 let a doklady souhlasu 3 roky po odvolání nebo odhlášení. Zákazy posílání zůstávají. */
 export async function purgeMailingRetention(): Promise<number | null> {
   if (!(await isMailingReady())) return null
+  await adminDb`DELETE FROM mailing_consents c
+                 WHERE c.revoked_at < now() - make_interval(years => ${KEEP_CONSENT_YEARS}::int)
+                    OR EXISTS (SELECT 1 FROM mailing_optouts o WHERE o.email = c.email AND o.reason = 'unsubscribed'
+                                  AND o.created_at < now() - make_interval(years => ${KEEP_CONSENT_YEARS}::int))`
   return (await adminDb`DELETE FROM mailing_messages WHERE created_at < now() - interval '3 years' RETURNING id`).length
 }
