@@ -15,6 +15,7 @@ import {
   type ReminderSettings,
   type ReminderTone,
 } from './model'
+import { reminderKindLabel } from './overdue'
 import type { InvoiceEmailTemplate } from '@/lib/admin/invoice-email-template'
 
 /**
@@ -128,6 +129,8 @@ export type UpcomingReminderRow = {
 
 export type SentReminderRow = {
   id: string
+  /** „Připomínka" nebo „2. upomínka" (R-223). */
+  kindLabel: string
   invoiceId: string
   number: string
   client: string
@@ -180,6 +183,7 @@ type UpcomingDbRow = {
 
 type SentDbRow = {
   id: string
+  kind: string
   invoice_id: string
   invoice_number: string
   client_name: string | null
@@ -225,7 +229,7 @@ export async function loadRemindersOverview(opts: { today?: string } = {}): Prom
     },
     {
       text: `
-        SELECT r.id::text, r.invoice_id::text, i.invoice_number, i.client_name, r.to_email, r.due_on::text,
+        SELECT r.id::text, r.kind, r.invoice_id::text, i.invoice_number, i.client_name, r.to_email, r.due_on::text,
                r.status, r.attempts, r.error, r.started_at::text, r.sent_at::text,
                (SELECT d.status FROM email_deliveries d WHERE d.provider_id = r.provider_id) AS delivery
           FROM invoice_reminders r
@@ -293,6 +297,7 @@ export async function loadRemindersOverview(opts: { today?: string } = {}): Prom
         : reminderStateView({ kind: 'due' }, record, true)
     return {
       id: row.id,
+      kindLabel: reminderKindLabel(row.kind),
       invoiceId: row.invoice_id,
       number: row.invoice_number,
       client: row.client_name?.trim() || 'Bez jména',

@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2027-01-01 — review: upomínka k faktuře po splatnosti (R-223)
+Spouštěč: nová route, která posílá e-mail klientovi, a migrace, před commitem
+Rozsah: `app/api/invoices/[id]/upominka/route.ts`, `lib/admin/invoice-reminders/{overdue,overdue-store,attachment}.ts`, `components/admin/invoices/overdue-panel.tsx`, `migrations/216_upominka_po_splatnosti.sql`
+Výsledek: bez nálezu
+Kontroly: přihlášení, shodný `Origin`, UUID, Zod s délkami, předmět bez odřádkování, limit `invoice-email` společný s odesláním faktury, SQL jen parametry, text se v e-mailu escapuje, dvojí odeslání drží UNIQUE v databázi
+Zůstává: za přihlášením a na produkci neověřeno
+
 ## 2026-12-29 — review: převod kontaktů do Newsletteru (R-222)
 Spouštěč: nové akce a migrace nad osobními údaji, před commitem
 Rozsah: `migrations/215_newsletter_kontakty.sql`, `lib/admin/newsletter/contacts.ts`, `app/{newsletter-actions,mailing-consent-actions}.ts`, `components/admin/newsletter/`

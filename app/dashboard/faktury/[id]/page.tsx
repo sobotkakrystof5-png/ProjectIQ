@@ -13,6 +13,8 @@ import type { InvoiceDetail } from '@/lib/admin/invoice-queries'
 import { InvoiceDetailActions } from '@/components/InvoiceDetailActions'
 import { IssuedInvoiceActions } from '@/components/admin/invoices/issued-actions'
 import { InvoiceDeliveryBadge } from '@/components/admin/invoices/delivery-badge'
+import { OverduePanel } from '@/components/admin/invoices/overdue-panel'
+import { loadOverduePanel } from '@/lib/admin/invoice-reminders/overdue-store'
 import { PaymentMatch } from '@/components/admin/invoices/payment-match'
 import { ContactActions } from '@/components/admin/contact-actions'
 import { INVOICE_INCOME_CATEGORY } from '@/lib/invoice-constants'
@@ -99,19 +101,22 @@ export default async function InvoiceDetailPage(props: PageProps) {
   const invoice = await getInvoiceDetail(params.id)
   if (!invoice) notFound()
 
+  const today = getPragueTodayISO()
+  const overdue = isInvoiceOverdue(invoice, today)
+
   // Kandidáty na „tytéž peníze" hledáme jen tam, kde to má smysl: zaplacená
   // faktura se zakázkou, u které se ještě nerozhodlo (AD13).
-  const [projects, candidates, handover, clientVat] = await Promise.all([
+  const [projects, candidates, handover, clientVat, overduePanel] = await Promise.all([
     getInvoiceProjectOptions(),
     invoice.duplicate_risk ? getPaymentCandidates(invoice.id) : Promise.resolve([]),
     // Má zakázka vyplněný předávací dokument? Pak jde přiložit k faktuře (AD16).
     invoice.project_id ? loadHandover(invoice.project_id) : Promise.resolve(null),
     // Plátce DPH u odběratele (migrace 168); bez migrace `null` a blok se neukáže.
     loadClientVat(invoice.id),
+    // Upomínka jen u faktury, které splatnost už prošla (R-223).
+    overdue ? loadOverduePanel(invoice.id, today) : Promise.resolve(null),
   ])
 
-  const today = getPragueTodayISO()
-  const overdue = isInvoiceOverdue(invoice, today)
   const extracted = aiRows(invoice)
   const pdfHref = `/api/invoices/${invoice.id}/pdf`
 
@@ -162,6 +167,8 @@ export default async function InvoiceDetailPage(props: PageProps) {
           }
         />
       </div>
+
+      {overduePanel && <OverduePanel invoiceId={invoice.id} state={overduePanel} />}
 
       {/* Dvojí započtení rozhoduje člověk, ne odhad podle částky (AD13). */}
       {invoice.duplicate_risk && candidates.length > 0 && (

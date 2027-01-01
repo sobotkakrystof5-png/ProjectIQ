@@ -134,7 +134,7 @@ export async function sendIssuedInvoice(
  * s kontaktem se zapamatuje u něj, jinak se kontakt odběratele najde nebo
  * založí. E-mail už odešel, takže chyba tady jde jen do logu.
  */
-async function rememberRecipient(invoiceId: string, to: string): Promise<void> {
+export async function rememberRecipient(invoiceId: string, to: string): Promise<void> {
   try {
     const rows = await adminDb<{ contact_id: string | null; client_name: string | null }>`
       SELECT p.contact_id::text AS contact_id, i.client_name

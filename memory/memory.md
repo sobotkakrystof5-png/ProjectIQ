@@ -2,7 +2,7 @@
 
 > Co se děje, proč je to takhle a co se stalo. Formát a pravidla zápisu: [`pravidla.md`](pravidla.md). Stručné instrukce: [`../AGENTS.md`](../AGENTS.md); technická fakta: [`../docs/AGENTS-REFERENCE.md`](../docs/AGENTS-REFERENCE.md).
 >
-> **Poslední aktualizace:** 2026-12-28 · podrobně v Changelogu níž. Dřívější odstavce „Poslední aktualizace / Předchozí"
+> **Poslední aktualizace:** 2027-01-01 · podrobně v Changelogu níž. Dřívější odstavce „Poslední aktualizace / Předchozí"
 > jsou v `archiv/2026-11.md` → Dřívější záhlaví paměti. Rozhodnutí v plném znění: [`rozhodnuti.md`](rozhodnuti.md).
 
 ---
@@ -461,6 +461,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-220** · E-mailové vlny jen lidem se zapsaným souhlasem nebo klientům s výjimkou (2026-12-28)
 - **R-221** · Co klient dostane od VIZEONu, vypadá jako nový vizeon.cz (2026-12-28)
 - **R-222** · Kontakty jde převést do Newsletteru, odebírat začnou se zapsaným souhlasem (2026-12-29)
+- **R-223** · Upomínka k faktuře po splatnosti se posílá ručně z detailu (2027-01-01)
 
 ---
 
@@ -468,6 +469,7 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 
 - [ ] **Roční fixní náklady starší než ~3 roky:** `generate_recurring_costs` (109, 187) bere strop 36 měsíců od 1. ledna, takže řada začne 1. února a poslední rok vynechá. Na produkci teď nikoho netýká (nejstarší náklad 2026), u dnešních nákladů by chyběl rok 2029. Oprava = migrace, která začátek zarovná na rok. Padá na tom test `admin-naklady-historie` (od 2027-01-01) · od 2027-01-01
 - [ ] **Test `ads-journal` padá od 2027:** míchá pevné `NOW` z prosince 2026 se skutečným `now()`; aplikace v pořádku · `lib/__tests__/ads-journal.test.ts` · od 2027-01-01
+- [ ] **Upomínka po splatnosti (R-223) — migrace, nasazení a průchod:** kód na větvi `admin/upominka-splatnost`. Zbývá: (1) migrace 216 na produkci, (2) sloučení a push, (3) projít přihlášený: faktura po splatnosti › Poslat upomínku na vlastní e-mail → PDF dorazí, v panelu „1. upomínka · Doručeno“, tlačítko „Poslat 2. upomínku“; zaplacená faktura panel nemá; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce · od 2027-01-01
 - [ ] **Kontakty do Newsletteru (R-222) — migrace, nasazení a průchod:** kód na větvi `admin/newsletter-prevod` (obsahuje i `admin/souhlasy-emaily`, R-220). Zbývá: ~~(1) migrace 214 a 215~~ (produkce 2026-12-29), (2) sloučení a push, (3) projít přihlášený na 390 a 1280 px: Kontakty › zatržítka › Přidat do newsletteru a Zpět; Hovory › Od asistenta; Newsletter › Čekají na souhlas › Souhlasí s e-maily → Odebírají; odvolání souhlasu ho vrátí mezi čekající. Do sloučení `admin/provize` (210–212) padá `ws-schema` na mezeře v číslování · od 2026-12-29
 - [ ] **Vzhled VIZEON (R-221) — nasadit, projít a rozhodnout texty:** kód na větvi `admin/vizeon-vzhled` (worktree `.claude/worktrees/vizeon-vzhled`), bez migrace a nové env. Po nasazení projít: zkušební nabídka na vlastní e-mail (logo v Gmailu, tlačítko, na telefonu výběr varianty a razítko), náhled nabídky v adminu, faktura v PDF, pozvánka na schůzku, dotazník. Ověřeno jen na dočasných stránkách a vygenerovaných souborech s vymyšlenými daty. Kryštof rozhodne rozdíly web × nabídka (správa první měsíc zdarma, odpověď do 60 minut × 24 hodin, ceny od 25 000 Kč, e-shop ve variantě Plus): `docs/vizeon/KONTEXT.md` · od 2026-12-28
 - [ ] **Warm Calls (R-219) — průchod:** ~~migrace 213 a nasazení~~ (produkce 2026-12-28, `cb3346d5`; testovací Neon migraci nemá). Do sloučení `admin/provize` (migrace 210–212) padá `ws-schema` na mezeře v číslování. Projít přihlášený: cold calling › Warm call s výběrem seznamu → člověk v Hovorech, v kalendáři i ve Warm Calls, Zpět; Volat (1 a 2, Zavolat jindy s termínem, Backspace); schůzka na vlastní e-mail (Meet, pozvánka) a Zpět; panel člověka na telefonu; Přidat z Hovorů všechny se zájmem a Zpět; Přehled; karta na Dnes. Ověřeno testy a v prohlížeči jen nad databází v paměti s vymyšlenými lidmi (390 a 1280 px); schůzka se skutečným Googlem a karta na Dnes ne · od 2026-12-28
@@ -1212,6 +1214,10 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **fix** Finance › Podnikání, skutečná výkonnost: korunové příjmy ze zaplacených faktur (kategorie `faktura`) se do Příjmů nepočítaly, v cizí měně ano. Na produkci 96 000 → 179 440 Kč. Soubory: `lib/admin/business-overview.ts`, test `admin-finance-meny` (+1). Bez migrace. Ověřeno: `tsc`, 4 dotčené testy (58); v prohlížeči ne.
 - **fix** Zakázku s fakturou nebo zapsanou platbou už nejde smazat (ani vrácením u asistenta), tlačítko řekne proč a odkáže na uzavření. Podmínka je přímo v příkazu mazání. Soubory: `app/actions.ts` (`deleteProject`), `components/DeleteButton.tsx`, `components/admin/project-detail-view.tsx`, `lib/admin/suggestion-apply.ts`, test `admin-zalohy` (+3). Bez migrace.
 - **chore** Před nasazením: `tsc`, `npm run build:check`, celá sada 3880 prošlo, 3 pády mimo změnu (mezera migrací 210–212 v `ws-schema`, dva testy výš; ty padají i na `main`).
+
+### 2027-01-01 (upomínka k faktuře po splatnosti, R-223)
+- **feat** Detail nezaplacené faktury po splatnosti má panel „N dní po splatnosti" s Poslat upomínku: předvyplněný text podle stavu, PDF v příloze, historie s doručením, druhá upomínka navazuje na první. Finance › Připomínky upomínky vypisuje taky. Soubory: `lib/admin/invoice-reminders/{overdue,overdue-store,attachment}.ts`, `app/api/invoices/[id]/upominka/route.ts`, `components/admin/invoices/overdue-panel.tsx`, `app/dashboard/faktury/[id]/page.tsx`, `lib/admin/email-deliveries.ts`, migrace 216 (aplikována: ne), testy `upominka-faktury`, `upominka-route`.
+
 ### 2026-12-29 (Kontakty do Newsletteru, R-222)
 - **decision** R-222: převod nechá kontakt v Kontaktech, odebírat začne až se zapsaným souhlasem (R-220).
 - **feat** Zatržítka a Přidat do newsletteru v Kontaktech, Hovorech (i Od asistenta) a v AI asistentovi, tlačítko na kartě kontaktu a firmy, Newsletter › Čekají na souhlas, Zpět všude. Soubory: `lib/admin/newsletter/{contacts,transfer-model}.ts`, `components/admin/newsletter/{transfer,waiting-table,remove-waiting}.tsx`, `app/{newsletter-actions,mailing-consent-actions}.ts`, migrace 215 (aplikována: ano, viz níž), test `newsletter-prevod` (12). DECISIONS #121.

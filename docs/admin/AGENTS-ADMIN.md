@@ -951,9 +951,24 @@ poznámky přibude „Nahrazuje fakturu N.“ (`replacementNote`, při opravě o
   formulář `InvoiceEmailTemplateForm` s jinými výchozími hodnotami a akcí.
 - **Zvonek:** `invoice_reminder_sent` (souhrn běhu), `invoice_reminder_failed` (selhání nebo přerušení), vrácená připomínka
   z webhooku Resendu jako `invoice_undelivered` (`notifyUndeliveredReminder` v `lib/admin/email-deliveries.ts`).
-- **Soubory:** `lib/admin/invoice-reminders/{model,store,send}.ts`, `app/api/cron/invoice-reminders/route.ts`,
+- **Soubory:** `lib/admin/invoice-reminders/{model,store,send,attachment}.ts`, `app/api/cron/invoice-reminders/route.ts`,
   `app/dashboard/finance/{RemindersSection.tsx,reminder-actions.ts}`, `components/admin/invoices/reminders/`. Test
   `lib/__tests__/pripominky-faktur.test.ts`.
+
+### Upomínka po splatnosti (R-223)
+
+- **Co:** detail nezaplacené, nestornované faktury se splatností v minulosti má pod hlavičkou panel „N dní po splatnosti"
+  s tlačítkem **Poslat upomínku** (`components/admin/invoices/overdue-panel.tsx`). Sama neodchází. Komu, předmět a text jsou
+  předvyplněné a jdou upravit, faktura v PDF jde v příloze. Platí i pro nahranou fakturu s PDF.
+- **Text podle stavu** (`buildOverdueEmail` v `lib/admin/invoice-reminders/overdue.ts`): částka, splatnost, počet dní,
+  „posílám znovu" jen u faktury, která z adminu odešla; druhá a další navazuje na datum předchozí upomínky. Panel upozorní,
+  když na faktuře chybí účet nebo když z adminu ještě neodešla.
+- **Každá nejvýš jednou:** `invoice_reminders.kind` = `overdue_1`…`overdue_9` (migrace 216), pořadí ověřuje server a řádek
+  se zabírá podmíněným INSERT. Znovu jde poslat jen neodeslaná, přerušená (15 min) nebo vrácená; vrácená se do pořadí nepočítá.
+- **Odeslání:** `POST /api/invoices/[id]/upominka` (přihlášení, `Origin`, společný limit `invoice-email` 10 za 10 min, Chromium
+  v `next.config.mjs`) → `sendOverdueReminder` v `overdue-store.ts`. Nemění `invoices.sent_at` ani `client_email`. Doručení
+  z webhooku R-146, výpis i ve Finance › Připomínky. Bez migrace 216 panel jen řekne, že na ni čeká.
+  Test `lib/__tests__/upominka-faktury.test.ts`.
 
 ### Náprava financí (AD13, R-099)
 

@@ -1,4 +1,5 @@
 import 'server-only'
+import { overdueLevel, reminderKindLabel } from '@/lib/admin/invoice-reminders/overdue'
 import { adminDb } from '@/lib/admin/db'
 import { isUndelivered, parseResendEvent, type DeliveryEvent } from '@/lib/admin/email-delivery'
 import { createNotification } from '@/lib/notifications'
@@ -117,10 +118,10 @@ async function notifyUndeliveredReminder(
   status: string,
   notify: typeof createNotification,
 ): Promise<boolean> {
-  let reminder: { invoice_id: string; invoice_number: string; to_email: string | null } | undefined
+  let reminder: { kind: string; invoice_id: string; invoice_number: string; to_email: string | null } | undefined
   try {
-    ;[reminder] = await adminDb<{ invoice_id: string; invoice_number: string; to_email: string | null }>`
-      SELECT r.invoice_id::text, i.invoice_number, r.to_email
+    ;[reminder] = await adminDb<{ kind: string; invoice_id: string; invoice_number: string; to_email: string | null }>`
+      SELECT r.kind, r.invoice_id::text, i.invoice_number, r.to_email
         FROM invoice_reminders r JOIN invoices i ON i.id = r.invoice_id
        WHERE r.provider_id = ${providerId}
        LIMIT 1
@@ -131,10 +132,13 @@ async function notifyUndeliveredReminder(
     throw err
   }
   if (!reminder) return false
-  const body = UNDELIVERED_REMINDER_BODY[status] ?? UNDELIVERED_REMINDER_BODY.failed
+  const overdue = overdueLevel(reminder.kind) !== null
+  const body = overdue
+    ? (to: string) => `Upomínka na ${to} nedorazila. Opravte adresu a pošlete ji znovu z detailu faktury.`
+    : (UNDELIVERED_REMINDER_BODY[status] ?? UNDELIVERED_REMINDER_BODY.failed)
   await notify({
     type: 'invoice_undelivered',
-    title: `Připomínka faktury ${reminder.invoice_number} nedorazila`.slice(0, 200),
+    title: `${reminderKindLabel(reminder.kind)} faktury ${reminder.invoice_number} nedorazila`.slice(0, 200),
     body: body(reminder.to_email ?? 'klienta').slice(0, 500),
     link: `/dashboard/faktury/${reminder.invoice_id}`,
   })

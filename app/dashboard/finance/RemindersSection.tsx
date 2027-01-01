@@ -74,7 +74,7 @@ export function RemindersSection({ data }: { data: RemindersOverview }) {
 
       {data.ready && data.sent.length > 0 && (
         <Card>
-          <CardHead title="Odeslané připomínky" hint="Posledních 30, nejnovější nahoře." />
+          <CardHead title="Odeslané připomínky a upomínky" hint="Posledních 30, nejnovější nahoře. Upomínku posíláte z detailu faktury po splatnosti." />
           <ul className="divide-y divide-navy-100">
             {data.sent.map((row) => (
               <li key={row.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
@@ -90,6 +90,7 @@ export function RemindersSection({ data }: { data: RemindersOverview }) {
                       <span className="w-full text-quiet sm:w-auto">{row.client}</span>
                   </p>
                   <p className="text-sm text-quiet">
+                    {row.kindLabel}{' · '}
                     <span className="font-num">{row.whenLabel}</span>
                     {row.toEmail ? <span className="[overflow-wrap:anywhere]"> · {row.toEmail}</span> : null}
                     {' · splatnost '}

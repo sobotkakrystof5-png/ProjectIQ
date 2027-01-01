@@ -3,10 +3,11 @@ import { adminDb } from '@/lib/admin/db'
 import { addIsoDays, pragueDayOf } from '@/lib/prague-time'
 import { sendInvoiceEmail } from '@/lib/email'
 import { createNotification } from '@/lib/notifications'
-import { renderInvoicePdf } from '@/lib/invoice-pdf/render'
-import { loadIssuedInvoiceForPdf, loadIssuerProfile } from '@/lib/admin/invoice-issue'
+import type { renderInvoicePdf } from '@/lib/invoice-pdf/render'
 import { invoiceEmailValues, renderInvoiceEmail } from '@/lib/admin/invoice-email-template'
 import { MAX_REMINDER_ATTEMPTS, REMINDER_KIND, reminderPlan } from './model'
+import { prepareInvoiceAttachment } from './attachment'
+import { reminderKindLabel } from './overdue'
 import { isRemindersReady, loadReminderSettings } from './store'
 
 /**
@@ -84,19 +85,19 @@ export async function sendDueInvoiceReminders(deps: Deps = {}): Promise<Reminder
   const limit = deps.limit ?? 8
 
   // Přerušené odesílání z dřívějška: neposílat znovu, jen přiznat.
-  const interrupted = await adminDb<{ invoice_number: string }>`
+  const interrupted = await adminDb<{ invoice_number: string; kind: string }>`
     UPDATE invoice_reminders r
        SET status = 'unknown', error = 'Odesílání se přerušilo, nevíme, jestli e-mail odešel.'
       FROM invoices i
      WHERE i.id = r.invoice_id AND r.status = 'sending'
        AND r.started_at < now() - interval '15 minutes'
-    RETURNING i.invoice_number
+    RETURNING i.invoice_number, r.kind
   `
   result.interrupted = interrupted.length
   for (const row of interrupted) {
     await notify({
       type: 'invoice_reminder_failed',
-      title: `Připomínka faktury ${row.invoice_number}: nevíme, jestli odešla`.slice(0, 200),
+      title: `${reminderKindLabel(row.kind)} faktury ${row.invoice_number}: nevíme, jestli odešla`.slice(0, 200),
       body: 'Odesílání se přerušilo. Znovu ji neposílám, ať klient nedostane dvě. Když chcete, pošlete fakturu z detailu.',
       link: LINK,
     })
@@ -222,55 +223,13 @@ async function sendOne(
   template: { subject: string; body: string },
   deps: Deps,
 ): Promise<SendOutcome> {
-  const render = deps.render ?? renderInvoicePdf
   const send = deps.send ?? sendInvoiceEmail
+  const prepared = await prepareInvoiceAttachment(row, deps.render)
+  if (!prepared.ok) return prepared
 
-  let pdf: { filename: string; content: Buffer }
-  let values: Parameters<typeof invoiceEmailValues>[0]
+  const { subject, text } = renderInvoiceEmail(template, invoiceEmailValues(prepared.values))
   try {
-    if (row.issued_here) {
-      const issued = await loadIssuedInvoiceForPdf(row.id)
-      if (!issued) return { ok: false, error: 'Fakturu se nepodařilo načíst.' }
-      const content = await render(issued.invoice, { name: issued.invoice.issuer.name, logo: null })
-      pdf = { filename: issued.filename, content }
-      values = {
-        number: issued.invoice.number,
-        amount: issued.invoice.amount,
-        currency: issued.invoice.currency,
-        dueOn: issued.invoice.dueOn,
-        counterpartyName: issued.invoice.counterparty.name,
-        issuerName: issued.invoice.issuer.name,
-      }
-    } else {
-      const [stored] = await adminDb<{ b64: string | null; pdf_filename: string | null }>`
-        SELECT encode(pdf_data, 'base64') AS b64, pdf_filename FROM invoices WHERE id = ${row.id} LIMIT 1
-      `
-      if (!stored?.b64) return { ok: false, error: 'Nahraná faktura nemá PDF.' }
-      const issuer = await loadIssuerProfile()
-      pdf = {
-        filename: stored.pdf_filename || `faktura-${row.invoice_number}.pdf`,
-        content: Buffer.from(stored.b64, 'base64'),
-      }
-      values = {
-        number: row.invoice_number,
-        amount: Number(row.amount),
-        currency: row.currency,
-        dueOn: row.due_on,
-        counterpartyName: row.client_name?.trim() || '',
-        issuerName: issuer.profile.name,
-      }
-    }
-  } catch (err) {
-    console.error(
-      '[Připomínky faktur] PDF se nepodařilo připravit.',
-      err instanceof Error ? `${err.name}: ${err.message}` : String(err),
-    )
-    return { ok: false, error: 'PDF faktury se nepovedlo připravit, e-mail neodešel.' }
-  }
-
-  const { subject, text } = renderInvoiceEmail(template, invoiceEmailValues(values))
-  try {
-    const sent = await send({ to, subject, text, pdfs: [pdf] })
+    const sent = await send({ to, subject, text, pdfs: [prepared.pdf] })
     if (!sent.ok) return { ok: false, error: 'E-mail se nepodařilo odeslat.' }
     return { ok: true, providerId: sent.id, subject }
   } catch (err) {
