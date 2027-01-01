@@ -15,6 +15,8 @@ async function requireAuth() {
 //   `NOT EXISTS … deposit_transaction` je tu nová a nutná: běžná zakázka svůj zálohový příjem
 //   v transakcích má, takže bez ní by se záloha započítala dvakrát. Platí jen pro historii
 //   doplněnou ručně, kterou migrace 106 převedla ze starých Dokončených.
+//   Zaplacená faktura (kategorie 'faktura') je taky příjem: zapisuje ji jen faktura, která žádný
+//   dřívější příjem nepřevzala, takže se se zálohou ani doplatkem zakázky nesečte dvakrát.
 // - Výdaje: reálné transakce tagované area='byznys' nebo napojené na náklad (`costs`), který NENÍ
 //   označen jako 'personal' — takže osobní útraty (i když omylem uložené do `costs`) se nepočítají.
 // annualFixedCosts zůstává projekcí (fixed_monthly*12 + fixed_annual, bez 'personal' nákladů) — používá
@@ -43,7 +45,7 @@ export async function getBusinessOverview(): Promise<BusinessOverview> {
           FROM finance_transactions
           WHERE user_id IS NULL AND type = 'income'
             AND ${L.czkOnly()}
-            AND (area = 'byznys' OR category IN ('zakázka', 'dokončený projekt'))
+            AND (area = 'byznys' OR category IN ('zakázka', 'dokončený projekt', 'faktura'))
         `,
         params: [],
       },

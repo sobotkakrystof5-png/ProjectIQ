@@ -24,6 +24,7 @@ vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
 import { setAdminDbForTests, type AdminDriver } from '@/lib/admin/db'
 import { ledgerCurrencyState, ledgerSql, resetLedgerCurrencyForTests } from '@/lib/admin/ledger'
 import { insertInvoice, syncInvoiceTransaction, invoiceSyncQueries, type InvoiceInput } from '@/lib/invoices'
+import { getBusinessOverview } from '@/lib/admin/business-overview'
 import { getBusinessIncome } from '@/lib/admin/finance-queries'
 import { loadMonthMoney } from '@/lib/admin-today-queries'
 import { getPragueTodayISO } from '@/lib/prague-time'
@@ -127,6 +128,22 @@ describe('před migrací 109 — eura se už taky nesčítají s korunami', () =
     expect(summary.total).toBe(0)
     expect(summary.declared.income).toBe(0)
     expect(summary.foreign).toEqual([{ currency: 'EUR', amount: 2500, count: 1 }])
+  })
+
+  it('zaplacená faktura se počítá do skutečné výkonnosti a záloha zakázky jen jednou', async () => {
+    await db.exec(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS closed_at timestamptz;
+                   ALTER TABLE projects ADD COLUMN IF NOT EXISTS project_type text NOT NULL DEFAULT 'client';`)
+    const [p] = await rows<{ id: string }>(
+      `INSERT INTO projects (client_name, price, deposit_amount, deposit_paid, paid, closed_at)
+       VALUES ('Klient', 15000, 4500, true, true, now()) RETURNING id`,
+    )
+    await rows(
+      `INSERT INTO finance_transactions (amount, type, category, date, declared, deposit_transaction, source_project_id)
+       VALUES (4500, 'income', 'zakázka', '2026-02-01', true, true, $1)`,
+      [p.id],
+    )
+    await insertInvoice(invoice({ amount: 10500, project_id: p.id }), null)
+    expect((await getBusinessOverview()).income).toBe(15000)
   })
 
   it('korunová faktura do korunového součtu patří', async () => {
