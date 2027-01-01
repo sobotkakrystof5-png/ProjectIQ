@@ -35,7 +35,6 @@ export function DiaryAddItem({ day, placeholder, autoFocus }: { day: string; pla
       setText('')
       if (ref.current) ref.current.style.height = ''
       ref.current?.focus()
-      router.refresh()
       const added = res.items
       if (res.demoted > 0) {
         toast.message(`Priority jsou nejvýš ${DIARY_PRIORITY_MAX} na den`, {

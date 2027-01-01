@@ -268,7 +268,6 @@ export function ProjectForm({ project, prefill, services, hasPhases = false }: P
               ? { from: originalProgress, description: form.progressNote.trim() }
               : undefined
           )
-          router.refresh()
         } else {
           if (wantsInvoice) {
             // Zakázka s fakturou (a PDF do 4 MB) jde přes route handler —

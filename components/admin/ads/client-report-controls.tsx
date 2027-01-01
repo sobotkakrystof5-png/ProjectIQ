@@ -39,7 +39,6 @@ export function ClientReportDraft({
       const r = await saveClientReportNoteAction({ accountId, month, note: text })
       if (r.ok) {
         toast.success('Poznámka je uložená.')
-        router.refresh()
       } else toast.error(r.error)
     })
 
@@ -50,7 +49,6 @@ export function ClientReportDraft({
         toast.error(r.error)
         return
       }
-      router.refresh()
       const reportId = r.id
       toast.success(r.message, {
         undo: reportId
@@ -112,7 +110,6 @@ export function UnpublishClientReportButton({ id, monthLabel }: { id: string; mo
           const r = await unpublishClientReportAction(id)
           if (r.ok) {
             toast.success(r.message, { description: 'Zprávu můžete upravit a zveřejnit znovu.' })
-            router.refresh()
           } else toast.error(r.error)
         })
       }

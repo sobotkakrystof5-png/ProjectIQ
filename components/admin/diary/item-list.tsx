@@ -38,7 +38,6 @@ export function useMoveToDay() {
       toast.error(res.error)
       return false
     }
-    router.refresh()
     toast.success(label, {
       undo: async () => {
         const back = await undoMoveDiaryItemsAction(
@@ -126,7 +125,6 @@ export function DiaryItemList({
           toast.error(res.error)
           return
         }
-        router.refresh()
         toast.success('Úkol upravený', {
           undo: async () => {
             const back = await updateDiaryItemAction(item.id, { text: res.before.text })
@@ -143,7 +141,6 @@ export function DiaryItemList({
           toast.error(res.error)
           return
         }
-        router.refresh()
         toast.success('Úkol zahozený', {
           description: item.text,
           undo: async () => {
@@ -161,7 +158,6 @@ export function DiaryItemList({
           toast.error(res.error)
           return
         }
-        router.refresh()
         toast.success('Úkol smazaný', {
           description: item.text,
           undo: async () => {
@@ -179,7 +175,6 @@ export function DiaryItemList({
           toast.error(res.error)
           return
         }
-        router.refresh()
         if (action === 'confirm') return
         toast.success('Propojení odebrané', {
           undo: async () => {

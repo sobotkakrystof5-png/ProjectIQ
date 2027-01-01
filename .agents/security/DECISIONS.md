@@ -1083,3 +1083,12 @@ Revize: při účinnosti zákona o digitální ekonomice (čeká se na začátku
 - **Osobní údaje:** řádek odejde s kontaktem kaskádou, export má sekci `newsletter_prevedeno`. Smazat údaje odběratele a úklid 3 roky po odhlášení mažou i vazbu a zapsaný souhlas, jinak by se člověk vrátil mezi odběratele.
 - **Přijaté riziko:** zapsaný souhlas z hovoru nezmiňuje měření otevření a kliknutí v Ecomailu (souhlas z webu ano). Při prvním newsletteru převedeným doplnit do patičky odkaz na zásady.
 - **Revize:** spolu s #118.
+
+## 122 — Interní routa s Chromiem (R-224)
+
+- **Co:** `POST /api/interni/chromium` tiskne PDF z HTML a fotí web. Je to jediná funkce s `@sparticuz/chromium`. Volá ji jen vlastní server (`lib/chromium/remote.ts`) s `Authorization: Bearer CRON_SECRET`, bez klíče 401 (`verifyCronSecret`), tělo ověří Zod.
+- **Proč:** Chromium přes sdílené importy vozila každá stránka a studený start trval 1,7 s.
+- **Ochrany beze změny:** tisk dál bez JavaScriptu a sítě, snímek prochází týmž hlídáním adres proti SSRF (#070), a to uvnitř routy, semafor `runInChromiumSlot` platí na obou stranách.
+- **Adresa:** v produkci hlavní doména z `NEXT_PUBLIC_APP_URL`, jinde `VERCEL_URL`; přesměrování se neprovede (`redirect: 'error'`), takže klíč neodejde jinam. Brána na IP (`proxy.ts`) routu nehlídá, stejně jako crony.
+- **Přijaté riziko:** kdo má `CRON_SECRET`, vytiskne libovolné HTML a vyfotí veřejný web. Tentýž klíč už dnes spouští crony, samostatný klíč by nic nepřidal. Zapnutá Deployment Protection na Preview by tisk na Preview zastavila.
+- **Revize:** při přesunu na Cloudflare (R-135).

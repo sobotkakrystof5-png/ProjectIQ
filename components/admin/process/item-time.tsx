@@ -67,7 +67,6 @@ export function StopTimerForm({ timer, onDone }: { timer: RunningTimer; onDone?:
           setError(null)
           onDone?.()
           toast.success('Uloženo', { description: timer.workItemId ? 'Klient u položky uvidí vaši větu, délku ne.' : 'Jen do výkazu, klient nic nevidí.' })
-          router.refresh()
         })
       }}
       className="mt-3 space-y-2"
@@ -119,7 +118,6 @@ function DiscardButton({ timerId, disabled }: { timerId: string; disabled: boole
           toast.message('Stopky zahozené', {
             undo: () => void undoDeleteTimeEntry(timerId).then((r) => (r.success ? router.refresh() : toast.error(r.error ?? 'Vrátit to nejde.'))),
           })
-          router.refresh()
         })
       }
       className={secondary}
@@ -185,7 +183,6 @@ export function ItemTime({
                 start(async () => {
                   const res = await startTimer(itemId)
                   if (!res.success) return void toast.error(res.error ?? 'Stopky se nespustily.')
-                  router.refresh()
                 })
               }
               className={secondary}
@@ -248,7 +245,6 @@ function EntryRow({ entry }: { entry: WorkTimeEntry }) {
             toast.message('Záznam smazaný', {
               undo: () => void undoDeleteTimeEntry(entry.id).then((r) => (r.success ? router.refresh() : toast.error(r.error ?? 'Vrátit to nejde.'))),
             })
-            router.refresh()
           })
         }
         className="-my-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-chip text-quiet hover:bg-navy-50 hover:text-ink disabled:opacity-60"
@@ -291,7 +287,6 @@ export function StartTimerButton({ itemId, otherRunning, strong = false }: { ite
         start(async () => {
           const res = await startTimer(itemId)
           if (!res.success) return void toast.error(res.error ?? 'Stopky se nespustily.')
-          router.refresh()
         })
       }
       className={

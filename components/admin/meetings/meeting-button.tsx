@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { MeetingDialog, type MeetingFormInitial } from '@/components/admin/meetings/meeting-form'
+import { MeetingDialog } from '@/components/admin/meetings/meeting-dialog-lazy'
+import type { MeetingFormInitial } from '@/components/admin/meetings/meeting-form'
 import type { MeetingContext } from '@/lib/admin/meetings/entry'
 
 /**

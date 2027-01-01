@@ -1,7 +1,6 @@
 'use client'
 
 import { useMemo, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import {
   Star, ChevronDown, ChevronRight, Clock, Copy, Check, Trash2,
   Link2, Quote, ShieldCheck, Loader2, Inbox, ExternalLink,
@@ -172,7 +171,6 @@ function SurveySummary({ surveys }: { surveys: SurveyWithProject[] }) {
 // ─── Nespokojení ────────────────────────────────────────────────────────────
 
 function Detractors({ surveys }: { surveys: SurveyWithProject[] }) {
-  const router = useRouter()
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [, start] = useTransition()
   const list = unhandledDetractors(surveys).filter(s => !hidden.has(s.id)) as SurveyWithProject[]
@@ -202,10 +200,8 @@ function Detractors({ surveys }: { surveys: SurveyWithProject[] }) {
               next.delete(survey.id)
               return next
             })
-            router.refresh()
           }),
       })
-      router.refresh()
     })
   }
 

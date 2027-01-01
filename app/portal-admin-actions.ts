@@ -189,21 +189,3 @@ export async function removeMember(clientId: string, memberId: string): Promise<
   revalidatePath(`${PATH}/${c.data}`)
   return { success: true }
 }
-
-/** Odpověď klientovi do jeho prostoru (zpráva ve vlákně u zakázky). */
-export async function replyToClient(projectId: string, body: string): Promise<Result> {
-  await requireAuth()
-  const p = idSchema.safeParse(projectId)
-  const text = z.string().trim().min(1, 'Napište prosím zprávu.').max(2000, 'Zpráva může mít nejvýše 2000 znaků.').safeParse(body)
-  if (!p.success) return { success: false, error: 'Neplatná zakázka.' }
-  if (!text.success) return { success: false, error: text.error.issues[0].message }
-  const linked = await sql`SELECT client_id FROM portal.projects WHERE id = ${p.data}`
-  const clientId = (linked[0] as { client_id: string } | undefined)?.client_id
-  if (!clientId) return { success: false, error: 'Zakázka není propojená s klientským prostorem.' }
-  await sql`
-    INSERT INTO portal.messages (client_id, project_id, author, body)
-    VALUES (${clientId}, ${p.data}, 'admin', ${text.data})
-  `
-  revalidatePath(`/klient/projekt/${p.data}`)
-  return { success: true }
-}

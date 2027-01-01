@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Loader2, MessageSquarePlus } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -118,7 +117,6 @@ export function Gallery({ items, pins = [] }: { items: MediaItem[]; pins?: Image
 
 /** Lupa s komentářem do obrázku (KP24, N5): klik do obrázku, text, položka v Procesu. */
 export function ImageWithComments({ item, pins }: { item: MediaItem; pins: ImagePin[] }) {
-  const router = useRouter()
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null)
   const [body, setBody] = useState('')
   const [pending, startTransition] = useTransition()
@@ -162,7 +160,6 @@ export function ImageWithComments({ item, pins }: { item: MediaItem; pins: Image
       setDraft(null)
       setBody('')
       setMessage({ tone: 'ok', text: 'Komentář je v Procesu. Kryštof ho uvidí přímo v obrázku.' })
-      router.refresh()
     })
   }
 

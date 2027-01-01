@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { ExternalLink, Loader2, RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -31,7 +30,6 @@ export function DemoRebuildButton({
   website: string | null
   need: Exclude<DemoRebuildNeed, null>
 }) {
-  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [pending, startTransition] = useTransition()
   const [value, setValue] = useState(email ?? '')
@@ -53,7 +51,6 @@ export function DemoRebuildButton({
       }
       toast.success('Ukázka se staví', { description: `Do 10 minut odejde na ${res.to}.` })
       setOpen(false)
-      router.refresh()
     })
   }
 

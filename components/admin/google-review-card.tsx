@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { Card, CardHead } from '@/components/admin/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,7 +13,6 @@ import { saveGoogleReviewSetting } from '@/app/closed-actions'
  * nabídne po odeslání a zkopíruje jim jejich text, ať ho jen vloží.
  */
 export function GoogleReviewCard({ url }: { url: string | null }) {
-  const router = useRouter()
   const [value, setValue] = useState(url ?? '')
   const [error, setError] = useState<string | null>(null)
   const [pending, start] = useTransition()
@@ -29,7 +27,6 @@ export function GoogleReviewCard({ url }: { url: string | null }) {
         return
       }
       toast.success(res.url ? 'Odkaz na recenzi je uložený.' : 'Odkaz na recenzi je smazaný.')
-      router.refresh()
     })
   }
 

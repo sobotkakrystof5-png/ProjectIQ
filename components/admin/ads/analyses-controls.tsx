@@ -78,7 +78,6 @@ export function PasteReviewForm({
       setText('')
       setOpen(false)
       setNotes(r.notes)
-      router.refresh()
       toast.success(r.recommendations > 0 ? `Rozbor je uložený, doporučení: ${r.recommendations}` : 'Rozbor je uložený', {
         description: r.notes[0],
         undo: () =>
@@ -148,7 +147,6 @@ export function AiContextForm({ initial }: { initial: string }) {
             toast.error(r.error)
             return
           }
-          router.refresh()
           toast.success('Uloženo. Další podklady pro Claude to už budou obsahovat.')
         })
       }}
@@ -201,7 +199,6 @@ export function RecommendationActions({ id, title, status }: { id: string; title
       }
       setRejecting(false)
       setReason('')
-      router.refresh()
       toast.success(DONE_TOAST[action], {
         description: title,
         undo: () =>
@@ -300,7 +297,6 @@ export function DeleteReviewButton({ id }: { id: string }) {
             toast.error(r.error)
             return
           }
-          router.refresh()
           toast.success('Rozbor je smazaný', {
             undo: () =>
               start(async () => {

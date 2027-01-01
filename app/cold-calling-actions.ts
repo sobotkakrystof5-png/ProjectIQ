@@ -6,17 +6,11 @@ import { requireAuth } from '@/lib/auth'
 import { lookupIco } from '@/lib/ares'
 import {
   changeColdCallOutcome,
-  cityFromAddress,
-  giveUpColdLead,
-  recordColdCall,
+  cityFromAddress, recordColdCall,
   saveColdLead,
-  undoColdCall,
-  undoGiveUpColdLead,
-  updateColdCallNote,
+  undoColdCall, updateColdCallNote,
   type ChangeOutcomeOk,
-  type ColdResult,
-  type GiveUpOk,
-  type RecordColdCallOk,
+  type ColdResult, type RecordColdCallOk
 } from '@/lib/admin/cold/calls'
 import { COLD_MANUAL_TO, COLD_MEETING_OUTCOMES, COLD_OUTCOME_BUTTONS, COLD_OUTCOMES, COLD_STATUSES, coldButtonOutcome } from '@/lib/admin/cold/model'
 import { addColdAdjustment, deleteColdAdjustment, restoreColdAdjustment } from '@/lib/admin/cold/adjustments'
@@ -125,31 +119,6 @@ export async function updateColdCallNoteAction(raw: unknown): Promise<ColdResult
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Neplatné údaje.' }
   const res = await updateColdCallNote(parsed.data.callId, parsed.data.note)
   if (res.ok) revalidatePath(PATH)
-  return res
-}
-
-export async function giveUpColdLeadAction(leadId: unknown): Promise<ColdResult<GiveUpOk>> {
-  await requireAuth()
-  const parsed = UUID.safeParse(leadId)
-  if (!parsed.success) return { ok: false, error: 'Firma nenalezena.' }
-  const res = await giveUpColdLead(parsed.data)
-  if (res.ok) revalidate()
-  return res
-}
-
-const undoGiveUpSchema = z.object({
-  leadId: UUID,
-  status: z.enum(COLD_STATUSES),
-  nextCallAt: z.string().datetime({ offset: true }).nullable(),
-})
-
-export async function undoGiveUpColdLeadAction(raw: unknown): Promise<ColdResult> {
-  await requireAuth()
-  const parsed = undoGiveUpSchema.safeParse(raw)
-  if (!parsed.success) return { ok: false, error: 'Neplatné údaje.' }
-  const d = parsed.data
-  const res = await undoGiveUpColdLead(d.leadId, d.status, d.nextCallAt ? new Date(d.nextCallAt) : null)
-  if (res.ok) revalidate()
   return res
 }
 

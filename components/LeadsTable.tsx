@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { Fragment, useEffect, useOptimistic, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { Plus, Trash2, Pencil, Check, X, Phone, Mail, Building2, User, ChevronDown, ChevronRight, FolderPlus, PhoneCall, Users, AtSign, MessageCircle, Video, MoreHorizontal, Clock, Undo2, Send, CheckCircle2, CalendarDays, StickyNote, ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
@@ -11,7 +12,7 @@ import { LEAD_ACTION_TONE, LEAD_STATUS_TONE, toneVariant } from '@/lib/admin-sta
 import { createLead, updateLead, deleteLead, convertLeadToProject, setCallAnswered, moveLeadToWaiting, moveLeadFromWaiting, addLeadNote, deleteLeadNote, getLeadNotes } from '@/app/calls-actions'
 import type { LeadPayload } from '@/app/calls-actions'
 import type { SortDir } from '@/lib/admin-table'
-import { LeadEmailDialog, type LeadEmailReadiness } from '@/components/LeadEmailDialog'
+import type { LeadEmailReadiness } from '@/components/LeadEmailDialog'
 import { MeetingButton } from '@/components/admin/meetings/meeting-button'
 import { ColdHistoryLink } from '@/components/admin/cold/history-link'
 import { EmailConsent } from '@/components/admin/mailing/consent'
@@ -33,6 +34,8 @@ import {
   type LeadActionType,
   type LeadNote,
 } from '@/lib/types'
+
+const LeadEmailDialog = dynamic(() => import('@/components/LeadEmailDialog').then((mod) => mod.LeadEmailDialog), { ssr: false })
 
 /**
  * Pole v řádku tabulky (AD17). Dílky mají pro pole rádius 12 px a navy okraj

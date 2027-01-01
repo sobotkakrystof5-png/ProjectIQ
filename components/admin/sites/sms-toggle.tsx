@@ -1,13 +1,11 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { toast } from '@/components/ui/toast'
 import { setSiteSmsAction } from '@/app/sites-actions'
 
 /** SMS při výpadku u webu (R-211): nejvýš jedna za den. Upozornění ve zvonku chodí vždy. */
 export function SmsToggle({ siteId, on }: { siteId: string; on: boolean }) {
-  const router = useRouter()
   const [checked, setChecked] = useState(on)
   const [pending, startTransition] = useTransition()
   return (
@@ -26,7 +24,6 @@ export function SmsToggle({ siteId, on }: { siteId: string; on: boolean }) {
               toast.error(res.error)
               return
             }
-            router.refresh()
           })
         }}
         className="mt-0.5 h-5 w-5 shrink-0 accent-navy-700"

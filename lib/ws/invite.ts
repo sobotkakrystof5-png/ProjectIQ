@@ -26,8 +26,6 @@ function pepper(): string {
   return value
 }
 
-export const isWsInviteConfigured = (): boolean => (process.env.PORTAL_INVITE_PEPPER ?? '').length >= 32
-
 export const isWsInviteCodeShape = (code: string): boolean => CODE_RE.test(code)
 
 function randomToken(): string {

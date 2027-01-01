@@ -30,7 +30,6 @@ export function TeamProfileForm({ name, chatName, phone }: { name: string; chatN
         return
       }
       toast.success('Uloženo')
-      router.refresh()
     })
   }
 

@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import { addIsoDays } from '@/lib/prague-time'
 import { czDate, invoiceEmailTemplateSchema, type InvoiceEmailTemplate } from '@/lib/admin/invoice-email-template'
 
@@ -51,11 +50,6 @@ export function parseReminderSettings(raw: unknown): ReminderSettings {
     ? { enabled, template: parsed.data, custom: true }
     : { enabled, template: { ...DEFAULT_REMINDER_TEMPLATE }, custom: false }
 }
-
-export const reminderSettingsSchema = z.object({
-  enabled: z.boolean(),
-  template: invoiceEmailTemplateSchema.nullable(),
-})
 
 /** Den, kdy připomínka odchází: den před splatností. */
 export function reminderDay(dueOn: string): string {

@@ -106,7 +106,6 @@ export function SiteForm(props: Props) {
           return
         }
         toast.success('Uloženo')
-        router.refresh()
         props.onDone?.()
         return
       }

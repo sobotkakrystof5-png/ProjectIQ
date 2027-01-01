@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
+import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, m } from 'framer-motion'
 import {
@@ -32,10 +33,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { AdminEventModal, type EditableEvent } from './AdminEventModal'
+import type { EditableEvent } from './AdminEventModal'
 import { MeetingReschedule } from '@/components/admin/meeting-reschedule'
-import { MeetingPanel } from '@/components/admin/meetings/meeting-panel'
-import { MeetingDialog } from '@/components/admin/meetings/meeting-form'
+import { MeetingDialog } from '@/components/admin/meetings/meeting-dialog-lazy'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Toolbar } from '@/components/ws/app/toolbar'
@@ -57,6 +57,10 @@ import {
   covers, mergeRanges, neighbourAnchor, startOfMonthIso, startOfWeekIso, viewRange,
   type CalendarView, type DayRange,
 } from '@/lib/admin/calendar-window'
+
+// Okna se stahují, až je někdo otevře (R-224): kalendář je i na Dnes a v Hovorech.
+const AdminEventModal = dynamic(() => import('./AdminEventModal').then((mod) => mod.AdminEventModal), { ssr: false })
+const MeetingPanel = dynamic(() => import('@/components/admin/meetings/meeting-panel').then((mod) => mod.MeetingPanel), { ssr: false })
 
 // Tvary dat ze serveru žijí v `lib/admin/calendar.ts` — ten je čte z databáze
 // a importuje je i server action pro dotažení dalšího období (AD08).
@@ -488,8 +492,10 @@ function sameText(a: string, b: string): boolean {
   return norm(a) === norm(b)
 }
 
+const TIME_FORMAT = new Intl.DateTimeFormat('cs-CZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Prague' })
+
 function formatTime(date: Date): string {
-  return date.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Prague' })
+  return TIME_FORMAT.format(date)
 }
 
 function formatShortDate(date: Date): string {
@@ -624,7 +630,6 @@ function ResendInviteButton({ eventId }: { eventId: string }) {
           const res = await resendMeetingInvite(eventId)
           if (res.ok) toast.success('E-mail klientovi odešel.')
           else toast.error(res.error ?? 'E-mail se nepodařilo odeslat.')
-          router.refresh()
         })
       }
       className="min-h-11 text-xs font-semibold text-navy-700 underline-offset-4 hover:underline disabled:opacity-60"
@@ -1335,7 +1340,7 @@ function MonthView({
                     >
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={style.dot} />
                       <span className="min-w-0 flex-1 truncate">
-                        {!ev.allDay && `${ev.startsAt.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Prague' })} `}
+                        {!ev.allDay && `${formatTime(ev.startsAt)} `}
                         {ev.label}
                       </span>
                       {ev.meta.invite && <InviteIcon mark={ev.meta.invite} />}

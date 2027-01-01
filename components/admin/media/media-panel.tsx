@@ -55,7 +55,6 @@ export function MediaPanel({ projectId, state, pins = [] }: { projectId: string;
       const res = await takeLiveSnapshot(projectId)
       if (res.success) {
         toast.success('Živá verze je vyfocená.')
-        router.refresh()
       } else toast.error(res.error)
     } catch {
       toast.error('Snímek se nepodařilo udělat. Zkuste to prosím znovu.')

@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { MeetingDialog } from '@/components/admin/meetings/meeting-form'
+import { MeetingDialog } from '@/components/admin/meetings/meeting-dialog-lazy'
 import { defaultIntro } from '@/lib/admin/meeting-email'
 import type { OutreachQueueRow } from '@/lib/admin/outreach-view'
 

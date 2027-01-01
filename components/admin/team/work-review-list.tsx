@@ -48,7 +48,6 @@ function WorkReviewRow({ review: r, showProject }: { review: WorkReview; showPro
       }
       setReturning(false)
       setNote('')
-      router.refresh()
       toast.success(kind === 'approve' ? 'Posláno klientovi' : `Vráceno, ${r.memberName} uvidí poznámku`, {
         description: kind === 'approve' ? 'Klient potvrdí, jestli to sedí.' : undefined,
         duration: 10_000,

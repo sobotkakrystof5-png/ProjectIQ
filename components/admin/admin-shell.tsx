@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { AdminMobileTabs, AdminNavList } from './admin-nav'
 import { AdminRoot } from './admin-root'
 import { AdminSearch } from './admin-search'
-import { AssistantPanel } from './assistant-panel'
+import { AssistantLauncher } from './assistant-launcher'
 
 function Logo() {
   return (
@@ -134,7 +134,7 @@ export function AdminShell({
       </div>
 
       {/* Asistent je dostupný z každé obrazovky; otevírá ho ⌘K (AD14). */}
-      <AssistantPanel />
+      <AssistantLauncher />
     </AdminRoot>
   )
 }

@@ -1,13 +1,11 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { addWorkItem } from '@/app/process-actions'
 
 /** Ručně založená položka Procesu (KP19). Klient ji potvrdí „Ano, chci". */
 export function AddWorkItemForm({ projectId }: { projectId: string }) {
-  const router = useRouter()
   const [body, setBody] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
@@ -27,7 +25,6 @@ export function AddWorkItemForm({ projectId }: { projectId: string }) {
           setError(null)
           setDone(true)
           setBody('')
-          router.refresh()
         })
       }}
       className="space-y-2"

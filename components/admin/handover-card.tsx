@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { FileText, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -34,7 +33,6 @@ export function HandoverCard({
   saved: boolean
   className?: string
 }) {
-  const router = useRouter()
   const [doc, setDoc] = useState<HandoverDoc>(initial)
   const [ulozeno, setUlozeno] = useState(saved)
   const [pending, start] = useTransition()
@@ -54,7 +52,6 @@ export function HandoverCard({
       }
       setUlozeno(true)
       toast.success('Předávací dokument uložený.')
-      router.refresh()
     })
 
   return (

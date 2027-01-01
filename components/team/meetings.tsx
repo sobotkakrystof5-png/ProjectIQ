@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { CalendarPlus, Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -58,7 +57,6 @@ export function MeetingButton({
 }
 
 function MeetingForm({ today, projects, fixed, onClose }: { today: string; projects: Project[]; fixed?: string; onClose: () => void }) {
-  const router = useRouter()
   const first = fixed ?? (projects.length === 1 ? projects[0].id : '')
   const [projectId, setProjectId] = useState(first)
   const [title, setTitle] = useState('')
@@ -87,7 +85,6 @@ function MeetingForm({ today, projects, fixed, onClose }: { today: string; proje
       return
     }
     onClose()
-    router.refresh()
     if (res.guest && !res.invited) toast.error('Schůzka je v kalendáři, ale pozvánka klientovi neodešla. Pošlete mu odkaz na Meet.')
     else toast.success(res.guest ? 'Schůzka je naplánovaná, klientovi přišla pozvánka od Googlu' : 'Schůzka je naplánovaná')
   }
@@ -173,7 +170,6 @@ export function TeamMeetingList({ meetings, today }: { meetings: TeamMeeting[]; 
 }
 
 function MeetingRow({ meeting: m, today }: { meeting: TeamMeeting; today: string }) {
-  const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [mode, setMode] = useState<'idle' | 'move' | 'cancel'>('idle')
   const start = pragueParts(m.startsAt)
@@ -186,7 +182,6 @@ function MeetingRow({ meeting: m, today }: { meeting: TeamMeeting; today: string
       const res = await moveMeetingAction({ id: m.id, day, time, minutes: length })
       if (!res.ok) return void toast.error(res.error)
       setMode('idle')
-      router.refresh()
       toast.success('Schůzka je posunutá, klientovi přišla změna od Googlu')
     })
 
@@ -194,7 +189,6 @@ function MeetingRow({ meeting: m, today }: { meeting: TeamMeeting; today: string
     startTransition(async () => {
       const res = await cancelMeetingAction(m.id)
       if (!res.ok) return void toast.error(res.error)
-      router.refresh()
       if (res.googleFailed) toast.error('Schůzka je zrušená tady, v Google Kalendáři ji prosím smažte ručně.')
       else toast.success('Schůzka je zrušená, klientovi přišlo zrušení od Googlu')
     })
@@ -267,7 +261,6 @@ function MeetingRow({ meeting: m, today }: { meeting: TeamMeeting; today: string
 }
 
 export function GoogleDisconnectButton() {
-  const router = useRouter()
   const [pending, startTransition] = useTransition()
   return (
     <Button
@@ -278,7 +271,6 @@ export function GoogleDisconnectButton() {
         startTransition(async () => {
           const res = await disconnectGoogleAction()
           if (!res.ok) return void toast.error(res.error)
-          router.refresh()
           toast.success('Google účet je odpojený')
         })
       }

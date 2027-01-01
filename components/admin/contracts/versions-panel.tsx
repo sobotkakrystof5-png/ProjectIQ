@@ -63,7 +63,6 @@ export function VersionsPanel({
         toast.error(res.error)
         return
       }
-      router.refresh()
       toast.success(`Verze ${v.n} je zase aktuální`, {
         undo: () =>
           start(async () => {

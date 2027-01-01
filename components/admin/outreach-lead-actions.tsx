@@ -53,10 +53,8 @@ export function OutreachLeadActions({
         undo: () =>
           start(async () => {
             await undoDismissOutreachLead(row.id)
-            router.refresh()
           }),
       })
-      router.refresh()
     })
 
   return (

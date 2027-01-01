@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Plus } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
@@ -11,7 +10,6 @@ import { createColdLeadAction, undoCreateColdLeadAction } from '@/app/cold-calli
 
 /** Ruční přidání jedné firmy do cold callingu, bez importu seznamu. Firma jde rovnou do fronty. */
 export function AddColdFirm({ variant = 'primary' }: { variant?: 'primary' | 'outline' }) {
-  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState<ColdLeadForm>(EMPTY_COLD_FORM)
   const [saving, setSaving] = useState(false)
@@ -27,7 +25,6 @@ export function AddColdFirm({ variant = 'primary' }: { variant?: 'primary' | 'ou
     }
     setOpen(false)
     setForm(EMPTY_COLD_FORM)
-    router.refresh()
     toast.success(`${res.company} je ve frontě k volání`, {
       duration: 10_000,
       undo: async () => {
@@ -36,7 +33,6 @@ export function AddColdFirm({ variant = 'primary' }: { variant?: 'primary' | 'ou
           toast.error(back.error)
           return
         }
-        router.refresh()
       },
     })
   }

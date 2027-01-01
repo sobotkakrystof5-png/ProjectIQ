@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { COLD_SELECT_CLASS } from '@/components/admin/cold/filters'
@@ -18,7 +17,6 @@ type Fixable = Exclude<ColdOutcome, 'meeting'>
  * stav nemění (ty mají Hovory a kalendář). Uložení se Zpět, který vrátí i stav.
  */
 export function CallOutcomeFix({ callId, outcome }: { callId: string; outcome: ColdOutcome }) {
-  const router = useRouter()
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState<Fixable>(outcome === 'meeting' ? 'warm' : outcome)
   const [pending, startTransition] = useTransition()
@@ -33,7 +31,6 @@ export function CallOutcomeFix({ callId, outcome }: { callId: string; outcome: C
         return
       }
       setEditing(false)
-      router.refresh()
       if (quiet || res.previous === 'meeting') return
       const previous = res.previous
       const leadBefore = res.leadBefore

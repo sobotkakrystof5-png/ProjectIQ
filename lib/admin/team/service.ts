@@ -32,11 +32,6 @@ export async function isTeamReady(): Promise<boolean> {
   return teamReady
 }
 
-/** Jen pro testy. */
-export function resetTeamReadyForTests(): void {
-  teamReady = null
-}
-
 const iso = (v: unknown): string | null => (v == null ? null : v instanceof Date ? v.toISOString() : String(v))
 
 function failed(err: unknown, what: string): { ok: false; error: string } {

@@ -9,9 +9,7 @@ import {
   restoreObligation,
   setClientReminders,
   setObligationStatus,
-  suggestObligations,
-  updateObligation,
-  type ObligationSnapshot,
+  suggestObligations, type ObligationSnapshot
 } from '@/lib/admin/contracts/obligations'
 import { OBLIGATION_DETAIL_MAX, OBLIGATION_TITLE_MAX } from '@/lib/admin/contracts/obligations-model'
 import type { ContractResult } from '@/lib/admin/contracts/store'
@@ -50,17 +48,6 @@ export async function addObligationAction(contractId: unknown, raw: unknown): Pr
   if (!input.success) return fail(input.error.issues[0]?.message ?? 'Neplatné údaje.')
   const res = await addObligation(id.data, input.data)
   if (res.ok) refresh(id.data)
-  return res
-}
-
-export async function updateObligationAction(contractId: unknown, obligationId: unknown, raw: unknown): Promise<ContractResult> {
-  await requireAuth()
-  const ids = z.object({ c: idSchema, o: idSchema }).safeParse({ c: contractId, o: obligationId })
-  const input = inputSchema.safeParse(raw)
-  if (!ids.success) return fail('Povinnost nenalezena.')
-  if (!input.success) return fail(input.error.issues[0]?.message ?? 'Neplatné údaje.')
-  const res = await updateObligation(ids.data.o, input.data)
-  if (res.ok) refresh(ids.data.c)
   return res
 }
 

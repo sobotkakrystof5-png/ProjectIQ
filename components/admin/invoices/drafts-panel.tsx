@@ -146,7 +146,6 @@ function DraftRow({ draft }: { draft: InvoiceDraft }) {
         toast.error(result.error)
         return
       }
-      router.refresh()
       toast.message('Koncept zahozený', {
         undo: () => {
           void restoreInvoiceDraft(draft.id).then(r => {

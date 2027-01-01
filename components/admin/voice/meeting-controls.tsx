@@ -48,7 +48,6 @@ export function MeetingSummarizeButton({ id, again, disabled }: { id: string; ag
           const res = await summarizeVoiceMeeting(id)
           if (!res.ok) return void toast.error(res.error)
           toast.success('Shrnutí je hotové')
-          router.refresh()
         })
       }
     >
@@ -70,7 +69,6 @@ export function MeetingContact({ id, contactId, contactName }: { id: string; con
       if (!res.ok) return void toast.error(res.error)
       setEditing(false)
       setValue('')
-      router.refresh()
     })
 
   if (editing) {
@@ -136,7 +134,6 @@ export function MeetingActions({ id, title }: { id: string; title: string | null
             const res = await renameVoiceMeeting(id, name)
             if (!res.ok) return void toast.error(res.error)
             setRenaming(false)
-            router.refresh()
           })
         }}
       >
@@ -175,7 +172,6 @@ export function MeetingActions({ id, title }: { id: string; title: string | null
               if (!res.ok) return void toast.error(res.error)
               toast.success('Schůzka smazaná')
               router.push('/dashboard/schuzky')
-              router.refresh()
             })
           }
         >

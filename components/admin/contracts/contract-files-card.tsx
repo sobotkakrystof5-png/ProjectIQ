@@ -111,7 +111,6 @@ export function ContractFilesCard({
       toast.success('Smlouva je ukončená.', {
         undo: () => void undoTerminateContractAction(contractId, prev).then(() => router.refresh()),
       })
-      router.refresh()
     })
 
   const convert = () =>

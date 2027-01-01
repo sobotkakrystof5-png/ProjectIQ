@@ -58,7 +58,6 @@ export function PlannedButton({ day, plannedAt, count }: { day: string; plannedA
             toast.error(res.error)
             return
           }
-          router.refresh()
           toast.success('Zítřek je naplánovaný. Dobrou noc.', {
             undo: async () => {
               const back = await setDiaryPlannedAction(day, false)

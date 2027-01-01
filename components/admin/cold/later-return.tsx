@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { returnColdLaterAction, undoReturnColdLaterAction } from '@/app/cold-calling-actions'
@@ -24,7 +23,6 @@ export function ReturnLaterButton({
   label: string
   variant?: 'outline' | 'primary' | 'ghost'
 }) {
-  const router = useRouter()
   const [busy, setBusy] = useState(false)
 
   async function run() {
@@ -45,10 +43,8 @@ export function ReturnLaterButton({
           toast.error(back.error)
           return
         }
-        router.refresh()
       },
     })
-    router.refresh()
   }
 
   return (

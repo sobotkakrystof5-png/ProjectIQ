@@ -8,11 +8,6 @@ import { adminDb } from '@/lib/admin/db'
 
 let ready: boolean | null = null
 
-/** Jen pro testy. */
-export function resetCostDocsReadyForTests(): void {
-  ready = null
-}
-
 export async function isCostDocsReady(): Promise<boolean> {
   if (ready === true) return true
   const [rows] = await adminDb.batch([

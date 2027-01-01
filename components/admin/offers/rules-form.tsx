@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
 import { Card, CardHead } from '@/components/admin/card'
@@ -74,7 +73,6 @@ function RangeInputs({
 }
 
 export function RulesForm({ rules: initial, stored, updatedAt }: { rules: PricingRules; stored: boolean; updatedAt: string | null }) {
-  const router = useRouter()
   const [rules, setRules] = useState(initial)
   const [texts, setTexts] = useState(() => textState(initial))
   const [pending, start] = useTransition()
@@ -106,7 +104,6 @@ export function RulesForm({ rules: initial, stored, updatedAt }: { rules: Pricin
       }
       setRules(res.rules)
       toast.success(`Uloženo jako verze ${res.rules.version}`, { description: 'Platí pro nové nabídky, odeslané se nemění.' })
-      router.refresh()
     })
 
   const reset = () => {

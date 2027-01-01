@@ -21,7 +21,6 @@ export function PortalLinkRotate({ projectId }: { projectId: string }) {
         toast.error(res.error)
         return
       }
-      router.refresh()
       toast.success('Odkaz je nový. Starý už nefunguje.', {
         description: 'Pošlete klientovi ten nový.',
         undo: () => {

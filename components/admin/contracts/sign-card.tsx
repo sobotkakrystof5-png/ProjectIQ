@@ -70,7 +70,6 @@ export function SignCard(props: Props) {
             duration: 14000,
           })
         } else toast.success(`Podepsáno jako ${res.number}.`)
-        router.refresh()
       })
 
     return (
@@ -129,7 +128,6 @@ export function SignCard(props: Props) {
         return
       }
       toast.success('Smlouva odejde klientovi za 15 s.', { undo: () => undoSend(props.contractId), undoLabel: 'Neposílat', duration: 14000 })
-      router.refresh()
     })
 
   return (

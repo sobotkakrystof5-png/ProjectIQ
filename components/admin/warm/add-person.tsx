@@ -59,7 +59,6 @@ export function AddWarmPerson({
     setForm(EMPTY_WARM_FORM)
     setTalkedOn('')
     setDay('')
-    router.refresh()
     toast.success(res.created ? `${res.name} je ve Warm Calls` : `${res.name} už ve Warm Calls byl`, {
       description: res.created ? 'Najdete ho i v Hovorech.' : 'Doplnili jsme, co je nové.',
       duration: UNDO_MS,
@@ -138,7 +137,6 @@ export function AddAllFromHovory({ count, listId, listName, variant = 'outline' 
       toast.error(res.error)
       return
     }
-    router.refresh()
     toast.success(`Přidáno: ${plural(res.ids.length, ['člověk', 'lidé', 'lidí'])}`, {
       description: listName ? `Jsou v seznamu ${listName}. V Hovorech zůstali beze změny.` : 'V Hovorech zůstali beze změny.',
       duration: UNDO_MS,

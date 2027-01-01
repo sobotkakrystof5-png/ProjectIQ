@@ -60,32 +60,9 @@ const nextConfig = {
   outputFileTracingIncludes: {
     // lib/invoice-pdf/render.ts čte písma a tokeny za běhu přes readFile (152 kB).
     '/**': ['./lib/invoice-pdf/assets/**/*', './app/ws-tokens.css'],
-    // Chromium jen tam, kde vzniká PDF faktury.
-    '/api/ws/*/faktury/*/pdf': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    // Admin: faktura vystavená v adminu nemá uložené PDF, vyrábí se při stažení (AD12).
-    '/api/invoices/*/pdf': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    // Odeslání faktury e-mailem vyrábí PDF taky — a od AD16 k němu umí přiložit
-    // předávací dokument.
-    '/api/invoices/*/email': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    // Upomínka po splatnosti posílá fakturu v PDF znovu (R-223).
-    '/api/invoices/*/upominka': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    // „Schválit a poslat" u konceptu faktury vystaví a hned posílá PDF (R-117).
-    '/api/invoices/drafts/*/send': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    // Admin: předávací dokument „co bylo dodané“ (AD16).
-    '/api/projects/*/predani': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    // Shrnutí schůzky z ZakazIQ Voice: PDF ke stažení a příloha e-mailu klientovi (R-151).
-    '/api/voice/meetings/*/pdf': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    '/api/voice/meetings/*/send': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    // Totéž odeslání z aplikace na Macu (klíč zařízení).
-    '/api/public/voice/meetings/*/send': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    // Klientský prostor: PDF vystavené faktury se vyrábí z projekce při stažení (KP13).
-    '/api/klient/faktury/*/pdf': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    '/z/*/faktura/*': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    '/w/ucet/export': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    '/w/*/faktury': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    '/api/cron/ws-email': ['./node_modules/@sparticuz/chromium/bin/**/*'],
-    // Připomínka splatnosti den předem posílá fakturu v PDF znovu (R-194).
-    '/api/cron/invoice-reminders': ['./node_modules/@sparticuz/chromium/bin/**/*'],
+    // Chromium (70 MB) nese jediná funkce, ostatní ji volají přes lib/chromium/remote.ts
+    // (DECISIONS #122). Hlídá to lib/chromium/__tests__/chromium-guard.test.ts.
+    '/api/interni/chromium': ['./node_modules/@sparticuz/chromium/bin/**/*'],
     // Novinky ke změnám z Claude Code (R-195): lib/novinky/sync.ts je čte za běhu
     // a zveřejní je minutový spouštěč nebo otevření Novinek v adminu.
     '/api/cron/meeting-reminders': ['./novinky/*.md'],

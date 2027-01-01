@@ -15,18 +15,6 @@ import { notifyPaymentFailed } from './email/notify'
 
 export type StripeEventResult = 'processed' | 'duplicate' | 'ignored'
 
-export const HANDLED_EVENTS = [
-  'checkout.session.completed',
-  'checkout.session.async_payment_succeeded',
-  'customer.subscription.created',
-  'customer.subscription.updated',
-  'customer.subscription.deleted',
-  'customer.subscription.paused',
-  'customer.subscription.resumed',
-  'invoice.paid',
-  'invoice.payment_failed',
-] as const
-
 const idOf = (x: string | { id: string } | null | undefined): string | null =>
   typeof x === 'string' ? x : (x?.id ?? null)
 

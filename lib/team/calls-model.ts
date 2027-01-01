@@ -10,8 +10,6 @@ export const CALL_UNDO_MINUTES = 15
 export const CALL_MAX_DAYS_BACK = 90
 
 export type CallDirection = 'out' | 'in'
-export const CALL_DIRECTION_LABEL: Record<CallDirection, string> = { out: 'Volal(a) jsem já', in: 'Volal klient' }
-
 export type TeamCall = {
   id: string
   projectId: string

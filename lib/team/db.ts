@@ -38,8 +38,6 @@ export function setTeamDriverForTests(next: TeamDriver | null): void {
   driver = next
 }
 
-export const isTeamConfigured = (): boolean => Boolean(process.env.DATABASE_URL_TEAM)
-
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type TeamDb = {

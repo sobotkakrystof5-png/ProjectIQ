@@ -4,6 +4,8 @@ import path from 'path'
 import { lookup } from 'dns/promises'
 import https from 'https'
 import { isIP } from 'net'
+import { launchLocal, type LaunchBrowser } from '../chromium/local'
+import { callChromium } from '../chromium/remote'
 import { escapeHtml } from '../security/html'
 import { createSemaphore } from '../security/semaphore'
 import { itemTotals } from './totals'
@@ -241,15 +243,15 @@ export function runInChromiumSlot<T>(task: () => Promise<T>): Promise<T> {
 }
 
 async function renderPdfNow(html: string): Promise<Buffer> {
-  const puppeteer = (await import('puppeteer-core')).default
-  const chromium = process.env.VERCEL ? (await import('@sparticuz/chromium')).default : null
-  const browser = await puppeteer.launch({
-    executablePath: chromium
-      ? await chromium.executablePath(path.join(process.cwd(), 'node_modules/@sparticuz/chromium/bin'))
-      : process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    args: chromium ? chromium.args : [],
-    headless: true,
-  })
+  if (!process.env.VERCEL) return printPdf(html, launchLocal)
+  const res = await callChromium({ kind: 'pdf', html })
+  if (!res.ok) throw new Error(`Chromium: PDF se nevyrobilo (${res.status})`)
+  return Buffer.from(await res.arrayBuffer())
+}
+
+/** Samotný tisk. Na Vercelu ho volá jen `app/api/interni/chromium`. */
+export async function printPdf(html: string, launch: LaunchBrowser): Promise<Buffer> {
+  const browser = await launch()
   try {
     const page = await browser.newPage()
     await page.setJavaScriptEnabled(false)

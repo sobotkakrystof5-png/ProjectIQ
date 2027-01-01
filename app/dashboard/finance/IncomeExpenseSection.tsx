@@ -318,7 +318,6 @@ export function IncomeExpenseSection({ transactions, currentMonth, recurringItem
     try {
       await generateRecurringTransactions()
       toast.success('Opakované položky jsou doplněné')
-      router.refresh()
     } catch {
       toast.error('Opakované položky se nepodařilo doplnit')
     } finally {
@@ -407,21 +406,18 @@ export function IncomeExpenseSection({ transactions, currentMonth, recurringItem
   function handleToggleDeclared(id: string, declared: boolean) {
     startTransition(async () => {
       await setTransactionDeclared(id, declared)
-      router.refresh()
     })
   }
 
   function handleDeleteTransaction(id: string) {
     startTransition(async () => {
       await deleteTransaction(id)
-      router.refresh()
     })
   }
 
   function handleDeleteRecurring(id: string) {
     startTransition(async () => {
       await deleteRecurringCashFlow(id)
-      router.refresh()
     })
   }
 

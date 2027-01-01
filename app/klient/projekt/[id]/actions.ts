@@ -7,11 +7,8 @@ import { sql } from '@/lib/db'
 import { getPortalContext } from '@/lib/portal/context'
 import { portalDb } from '@/lib/portal/db'
 import { pgErrorCode } from '@/lib/ws/db'
-import { sendBrandedEmail } from '@/lib/email'
 import { createNotification } from '@/lib/notifications'
-import { adminEmail, projectPath } from '@/lib/lead-origins'
-import { clientRequestSchema, REQUEST_KIND_LABELS } from '@/lib/client-requests'
-import { summarizeClientRequest } from '@/lib/client-request-ai'
+import { projectPath } from '@/lib/lead-origins'
 import { consultationTeamMember, finishConsultationBooking, finishConsultationCancel, finishConsultationMove } from '@/lib/admin/consultations'
 import { loadClientConsultation } from '@/lib/portal/consultations'
 import { isApiRateLimited, recordApiRequest } from '@/lib/api-rate-limit'
@@ -24,8 +21,6 @@ import { isApiRateLimited, recordApiRequest } from '@/lib/api-rate-limit'
 type ActionResult = { success: boolean; error?: string }
 
 const projectIdSchema = z.string().uuid()
-const messageSchema = z.object({ body: z.string().trim().min(1, 'Napište prosím zprávu.').max(2000, 'Zpráva může mít nejvýše 2000 znaků.') })
-
 const GENERIC = 'Něco se nepovedlo. Zkuste to prosím znovu.'
 
 function explain(err: unknown, limitMessage: string): string {
@@ -47,109 +42,6 @@ interface ProjectInfo { client_name: string; description: string | null; focus: 
 async function adminProjectInfo(projectId: string): Promise<ProjectInfo | null> {
   const rows = await sql`SELECT client_name, description, focus FROM projects WHERE id = ${projectId} LIMIT 1`
   return (rows[0] as ProjectInfo | undefined) ?? null
-}
-
-export async function sendRequest(projectId: string, raw: { text: string; source: 'text' | 'voice' }): Promise<ActionResult> {
-  const ctx = await getPortalContext()
-  if (!ctx) return { success: false, error: 'Přihlaste se prosím znovu.' }
-  const id = projectIdSchema.safeParse(projectId)
-  const parsed = clientRequestSchema.safeParse(raw)
-  if (!id.success) return { success: false, error: 'Tenhle projekt nebyl nalezen.' }
-  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Zkontrolujte prosím text.' }
-
-  let adminRequestId: string
-  try {
-    const rows = await portalDb({ clientId: ctx.clientId })<{ id: string; admin_request_id: string }>`
-      SELECT * FROM portal.submit_request(${id.data}, ${ctx.memberId}, ${parsed.data.source}, ${parsed.data.text})
-    `
-    adminRequestId = String(rows[0].admin_request_id)
-  } catch (err) {
-    return { success: false, error: explain(err, 'Poslali jste hodně požadavků v krátkém čase. Zkuste to prosím později.') }
-  }
-
-  const info = await adminProjectInfo(id.data)
-  revalidatePath(`/klient/projekt/${id.data}`)
-  revalidatePath('/dashboard/pozadavky')
-  if (!info) return { success: true }
-
-  after(() => createNotification({
-    type: 'client_request_received',
-    title: `Nový požadavek od klienta — ${info.client_name}`,
-    body: parsed.data.text.slice(0, 200),
-    link: '/dashboard/pozadavky',
-  }))
-
-  // Shrnutí od AI běží po odpovědi klientovi a jeho selhání nic neruší.
-  after(async () => {
-    const ai = await summarizeClientRequest({
-      text: parsed.data.text,
-      clientName: info.client_name,
-      description: info.description,
-      focus: info.focus,
-    })
-    try {
-      if (ai.data) {
-        await sql`
-          UPDATE client_requests
-          SET ai_status = 'ready', ai_kind = ${ai.data.kind}, ai_summary = ${ai.data.summary},
-              ai_prompt = ${ai.data.prompt}, ai_unclear = ${ai.data.unclear}
-          WHERE id = ${adminRequestId}
-        `
-      } else {
-        await sql`UPDATE client_requests SET ai_status = 'failed' WHERE id = ${adminRequestId}`
-      }
-    } catch (err) {
-      console.error('[klient] uložení shrnutí selhalo:', err instanceof Error ? err.name : 'unknown')
-    }
-    const to = adminEmail()
-    if (to) {
-      await sendBrandedEmail({
-        to,
-        subject: `Nový požadavek od klienta – ${info.client_name}`,
-        heading: 'Nový požadavek od klienta',
-        intro: `Klient ${info.client_name} poslal požadavek z klientského prostoru. Zadání pro Claude Code najdete v administraci.`,
-        fields: [
-          { label: 'Klient', value: info.client_name },
-          ...(ai.data
-            ? [
-                { label: 'Druh', value: REQUEST_KIND_LABELS[ai.data.kind] },
-                { label: 'Shrnutí', value: ai.data.summary },
-              ]
-            : [{ label: 'Text klienta', value: parsed.data.text }]),
-        ],
-        ctas: [{ label: 'Otevřít požadavky', href: `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/dashboard/pozadavky` }],
-      })
-    }
-  })
-
-  return { success: true }
-}
-
-export async function sendMessage(projectId: string, raw: { body: string }): Promise<ActionResult> {
-  const ctx = await getPortalContext()
-  if (!ctx) return { success: false, error: 'Přihlaste se prosím znovu.' }
-  const id = projectIdSchema.safeParse(projectId)
-  const parsed = messageSchema.safeParse(raw)
-  if (!id.success) return { success: false, error: 'Tenhle projekt nebyl nalezen.' }
-  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Zkontrolujte prosím text.' }
-
-  try {
-    await portalDb({ clientId: ctx.clientId })`SELECT portal.submit_message(${id.data}, ${ctx.memberId}, ${parsed.data.body})`
-  } catch (err) {
-    return { success: false, error: explain(err, 'Poslali jste hodně zpráv. Zkuste to prosím za chvíli.') }
-  }
-
-  const info = await adminProjectInfo(id.data)
-  if (info) {
-    after(() => createNotification({
-      type: 'client_request_received',
-      title: `Nová zpráva od klienta — ${info.client_name}`,
-      body: parsed.data.body.slice(0, 200),
-      link: `${projectPath(id.data)}?zalozka=zpravy`,
-    }))
-  }
-  revalidatePath(`/klient/projekt/${id.data}`)
-  return { success: true }
 }
 
 // Hodnocení hotové zakázky jde od KP16 přes dotazník R-119 (/h/<token>,

@@ -1,7 +1,6 @@
 'use client'
 
 import { useId, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -33,7 +32,6 @@ const fromInput = (v: string): number | null => {
 }
 
 export function AdsSettingsForm({ settings, currency }: { settings: AdsSettings; currency: string }) {
-  const router = useRouter()
   const [pending, start] = useTransition()
   const [goals, setGoals] = useState<Record<GoalKey, string>>({
     monthlyBudget: toInput(settings.monthlyBudget),
@@ -60,7 +58,6 @@ export function AdsSettingsForm({ settings, currency }: { settings: AdsSettings;
         toast.error(r.error)
         return
       }
-      router.refresh()
       toast.success('Nastavení je uložené', { description: 'Upozornění se přepočítají při další synchronizaci.' })
     })
 

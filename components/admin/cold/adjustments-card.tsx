@@ -95,7 +95,6 @@ export function ColdAdjustmentsCard({
       const a = res.adjustment
       setOpen(false)
       reset()
-      router.refresh()
       toast.success(`${a.delta > 0 ? 'Přičteno' : 'Odečteno'}: ${Math.abs(a.delta)} × ${COLD_ADJUSTMENT_LABELS[a.kind].one.toLowerCase()}`, {
         description: dayLabel(a.day),
         undo: async () => {
@@ -114,7 +113,6 @@ export function ColdAdjustmentsCard({
         toast.error(res.error)
         return
       }
-      router.refresh()
       toast.success('Úprava smazaná', {
         undo: async () => {
           const back = await restoreColdAdjustmentAction(res.adjustment)

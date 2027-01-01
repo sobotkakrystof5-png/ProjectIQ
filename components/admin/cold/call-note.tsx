@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { FIELD_CLASS } from '@/components/admin/cold/lead-fields'
@@ -10,7 +9,6 @@ import { cn } from '@/lib/utils'
 
 /** Poznámka k minulému hovoru: zobrazit, dopsat nebo opravit (Historie, panel firmy). */
 export function CallNote({ callId, note, editable }: { callId: string; note: string | null; editable: boolean }) {
-  const router = useRouter()
   const [value, setValue] = useState(note ?? '')
   const [saved, setSaved] = useState(note)
   const [editing, setEditing] = useState(false)
@@ -28,7 +26,6 @@ export function CallNote({ callId, note, editable }: { callId: string; note: str
     setSaved(res.note)
     setEditing(false)
     toast.success('Poznámka uložená')
-    router.refresh()
   }
 
   if (editing) {

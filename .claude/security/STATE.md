@@ -18,7 +18,7 @@ Předchozí: 2026-11-23, **ochrana proti XSS a DDoS** (DECISIONS #050; audit z 2
   - `proxy.ts` + `lib/security/csp.ts` → CSP s nonce per request, přihlášení přes Supabase Auth všude (admin DECISIONS #029, `/klient` #031, `/w` #059)
   - `lib/security/embed.ts` → `frame-ancestors` pro `/r/[slug]` a CORS pro `/api/public/v1/*`; domény z `web_integrations.allowed_origins` (`/r` přes `lib/ws/intake/embed-origins.ts` v proxy, API přes `lib/ws/intake/http.ts`)
 
-- Workspace PDF S14: /api/ws/[business]/faktury/[id]/pdf kontroluje účet/byznys/modul a vrací přílohu; generátor bez sítě/JavaScriptu, logo se stahuje s připnutou veřejnou IPv4 a limitem. Puppeteer/Chromium externalizované, binárky trasované pro PDF. CSP/hlavičky beze změny. Review v AUDIT-LOG.
+- Workspace PDF S14: /api/ws/[business]/faktury/[id]/pdf kontroluje účet/byznys/modul a vrací přílohu; generátor bez sítě/JavaScriptu, logo se stahuje s připnutou veřejnou IPv4 a limitem. Chromium má od R-224 jediná funkce `POST /api/interni/chromium` (jen s `CRON_SECRET`, DECISIONS #122), ostatní ji volají přes `lib/chromium/remote.ts`. CSP/hlavičky beze změny. Review v AUDIT-LOG.
 
 ## Threat model
 

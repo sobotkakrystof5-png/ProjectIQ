@@ -1,5 +1,13 @@
 const TZ = 'Europe/Prague'
 
+// Založit Intl.DateTimeFormat je asi 17× dražší než s ním formátovat a kalendář
+// ho volá několikrát na každou událost, proto je jeden pro celý modul.
+const PARTS_FORMAT = new Intl.DateTimeFormat('en-US', {
+  timeZone: TZ,
+  year: 'numeric', month: 'numeric', day: 'numeric',
+  hour: 'numeric', minute: 'numeric', hour12: false,
+})
+
 export interface PragueDate {
   year: number
   month: number  // 1-based
@@ -9,34 +17,20 @@ export interface PragueDate {
 }
  
 export function getPragueNow(): PragueDate {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: TZ,
-    year: 'numeric', month: 'numeric', day: 'numeric',
-    hour: 'numeric', minute: 'numeric', hour12: false,
-  }).formatToParts(new Date())
+  const parts = PARTS_FORMAT.formatToParts(new Date())
   const get = (type: string) => parseInt(parts.find(p => p.type === type)?.value ?? '0')
   return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour'), minute: get('minute') }
 }
 
 export function utcToPrague(utcDate: Date): { year: number; month: number; day: number; hour: number } {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: TZ,
-    year: 'numeric', month: 'numeric', day: 'numeric',
-    hour: 'numeric', hour12: false,
-  }).formatToParts(utcDate)
+  const parts = PARTS_FORMAT.formatToParts(utcDate)
   const get = (type: string) => parseInt(parts.find(p => p.type === type)?.value ?? '0')
   return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour') }
 }
 
-const OFFSET_FORMAT = new Intl.DateTimeFormat('en-US', {
-  timeZone: TZ,
-  year: 'numeric', month: 'numeric', day: 'numeric',
-  hour: 'numeric', minute: 'numeric', hour12: false,
-})
-
 /** O kolik minut je Praha v daný okamžik napřed před UTC (60 v zimě, 120 v létě). */
 function pragueOffsetMinutes(at: number): number {
-  const parts = OFFSET_FORMAT.formatToParts(new Date(at))
+  const parts = PARTS_FORMAT.formatToParts(new Date(at))
   const get = (type: string) => parseInt(parts.find(p => p.type === type)?.value ?? '0')
   const wall = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'))
   return Math.round((wall - Math.floor(at / 60_000) * 60_000) / 60_000)
@@ -92,12 +86,6 @@ export function isSlotPast(year: number, month: number, day: number, hour: numbe
   return hour <= now.hour  // also block the current hour
 }
 
-export function isDayPast(year: number, month: number, day: number, now: PragueDate): boolean {
-  if (year !== now.year) return year < now.year
-  if (month !== now.month) return month < now.month
-  return day < now.day
-}
-
 // Check if a UTC ISO slot corresponds to a given Prague date+hour.
 export function isSlotBooked(bookedUtcIsos: string[], year: number, month: number, day: number, hour: number): boolean {
   return bookedUtcIsos.some(iso => {
@@ -106,31 +94,12 @@ export function isSlotBooked(bookedUtcIsos: string[], year: number, month: numbe
   })
 }
 
-// Expand a [start, end) UTC range into one ISO string per whole hour it touches.
-// Used to make hour-slot pickers (BookingModal) aware of admin blocks / external
-// bookings stored as arbitrary ranges in calendar_events.
-export function expandRangeToHourlySlots(startIso: string, endIso: string): string[] {
-  const slots: string[] = []
-  const cursor = new Date(startIso)
-  cursor.setUTCMinutes(0, 0, 0)
-  const end = new Date(endIso)
-  while (cursor < end) {
-    slots.push(cursor.toISOString())
-    cursor.setUTCHours(cursor.getUTCHours() + 1)
-  }
-  return slots
-}
-
 // Convert a UTC ISO instant to its Europe/Prague wall-clock date and time,
 // as separate 'YYYY-MM-DD' / 'HH:MM:00' strings ready for `date`/`time`
 // columns. Use this instead of `AT TIME ZONE 'Europe/Prague'` in raw SQL —
 // keeps all timezone math in one place.
 export function isoToPragueDateAndTime(utcIso: string): { date: string; time: string } {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: TZ,
-    year: 'numeric', month: 'numeric', day: 'numeric',
-    hour: 'numeric', minute: 'numeric', hour12: false,
-  }).formatToParts(new Date(utcIso))
+  const parts = PARTS_FORMAT.formatToParts(new Date(utcIso))
   const get = (type: string) => parseInt(parts.find(p => p.type === type)?.value ?? '0')
   const pad = (n: number) => String(n).padStart(2, '0')
   return {

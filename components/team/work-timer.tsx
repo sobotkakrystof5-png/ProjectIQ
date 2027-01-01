@@ -44,7 +44,6 @@ export function TeamTimerBar({ timer, today }: { timer: TeamTimer; today: string
           router.refresh()
         },
       })
-      router.refresh()
     })
   return (
     <div className="sticky top-0 z-20 border-b border-navy-800 bg-navy-950 text-white" role="status" aria-label="Běžící stopky">
@@ -95,7 +94,6 @@ export function StartTimerButton({
             return
           }
           toast.success('Stopky běží', { description: 'Až budete hotovi, zastavte je v pruhu nahoře a zapište, co jste udělali.' })
-          router.refresh()
         })
       }
     >

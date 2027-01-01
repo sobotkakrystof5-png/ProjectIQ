@@ -9,7 +9,7 @@ describe('poolConfig', () => {
     const c = poolConfig('postgresql://admin_app.abc:heslo@aws-1-eu-central-1.pooler.supabase.com:6543/postgres?sslmode=require', '')
     expect(c.ssl).toEqual({ rejectUnauthorized: true, ca: SUPABASE_ROOT_CA })
     expect(c.connectionString).not.toContain('sslmode')
-    expect(c.max).toBeLessThanOrEqual(3)
+    expect(c.max).toBeLessThanOrEqual(8)
   })
 
   it('jiný host (Neon během přechodu) ověřuje systémovými CA', () => {

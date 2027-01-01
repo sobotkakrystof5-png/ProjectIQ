@@ -33,7 +33,6 @@ export function SendForReviewButton({ itemId }: { itemId: string }) {
               router.refresh()
             },
           })
-          router.refresh()
         })
       }
     >

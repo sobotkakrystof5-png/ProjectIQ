@@ -36,7 +36,8 @@ export function poolConfig(url: string, caOverride: string | undefined = process
   const local = LOCAL_HOSTS.has(parsed.hostname)
   return {
     connectionString: parsed.toString(),
-    max: 3,
+    // Dnes pouští vedle sebe 13 dávek; se třemi spojeními na sebe čekaly (R-224).
+    max: 8,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,
     // Spojení, které Supavisor drží moc dlouho, se zavře samo; dotaz nečeká věčně.
@@ -96,11 +97,4 @@ export async function pgTransaction(url: string, queries: readonly PgQuery[]): P
 /** Ovladač s rozhraním, které čekají db moduly (`{ transaction }`). */
 export function pgDriver(url: string): { transaction(queries: readonly PgQuery[]): Promise<PgRow[][]> } {
   return { transaction: (queries) => pgTransaction(url, queries) }
-}
-
-/** Jen pro testy a skripty: zavře všechny pooly. */
-export async function closePgPools(): Promise<void> {
-  const all = [...pools.values()]
-  pools.clear()
-  await Promise.all(all.map((p) => p.end()))
 }

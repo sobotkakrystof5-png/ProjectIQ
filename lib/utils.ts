@@ -1,17 +1,34 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 
+// Jednou pro celý modul: založení formátovače je řádově dražší než samotné formátování.
+const CZK = new Intl.NumberFormat('cs-CZ', {
+  style: 'currency',
+  currency: 'CZK',
+  maximumFractionDigits: 0,
+})
+const DATE = new Intl.DateTimeFormat('cs-CZ', {
+  timeZone: 'Europe/Prague',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+})
+const DATE_TIME = new Intl.DateTimeFormat('cs-CZ', {
+  timeZone: 'Europe/Prague',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
 export function formatCurrency(amount: number | null): string {
   if (amount === null) return '—'
-  return new Intl.NumberFormat('cs-CZ', {
-    style: 'currency',
-    currency: 'CZK',
-    maximumFractionDigits: 0,
-  }).format(amount)
+  return CZK.format(amount)
 }
 
 // Datum a čas v adminu vždy v pražské zóně, ne v zóně serveru: Vercel běží
@@ -20,24 +37,12 @@ export function formatCurrency(amount: number | null): string {
 // v Praze pořád týž den.
 export function formatDate(date: string | Date | null): string {
   if (!date) return '—'
-  return new Intl.DateTimeFormat('cs-CZ', {
-    timeZone: 'Europe/Prague',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(date instanceof Date ? date : new Date(date))
+  return DATE.format(date instanceof Date ? date : new Date(date))
 }
 
 export function formatDateTime(date: string | Date | null): string {
   if (!date) return '—'
-  return new Intl.DateTimeFormat('cs-CZ', {
-    timeZone: 'Europe/Prague',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date instanceof Date ? date : new Date(date))
+  return DATE_TIME.format(date instanceof Date ? date : new Date(date))
 }
 
 export function appBaseUrl(): string {

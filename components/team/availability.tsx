@@ -80,7 +80,6 @@ function AvailabilityRow({ item: a }: { item: TeamAvailability }) {
       const res = await removeAvailabilityAction({ id: a.id, day })
       if (!res.ok) return void toast.error(res.error)
       setAsking(false)
-      router.refresh()
       toast.success(day ? 'Volno v tento den je smazané' : 'Volno je smazané', {
         duration: 10_000,
         undo: async () => {
@@ -145,7 +144,6 @@ function AvailabilityForm({ today, onClose }: { today: string; onClose: () => vo
     setSending(false)
     if (!res.ok) return setError(res.error)
     onClose()
-    router.refresh()
     toast.success(repeat ? 'Volno je přidané na každý týden' : 'Volno je přidané')
   }
 

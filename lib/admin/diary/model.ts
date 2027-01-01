@@ -71,8 +71,6 @@ export const isDiarySource = (v: unknown): v is DiarySource => DIARY_SOURCES.inc
 export const isDiaryLinkKind = (v: unknown): v is DiaryLinkKind => DIARY_LINK_KINDS.includes(v as DiaryLinkKind)
 
 export type DiaryView = 'dnes' | 'zitra'
-export const DIARY_VIEWS: readonly DiaryView[] = ['dnes', 'zitra']
-
 /** Výchozí pohled: přes den Dnes, od 17:00 plánování zítřka. */
 export function defaultDiaryView(minutesOfDay: number): DiaryView {
   return minutesOfDay >= DIARY_EVENING_FROM ? 'zitra' : 'dnes'
@@ -141,13 +139,6 @@ export function splitDiaryLines(raw: string): string[] {
     .split(/\r?\n/)
     .map(cleanDiaryText)
     .filter((t) => t.length > 0)
-}
-
-export const DIARY_STATUS_LABELS: Record<DiaryStatus, string> = {
-  open: 'Čeká',
-  done: 'Hotovo',
-  dropped: 'Zahozeno',
-  moved: 'Přesunuto',
 }
 
 export const DIARY_RATING_LABELS: Record<number, string> = {

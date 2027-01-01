@@ -2,7 +2,6 @@
 
 import { EmailField } from '@/components/admin/email-field'
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, inputClass } from '@/components/ui/input'
@@ -141,7 +140,6 @@ export function RecurringManager({
 }
 
 function RecurringRow({ item, onEdit }: { item: RecurringInvoice; onEdit: () => void }) {
-  const router = useRouter()
   const [pending, start] = useTransition()
 
   const toggle = () => {
@@ -154,7 +152,6 @@ function RecurringRow({ item, onEdit }: { item: RecurringInvoice; onEdit: () => 
       toast.success(item.active ? 'Pozastaveno' : 'Zapnuto', {
         description: item.active ? 'Další koncepty se nepřipraví, dokud ji nezapnete.' : undefined,
       })
-      router.refresh()
     })
   }
 
@@ -200,7 +197,6 @@ function RecurringForm({
   vatPayer: boolean
   onDone: () => void
 }) {
-  const router = useRouter()
   const [form, setForm] = useState<FormState>(initial)
   const [error, setError] = useState<string | null>(null)
   const [pending, start] = useTransition()
@@ -237,7 +233,6 @@ function RecurringForm({
         description: 'Koncept se připraví v nastavený den a počká na vaše schválení.',
       })
       onDone()
-      router.refresh()
     })
   }
 

@@ -462,11 +462,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 - **R-221** · Co klient dostane od VIZEONu, vypadá jako nový vizeon.cz (2026-12-28)
 - **R-222** · Kontakty jde převést do Newsletteru, odebírat začnou se zapsaným souhlasem (2026-12-29)
 - **R-223** · Upomínka k faktuře po splatnosti se posílá ručně z detailu (2027-01-01)
+- **R-224** · Rychlost: Chromium v jedné funkci, jedno vykreslení po uložení, menu přednačítá až při najetí (2027-01-02)
 
 ---
 
 ## 3. Otevřené problémy
 
+- [ ] **Zrychlení (R-224) — nasadit a ověřit:** kód na větvi `admin/vykon` (worktree `.claude/worktrees/vykon`), bez migrace a nové env. Po nasazení: stáhnout PDF faktury, poslat fakturu na vlastní e-mail, Vyfotit živou verzi u zakázky, studený start (`vercel metrics`, dřív 1,7 s), velikost funkcí (dřív všechny 82 MB) a proklikat uložení v Hovorech, Kalendáři a Nastavení Workspace (změna se má ukázat hned). Na Vercelu nic z toho neběželo · od 2027-01-02
+- [ ] **Zbývá z auditu rychlosti:** (1) `cron.job_run_details` v Supabase má 57 tisíc řádků a 26 MB ze 70 MB databáze, nikdo je nemaže (promazání = zásah do produkce, se souhlasem), (2) dotaz na hovory asistenta v Přehledu cold callingu trvá průměrně 338 ms, (3) Hovory vykreslují všechny řádky naráz (4 014 prvků na stránce), pomohlo by stránkování, (4) plán Vercelu je podle účtu Pro, R-133 a R-164 počítají s Hobby, (5) 1. 1. 2027 v 17:59 jednou spadlo odeslání faktury e-mailem na `ETXTBSY` (příčina opravená v R-224), ověřit, že faktura klientovi došla · od 2027-01-02
 - [ ] **Roční fixní náklady starší než ~3 roky:** `generate_recurring_costs` (109, 187) bere strop 36 měsíců od 1. ledna, takže řada začne 1. února a poslední rok vynechá. Na produkci teď nikoho netýká (nejstarší náklad 2026), u dnešních nákladů by chyběl rok 2029. Oprava = migrace, která začátek zarovná na rok. Padá na tom test `admin-naklady-historie` (od 2027-01-01) · od 2027-01-01
 - [ ] **Test `ads-journal` padá od 2027:** míchá pevné `NOW` z prosince 2026 se skutečným `now()`; aplikace v pořádku · `lib/__tests__/ads-journal.test.ts` · od 2027-01-01
 - [ ] **Upomínka po splatnosti (R-223) — průchod:** ~~migrace 216~~ a ~~push~~ (produkce 2027-01-01, souhlas Kryštofa). Projít přihlášený: faktura po splatnosti › Poslat upomínku na vlastní e-mail → PDF dorazí, v panelu „1. upomínka · Doručeno“, tlačítko „Poslat 2. upomínku“; zaplacená faktura panel nemá; 390 a 1280 px. Vzhled ověřen jen na dočasné stránce · od 2027-01-01
@@ -1209,6 +1212,14 @@ Migrace 097–099 jsou na produkci (ověřeno čtením 2026-11-28), Clerk odeše
 ## 4. Changelog
 
 *Nejnovější nahoře. Starší měsíce → `archiv/YYYY-MM.md` (viz pravidla §4).*
+### 2027-01-02 (audit rychlosti a úklid, R-224)
+- **decision** R-224, mění R-094.
+- **fix** Studený start: Chromium jen v `app/api/interni/chromium` (`lib/chromium/`), stránky, Workspace a API 77 → 7 MB; tím i oprava souběžného rozbalování (`ETXTBSY`). Snímek webu má strop 1,6 MB místo 3,5 MB.
+- **fix** Dvojí vykreslení po uložení: 157 zbytečných `router.refresh()` pryč v 86 souborech; zůstaly tam, kde akce nerevaliduje, revaliduje podmíněně nebo je potřeba obnova po chybě.
+- **fix** Menu adminu přednačítá až při najetí (16 → 3 požadavky po načtení), těžká okna se stahují při otevření, formátovače dat a měny se nezakládají při každém volání, zásobník spojení do databáze 3 → 8, minutový cron drží vzhůru funkci se stránkami.
+- **refactor** Přes 50 nepoužívaných funkcí a 3 soubory pryč, včetně server actions, které nikdo nevolal (`sendRequest`, `sendMessage`, `replyToClient`, `giveUpColdLeadAction`, `updateObligationAction`…).
+- **chore** Skilly `ponytail`, `ponytail-review`, `ponytail-audit`, `ponytail-debt` (MIT, commit `c0184881`), bez pluginu a hooků. DECISIONS #122. Bez migrace, závislosti a env.
+- **chore** Ověřeno: `tsc`, `npm run build`, celá sada (padají jen tři testy, které padají i na `main`), PDF celou novou cestou s místním Chromem, měření před a po na kopii s vymyšlenými daty. Na Vercelu a za přihlášením ne.
 ### 2027-01-01 (zakázka Křivánek zpátky, faktury ve Skutečné výkonnosti)
 - **db** Produkce (zadání Kryštofa): zakázka architekta Křivánka (15 000 Kč, uzavřená a zaplacená 2026-12-15) založená znovu podle obou faktur a zálohy, i s kontaktem; faktury 202304 a 2026005 a jejich dva příjmy na ni navázané. Původní řádek v `projects` chyběl: 2026-12-02 ještě existoval (faktura má jeho vyúčtování), pak byl smazaný, kdo a kdy, doložené není. Náročnost a hodiny nevyplněné, `created_at` je podle zápisu zálohy. Klientovi nic neodešlo.
 - **fix** Finance › Podnikání, skutečná výkonnost: korunové příjmy ze zaplacených faktur (kategorie `faktura`) se do Příjmů nepočítaly, v cizí měně ano. Na produkci 96 000 → 179 440 Kč. Soubory: `lib/admin/business-overview.ts`, test `admin-finance-meny` (+1). Bez migrace. Ověřeno: `tsc`, 4 dotčené testy (58); v prohlížeči ne.

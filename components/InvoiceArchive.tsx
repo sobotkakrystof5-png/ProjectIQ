@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { toast } from '@/components/ui/toast'
 import {
   FileText, Plus, Trash2, Pencil, ExternalLink, AlertTriangle, Clock, Loader2, UploadCloud,
@@ -145,7 +144,6 @@ export function InvoiceArchive({
   /** Nadpis skupiny zaplacených; výchozí je „Zaplacené · rok" */
   paidLabel?: string
 }) {
-  const router = useRouter()
   const [modal, setModal] = useState<{ invoice?: InvoiceListItem; file?: File } | null>(null)
   const [isPending, startTransition] = useTransition()
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -156,7 +154,6 @@ export function InvoiceArchive({
     startTransition(async () => {
       await deleteInvoice(invoice.id)
       setDeletingId(null)
-      router.refresh()
     })
   }
 

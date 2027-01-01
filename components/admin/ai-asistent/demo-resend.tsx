@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { Loader2, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -37,7 +36,6 @@ export function DemoResendButton({
   sentBefore: boolean
   contactId: string | null
 }) {
-  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [pending, startTransition] = useTransition()
   const [subject, setSubject] = useState('')
@@ -79,7 +77,6 @@ export function DemoResendButton({
       }
       toast.success('Ukázka odešla', { description: `Na ${res.to}` })
       setOpen(false)
-      router.refresh()
     })
   }
 

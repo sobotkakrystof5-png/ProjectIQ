@@ -100,7 +100,6 @@ export function NewsEditor({ news, fontClassName }: { news: EditorNews | null; f
       }
       toast.success(news ? 'Novinka uložená.' : 'Koncept uložený. Teď ji můžeš zveřejnit.')
       router.push('/dashboard/novinky')
-      router.refresh()
     })
   }
 

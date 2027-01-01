@@ -87,19 +87,6 @@ export function remainingSql(ref = 'p'): string {
 
 export type ProjectPayments = { extraDeposits: number; invoicePayments: number }
 
-/** Ručně zapsané zálohy a zaplacené faktury jedné zakázky — jedním dotazem. */
-export async function projectPaymentsFor(projectId: string): Promise<ProjectPayments> {
-  const [rows] = await adminDb.batch([
-    {
-      text: `SELECT ${extraDepositsSql('p')}::float AS extra, ${invoicePaymentsSql('p')}::float AS invoices
-             FROM projects p WHERE p.id = $1`,
-      params: [projectId],
-    },
-  ])
-  const row = rows[0] as { extra?: number; invoices?: number } | undefined
-  return { extraDeposits: Number(row?.extra ?? 0), invoicePayments: Number(row?.invoices ?? 0) }
-}
-
 export type OpenProjectOption = {
   id: string
   label: string

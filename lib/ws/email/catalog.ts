@@ -268,11 +268,6 @@ export const MESSAGES: Record<MessageType, MessageDef> = {
   },
 }
 
-/** Výchozí stav, když v ws.message_settings řádek chybí. */
-export const DEFAULT_ENABLED: Record<MessageType, boolean> = Object.fromEntries(
-  MESSAGE_TYPES.map((t) => [t, true]),
-) as Record<MessageType, boolean>
-
 export const SUBJECT_MAX = 150
 export const BODY_MAX = 2000
 

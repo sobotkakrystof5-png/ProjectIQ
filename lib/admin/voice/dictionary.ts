@@ -111,8 +111,3 @@ export function matchSnippet(text: string, snippets: VoiceSnippet[]): VoiceSnipp
   if (!said) return null
   return snippets.find((s) => foldText(s.trigger) === said) ?? null
 }
-
-/** Všechny výrazy, které smí čištění napsat, i když v přepisu nejsou. */
-export function allowedTermsOf(terms: VoiceTerm[], snippets: VoiceSnippet[]): string[] {
-  return [...terms.map((t) => t.term), ...snippets.map((s) => s.trigger)]
-}

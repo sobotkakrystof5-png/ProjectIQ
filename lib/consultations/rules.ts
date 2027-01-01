@@ -6,8 +6,6 @@ import { addIsoDays, pragueDayOf, pragueMinutesOf } from '@/lib/prague-time'
  * pojistka, tady jsou jen kvůli textům a tomu, co se v prohlížeči nabídne.
  */
 export const CONSULTATION_DEFAULT_MINUTES = 30
-/** Nejdřív za kolik hodin si klient smí konzultaci zarezervovat. */
-export const CONSULTATION_LEAD_HOURS = 2
 /** Do kolika hodin před začátkem ji klient smí sám přesunout nebo zrušit. */
 export const CONSULTATION_CHANGE_HOURS = 24
 /** Kolik dní dopředu se volné časy nabízejí. */

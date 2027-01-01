@@ -38,9 +38,20 @@ function Badge({ n, className }: { n: number; className?: string }) {
   )
 }
 
+/**
+ * Odkaz menu se přednačte, až na něj najede myš, dotkne se ho prst nebo ho
+ * zaostří klávesnice. Výchozí chování přednačítalo všech ~28 obrazovek při
+ * každém načtení stránky: 28 požadavků na server, než člověk na něco klikl (R-224).
+ */
+function IntentLink(props: React.ComponentProps<typeof Link>) {
+  const [intent, setIntent] = useState(false)
+  const show = () => setIntent(true)
+  return <Link {...props} prefetch={intent ? null : false} onMouseEnter={show} onTouchStart={show} onFocus={show} />
+}
+
 function NavLink({ item, active, counts, onNavigate }: { item: NavItem; active: boolean; counts: AdminCounts; onNavigate?: () => void }) {
   return (
-    <Link
+    <IntentLink
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
@@ -52,7 +63,7 @@ function NavLink({ item, active, counts, onNavigate }: { item: NavItem; active: 
       <NavGlyph name={item.icon} />
       <span className="truncate">{item.label}</span>
       {item.count && <Badge n={counts[item.count]} />}
-    </Link>
+    </IntentLink>
   )
 }
 
@@ -109,7 +120,7 @@ export function AdminMobileTabs({ counts }: { counts: AdminCounts }) {
             const badge = item.count ? counts[item.count] : 0
             return (
               <li key={item.href}>
-                <Link
+                <IntentLink
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
@@ -124,7 +135,7 @@ export function AdminMobileTabs({ counts }: { counts: AdminCounts }) {
                       {formatBadge(badge)}
                     </span>
                   )}
-                </Link>
+                </IntentLink>
               </li>
             )
           })}

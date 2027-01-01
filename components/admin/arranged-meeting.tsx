@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { CalendarCheck } from 'lucide-react'
 import {
   Dialog,
@@ -80,7 +79,6 @@ function ArrangedMeetingDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const router = useRouter()
   const [pending, start] = useTransition()
   const first = initialSlot(firm.callbackAt, nowIso)
   const [date, setDate] = useState(first.date)
@@ -106,10 +104,8 @@ function ArrangedMeetingDialog({
             const undone = await undoMeeting(eventId)
             if (undone.ok) toast.success('Schůzka zrušená.')
             else toast.error(undone.error)
-            router.refresh()
           }),
       })
-      router.refresh()
     })
 
   return (

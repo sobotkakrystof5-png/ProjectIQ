@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useRef, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { ExternalLink, Loader2, RotateCw, Search, Trash2 } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
 import { Card, CardHead } from '@/components/admin/card'
@@ -96,7 +95,6 @@ export function ResearchCard({
   setup: ResearchSetup
   rows: ResearchRow[]
 }) {
-  const router = useRouter()
   const [rows, setRows] = useState(initialRows)
   const [web, setWeb] = useState(initialWeb ?? '')
   const [pending, startTransition] = useTransition()
@@ -136,7 +134,6 @@ export function ResearchCard({
       }
       if (res.fired) toast.success('Rozbor běží v Claude Code', { description: 'Obvykle do 20 minut. Stránku můžete zavřít.' })
       else toast.message('Rozbor čeká ve frontě', { description: 'Zpracuje se ráno v 7:00.' })
-      router.refresh()
     })
   }
 

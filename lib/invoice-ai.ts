@@ -133,6 +133,3 @@ export async function extractInvoiceFromPdf(pdfBase64: string): Promise<InvoiceE
     return { error: 'Přepis faktury se nepodařil — vyplň ji ručně' }
   }
 }
-
-/** Zod schéma přepisu — sdílené s veřejným endpointem, kde AI doplňuje chybějící pole. */
-export const invoiceExtractSchema = extractSchema

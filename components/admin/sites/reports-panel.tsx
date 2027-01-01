@@ -58,7 +58,6 @@ function DraftEditor({ report, siteId, recipient }: { report: SiteReport; siteId
       if (!res.ok) toast.error(res.error)
       else {
         toast.success('Úvod uložený')
-        router.refresh()
       }
     })
 
@@ -68,7 +67,6 @@ function DraftEditor({ report, siteId, recipient }: { report: SiteReport; siteId
       if (!res.ok) toast.error(res.error)
       else {
         toast.success('Čísla načtená znovu')
-        router.refresh()
       }
     })
 
@@ -87,7 +85,6 @@ function DraftEditor({ report, siteId, recipient }: { report: SiteReport; siteId
         return
       }
       undoToast(`Zpráva jde na ${res.to}`, [report.id], siteId, () => router.refresh())
-      router.refresh()
     })
 
   const waiting = report.sendTo !== null
@@ -155,7 +152,6 @@ export function ReportsPanel({
       if (!res.ok) toast.error(res.error)
       else {
         toast.success(`Koncept za ${periodName(lastPeriod)} je připravený`)
-        router.refresh()
       }
     })
 
@@ -223,7 +219,6 @@ export function SendAllReportsButton({ period, count }: { period: string; count:
         return
       }
       undoToast(res.ids.length === 1 ? 'Zpráva jde klientovi' : `Zprávy jdou klientům (${res.ids.length})`, res.ids, undefined, () => router.refresh())
-      router.refresh()
     })
   return (
     <Button type="button" onClick={send} disabled={pending} className="min-h-11">

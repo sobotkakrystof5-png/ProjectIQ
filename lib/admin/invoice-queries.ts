@@ -1,5 +1,4 @@
 import 'server-only'
-import { z } from 'zod'
 import { requireAuth } from '@/lib/auth'
 import { adminDb, type AdminQuery } from '@/lib/admin/db'
 import { invoiceColumns, INCOME_JOIN, OTHER_INCOME_COUNT, toInvoiceItem, toInvoiceRegistryItem, type InvoiceRow, type InvoiceRegistryRow } from '@/lib/invoices'
@@ -7,8 +6,7 @@ import { DEFAULT_LEAD_ORIGIN, LEAD_ORIGINS, toLeadOrigin } from '@/lib/lead-orig
 import { getPragueTodayISO } from '@/lib/prague-time'
 import { isInvoiceOutstanding, isInvoiceOverdue, invoiceSql } from '@/lib/invoice-status'
 import { isIssuingReady, loadIssuerProfile, type IssuerSettings } from '@/lib/admin/invoice-issue'
-import { isInvoiceKind, type InvoiceKind, type ProjectBilling } from '@/lib/admin/invoice-kinds'
-import { loadProjectBilling } from '@/lib/admin/project-billing'
+import { isInvoiceKind, type InvoiceKind } from '@/lib/admin/invoice-kinds'
 import { loadInvoiceEmailTemplate } from '@/lib/admin/invoice-email-settings'
 import { ledgerSql, withLedger } from '@/lib/admin/ledger'
 import { invoiceDeliveryColumns, isInvoiceDeliveryReady } from '@/lib/admin/invoice-delivery'
@@ -457,16 +455,4 @@ export async function getIssuerSettings(): Promise<IssuerSettings> {
 export async function getInvoiceEmailTemplate() {
   await requireAuth()
   return loadInvoiceEmailTemplate()
-}
-
-/**
- * Rozpis ceny zakázky pro formulář faktury (R-143) — když se ve formuláři
- * vybere jiná zakázka, než se kterou se otevřel.
- */
-export async function getProjectBilling(projectId: string, excludeInvoiceId: string | null = null): Promise<ProjectBilling | null> {
-  await requireAuth()
-  if (!UUID_RE.test(projectId)) return null
-  // Při opravě (R-148) se opravovaná faktura do rozpisu nepočítá.
-  const exclude = excludeInvoiceId !== null && UUID_RE.test(excludeInvoiceId) ? excludeInvoiceId : null
-  return loadProjectBilling(projectId, exclude)
 }

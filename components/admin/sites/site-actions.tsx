@@ -32,7 +32,6 @@ export function SiteStatusActions({ siteId, status }: { siteId: string; status: 
         toast.error(res.error)
         return
       }
-      router.refresh()
       const description =
         next === 'active' ? 'Pravidelná faktura běží.' : next === 'pending' ? undefined : 'Pravidelná faktura je vypnutá.'
       toast.success(DONE[next], {
@@ -109,7 +108,6 @@ export function CreateRecurringButton({ siteId }: { siteId: string }) {
             return
           }
           toast.success('Pravidelná faktura je připravená', { description: 'Koncepty přijdou ke schválení ve Fakturách.' })
-          router.refresh()
         })
       }
     >

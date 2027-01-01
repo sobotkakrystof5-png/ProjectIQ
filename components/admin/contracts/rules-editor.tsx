@@ -39,7 +39,6 @@ export function RulesEditor({ initialBody, versions }: { initialBody: string; ve
       const previous = saved
       setSaved(body)
       setNote('')
-      router.refresh()
       toast.success('Pravidla uložená', {
         description: 'Nové smlouvy a úpravy AI se budou řídit touhle verzí.',
         undo: () =>
@@ -51,7 +50,6 @@ export function RulesEditor({ initialBody, versions }: { initialBody: string; ve
             }
             setBody(previous)
             setSaved(previous)
-            router.refresh()
             toast.message('Vráceno na předchozí verzi')
           }),
       })
@@ -66,7 +64,6 @@ export function RulesEditor({ initialBody, versions }: { initialBody: string; ve
       }
       setBody(v.body)
       setSaved(v.body)
-      router.refresh()
       toast.success('Starší verze je zase platná', {
         undo: () =>
           start(async () => {

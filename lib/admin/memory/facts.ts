@@ -48,21 +48,6 @@ export type AdminFacts = {
   client: { name: string; email: string | null; phone: string | null } | null
 }
 
-export const EMPTY_FACTS: AdminFacts = {
-  scope: 'global',
-  contactId: null,
-  projects: 0,
-  lastPrice: null,
-  lastServiceType: null,
-  hourlyRate: null,
-  avgDaysToClose: null,
-  typicalSource: null,
-  lastInvoiceItems: [],
-  lastContactChannel: null,
-  typicalMeetingMinutes: null,
-  client: null,
-}
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function num(value: unknown): number | null {

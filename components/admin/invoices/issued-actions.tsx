@@ -92,7 +92,6 @@ export function IssuedInvoiceActions({
       }
       toast.success(`Faktura ${number} zrušená`)
       setConfirming(null)
-      router.refresh()
     })
   }
 
@@ -109,7 +108,6 @@ export function IssuedInvoiceActions({
           : `Faktura ${number} smazaná. Číslo ${number} v řadě zůstane vynechané.`,
       )
       router.push('/dashboard/faktury')
-      router.refresh()
     })
   }
 

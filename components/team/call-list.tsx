@@ -43,7 +43,6 @@ function CallRow({ call: c, today, showProject }: { call: TeamCall; today: strin
         toast.error(res.error)
         return
       }
-      router.refresh()
       if (done)
         toast.success('Krok je hotový', {
           duration: 10_000,

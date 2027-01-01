@@ -32,7 +32,6 @@ export function TeamInviteForm() {
       const sentTo = email.trim()
       setName('')
       setEmail('')
-      router.refresh()
       if (res.url) setManualUrl(res.url)
       toast.success(res.emailScheduled ? 'Pozvánka je na cestě' : 'Pozvánka je připravená', {
         description: res.emailScheduled

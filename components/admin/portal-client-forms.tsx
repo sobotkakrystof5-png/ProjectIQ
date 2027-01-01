@@ -63,7 +63,6 @@ export function LinkProjectForm({ clientId, options }: { clientId: string; optio
       if (!res.success) setError(res.error)
       else {
         setProjectId('')
-        router.refresh()
       }
     })
   }
@@ -116,7 +115,6 @@ export function InviteForm({ clientId }: { clientId: string }) {
       else {
         setLink({ url: res.url, expiresAt: res.expiresAt })
         setEmail('')
-        router.refresh()
       }
     })
   }

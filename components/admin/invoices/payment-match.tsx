@@ -67,7 +67,6 @@ export function PaymentMatch({
         return
       }
       toast.success('Rozumím, byly to jiné peníze.')
-      router.refresh()
     })
   }
 

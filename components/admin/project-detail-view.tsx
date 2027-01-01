@@ -30,7 +30,6 @@ import { ClientRequestCard, type ClientRequestCardData } from '@/components/Clie
 import { ContactActions } from '@/components/admin/contact-actions'
 import { ProjectActivityPanel } from '@/components/ProjectActivityPanel'
 import { AgentKeyPanel } from '@/components/AgentKeyPanel'
-import type { PortalThreadMessage } from '@/components/admin/portal-reply-panel'
 import { AdminProjectChat } from '@/components/admin/chat/project-chat'
 import { WorkItems } from '@/components/process/work-items'
 import { AddWorkItemForm } from '@/components/admin/process/add-work-item'
@@ -776,6 +775,15 @@ function MessagesTab({ project, rows }: { project: Project; rows: AdminRow[][] }
       </Card>
     </>
   )
+}
+
+interface PortalThreadMessage {
+  id: string
+  author: 'client' | 'admin' | 'team'
+  /** Jméno v době odeslání; u člověka z týmu (R-214, TM03) se ukáže místo „Klient". */
+  authorName?: string | null
+  body: string
+  createdAt: string
 }
 
 /**

@@ -76,7 +76,6 @@ export function ColdLeadPanel({
       return
     }
     toast.success('Uloženo')
-    router.refresh()
   }
 
   const statusLine = [

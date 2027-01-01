@@ -1,7 +1,6 @@
 'use client'
 
 import { useId, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Loader2, Play, Plus } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
@@ -33,7 +32,6 @@ export function AddTimeEntryForm({
   running?: RunningTimer | null
   onDone?: () => void
 }) {
-  const router = useRouter()
   const [chosenProject, setChosenProject] = useState(fixedProjectId ?? '')
   const [itemId, setItemId] = useState('')
   const [day, setDay] = useState(() => pragueDay())
@@ -59,7 +57,6 @@ export function AddTimeEntryForm({
           setNote('')
           toast.success('Práce zapsaná', { description: itemId ? 'Klient u položky uvidí vaši větu, délku ne.' : undefined })
           onDone?.()
-          router.refresh()
         })
       }}
       className="space-y-3"
@@ -100,7 +97,6 @@ export function AddTimeEntryForm({
                 setError(null)
                 toast.success('Stopky běží', { description: 'Zastavíte je nahoře tlačítkem Hotovo.' })
                 onDone?.()
-                router.refresh()
               })
             }
             className="inline-flex min-h-11 items-center gap-1.5 rounded-chip border border-navy-100 bg-surface px-4 text-sm text-ink hover:border-navy-300 disabled:opacity-60"

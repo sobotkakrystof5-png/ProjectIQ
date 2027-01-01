@@ -167,7 +167,6 @@ function CostDocCard({ doc, fixedCosts }: { doc: PendingCostDoc; fixedCosts: Fix
         return
       }
       toast.success('Náklad uložený', { description: form.name, undo, duration: 10_000 })
-      router.refresh()
     })
 
   const attach = () =>
@@ -176,7 +175,6 @@ function CostDocCard({ doc, fixedCosts }: { doc: PendingCostDoc; fixedCosts: Fix
       if (!res.ok) return void toast.error(res.error)
       const cost = fixedCosts.find((c) => c.id === attachTo)
       toast.success('Doklad přiložený', { description: cost?.name, undo, duration: 10_000 })
-      router.refresh()
     })
 
   const reject = () =>
@@ -184,7 +182,6 @@ function CostDocCard({ doc, fixedCosts }: { doc: PendingCostDoc; fixedCosts: Fix
       const res = await rejectCostDocAction(doc.id)
       if (!res.ok) return void toast.error(res.error)
       toast.message('Doklad zahozený', { undo, duration: 10_000 })
-      router.refresh()
     })
 
   const idPrefix = `doc-${doc.id.slice(0, 8)}`

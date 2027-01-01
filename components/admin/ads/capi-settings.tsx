@@ -1,7 +1,6 @@
 'use client'
 
 import { useId, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardHead } from '@/components/admin/card'
 import { toast } from '@/components/ui/toast'
@@ -16,7 +15,6 @@ import { formatDateTime } from '@/lib/utils'
  * co chybí.
  */
 export function AdsCapiSettings({ status }: { status: CapiStatus }) {
-  const router = useRouter()
   const checkId = useId()
   const [pending, start] = useTransition()
   const [confirmed, setConfirmed] = useState(false)
@@ -31,7 +29,6 @@ export function AdsCapiSettings({ status }: { status: CapiStatus }) {
       }
       setConfirmed(false)
       toast.success(r.message)
-      router.refresh()
     })
 
   return (

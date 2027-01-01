@@ -62,11 +62,6 @@ export async function isTasksReady(): Promise<boolean> {
   return tasksReady
 }
 
-/** Jen pro testy. */
-export function resetTasksReadyForTests(): void {
-  tasksReady = null
-}
-
 // ------------------------------------------------------------------ Formulář
 
 export type TaskTargets = {

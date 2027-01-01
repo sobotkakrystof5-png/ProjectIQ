@@ -167,7 +167,6 @@ export function ContractEditor({ contract, ai, sign }: { contract: ContractDetai
         versionRes = res
       }
       setSaved(draft)
-      router.refresh()
       toast.success(versionRes ? 'Uložená nová verze' : 'Uloženo', {
         undo: () =>
           start(async () => {

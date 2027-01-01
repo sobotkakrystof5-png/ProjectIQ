@@ -70,7 +70,3 @@ export const CONSULT_PROFILES: Record<ConsultMode, ConsultProfile> = {
     description: 'Sleduje rozhodnutí, plány a změny projektu',
   },
 }
-
-export function isConsultMode(value: unknown): value is ConsultMode {
-  return typeof value === 'string' && (CONSULT_MODES as readonly string[]).includes(value)
-}

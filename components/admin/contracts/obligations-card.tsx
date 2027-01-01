@@ -72,12 +72,10 @@ export function ObligationsCard({
         toast.error(res.error)
         return
       }
-      router.refresh()
       const previous = res.previous
       toast.success(on ? 'Klientovi připomenu jeho termíny e-mailem.' : 'Klientovi už e-mailem nepřipomínám.', {
         undo: async () => {
           await setClientRemindersAction(contractId, previous)
-          router.refresh()
         },
       })
     })
@@ -99,7 +97,6 @@ export function ObligationsCard({
               ? `Hotovo. Příště ${formatCzDate(res.nextDueOn)}.`
               : 'Hotovo.'
       toast.success(msg, { undo: () => void restoreObligationAction(contractId, o.id, before).then(() => router.refresh()) })
-      router.refresh()
     })
 
   const toDiary = (o: Obligation) =>
@@ -137,7 +134,6 @@ export function ObligationsCard({
       setMonthly(false)
       setAdding(false)
       toast.success('Povinnost přidaná.')
-      router.refresh()
     })
 
   const row = (o: Obligation, mode: 'suggested' | 'active' | 'done') => {

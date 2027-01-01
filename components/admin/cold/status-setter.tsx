@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { SECTION_LABEL } from '@/components/admin/card'
@@ -31,7 +30,6 @@ export function ColdStatusSetter({
   onLeftQueue?: (leadId: string) => void
   onRestored?: (leadId: string) => void
 }) {
-  const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [picking, setPicking] = useState(false)
   const [confirmingUnblock, setConfirmingUnblock] = useState(false)
@@ -59,7 +57,6 @@ export function ColdStatusSetter({
     setPicking(false)
     setConfirmingUnblock(false)
     if (to !== 'new') onLeftQueue?.(lead.id)
-    router.refresh()
     toast.success(`${lead.company}: ${wasBlocked && to === 'new' ? 'Nevolat zrušené' : COLD_MANUAL_LABELS[to].toLowerCase()}`, {
       duration: 10_000,
       undo: async () => {
@@ -69,7 +66,6 @@ export function ColdStatusSetter({
           return
         }
         onRestored?.(lead.id)
-        router.refresh()
       },
     })
   }

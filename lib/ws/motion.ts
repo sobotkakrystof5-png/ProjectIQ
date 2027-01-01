@@ -18,6 +18,3 @@ export const zqStamp = {
   animate: { opacity: 1, scale: 1 },
   transition: { duration: 0.5, ease: zqEase },
 }
-
-/** Přechod mezi stavy (poptávka → potvrzený termín, uloženo). */
-export const zqSwap = { duration: 0.3, ease: zqEase }

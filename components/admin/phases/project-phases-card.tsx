@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { useEffect, useId, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { Circle, CircleCheck, Loader2 } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
 import { Button } from '@/components/ui/button'
@@ -85,7 +84,6 @@ function PhaseRow({
   isCurrent: boolean
   onLocalChange: (patch: Partial<ProjectPhase>) => void
 }) {
-  const router = useRouter()
   const id = useId()
   const [pending, start] = useTransition()
   const [due, setDue] = useState(phase.dueDate ?? '')
@@ -102,7 +100,6 @@ function PhaseRow({
         toast.error(res.error)
         return
       }
-      router.refresh()
       if (!undoing) {
         toast.success(`${phase.name}: ${PHASE_STATUS_LABELS[status]}.`, {
           undo: () => changeStatus(res.previous, true),
@@ -124,7 +121,6 @@ function PhaseRow({
         toast.error(res.error)
         return
       }
-      router.refresh()
       if (!undoing) {
         toast.success(next ? `Termín etapy je ${formatDate(next)}.` : 'Etapa je bez termínu.', {
           undo: () => {
@@ -215,7 +211,6 @@ function PhaseRow({
 }
 
 function AddPhases({ projectId, services }: { projectId: string; services: ServiceTemplate[] }) {
-  const router = useRouter()
   const [pending, start] = useTransition()
   const [state, setState] = useState<PhaseDraftState>(() => ({ serviceId: '', startDay: getPragueTodayISO(), rows: [] }))
   const usable = services.filter((s) => s.active)
@@ -246,7 +241,6 @@ function AddPhases({ projectId, services }: { projectId: string; services: Servi
         return
       }
       toast.success(`Zakázka má ${plural(res.count, PHASE_FORMS)}.`)
-      router.refresh()
     })
   }
 

@@ -1,7 +1,6 @@
 'use client'
 
 import { useRef, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
@@ -32,7 +31,6 @@ export function DeleteDictationsButton({
   variant?: 'outline' | 'ghost'
   disabled?: boolean
 }) {
-  const router = useRouter()
   const [confirm, setConfirm] = useState<number | null>(null)
   const [pending, start] = useTransition()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -69,7 +67,6 @@ export function DeleteDictationsButton({
       }
       setConfirm(null)
       toast.success(res.deleted === 1 ? 'Diktát je smazaný.' : `Smazáno: ${formatDictations(res.deleted)}.`)
-      router.refresh()
     })
 
   if (confirm !== null) {

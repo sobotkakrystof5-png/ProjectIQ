@@ -105,19 +105,6 @@ export async function addObligation(contractId: string, input: ObligationInput):
   return rows[0] ? { ok: true, id: rows[0].id } : { ok: false, error: 'Smlouva nenalezena.' }
 }
 
-export async function updateObligation(id: string, input: ObligationInput): Promise<ContractResult> {
-  const c = clean(input)
-  if (!c.title) return { ok: false, error: 'Napište, co je potřeba udělat.' }
-  if (c.recurrence && !c.dueOn) return { ok: false, error: 'U opakované povinnosti vyplňte první termín.' }
-  const rows = await adminDb`
-    UPDATE contract_obligations SET title = ${c.title}, detail = ${c.detail}, due_on = ${c.dueOn}, party = ${c.party},
-           recurrence = ${c.recurrence}, recurrence_day = ${c.recurrenceDay}, client_visible = ${c.clientVisible}, updated_at = now()
-     WHERE id = ${id} AND article_key IS DISTINCT FROM ${DEADLINE_KEYS.end} AND article_key IS DISTINCT FROM ${DEADLINE_KEYS.notice}
-    RETURNING id
-  `
-  return rows[0] ? { ok: true } : { ok: false, error: 'Tuhle povinnost upravíte změnou platnosti smlouvy.' }
-}
-
 export type ObligationSnapshot = { status: Obligation['status']; dueOn: string | null; doneAt: string | null; lastRemindedFor: string | null }
 
 async function snapshot(id: string): Promise<ObligationSnapshot | null> {

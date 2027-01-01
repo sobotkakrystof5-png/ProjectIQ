@@ -9,7 +9,7 @@ import { toast } from '@/components/ui/toast'
 import { SECTION_LABEL } from '@/components/admin/card'
 import { FIELD_CLASS } from '@/components/admin/cold/lead-fields'
 import { WarmListPicker } from '@/components/admin/warm/list-picker'
-import { MeetingDialog } from '@/components/admin/meetings/meeting-form'
+import { MeetingDialog } from '@/components/admin/meetings/meeting-dialog-lazy'
 import { recordColdCallAction, undoColdCallAction } from '@/app/cold-calling-actions'
 import {
   COLD_BUTTON_LABELS,
@@ -202,12 +202,10 @@ export function ColdCallResult({
           toast.error(back.error)
           return
         }
-        router.refresh()
       },
     })
     setNote('')
     setPicking(null)
-    router.refresh()
     onRecorded()
   }
 

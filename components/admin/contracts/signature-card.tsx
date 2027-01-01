@@ -50,7 +50,6 @@ export function SignatureCard({ current }: { current: { svg: string; createdAt: 
           void undoSignatureSaveAction(res.id, res.previousId).then(() => router.refresh())
         },
       })
-      router.refresh()
     })
 
   const saveDrawn = () => {

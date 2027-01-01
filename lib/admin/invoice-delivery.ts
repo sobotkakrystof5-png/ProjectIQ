@@ -12,11 +12,6 @@ import { adminDb } from './db'
 
 let ready: boolean | null = null
 
-/** Jen pro testy. */
-export function resetInvoiceDeliveryForTests(): void {
-  ready = null
-}
-
 export async function isInvoiceDeliveryReady(): Promise<boolean> {
   if (ready === true) return true
   const [rows] = await adminDb.batch([

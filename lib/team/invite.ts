@@ -1,5 +1,6 @@
 import 'server-only'
 import { createHmac, randomBytes } from 'crypto'
+import { TEAM_INVITE_PATH } from './paths'
 
 // Pozvánky do týmu (R-214, TM01). Kód je jen v odkazu v e-mailu, v DB je
 // HMAC-SHA256 s pepřem TEAM_INVITE_PEPPER (min. 32 znaků; bez něj pozvánky
@@ -7,7 +8,6 @@ import { createHmac, randomBytes } from 'crypto'
 // a jen pro e-mail, na který zní (team.redeem_invite v migraci 195).
 
 export const TEAM_INVITE_VALID_DAYS = 7
-import { TEAM_INVITE_PATH } from './paths'
 export { TEAM_INVITE_PATH }
 const CODE_RE = /^zt_[A-Za-z0-9]{32}$/
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
@@ -23,8 +23,6 @@ function pepper(): string {
   if (value.length < 32) throw new TeamInviteConfigError()
   return value
 }
-
-export const isTeamInviteConfigured = (): boolean => (process.env.TEAM_INVITE_PEPPER ?? '').length >= 32
 
 export const isTeamInviteCodeShape = (code: string): boolean => CODE_RE.test(code)
 

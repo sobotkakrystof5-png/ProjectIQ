@@ -186,22 +186,6 @@ export async function loadTemplate(kind: TemplateKind): Promise<ContractTemplate
   return (await loadTemplates()).find((t) => t.kind === kind) ?? null
 }
 
-/** Nová verze šablony druhu: stará zůstane (smlouvy z ní) a přestane být platná. */
-export async function saveTemplate(
-  kind: TemplateKind,
-  input: { title: string; articles: ContractArticle[]; fields: ContractFieldDef[] },
-): Promise<ContractResult<{ id: string }>> {
-  const current = await loadTemplate(kind)
-  const id = randomUUID()
-  await adminDb.batch([
-    q`UPDATE contract_templates SET active = false, updated_at = now() WHERE kind = ${kind} AND active`,
-    q`INSERT INTO contract_templates (id, kind, title, articles, fields, version, active)
-      VALUES (${id}, ${kind}, ${input.title}, ${JSON.stringify(input.articles)}::jsonb, ${JSON.stringify(input.fields)}::jsonb,
-              ${(current?.version ?? 0) + 1}, true)`,
-  ])
-  return { ok: true, id }
-}
-
 // ================================================================ Smlouvy
 
 export type ContractListItem = {

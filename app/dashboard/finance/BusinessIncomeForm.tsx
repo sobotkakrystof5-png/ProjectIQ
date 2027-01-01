@@ -1,7 +1,6 @@
 'use client'
 
 import { useMemo, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { Coins, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -25,7 +24,6 @@ const SELECT_CLASS =
 const czk = (amount: number) => formatMoney(amount, BASE_CURRENCY)
 
 export function BusinessIncomeForm({ panel, todayIso }: { panel: BusinessPaymentsPanel; todayIso: string }) {
-  const router = useRouter()
   const [pending, start] = useTransition()
   const [kind, setKind] = useState<Kind>(panel.projects.length > 0 ? 'zaloha' : 'jednorazovy')
   const [projectId, setProjectId] = useState('')
@@ -47,7 +45,6 @@ export function BusinessIncomeForm({ panel, todayIso }: { panel: BusinessPayment
       }
       setError(null)
       onDone?.()
-      router.refresh()
     })
 
   const submit = (e: React.FormEvent) => {
@@ -93,7 +90,6 @@ export function BusinessIncomeForm({ panel, todayIso }: { panel: BusinessPayment
         toast.error(result.error)
         return
       }
-      router.refresh()
       toast.success(payment.kind === 'zaloha' ? 'Záloha je smazaná.' : 'Příjem je smazaný.', {
         undo: () =>
           save({

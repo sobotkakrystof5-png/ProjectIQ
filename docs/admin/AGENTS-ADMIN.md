@@ -30,7 +30,7 @@
 | Email | Resend z vizeon.cz (R-116) | `lib/email.ts` — `deliver()` přes `sendVizeonMail` (`lib/admin/vizeon-mail.ts`), záložně Nodemailer + Gmail SMTP, když chybí `VIZEON_RESEND_API_KEY`; branded HTML layout |
 | Deployment | Vercel | Zero-ops, napojení na GitHub, Hobby plán (crony max 1× denně) |
 | AI | `@anthropic-ai/sdk` | AI asistenti (Startup) + AI přepis PDF faktur (`lib/invoice-ai.ts`) |
-| PDF | `puppeteer-core` + `@sparticuz/chromium` | Vykreslení PDF (faktury Workspace; admin faktury AD12) |
+| PDF | `puppeteer-core` + `@sparticuz/chromium` | Vykreslení PDF a snímky webu; Chromium jen v `app/api/interni/chromium` (R-224) |
 | Testy | Vitest | `npm test` — testy v `lib/__tests__`, `components/__tests__`, `types/__tests__`, `app/api/**/__tests__` |
 
 
@@ -59,6 +59,10 @@ Základní schéma je v tomto souboru níže. Inkrementální změny (nové tabu
   (data klientů Workspace, R-052). `lib/admin/db.ts` se schématu `ws` nedotkne.
 - Kolik požadavků stojí která obrazovka hlídá `lib/__tests__/admin-db-rounds.test.ts`
   jako strop; naměřené hodnoty jsou v plánu modernizace, sekce 11.
+- **Rychlost (R-224).** Po server action s `revalidatePath` už nevolej `router.refresh()`: stránka by se vykreslila
+  dvakrát. `refresh()` patří jen za `fetch`, za akci bez revalidace a po chybě, když je potřeba srovnat stav. Okno, které
+  se při načtení nevykresluje, načti přes `next/dynamic` s `ssr: false`. `@sparticuz/chromium` nikdy neimportuj mimo
+  `app/api/interni/chromium`. `Intl.*Format` zakládej jednou v modulu, ne v každém volání.
 - **GET nezapisuje (AD08).** Vykreslení obrazovky nesmí nic ukládat — prefetch odkazu
   v menu by zápis spustil, i když stránku nikdo neotevře, a kdo se na obrazovku
   nepodívá, o zápis přijde. Stránka Finance takhle zakládala opakované transakce;
@@ -913,7 +917,7 @@ poznámky přibude „Nahrazuje fakturu N.“ (`replacementNote`, při opravě o
 - **Tabulky (migrace 117):** `invoice_drafts` (koncept: `source` `project_done`/`manual`/`assistant`/`recurring`/`offer_accepted` (174, R-188), odběratel a položky v jsonb, `client_email`, `due_days`, `supplied_on` NULL = den schválení, `status` `draft` → `sending` → `issued` | `dismissed`, `invoice_id`), `invoice_recurring` (šablona, `day_of_month` 1–28, `active`; od migrace 192 `every_months` 1 nebo 12 a `month_of_year` u roční) a sloupec `invoices.client_email` (kam faktura šla; trigger neměnnosti ho nehlídá). Unikátní indexy: jeden koncept `project_done` na zakázku (i zahozený), jeden koncept na šablonu a měsíc, jeden koncept `offer_accepted` na zakázku (174). Migrace 174 přidala i `projects.offer_proposal_id` (unikátní, ON DELETE SET NULL).
 - **Kód:** `lib/admin/invoice-drafts.ts` (čtení, zápis, `prepareProjectDoneDraft[Later]`, `prepareRecurringDrafts`, `issueDraft`), `lib/admin/invoice-draft-schema.ts` (Zod a `draftGaps` — čisté, čte i prohlížeč), `lib/admin/invoice-send.ts` (PDF + e-mail, sdílí ho i `/api/invoices/[id]/email`), akce `app/dashboard/faktury/koncepty-actions.ts`, UI `components/admin/invoices/{drafts-panel,recurring-manager}.tsx`, stránky `/dashboard/faktury` (panel Ke schválení nahoře), `/dashboard/faktury/nova?koncept=<id>` (úprava konceptu) a `/dashboard/faktury/pravidelne`.
 - **Spouštěče:** `setProjectStatus` a `updateProject` při přechodu na `done`, uzavření zakázky (`app/closed-actions.ts`) — všechny přes `after()` s odkladem 15 s, takže „Zpět" stihne zakázku vrátit; `send-reminders` (pravidelné); asistent `issue_invoice` (třída `auto`, undo `invoice_draft` koncept smaže).
-- **Vystavení:** `POST /api/invoices/drafts/[id]/send` (Chromium v `outputFileTracingIncludes`). `issueDraft` zamkne koncept (`sending`, zaseknutý se uvolní po 5 min), zkontroluje `draftGaps` a `issueInvoiceSchema` a vystaví **jedním příkazem** `UPDATE invoice_drafts SET invoice_id = admin_invoice_issue(…)`. Když selže e-mail, faktura už má číslo — odpověď 502 to řekne a vede na detail faktury („Poslat znovu").
+- **Vystavení:** `POST /api/invoices/drafts/[id]/send` (Chromium přes `lib/chromium/remote.ts`). `issueDraft` zamkne koncept (`sending`, zaseknutý se uvolní po 5 min), zkontroluje `draftGaps` a `issueInvoiceSchema` a vystaví **jedním příkazem** `UPDATE invoice_drafts SET invoice_id = admin_invoice_issue(…)`. Když selže e-mail, faktura už má číslo — odpověď 502 to řekne a vede na detail faktury („Poslat znovu").
 - **Bez migrace 117:** `isDraftsReady()` vrátí false, panel ani stránka pravidelných faktur se neukážou, spouštěče nic nedělají a detail faktury čte `client_email` přes `to_jsonb(i)`, takže nespadne.
 
 ### Text e-mailu s fakturou (R-139)
@@ -965,8 +969,7 @@ poznámky přibude „Nahrazuje fakturu N.“ (`replacementNote`, při opravě o
   když na faktuře chybí účet nebo když z adminu ještě neodešla.
 - **Každá nejvýš jednou:** `invoice_reminders.kind` = `overdue_1`…`overdue_9` (migrace 216), pořadí ověřuje server a řádek
   se zabírá podmíněným INSERT. Znovu jde poslat jen neodeslaná, přerušená (15 min) nebo vrácená; vrácená se do pořadí nepočítá.
-- **Odeslání:** `POST /api/invoices/[id]/upominka` (přihlášení, `Origin`, společný limit `invoice-email` 10 za 10 min, Chromium
-  v `next.config.mjs`) → `sendOverdueReminder` v `overdue-store.ts`. Nemění `invoices.sent_at` ani `client_email`. Doručení
+- **Odeslání:** `POST /api/invoices/[id]/upominka` (přihlášení, `Origin`, společný limit `invoice-email` 10 za 10 min) → `sendOverdueReminder` v `overdue-store.ts`. Nemění `invoices.sent_at` ani `client_email`. Doručení
   z webhooku R-146, výpis i ve Finance › Připomínky. Bez migrace 216 panel jen řekne, že na ni čeká.
   Test `lib/__tests__/upominka-faktury.test.ts`.
 
@@ -2265,15 +2268,15 @@ Tady jen to, co je v kódu.
   Odeslání `POST /api/voice/meetings/[id]/send` (session + shodný `Origin`, Zod, 10 za 10 min na IP, idempotence podle
   obsahu) → `sendMeetingSummary` (`meeting-send.ts`): PDF `lib/invoice-pdf/meeting.ts`, `sendVizeonMail` z krystof@vizeon.cz,
   záznam `recordMeetingShare` do `voice_meetings.summary.shares` (bez migrace; nové shrnutí ho smaže) a e-mail do kontaktu
-  bez e-mailu (`absorbIntoContact`). Stažení PDF `POST /api/voice/meetings/[id]/pdf`. Obě cesty mají Chromium v
-  `next.config.mjs`. E-mail a telefon klienta bere `loadMeeting` z kořene sloučeného kontaktu (`contactEmail`, `contactPhone`).
+  bez e-mailu (`absorbIntoContact`). Stažení PDF `POST /api/voice/meetings/[id]/pdf`. Chromium volají přes
+  `lib/chromium/remote.ts`. E-mail a telefon klienta bere `loadMeeting` z kořene sloučeného kontaktu (`contactEmail`, `contactPhone`).
 - **Shrnutí se připraví samo (R-169):** `autoPrepareMeeting` (`lib/admin/voice/meeting-auto.ts`) běží přes `after()`
   po `finish` (Mac volá konec až po odeslání fronty promluv) a po přiřazení kontaktu (PATCH z Macu, `setVoiceMeetingContact`).
   Udělá shrnutí (`saveMeetingSummaryIfMissing`, ruční „Shrnout znovu" má přednost) a u kontaktu s jedinou zakázkou
   v prostoru návrh KP21 (`createSummary`). Pod `MIN_AUTO_SUMMARY_WORDS` (20) nic. `loadMeeting` vrací `summaryPending`
   (10 min po konci, dokud shrnutí není) a `share` (předmět a text zprávy ze shrnutí) a `contactWhatsapp`; admin se
   obnovuje (`components/admin/voice/auto-refresh.tsx`), Mac se ptá každých 8 s. Z Macu jde shrnutí poslat
-  `POST /api/public/voice/meetings/[id]/send` (klíč zařízení, rozsah `send` 10/h, Chromium v `next.config.mjs`),
+  `POST /api/public/voice/meetings/[id]/send` (klíč zařízení, rozsah `send` 10/h),
   WhatsApp skládá Mac (`MeetingShareText`, `voice-mac/…/Meeting/MeetingAPI.swift`). DECISIONS #072.
 - **Jedno shrnutí schůzky (R-170):** `voice_meetings.summary` je jediný text pro klienta (předmět, úvod, čtyři seznamy,
   „Jen pro mě", `dropped`, `edited`). `summarizeMeeting` vrací body s citací a prověří je `checkDraft` (KP21). Karta

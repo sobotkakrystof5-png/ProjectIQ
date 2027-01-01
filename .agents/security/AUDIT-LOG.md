@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2027-01-02 — review: interní routa s Chromiem a úklid server actions (R-224)
+Spouštěč: nová API routa a hromadný úklid, před commitem
+Rozsah: `app/api/interni/chromium/route.ts`, `lib/chromium/`, `lib/invoice-pdf/render.ts`, `lib/project-media/snapshot.ts`, `next.config.mjs`, smazané server actions
+Výsledek: bez nálezu
+Kontroly: 401 bez klíče a se špatným klíčem, 400 na neznámou práci, soukromá adresa odmítnutá i přes routu, chyby do logu bez obsahu dokumentu, žádný nový secret ani env. Zmizely veřejně volatelné server actions, které nic nepoužívalo
+Zůstává: na Vercelu neověřeno, po nasazení `web-security-audit`
+
 ## 2027-01-01 — review: upomínka k faktuře po splatnosti (R-223)
 Spouštěč: nová route, která posílá e-mail klientovi, a migrace, před commitem
 Rozsah: `app/api/invoices/[id]/upominka/route.ts`, `lib/admin/invoice-reminders/{overdue,overdue-store,attachment}.ts`, `components/admin/invoices/overdue-panel.tsx`, `migrations/216_upominka_po_splatnosti.sql`

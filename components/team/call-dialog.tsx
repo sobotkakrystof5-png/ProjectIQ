@@ -96,7 +96,6 @@ function CallForm({ today, projectId: fixed, onClose }: { today: string; project
       return
     }
     onClose()
-    router.refresh()
     toast.success(nextStep.trim() ? 'Hovor je zapsaný, další krok je v kalendáři' : 'Hovor je zapsaný', {
       duration: 10_000,
       undo: async () => {

@@ -1,9 +1,10 @@
-import path from 'node:path'
+import { launchLocal, type LaunchBrowser } from '@/lib/chromium/local'
+import { callChromium } from '@/lib/chromium/remote'
 import { assertPublicHost, assertPublicHttpsUrl, isPublicIp, UrlGuardError, type PublicTarget } from './url-guard'
 
 /**
  * Snímek živé verze webu (KP23, R-162, D-K24): počítač 1440 × 900 a telefon
- * 390 × 844 ve stávajícím Chromiu (`puppeteer-core` + `@sparticuz/chromium`).
+ * 390 × 844 ve stávajícím Chromiu (na Vercelu `app/api/interni/chromium`).
  *
  * Ochrana před SSRF (DECISIONS #070):
  *   - adresa projde `assertPublicHttpsUrl` (https, veřejná IP po DNS),
@@ -68,7 +69,8 @@ const VIEWPORTS = [
 const NAV_TIMEOUT_MS = 15_000
 /** Po načtení chvíli počkat na obrázky a písma, ať snímek není poloprázdný. */
 const SETTLE_MS = 1500
-export const SNAPSHOT_MAX_BYTES = 3_500_000
+/** Dva snímky v base64 se musí vejít do 4,5 MB, kolik smí vrátit funkce na Vercelu. */
+export const SNAPSHOT_MAX_BYTES = 1_600_000
 const PHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
 
@@ -76,10 +78,26 @@ export interface SnapshotOptions {
   guard?: SnapshotGuard
   /** Jen pro testy a místní zkoušku: vlastní cesta ke Chromiu. */
   executablePath?: string
+  /** Spouštěč v `app/api/interni/chromium`; bez něj se na Vercelu volá tahle funkce. */
+  launch?: LaunchBrowser
+}
+
+type RemoteShots = {
+  shots?: (Omit<SnapshotShot, 'bytes'> & { bytes: string })[]
+  snapshotError?: { code: SnapshotError['code']; message: string; detail?: string }
+}
+
+async function remoteSnapshots(url: string): Promise<SnapshotShot[]> {
+  const res = await callChromium({ kind: 'snapshot', url })
+  const body = (await res.json().catch(() => ({}))) as RemoteShots
+  if (body.snapshotError) throw new SnapshotError(body.snapshotError.code, body.snapshotError.message, body.snapshotError.detail)
+  if (!res.ok || !body.shots) throw new SnapshotError('browser', 'Web se nepodařilo otevřít.')
+  return body.shots.map((s) => ({ ...s, bytes: Buffer.from(s.bytes, 'base64') }))
 }
 
 /** Vyfotí adresu v obou šířkách. Volající drží semafor (`runInChromiumSlot`) a limit na zakázku. */
 export async function takeSnapshots(rawUrl: string, options: SnapshotOptions = {}): Promise<SnapshotShot[]> {
+  if (process.env.VERCEL && !options.launch && !options.executablePath) return remoteSnapshots(rawUrl)
   const guard = options.guard ?? strictGuard
   let target: PublicTarget
   try {
@@ -89,26 +107,15 @@ export async function takeSnapshots(rawUrl: string, options: SnapshotOptions = {
     throw err
   }
 
-  const puppeteer = (await import('puppeteer-core')).default
-  const chromium = process.env.VERCEL && !options.executablePath ? (await import('@sparticuz/chromium')).default : null
   const pin = target.addresses.find((a) => !a.includes(':')) ?? target.addresses[0]
   const args = [
-    ...(chromium ? chromium.args : []),
     '--block-new-web-contents',
     '--disable-extensions',
     '--mute-audio',
     // Hlavní hostitel míří jen na ověřenou IP — žádný druhý překlad DNS (rebinding).
     ...(pin && target.hostname !== pin ? [`--host-resolver-rules=MAP ${target.hostname} ${pin.includes(':') ? `[${pin}]` : pin}`] : []),
   ]
-  const browser = await puppeteer.launch({
-    executablePath:
-      options.executablePath ??
-      (chromium
-        ? await chromium.executablePath(path.join(process.cwd(), 'node_modules/@sparticuz/chromium/bin'))
-        : process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),
-    args,
-    headless: true,
-  })
+  const browser = await (options.launch ? options.launch(args) : launchLocal(args, options.executablePath))
 
   try {
     return await Promise.all(VIEWPORTS.map((vp) => shoot(browser, target, vp, guard)))

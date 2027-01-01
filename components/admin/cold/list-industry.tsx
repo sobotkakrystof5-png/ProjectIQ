@@ -39,7 +39,6 @@ function ListRowForm({ list, datalistId }: { list: ListRow; datalistId: string }
         return
       }
       setValue('')
-      router.refresh()
       const done = res
       toast.success(`${done.listName}: obor ${done.industry} u ${done.count === 1 ? 'jedné firmy' : firem(done.count)}`, {
         undo: async () => {

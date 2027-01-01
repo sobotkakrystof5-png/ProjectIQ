@@ -10,7 +10,7 @@ import { toast } from '@/components/ui/toast'
 import { SECTION_LABEL } from '@/components/admin/card'
 import { CallHistory } from '@/components/admin/cold/call-history'
 import { ColdWhenPicker } from '@/components/admin/cold/call-result'
-import { MeetingDialog } from '@/components/admin/meetings/meeting-form'
+import { MeetingDialog } from '@/components/admin/meetings/meeting-dialog-lazy'
 import { WarmListPicker, type WarmListOption } from '@/components/admin/warm/list-picker'
 import { WarmOutcomeButtons } from '@/components/admin/warm/outcome-buttons'
 import { WARM_TEXTAREA, WarmPersonFields, type WarmForm } from '@/components/admin/warm/person-fields'
@@ -87,7 +87,6 @@ export function WarmPersonPanel({
       return
     }
     toast.success('Uloženo', { description: 'Platí i v Hovorech.' })
-    router.refresh()
   }
 
   async function changeList(listId: string | null) {
@@ -96,7 +95,6 @@ export function WarmPersonPanel({
       toast.error(res.error)
       return
     }
-    router.refresh()
     toast.success(listId ? 'Přesunuto do seznamu' : 'Je bez seznamu', {
       duration: UNDO_MS,
       undo: async () => {
@@ -117,7 +115,6 @@ export function WarmPersonPanel({
     }
     onRemoved?.()
     onClose()
-    router.refresh()
     toast.success(`${person.company}: odebráno z Warm Calls`, {
       description: 'V Hovorech zůstává a hovory taky.',
       duration: UNDO_MS,
@@ -128,7 +125,6 @@ export function WarmPersonPanel({
           return
         }
         onRestored?.()
-        router.refresh()
       },
     })
   }
@@ -142,7 +138,6 @@ export function WarmPersonPanel({
       return
     }
     toast.success(`${person.company} je zase mezi lidmi k zavolání`)
-    router.refresh()
   }
 
   const statusLine = [
@@ -273,7 +268,6 @@ function WarmCallResult({ person, nowIso, onRecorded }: { person: WarmPerson; no
         router.refresh()
       },
     })
-    router.refresh()
     onRecorded()
   }
 

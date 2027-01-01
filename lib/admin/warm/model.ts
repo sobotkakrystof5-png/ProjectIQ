@@ -1,4 +1,4 @@
-import { COLD_OUTCOME_LABELS, coldTransition, endOfPragueDay, formatColdWhen, noAnswerRetryAt, type ColdOutcome } from '@/lib/admin/cold/model'
+import { COLD_OUTCOME_LABELS, coldTransition, formatColdWhen, noAnswerRetryAt, type ColdOutcome } from '@/lib/admin/cold/model'
 import { ratio, type ColdTotals, type FunnelStep, type Ratio } from '@/lib/admin/cold/metrics'
 
 /**
@@ -76,12 +76,6 @@ export function warmRecordedText(button: WarmButton, at: Date | null, now: Date)
       return 'V Hovorech je teď Ztracen.'
   }
 }
-
-/** Má se mu volat dnes (nebo už se mělo)? */
-export const isDueToday = (dueAt: string | null, now: Date): boolean => dueAt !== null && new Date(dueAt).getTime() < endOfPragueDay(now).getTime()
-
-/** „dnes v 14:05", bez data „zatím nic". */
-export const whenOr = (iso: string | null, now: Date, empty = 'zatím nic'): string => (iso ? formatColdWhen(iso, now) : empty)
 
 // ── Přehled ──────────────────────────────────────────────────────────────────
 

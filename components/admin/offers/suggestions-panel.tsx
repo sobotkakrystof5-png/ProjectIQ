@@ -40,7 +40,6 @@ export function SuggestionsPanel({ suggestions }: { suggestions: RuleSuggestion[
         toast.error('Návrh se nepodařilo zapsat. Obnovte stránku.')
         return
       }
-      router.refresh()
       toast.message(
         decision === 'accept' ? (s.kind === 'insight' ? 'Bereme na vědomí' : 'Pravidla upravená') : 'Návrh odmítnutý',
         {
@@ -54,7 +53,6 @@ export function SuggestionsPanel({ suggestions }: { suggestions: RuleSuggestion[
   const runNow = () =>
     start(async () => {
       const { created } = await runReviewNowAction()
-      router.refresh()
       toast.success(created > 0 ? `Nové návrhy: ${created}` : 'Žádný nový návrh', {
         description: created > 0 ? undefined : 'Na úpravu pravidel je zatím málo nabídek, nebo sedí.',
       })

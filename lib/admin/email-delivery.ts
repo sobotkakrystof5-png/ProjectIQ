@@ -21,9 +21,6 @@ const EVENT_STATUS: Record<string, DeliveryStatus> = {
   'email.suppressed': 'suppressed',
 }
 
-/** Resend webhooky, které má endpoint dostávat (návod pro nastavení v Resendu). */
-export const WEBHOOK_EVENTS = Object.keys(EVENT_STATUS)
-
 /** E-mail ke klientovi nedorazil: vrátil se, Resend ho neposlal, nebo nedoručil. */
 export function isUndelivered(status: string | null | undefined): boolean {
   return status === 'bounced' || status === 'failed' || status === 'suppressed'

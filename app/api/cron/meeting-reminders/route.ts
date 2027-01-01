@@ -15,6 +15,7 @@ import { syncMetaAccounts } from '@/lib/admin/ads/meta-sync'
 import { processMailing } from '@/lib/admin/mailing/send'
 import { syncNewsletter } from '@/lib/admin/newsletter/sync'
 import { warnUnansweredClients } from '@/lib/team/unanswered'
+import { appBaseUrl } from '@/lib/utils'
 
 // Připomínky schůzek e-mailem a SMS (R-137). Volá ho **každou minutu úloha
 // pg_cron `zakaziq-meeting-reminders` v Supabase** (projekt zakaziq, pg_net),
@@ -131,6 +132,9 @@ async function run(req: NextRequest) {
         })
         .catch((err) => console.error('[cron] meeting-reminders: synchronizace newsletteru selhala', (err as Error).name)),
     )
+    // Stránky běží v jiné funkci než crony a bez provozu usínají: první kliknutí
+    // pak čekalo 1,7 s místo 0,2 s. Tenhle běh ji drží vzhůru (R-224).
+    after(() => fetch(`${appBaseUrl()}/login`, { cache: 'no-store', signal: AbortSignal.timeout(10_000) }).then((r) => r.body?.cancel(), () => undefined))
     return NextResponse.json({ success: true, ...reminders, invites, timers, summaries, deferred, adopted, upcoming, unconfirmed, prep, unanswered, news })
   } catch (e) {
     console.error('cron.meeting-reminders: odeslání selhalo', { error: e instanceof Error ? e.message : 'unknown' })

@@ -183,7 +183,6 @@ export function ProposalCard({
         return
       }
       toast.success('Návrh nabídky je připravený')
-      router.refresh()
     })
   }
 

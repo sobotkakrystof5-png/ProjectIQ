@@ -38,12 +38,6 @@ const schema = z.union([
 
 export type SendWhatsappResult = { ok: true; sentAt: string } | { ok: false; error: string }
 
-/** Nachystané WhatsApp API? (bez něj panel nabízí jen ruční zprávu) */
-export async function whatsappApiReady(): Promise<boolean> {
-  await requireAuth()
-  return whatsappConfigured()
-}
-
 function missingTable(err: unknown): boolean {
   const code = (err as { code?: string })?.code
   return code === '42P01' || code === '42501'

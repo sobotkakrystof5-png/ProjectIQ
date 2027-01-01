@@ -92,7 +92,6 @@ export function AiPanel({
       if (res.versionId) {
         const v = res.versionId
         toast.success('Smlouva upravená podle pokynu.', { undo: () => undo(v, res.previousVersionId), duration: 10000 })
-        router.refresh()
       }
     })
   }

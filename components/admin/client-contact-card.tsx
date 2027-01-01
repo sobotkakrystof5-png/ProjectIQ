@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { Card, CardHead } from '@/components/admin/card'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -34,7 +33,6 @@ function initialRows(contact: ClientContact | null): Row[] {
 }
 
 export function ClientContactCard({ contact, photoAt = null }: { contact: ClientContact | null; photoAt?: string | null }) {
-  const router = useRouter()
   const [name, setName] = useState(contact?.name ?? '')
   const [phone, setPhone] = useState(contact?.phone ? (formatPhone(contact.phone) ?? contact.phone) : '')
   const [email, setEmail] = useState(contact?.email ?? '')
@@ -57,7 +55,6 @@ export function ClientContactCard({ contact, photoAt = null }: { contact: Client
         return
       }
       toast.success(name || phone || email ? 'Kontakt pro klienty je uložený.' : 'Kontakt pro klienty je smazaný.')
-      router.refresh()
     })
   }
 

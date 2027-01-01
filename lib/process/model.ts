@@ -47,10 +47,6 @@ export interface WorkItem {
   notes?: WorkItemNote[]
 }
 
-export const WORK_ITEM_STATUSES: WorkItemStatus[] = [
-  'pending', 'accepted', 'in_progress', 'review', 'done', 'postponed', 'declined',
-]
-
 /** Popisek stavu z pohledu toho, kdo se dívá. „Čeká na potvrzení" říká, kdo je na tahu. */
 export function statusLabel(item: Pick<WorkItem, 'status' | 'proposedBy'>, viewer: WorkItemSide): string {
   switch (item.status) {

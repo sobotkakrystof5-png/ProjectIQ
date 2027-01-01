@@ -38,8 +38,6 @@ export function setPortalDriverForTests(next: PortalDriver | null): void {
   driver = next
 }
 
-export const isPortalConfigured = (): boolean => Boolean(process.env.DATABASE_URL_PORTAL)
-
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type PortalDb = {

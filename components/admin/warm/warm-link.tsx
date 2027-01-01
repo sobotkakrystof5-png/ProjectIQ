@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { Flame } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
 import { addWarmFromHovoryAction, undoAddWarmAction, warmLinkAction } from '@/app/warm-calls-actions'
@@ -15,7 +14,6 @@ const CLASS = 'inline-flex min-h-11 items-center gap-2 text-sm font-semibold tex
  * klikem. Dohledá se až v prohlížeči, ať Hovory nečekají na dotaz navíc.
  */
 export function WarmLink({ clientLeadId, canAdd }: { clientLeadId: string; canAdd: boolean }) {
-  const router = useRouter()
   /** `undefined` = ještě nevíme, nebo sekce nemá databázi: neukáže se nic. */
   const [warmId, setWarmId] = useState<string | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
@@ -38,7 +36,6 @@ export function WarmLink({ clientLeadId, canAdd }: { clientLeadId: string; canAd
       return
     }
     setWarmId(res.id)
-    router.refresh()
     toast.success(`${res.name} je ve Warm Calls`, {
       duration: 10_000,
       undo: res.created
@@ -49,7 +46,6 @@ export function WarmLink({ clientLeadId, canAdd }: { clientLeadId: string; canAd
               return
             }
             setWarmId(null)
-            router.refresh()
           }
         : undefined,
     })

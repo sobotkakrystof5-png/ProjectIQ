@@ -354,9 +354,6 @@ export function scoreCards(input: {
   return [card('day', today, addDays(today, -1)), card('week', week, addDays(week, -7)), card('month', month, prevMonthStart(today))]
 }
 
-/** Změna proti minulému úseku: kladná = lepší. */
-export const scoreDelta = (cur: number, prev: number): number => cur - prev
-
 // ── Rekordy ──────────────────────────────────────────────────────────────────
 
 export type DayRecord = { date: string; value: number }

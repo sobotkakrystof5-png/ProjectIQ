@@ -1,7 +1,6 @@
 'use client'
 
 import { useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { CalendarCheck2 } from 'lucide-react'
 import { Card, CardHead } from '@/components/admin/card'
 import { Button } from '@/components/ui/button'
@@ -23,7 +22,6 @@ const RESULT: Record<string, { ok: boolean; text: string }> = {
 }
 
 export function GoogleCard({ status, result }: { status: GoogleStatus; result: string | null }) {
-  const router = useRouter()
   const [pending, start] = useTransition()
   const message = result ? RESULT[result] : undefined
 
@@ -31,7 +29,6 @@ export function GoogleCard({ status, result }: { status: GoogleStatus; result: s
     start(async () => {
       await disconnectGoogleAccount()
       toast.success('Google Kalendář je odpojený.')
-      router.refresh()
     })
 
   return (

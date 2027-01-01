@@ -1,7 +1,6 @@
 'use client'
 
 import { useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import {
   Calendar, Star, ClipboardList, Inbox, ArrowRightLeft, Bell,
   CheckCheck, ExternalLink, Sparkles, FileText, MessageSquarePlus, PhoneCall, Mail, MailWarning, ListChecks, Mic, Search, SearchX, Eye, Tag, BarChart3, Timer, Paperclip, CalendarClock, Globe,
@@ -164,7 +163,6 @@ function NotificationItem({ n, onRead }: { n: Notification; onRead: (id: string)
 }
 
 export function NotificationList({ notifications }: { notifications: Notification[] }) {
-  const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
   const unreadCount = notifications.filter(n => !n.read).length
@@ -173,14 +171,12 @@ export function NotificationList({ notifications }: { notifications: Notificatio
   function handleRead(id: string) {
     startTransition(async () => {
       await markNotificationRead(id)
-      router.refresh()
     })
   }
 
   function handleMarkAllRead() {
     startTransition(async () => {
       await markAllNotificationsRead()
-      router.refresh()
     })
   }
 

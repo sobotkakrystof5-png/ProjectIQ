@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useId, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { toast } from '@/components/ui/toast'
 import { saveDiaryDayAction } from '@/app/diary-actions'
 import { DIARY_NOTES_MAX, DIARY_RATING_LABELS, DIARY_RATING_TEXT_MAX, type DiaryDay } from '@/lib/admin/diary/model'
@@ -28,7 +27,6 @@ export function DiaryReflection({
   showNotes?: boolean
   ratingQuestion?: string
 }) {
-  const router = useRouter()
   const id = useId()
   const [, startTransition] = useTransition()
   const [values, setValues] = useState<Record<Field, string>>({
@@ -52,7 +50,6 @@ export function DiaryReflection({
         return
       }
       setSaved(what)
-      router.refresh()
     })
 
   const blur = (field: Field) => {

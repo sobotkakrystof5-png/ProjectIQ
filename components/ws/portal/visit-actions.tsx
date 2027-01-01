@@ -86,7 +86,6 @@ export function VisitActions({
         return
       }
       setMode('idle')
-      router.refresh()
     })
   }
 

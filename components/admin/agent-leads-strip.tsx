@@ -90,7 +90,6 @@ function AgentLeadItem({ row, open, onToggle }: { row: AgentLeadRow; open: boole
         description: 'Z pruhu zmizel, v databázi zůstal.',
         undo: () => start(async () => void (await restoreAgentLead(row.id))),
       })
-      router.refresh()
     })
 
   return (

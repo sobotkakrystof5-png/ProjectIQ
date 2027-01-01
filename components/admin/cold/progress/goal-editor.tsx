@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
@@ -10,7 +9,6 @@ import { COLD_GOAL_MAX, COLD_GOAL_MIN } from '@/lib/admin/cold/progress'
 
 /** Denní cíl hovorů (R-184): „Denní cíl 30 hovorů · Změnit", uložení se Zpět. */
 export function GoalEditor({ callerId, goal, callerName }: { callerId: string; goal: number; callerName: string | null }) {
-  const router = useRouter()
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(String(goal))
   const [error, setError] = useState<string | null>(null)
@@ -26,7 +24,6 @@ export function GoalEditor({ callerId, goal, callerName }: { callerId: string; g
       }
       setEditing(false)
       setError(null)
-      router.refresh()
       if (quiet) return
       const previous = res.previous
       toast.success(`Denní cíl je ${next} hovorů.`, { undo: () => save(previous, true) })

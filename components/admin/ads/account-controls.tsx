@@ -27,7 +27,6 @@ export function ConnectAdsAccountButton({ externalId, name, again = false }: { e
           const r = await connectAdsAccountAction({ externalId })
           if (r.ok) {
             toast.success(r.message)
-            router.refresh()
           } else toast.error(r.error)
         })
       }
@@ -52,7 +51,6 @@ export function DisconnectAdsAccountButton({ id, name }: { id: string; name: str
             toast.error(r.error)
             return
           }
-          router.refresh()
           toast.success(r.message, {
             undo: () =>
               start(async () => {
@@ -88,7 +86,6 @@ export function AdsAccountOwnerSelect({ id, owner, name }: { id: string; owner: 
             const r = await setAdsAccountOwnerAction({ id, owner: next })
             if (r.ok) {
               toast.success(r.message)
-              router.refresh()
             } else toast.error(r.error)
           })
         }}
@@ -133,7 +130,6 @@ export function AdsAccountClientSelect({
             const r = await setAdsAccountClientAction({ id, projectId: value })
             if (r.ok) {
               toast.success(r.message)
-              router.refresh()
             } else toast.error(r.error)
           })
         }}

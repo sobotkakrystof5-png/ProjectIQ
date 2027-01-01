@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
 import { applySuggestion, proposeSuggestion, undoSuggestion, type PlanView } from '@/app/ai-actions'
-import { contextRefFromPath, onAssistantOpen } from '@/lib/admin/assistant-open'
+import { contextRefFromPath } from '@/lib/admin/assistant-open'
+import type { AssistantRequest } from './assistant-launcher'
 import { HISTORY_MAX, TEXT_MAX } from '@/lib/ai/assistant-limits'
 import type { StepView } from '@/lib/admin/suggestions'
 
@@ -211,7 +212,7 @@ function PlanCard({
   )
 }
 
-export function AssistantPanel() {
+export function AssistantPanel({ request }: { request: AssistantRequest }) {
   const router = useRouter()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
@@ -249,24 +250,20 @@ export function AssistantPanel() {
     setTimeout(() => inputRef.current?.focus(), 80)
   }, [resetChat])
 
-  const openPanel = useCallback(() => {
-    // Každý chat je nová session; jen rozhovor z poslední čtvrthodiny
-    // pokračuje (asistent se třeba zrovna na něco ptal).
-    if (Date.now() - lastActivityRef.current > SESSION_IDLE_MS) resetChat()
+  // Každé otevření přijde z `AssistantLauncher` jako nový požadavek.
+  useEffect(() => {
+    if (request.text !== null) {
+      // Z ⌘K přichází nová věta — začíná s ní nový chat.
+      resetChat()
+      setText(request.text.slice(0, TEXT_MAX))
+      lastActivityRef.current = Date.now()
+    } else if (Date.now() - lastActivityRef.current > SESSION_IDLE_MS) {
+      // Každý chat je nová session; jen rozhovor z poslední čtvrthodiny
+      // pokračuje (asistent se třeba zrovna na něco ptal).
+      resetChat()
+    }
     setOpen(true)
-  }, [resetChat])
-
-  useEffect(
-    () =>
-      onAssistantOpen(({ text: prefill }) => {
-        // Z ⌘K přichází nová věta — začíná s ní nový chat.
-        resetChat()
-        setText(prefill.slice(0, TEXT_MAX))
-        lastActivityRef.current = Date.now()
-        setOpen(true)
-      }),
-    [resetChat],
-  )
+  }, [request, resetChat])
 
   // Podporu mikrofonu jde zjistit až v prohlížeči.
   useEffect(() => {
@@ -466,22 +463,6 @@ export function AssistantPanel() {
   }
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={openPanel}
-        aria-label="Otevřít asistenta"
-        title="Asistent"
-        className={cn(
-          'fixed bottom-20 right-4 z-30 h-14 w-14 items-center justify-center rounded-full bg-navy-700 text-white shadow-lg transition-transform hover:bg-navy-800 active:scale-95 lg:bottom-6 lg:right-6',
-          // Ve Zprávách je na telefonu dole pole pro psaní a tlačítko by zakrylo
-          // „Poslat ke schválení" i odeslání. Asistent jde dál otevřít z hledání.
-          pathname?.startsWith('/dashboard/zpravy') ? 'hidden lg:flex' : 'flex',
-        )}
-      >
-        <Sparkles size={22} strokeWidth={1.5} aria-hidden="true" />
-      </button>
-
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" className="font-ws sm:max-w-lg">
           <SheetHeader>
@@ -622,6 +603,5 @@ export function AssistantPanel() {
           </div>
         </SheetContent>
       </Sheet>
-    </>
   )
 }

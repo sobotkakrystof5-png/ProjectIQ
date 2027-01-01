@@ -1,10 +1,13 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { LeadEmailDialog, type LeadEmailReadiness, type LeadEmailTarget } from '@/components/LeadEmailDialog'
+import type { LeadEmailReadiness, LeadEmailTarget } from '@/components/LeadEmailDialog'
 import { cn } from '@/lib/utils'
+
+const LeadEmailDialog = dynamic(() => import('@/components/LeadEmailDialog').then((mod) => mod.LeadEmailDialog), { ssr: false })
 
 /**
  * Tlačítko „Poslat e-mail" (R-132): otevře okno se třemi šablonami (Portfolio,

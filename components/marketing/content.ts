@@ -111,15 +111,6 @@ export const OBORY = [
 export const DEMO_DAYS = ['PO 5', 'ÚT 6', 'ST 7', 'ČT 8', 'PÁ 9'] as const
 export const DEMO_TIMES = ['9:00', '10:30', '13:00', '16:00'] as const
 
-/** Obsazené termíny v týdnu (den × řádek). Prázdný řetězec = volno. */
-export const DEMO_BOOKED: readonly (readonly string[])[] = [
-  ['Nová', '', 'Hájek', ''],
-  ['Zelená', '', 'Šťastná', 'Musil'],
-  ['', 'Králová', '', 'Pokorný'],
-  ['Králová', 'Benešová', '', ''],
-  ['', 'Černá', 'Vlková', ''],
-]
-
 export interface DemoRequest {
   name: string
   service: string
@@ -128,16 +119,6 @@ export interface DemoRequest {
   day: number
   row: number
 }
-
-/** Poptávky v cyklu. Každá míří na volné místo v DEMO_BOOKED. */
-export const DEMO_REQUESTS: readonly DemoRequest[] = [
-  { name: 'Tereza Malá', service: 'Barvení + střih', when: 'pá 9:00', source: 'web', day: 4, row: 0 },
-  { name: 'Marek Dušek', service: 'Pánský střih', when: 'čt 16:00', source: 'odkaz', day: 3, row: 3 },
-  { name: 'Jana Horáková', service: 'Dámský střih', when: 'út 10:30', source: 'web', day: 1, row: 1 },
-  { name: 'Eva Krausová', service: 'Melír', when: 'po 10:30', source: 'QR kód', day: 0, row: 1 },
-  { name: 'Petr Novák', service: 'Úprava vousů', when: 'st 9:00', source: 'web', day: 2, row: 0 },
-  { name: 'Lucie Veselá', service: 'Foukaná', when: 'pá 16:00', source: 'web', day: 4, row: 3 },
-]
 
 // --- Sekce -----------------------------------------------------------------
 

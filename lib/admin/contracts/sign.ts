@@ -196,17 +196,6 @@ export async function signedPdfBytes(contractId: string, versionId: string): Pro
   return downloadFile(rows[0].storage_path)
 }
 
-/** Ověření: sedí otisk uloženého PDF se záznamem podpisu? (karta podpisu v detailu) */
-export async function verifySignedPdf(contractId: string): Promise<{ ok: boolean; expected: string | null; actual: string | null }> {
-  const rows = await adminDb<{ version_id: string; pdf_sha256: string | null }>`
-    SELECT version_id::text AS version_id, pdf_sha256 FROM contract_signatures WHERE contract_id = ${contractId} ORDER BY signed_at DESC LIMIT 1
-  `
-  if (!rows[0]) return { ok: false, expected: null, actual: null }
-  const bytes = await signedPdfBytes(contractId, rows[0].version_id)
-  const actual = bytes ? sha256(bytes) : null
-  return { ok: actual !== null && actual === rows[0].pdf_sha256, expected: rows[0].pdf_sha256, actual }
-}
-
 /** Záznam posledního podpisu pro kartu v detailu. */
 export async function loadSignatureRecord(contractId: string): Promise<{ signedAt: string; sha256: string } | null> {
   const rows = await adminDb<{ signed_at: Date | string; content_sha256: string }>`

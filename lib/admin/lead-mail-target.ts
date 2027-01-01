@@ -2,7 +2,7 @@ import 'server-only'
 import { adminDb, q, type AdminQuery } from '@/lib/admin/db'
 import { ensureContact } from '@/lib/admin/contacts'
 import { linkOutreachContact } from '@/lib/admin/contact-sync'
-import { loadOutreachSource, markOutreachHandled, takeoverNote } from '@/lib/admin/outreach'
+import { loadOutreachSource, takeoverNote } from '@/lib/admin/outreach'
 
 /**
  * Komu se e-mail z okna „Poslat e-mail" posílá (R-132).
@@ -127,11 +127,6 @@ export async function ensureLeadFor(target: MailTarget): Promise<{ leadId: strin
   const leadId = rows[0]?.id
   if (!leadId) throw new Error('Kontakt v Hovorech se nepodařilo založit.')
   return { leadId, created: true }
-}
-
-/** Po úspěšné schůzce: firma od asistenta je převzatá a už se jí nevolá. */
-export async function finishMeetingFor(target: MailTarget, leadId: string): Promise<void> {
-  if (target.kind === 'outreach') await markOutreachHandled(target.id, 'prevzato', leadId)
 }
 
 /**

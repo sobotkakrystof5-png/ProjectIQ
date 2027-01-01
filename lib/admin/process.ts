@@ -32,20 +32,6 @@ export async function loadAdminProjectProcess(projectId: string): Promise<AdminP
   }
 }
 
-/** Kolik položek čeká na Kryštofa (odznak u záložky). Bez migrace 0. */
-export async function countAdminTurn(projectId: string): Promise<number> {
-  try {
-    const rows = await adminDb`
-      SELECT count(*)::int AS n FROM portal.work_items
-      WHERE project_id = ${projectId} AND status = 'pending' AND proposed_by = 'client'
-    `
-    return Number(rows[0]?.n ?? 0)
-  } catch (err) {
-    if (isMissingProcess(err)) return 0
-    throw err
-  }
-}
-
 /** Které zprávy vlákna už mají položku v Procesu (štítek v chatu). */
 export async function loadAdminMessageWorkItems(projectId: string): Promise<Record<string, string>> {
   try {

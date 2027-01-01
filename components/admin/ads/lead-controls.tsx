@@ -34,7 +34,6 @@ export function AssignLeadForm({
         toast.error(r.error)
         return
       }
-      router.refresh()
       toast.success('Poptávka je přiřazená ke kampani', {
         description: label,
         undo: () =>
@@ -92,7 +91,6 @@ export function RemoveAttributionButton({ attributionId, label }: { attributionI
             toast.error(r.error)
             return
           }
-          router.refresh()
           toast.success('Přiřazení je zrušené', {
             description: label,
             undo: () =>

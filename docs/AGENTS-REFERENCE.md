@@ -56,7 +56,7 @@ Projektové skilly:
 | `zakaziq-ux-texty-cs` | každý text aplikace, který uvidí uživatel nebo zákazník |
 | `zakaziq-memory` | navázání na stav projektu a zápis dokončené práce |
 
-Bezpečnostní skilly viz B13. Vedle projektových jsou k ruce **řemeslné skilly třetích stran**: `impeccable` (4.8.2) je v repu a synchronizuje se do `.agents/`, ostatní jsou uživatelské v `~/.claude/skills/` a `~/.agents/skills/`, **nejsou součástí repa** a na jiný počítač ani do worktree se nepřenesou — dostupnost vždy ověř (R-080).
+Bezpečnostní skilly viz B13. Vedle projektových jsou k ruce **řemeslné skilly třetích stran**: `impeccable` (4.8.2) a `ponytail` jsou v repu a synchronizují se do `.agents/`, ostatní jsou uživatelské v `~/.claude/skills/` a `~/.agents/skills/`, **nejsou součástí repa** a na jiný počítač ani do worktree se nepřenesou — dostupnost vždy ověř (R-080).
 
 | Oblast | Skilly | Kdy |
 |---|---|---|
@@ -64,6 +64,7 @@ Bezpečnostní skilly viz B13. Vedle projektových jsou k ruce **řemeslné skil
 | Pohyb | `animate`, `review-animations`, `choreograph`, `animation-performance`, `gestures` | nová animace, revize pohybu, sladění více prvků, zadrhávání, tažení a swipe (kalendář, panely, toasty) |
 | Telefon a odolnost UI | `mobile-native`, `break-ui`, `ask-sonner` | PWA a chování na telefonu, zátěž nejhoršími daty (dlouhá jména, prázdné stavy), toasty |
 | Kód a výkon | `react-best-practices`, `composition-patterns`, `typescript-patterns`, `nextjs-turbopack`, `emil-design-eng` | server components a data, návrh rozhraní komponent, typy, Turbopack, drobnosti dojmu |
+| Jednoduchost kódu | `ponytail`, `ponytail-review`, `ponytail-audit`, `ponytail-debt` (v repu, R-224) | nejmenší změna, která úlohu opravdu vyřeší; revize diffu a repa na zbytečnosti. Neruší testy, bezpečnost, přístupnost ani zápis do paměti |
 | Data a testy | `database-migrations`, `e2e-testing` | technika bezpečné migrace, vzory Playwrightu |
 | Provoz a proces | `vercel-optimize`, `grill-me` (volá `grilling`), `session-handoff` | náklady a výkon nasazeného projektu, výslech plánu po kolech, předání sezení |
 | Marketing a SEO | `web-project-brief`, `humanize-text-cs`, `seo` + `seo-quality-principles` | brief webu, polidštění českého textu, SEO landing page (R-022, R-055) |

@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { decideRuleSuggestionAction, undoRuleSuggestionAction } from '@/app/contract-ai-actions'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
@@ -10,7 +9,6 @@ import type { RuleSuggestion } from '@/lib/admin/contracts/learn'
 
 /** Návrhy pravidel z ručních oprav (D-SM5): přidat do Pravidel, nebo zahodit, obojí se Zpět. */
 export function RuleSuggestions({ suggestions }: { suggestions: RuleSuggestion[] }) {
-  const router = useRouter()
   const [hidden, setHidden] = useState<string[]>([])
   const [pending, start] = useTransition()
   const visible = suggestions.filter((s) => !hidden.includes(s.id))
@@ -24,7 +22,6 @@ export function RuleSuggestions({ suggestions }: { suggestions: RuleSuggestion[]
         return
       }
       setHidden((h) => [...h, s.id])
-      router.refresh()
       toast.success(decision === 'accepted' ? 'Přidáno do Pravidel' : 'Návrh zahozený', {
         undo: () =>
           start(async () => {
@@ -34,7 +31,6 @@ export function RuleSuggestions({ suggestions }: { suggestions: RuleSuggestion[]
               return
             }
             setHidden((h) => h.filter((x) => x !== s.id))
-            router.refresh()
           }),
       })
     })

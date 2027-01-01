@@ -25,11 +25,6 @@ export async function consultationSqlAvailable(): Promise<boolean> {
   return sqlKnown
 }
 
-/** Jen pro testy, které pouštějí migraci uprostřed běhu. */
-export function resetConsultationProbeForTests(): void {
-  sqlKnown = false
-}
-
 /** Rezervace konzultace, ke které událost patří, nebo `null`. */
 export async function consultationSlotOf(eventId: string): Promise<string | null> {
   const rows = await adminDb<{ slot: string | null }>`

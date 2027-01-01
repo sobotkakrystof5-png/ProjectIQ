@@ -46,7 +46,6 @@ export function WorkLogForm({ siteId, today }: { siteId: string; today: string }
       }
       setText('')
       toast.success('Zapsáno do deníku')
-      router.refresh()
     })
   }
 
@@ -140,7 +139,6 @@ export function WorkLogList({ siteId, entries }: { siteId: string; entries: Work
         toast.error(res.error)
         return
       }
-      router.refresh()
       toast.success('Záznam smazaný', {
         undo: async () => {
           const back = await restoreWorkAction(res.deleted)

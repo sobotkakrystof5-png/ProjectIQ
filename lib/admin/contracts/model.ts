@@ -45,8 +45,6 @@ export const isContractStatus = (v: unknown): v is ContractStatus =>
 
 /** Platná, nebo podepsaná a ještě nezačala — tyhle se počítají jako „platné“. */
 export const LIVE_STATUSES: readonly ContractStatus[] = ['signed', 'active']
-export const DEAD_STATUSES: readonly ContractStatus[] = ['ended', 'terminated', 'replaced']
-
 // ---------------------------------------------------------------- Články a kolonky
 
 export const PLACEHOLDER = '[DOPLNIT]'

@@ -47,7 +47,6 @@ function EmptyState() {
         return
       }
       toast.success('Služby jsou založené. Teď jim doplňte etapy.')
-      router.refresh()
     })
 
   return (
@@ -84,7 +83,6 @@ function AddService() {
       }
       setName('')
       toast.success('Služba je přidaná.')
-      router.refresh()
     })
   }
   return (
@@ -198,7 +196,6 @@ function ServiceCard({ service }: { service: ServiceTemplate }) {
       }
       setDirty(false)
       toast.success(`Služba ${input.name} je uložená.`, { description: 'Běžící zakázky se nemění, platí pro nové.' })
-      router.refresh()
     })
   }
 
@@ -209,7 +206,6 @@ function ServiceCard({ service }: { service: ServiceTemplate }) {
         toast.error(res.error)
         return
       }
-      router.refresh()
       toast.success(`Služba ${service.name} je smazaná.`, {
         description: 'Zakázky si svoje etapy nechávají.',
         undo: () =>

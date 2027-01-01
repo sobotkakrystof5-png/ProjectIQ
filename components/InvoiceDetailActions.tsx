@@ -37,7 +37,6 @@ export function InvoiceDetailActions({
       toast.success('Faktura smazána')
       // Detail smazané faktury už neexistuje — zpátky na evidenci.
       router.push('/dashboard/faktury')
-      router.refresh()
     })
   }
 

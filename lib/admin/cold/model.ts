@@ -36,9 +36,6 @@ export const COLD_STATUS_LABELS: Record<ColdStatus, string> = {
   gave_up: 'Vzdáno',
 }
 
-/** Stavy, které do fronty nepatří (plán oddíl 7). Zavolat jindy bez termínu vrací do fronty Kryštof sám (R-187, R-192). */
-export const COLD_OUT_OF_QUEUE: readonly ColdStatus[] = ['later', 'warm', 'meeting', 'won', 'not_interested', 'no_point', 'bad_number', 'do_not_call', 'gave_up']
-
 /**
  * Všechny výsledky hovoru, které můžou být v historii. Špatné číslo tlačítko
  * nemá (R-187) a `later` (Odloženo) se od R-192 nezapisuje: Zavolat jindy je
@@ -117,9 +114,6 @@ export const COLD_MEETING_OUTCOME_LABELS: Record<ColdMeetingOutcome, string> = {
   no_show: 'Nepřišel',
   cancelled: 'Zrušena',
 }
-export const isColdMeetingOutcome = (v: unknown): v is ColdMeetingOutcome =>
-  typeof v === 'string' && (COLD_MEETING_OUTCOMES as readonly string[]).includes(v)
-
 /**
  * Ruční stav firmy (panel firmy). Jen stavy bez vazby do Hovorů, Kontaktů
  * a kalendáře: Warm a Schůzka jdou přes výsledek hovoru, ať vznikne kontakt
@@ -149,20 +143,6 @@ export const COLD_MANUAL_LABELS: Record<ColdManualStatus, string> = {
   gave_up: 'Vzdáno',
 }
 export const canSetColdStatus = (status: ColdStatus): boolean => COLD_MANUAL_FROM.includes(status)
-
-/**
- * Ruční stav zapsaný jako hovor (R-192): když jste volali mimo volací režim,
- * třeba z mobilu, panel zapíše hovor s tímhle výsledkem a počítá se do čísel.
- * Zpátky do fronty a Vzdáno hovor nejsou.
- */
-export const COLD_MANUAL_AS_CALL: Partial<Record<ColdManualStatus, ColdOutcome>> = {
-  no_answer: 'no_answer',
-  callback: 'callback',
-  later: 'callback',
-  not_interested: 'not_interested',
-  no_point: 'no_point',
-  do_not_call: 'do_not_call',
-}
 
 /** Po kolika Nezvedl za sebou nabídnout Vzdát. */
 export const COLD_GIVE_UP_AFTER = 5

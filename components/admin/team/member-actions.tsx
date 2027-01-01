@@ -21,7 +21,6 @@ export function MemberEnableButton({ memberId, name, status }: { memberId: strin
         toast.error(res.error)
         return
       }
-      router.refresh()
       toast.success(enable ? `${name} je zpátky v týmu` : `${name} je vypnutý`, {
         description: enable ? undefined : 'Do týmu se už nedostane. Jeho práce zůstává.',
         undo: async () => {
@@ -54,7 +53,6 @@ export function MemberNdaField({ memberId, ndaOn }: { memberId: string; ndaOn: s
         return
       }
       setOpen(false)
-      router.refresh()
       toast.success(on ? 'NDA je zapsaná' : 'NDA je odebraná')
     })
 
