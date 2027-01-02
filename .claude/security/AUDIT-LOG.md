@@ -16,6 +16,13 @@ Zůstává: co zůstává a proč
 
 ---
 
+## 2027-01-02 — audit: po nasazení R-224
+Spouštěč: deploy `b87b4d51`
+Rozsah: `security-check.sh` na www.zakaziq.cz, interní routa, chyby 5xx
+Výsledek: 28 OK / 4 varování / 1 chyba skriptu, bez skutečného nálezu
+Nálezy: žádné. SPF a DMARC skript hledá na `www`, na `zakaziq.cz` jsou (ověřeno přes DNS). Certifikát a TLS 1.3 skript nepřečetl místním nástrojem, `curl` certifikát ověřil
+Zůstává: PDF a snímek webu na produkci za přihlášením neověřené
+
 ## 2027-01-02 — review: interní routa s Chromiem a úklid server actions (R-224)
 Spouštěč: nová API routa a hromadný úklid, před commitem
 Rozsah: `app/api/interni/chromium/route.ts`, `lib/chromium/`, `lib/invoice-pdf/render.ts`, `lib/project-media/snapshot.ts`, `next.config.mjs`, smazané server actions
